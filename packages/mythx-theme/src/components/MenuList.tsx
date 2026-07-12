@@ -2,8 +2,11 @@
  * MenuList — internal shared renderer for the `DropdownMenuItem[]` model
  * (items, separators, disabled, danger) with APG menu keyboard behavior:
  * roving focus via ArrowUp/ArrowDown (wrapping, skipping disabled items),
- * Home/End, Escape to close, and optional ArrowLeft/ArrowRight escape
- * hatches for `Menubar` to move across adjacent menus.
+ * Home/End, Escape to close (consumed exclusively — `stopPropagation` so a
+ * host Dialog's window listener doesn't also fire), Tab/focus-leave to
+ * close (per APG, Tab moves on and dismisses the menu), and optional
+ * ArrowLeft/ArrowRight escape hatches for `Menubar` to move across
+ * adjacent menus.
  *
  * Used by `DropdownMenu`, `ContextMenu`, and `Menubar`. Intentionally not
  * exported from the package index — the public item model is
@@ -22,6 +25,13 @@ export interface MenuListProps {
   onItemSelected?: () => void;
   /** Escape pressed inside the menu. */
   onRequestClose?: () => void;
+  /**
+   * Focus left the list (Tab, outside click that moves focus, …). Per the
+   * APG menu pattern the consumer should close the menu WITHOUT restoring
+   * focus — the user is navigating away. Receives the element gaining
+   * focus (null when focus is lost entirely).
+   */
+  onFocusLeave?: (nextFocus: Node | null) => void;
   /** ArrowLeft/ArrowRight — `Menubar` moves to the adjacent menu. */
   onArrowOut?: (direction: "left" | "right") => void;
   /** Focus the first enabled item on mount. Default false. */
@@ -41,6 +51,7 @@ export function MenuList({
   items,
   onItemSelected,
   onRequestClose,
+  onFocusLeave,
   onArrowOut,
   autoFocus = false,
   pixelFont = false,
@@ -71,6 +82,15 @@ export function MenuList({
     // Mount-only: refocusing on every items identity change would steal focus.
   }, []);
 
+  // Keep the roving tab stop valid when items change: if the current stop
+  // was removed or disabled, move it to the first enabled item (tabindex
+  // only — no focus steal).
+  React.useEffect(() => {
+    setFocusIndex((current) =>
+      enabledIndexes.includes(current) ? current : (enabledIndexes[0] ?? -1)
+    );
+  }, [enabledIndexes]);
+
   const moveFocus = (delta: 1 | -1) => {
     if (enabledIndexes.length === 0) return;
     const position = enabledIndexes.indexOf(focusIndex);
@@ -99,6 +119,10 @@ export function MenuList({
         break;
       case "Escape":
         e.preventDefault();
+        // Consume exclusively: without stopPropagation a host Dialog's
+        // window keydown listener would ALSO fire and close the dialog
+        // behind the menu on the same keypress.
+        e.stopPropagation();
         onRequestClose?.();
         break;
       case "ArrowLeft":
@@ -124,6 +148,14 @@ export function MenuList({
       aria-labelledby={ariaLabelledBy}
       className={cn("flex flex-col", className)}
       onKeyDown={handleKeyDown}
+      onBlur={(e) => {
+        // APG: Tab (or any focus departure) closes the menu. React's
+        // onBlur is the bubbling focusout, so this fires for item blurs
+        // too — only act when focus actually left the list.
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          onFocusLeave?.(e.relatedTarget as Node | null);
+        }
+      }}
     >
       {items.map((item, i) => {
         if (isSeparator(item)) {

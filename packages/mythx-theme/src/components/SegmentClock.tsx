@@ -146,6 +146,7 @@ export function SegmentClock({
   redacted = false,
   doom,
   onClick,
+  onKeyDown,
   className,
   ...props
 }: SegmentClockProps) {
@@ -165,6 +166,9 @@ export function SegmentClock({
 
   // With an onClick the clock is a real control (role="button", focusable,
   // Enter/Space operable). Without one it's a labelled graphic.
+  // A consumer `onKeyDown` is COMPOSED with (not replaced by) the
+  // activation handler — `{...props}` spreads after these, so the handler
+  // must run both or Enter/Space activation silently dies.
   const a11yProps: React.HTMLAttributes<HTMLDivElement> = onClick
     ? {
         role: "button",
@@ -172,13 +176,14 @@ export function SegmentClock({
         "aria-label": ariaLabel,
         onClick,
         onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+          onKeyDown?.(e);
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             onClick();
           }
         },
       }
-    : { role: "img", "aria-label": ariaLabel };
+    : { role: "img", "aria-label": ariaLabel, onKeyDown };
 
   if (variant === "pie") {
     return (

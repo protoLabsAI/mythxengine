@@ -5,8 +5,11 @@
  * - ArrowLeft/ArrowRight move focus across the bar (wrapping); while a
  *   menu is open they close it and open the adjacent one
  * - Enter/Space/ArrowDown open the focused menu and focus its first item
- * - Escape closes the open menu and returns focus to the bar
- * - Roving tabindex: one Tab stop for the whole bar
+ * - Escape closes the open menu and returns focus to the bar (consumed —
+ *   it never also closes a host Dialog)
+ * - Tab out of an open menu closes it; focus continues down the tab order
+ * - Roving tabindex: one Tab stop for the whole bar (the first *enabled*
+ *   menu; kept valid as `menus` changes)
  *
  * Menus reuse the shared `MenuList` renderer (ArrowUp/ArrowDown roving
  * focus, Home/End, disabled + danger items). No portal — each menu is
@@ -51,12 +54,27 @@ export function Menubar({
   ...props
 }: MenubarProps) {
   const baseId = React.useId();
-  const [focusIndex, setFocusIndex] = React.useState(0);
   const [openIndex, setOpenIndex] = React.useState<number | null>(null);
   const barRef = React.useRef<HTMLDivElement | null>(null);
   const buttonRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
 
-  const enabledIndexes = menus.map((menu, i) => (menu.disabled ? -1 : i)).filter((i) => i >= 0);
+  const enabledIndexes = React.useMemo(
+    () => menus.map((menu, i) => (menu.disabled ? -1 : i)).filter((i) => i >= 0),
+    [menus]
+  );
+
+  // Roving tab stop starts on the first ENABLED menu — initializing to 0
+  // unconditionally would put the bar's only tabindex=0 on a disabled
+  // button, making the whole menubar keyboard-unreachable.
+  const [focusIndex, setFocusIndex] = React.useState(() => enabledIndexes[0] ?? -1);
+
+  // Keep the roving stop valid when `menus` changes (item disabled or
+  // removed out from under it). Tabindex only — no focus steal.
+  React.useEffect(() => {
+    setFocusIndex((current) =>
+      enabledIndexes.includes(current) ? current : (enabledIndexes[0] ?? -1)
+    );
+  }, [enabledIndexes]);
 
   const focusBarItem = (index: number) => {
     setFocusIndex(index);
@@ -127,6 +145,9 @@ export function Menubar({
       case "Escape":
         if (openIndex !== null) {
           e.preventDefault();
+          // Consume exclusively — a host Dialog must not close on the
+          // same keypress that closed the menu.
+          e.stopPropagation();
           closeMenu(true);
         }
         break;
@@ -200,6 +221,13 @@ export function Menubar({
                   aria-label={menu.label}
                   onItemSelected={() => closeMenu(true)}
                   onRequestClose={() => closeMenu(true)}
+                  onFocusLeave={(next) => {
+                    // Tab (or any focus departure) closes the menu without
+                    // restoring focus — unless focus moved back into the
+                    // bar itself (e.g. mousedown on a bar item, which must
+                    // keep its own click-toggle semantics).
+                    if (!next || !barRef.current?.contains(next)) closeMenu(false);
+                  }}
                   onArrowOut={(direction) => moveAcross(i, direction === "right" ? 1 : -1, true)}
                 />
               </div>

@@ -60,20 +60,29 @@ export function DropdownMenu({
   className,
 }: DropdownMenuProps) {
   const [open, setOpen] = React.useState(false);
+  const wrapperRef = React.useRef<HTMLSpanElement | null>(null);
   return (
-    <Popover
-      trigger={trigger}
-      open={open}
-      onOpenChange={setOpen}
-      placement={placement}
-      className={cn("py-1", className)}
-    >
-      <MenuList
-        items={items}
-        pixelFont={pixelFont}
-        onItemSelected={() => setOpen(false)}
-        onRequestClose={() => setOpen(false)}
-      />
-    </Popover>
+    <span ref={wrapperRef} className="contents">
+      <Popover
+        trigger={trigger}
+        open={open}
+        onOpenChange={setOpen}
+        placement={placement}
+        className={cn("py-1", className)}
+      >
+        <MenuList
+          items={items}
+          pixelFont={pixelFont}
+          onItemSelected={() => setOpen(false)}
+          onRequestClose={() => setOpen(false)}
+          onFocusLeave={(next) => {
+            // Tab (or any focus departure) closes the menu — unless focus
+            // moved back to the trigger, whose own click-toggle must not
+            // race a focusout-close into an immediate reopen.
+            if (!next || !wrapperRef.current?.contains(next)) setOpen(false);
+          }}
+        />
+      </Popover>
+    </span>
   );
 }

@@ -8,7 +8,21 @@
  * future floating-ui consideration). Also keyboard-openable via Shift+F10
  * or the ContextMenu key when focus is inside the target surface, per the
  * APG menu pattern; the menu itself gets roving ArrowUp/ArrowDown focus,
- * Home/End, Enter/Space to activate, Escape/outside-click to close.
+ * Home/End, Enter/Space to activate, Escape/Tab/outside-click to close.
+ *
+ * ## ⚠️ Containing-block constraint
+ *
+ * The menu is `position: fixed` and placed with `clientX`/`clientY`
+ * (viewport coordinates). CSS makes any ancestor with a `transform`,
+ * `filter`, `backdrop-filter`, `perspective`, `contain: paint/layout`, or
+ * `will-change` of those properties the **containing block** for fixed
+ * descendants — the menu is then positioned (and viewport-clamped)
+ * relative to THAT ancestor, not the viewport, and lands in the wrong
+ * place. This includes framer-motion elements mid-animation
+ * (`motion.div` applies `transform` while animating). Don't wrap a
+ * ContextMenu target in a transformed/filtered ancestor; if that becomes
+ * unavoidable, the fix is a portal/floating-ui (noted above as the future
+ * consideration), not coordinate math.
  *
  * @example
  * <ContextMenu
@@ -65,14 +79,23 @@ export function ContextMenu({
 
   const open = position !== null;
 
+  // Synchronous open flag: `close` can re-enter within one event turn
+  // (Escape restores focus while the list is still mounted, which fires
+  // the list's focus-leave close) — state alone lags a render behind.
+  const openRef = React.useRef(open);
+  openRef.current = open;
+
   const openAt = (x: number, y: number) => {
     restoreFocusRef.current = document.activeElement as HTMLElement | null;
+    openRef.current = true;
     setPosition({ x, y });
     onOpenChange?.(true);
   };
 
   const close = React.useCallback(
     (restoreFocus = false) => {
+      if (!openRef.current) return;
+      openRef.current = false;
       setPosition(null);
       onOpenChange?.(false);
       if (restoreFocus) restoreFocusRef.current?.focus?.();
@@ -149,6 +172,7 @@ export function ContextMenu({
             autoFocus
             onItemSelected={() => close()}
             onRequestClose={() => close(true)}
+            onFocusLeave={() => close()}
           />
         </div>
       )}

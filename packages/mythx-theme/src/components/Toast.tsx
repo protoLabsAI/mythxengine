@@ -59,6 +59,12 @@ export interface ToastRecord extends Omit<ToastOptions, "id" | "variant" | "dura
   variant: ToastVariant;
   /** Resolved auto-dismiss delay; `Infinity` means persistent. */
   duration: number;
+  /**
+   * Whether `duration` came from the creator (explicit) rather than the
+   * variant/provider default. Explicit durations survive `update()`
+   * variant patches; variant-derived ones re-resolve on variant change.
+   */
+  durationExplicit: boolean;
 }
 
 export interface ToastContextValue {
@@ -131,6 +137,7 @@ export function ToastProvider({
         id,
         variant: options.variant ?? "info",
         duration: resolveDuration(options, defaultDuration),
+        durationExplicit: options.duration !== undefined,
       };
       setToasts((prev) => {
         const existing = prev.findIndex((t) => t.id === id);
@@ -152,17 +159,23 @@ export function ToastProvider({
         prev.map((t) => {
           if (t.id !== id) return t;
           const merged = { ...t, ...patch };
-          return {
-            ...merged,
-            variant: merged.variant ?? "info",
-            duration:
-              patch.duration !== undefined || patch.variant !== undefined
-                ? resolveDuration(
-                    { variant: merged.variant, duration: patch.duration },
-                    defaultDuration
-                  )
-                : t.duration,
-          };
+          const variant = merged.variant ?? "info";
+          // Duration resolution on patch:
+          //   - patch carries a duration → explicit, use it;
+          //   - variant changed and the OLD duration was variant-derived →
+          //     re-resolve from the new variant (loading → success picks up
+          //     the timed default);
+          //   - otherwise keep the current duration. A creator-passed
+          //     duration must never be clobbered by a variant-only patch.
+          let duration = t.duration;
+          let durationExplicit = t.durationExplicit;
+          if (patch.duration !== undefined) {
+            duration = resolveDuration({ variant, duration: patch.duration }, defaultDuration);
+            durationExplicit = true;
+          } else if (patch.variant !== undefined && !t.durationExplicit) {
+            duration = resolveDuration({ variant }, defaultDuration);
+          }
+          return { ...merged, variant, duration, durationExplicit };
         })
       );
     },

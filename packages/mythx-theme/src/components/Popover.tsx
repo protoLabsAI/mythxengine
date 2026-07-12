@@ -89,7 +89,14 @@ export function Popover({
     };
 
     const handleEscape = (e: KeyboardEvent) => {
-      if (closeOnEscape && e.key === "Escape") onOpenChange(false);
+      if (closeOnEscape && e.key === "Escape") {
+        // Consume exclusively: the popover is the topmost layer, so a
+        // host Dialog (window keydown, bubble phase — fires after this
+        // document listener) must not also close on the same keypress.
+        e.preventDefault();
+        e.stopPropagation();
+        onOpenChange(false);
+      }
     };
 
     document.addEventListener("mousedown", handleClickOutside);

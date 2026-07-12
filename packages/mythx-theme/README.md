@@ -126,7 +126,7 @@ All exported from the top level (motion-free):
 
 - **Surfaces & structure** — `Frame`, `Card`, `Dialog`, `AlertDialog` / `ConfirmDialog`, `Drawer`, `Popover`, `Tooltip`, `Separator`, `ScrollArea`, `EmptyState`
 - **Disclosure** — `Collapsible` / `CollapsibleContent` (stepped grid-rows height animation, framer-free), `Accordion` (single/multiple, composed from Collapsible)
-- **Actions & menus** — `Button`, `Toggle`, `ToggleGroup`, `DropdownMenu`, `ContextMenu` (right-click at pointer, viewport-clamped), `Menubar` (APG menubar keyboard pattern) — all three menus share the `DropdownMenuItem[]` model (items, separators, `disabled`, `danger`)
+- **Actions & menus** — `Button`, `Toggle`, `ToggleGroup`, `DropdownMenu`, `ContextMenu` (right-click at pointer, viewport-clamped), `Menubar` (APG menubar keyboard pattern) — all three menus share the `DropdownMenuItem[]` model (items, separators, `disabled`, `danger`). ⚠️ `ContextMenu` positions with `position: fixed` + viewport coordinates, so it must not sit inside a transformed/filtered ancestor (CSS `transform`, `filter`, `will-change`, … make that ancestor the containing block — this includes framer-motion elements mid-animation); see the component JSDoc.
 - **Forms** — `Input`, `Textarea`, `Label`, `Select`, `PixelCheckbox`, `RadioGroup`, `Switch`, `PixelSlider`
 - **Status & data** — `Badge`, `Chip`, `Alert`, `Progress` (determinate / indeterminate / pixel-segment), `Spinner`, `Skeleton`, `Stat`, `Avatar` / `AvatarGroup`, `Kbd`
 - **Feedback** — `PixelToast` (standalone), `ToastProvider` + `useToast` + `Toaster` (FIFO queue — see [Toasts](#toasts))
