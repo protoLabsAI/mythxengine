@@ -73,9 +73,18 @@ describe("tool registry", () => {
     });
   });
 
-  it("does not register imagegen tools (web-app-only infra)", () => {
-    expect(registry.get("generate_scene_image")).toBeUndefined();
-    expect(registry.get("generate_image")).toBeUndefined();
+  it("does not register imagegen tools (web-app-only infra)", async () => {
+    // Assert against the real imagegen tool list rather than hardcoded
+    // names, so a rename or addition in the imagegen domain can't
+    // silently make this check vacuous.
+    const { imagegenTools } = await import("@mythxengine/tools");
+    expect(imagegenTools.length).toBeGreaterThan(0);
+    for (const tool of imagegenTools) {
+      expect(
+        registry.get(tool.name),
+        `${tool.name} must not be in the MCP registry`
+      ).toBeUndefined();
+    }
   });
 
   it("registers notes tools once, via the sessions bridge", () => {
