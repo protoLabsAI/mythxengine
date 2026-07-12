@@ -22,18 +22,31 @@ export interface UseTypewriterResult {
   done: boolean;
   /** Reveal the full text immediately (click-to-skip). */
   skip: () => void;
+  /**
+   * Monotonic token identifying the current reveal session. Bumps every
+   * time a new reveal starts (text change, `enabled` toggle, tick-rate
+   * change) — even when the new text is identical to the previous one.
+   * Key once-per-reveal side effects (like `onDone`) by this, not by the
+   * text value.
+   */
+  session: number;
 }
 
 /**
  * Reveal `text` a few characters at a time (24ms tick). Returns the visible
- * slice, a `done` flag, and a `skip` callback. Disabled or reduced-motion
- * renders reveal the full text immediately.
+ * slice, a `done` flag, a `skip` callback, and a `session` token that bumps
+ * whenever a new reveal starts. Disabled or reduced-motion renders reveal
+ * the full text immediately.
  */
 export function useTypewriter(text: string, charsPerTick = 3, enabled = true): UseTypewriterResult {
   const reduced = useReducedMotion();
   const [count, setCount] = React.useState(enabled && !reduced ? 0 : text.length);
+  const [session, setSession] = React.useState(0);
 
   React.useEffect(() => {
+    // New reveal session — consecutive identical texts still get a fresh
+    // token, so per-reveal effects (onDone) re-fire correctly.
+    setSession((s) => s + 1);
     if (!enabled || reduced) {
       setCount(text.length);
       return;
@@ -56,6 +69,7 @@ export function useTypewriter(text: string, charsPerTick = 3, enabled = true): U
     visible: text.slice(0, count),
     done,
     skip: React.useCallback(() => setCount(text.length), [text.length]),
+    session,
   };
 }
 
@@ -104,16 +118,18 @@ export function TypewriterText({
   onClick,
   ...props
 }: TypewriterTextProps) {
-  const { visible, done, skip } = useTypewriter(text, charsPerTick, enabled);
+  const { visible, done, skip, session } = useTypewriter(text, charsPerTick, enabled);
 
-  // Fire onDone exactly once per text value (including instant reveals).
-  const doneFiredFor = React.useRef<string | null>(null);
+  // Fire onDone exactly once per reveal session (including instant
+  // reveals). Keyed by the session token — not the text value — so
+  // consecutive reveals of an identical text still re-fire.
+  const doneFiredFor = React.useRef(0);
   React.useEffect(() => {
-    if (done && doneFiredFor.current !== text) {
-      doneFiredFor.current = text;
+    if (done && doneFiredFor.current !== session) {
+      doneFiredFor.current = session;
       onDone?.();
     }
-  }, [done, text, onDone]);
+  }, [done, session, onDone]);
 
   const handleClick = (event: React.MouseEvent<HTMLElement>) => {
     if (skipOnClick && !done) skip();

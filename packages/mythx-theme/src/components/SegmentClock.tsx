@@ -49,7 +49,12 @@ export interface SegmentClockProps extends Omit<React.HTMLAttributes<HTMLDivElem
   redacted?: boolean;
   /** Doom text (what happens when the clock fills) — shown as a tooltip. */
   doom?: string;
-  /** Click handler (adds pointer affordance). */
+  /**
+   * Click handler. When set the clock renders as an accessible control
+   * (`role="button"`, focusable, Enter/Space operable); without it the
+   * clock is a labelled graphic (`role="img"`). Every variant carries an
+   * `aria-label` conveying filled/total (and paused/redacted state).
+   */
   onClick?: () => void;
 }
 
@@ -78,10 +83,13 @@ function PieClock({
 }) {
   const percentage = total > 0 ? (filled / total) * 100 : 0;
   const color = mode === "countdown" ? "var(--error)" : "var(--success)";
+  // Track derives from the theme surface (falling back to the page
+  // background) rather than hardcoded black, so light schemes render a
+  // light track instead of a black ring.
   const bgColor =
     mode === "countdown"
-      ? "color-mix(in srgb, var(--error) 30%, black)"
-      : "color-mix(in srgb, var(--success) 30%, black)";
+      ? "color-mix(in srgb, var(--error) 30%, var(--surface, var(--background)))"
+      : "color-mix(in srgb, var(--success) 30%, var(--surface, var(--background)))";
 
   const radius = 32;
   const circumference = 2 * Math.PI * radius;
@@ -149,11 +157,33 @@ export function SegmentClock({
     : clockColorClass(mode, isComplete);
   const title = redacted ? undefined : doom;
 
+  // Accessible name conveying fill state in every variant. Redacted clocks
+  // stay ominous but announced; paused state is included.
+  const ariaLabel = redacted
+    ? `Hidden clock: progress unknown${paused ? ", paused" : ""}`
+    : `${label}: ${filled} of ${total} segments filled${paused ? ", paused" : ""}`;
+
+  // With an onClick the clock is a real control (role="button", focusable,
+  // Enter/Space operable). Without one it's a labelled graphic.
+  const a11yProps: React.HTMLAttributes<HTMLDivElement> = onClick
+    ? {
+        role: "button",
+        tabIndex: 0,
+        "aria-label": ariaLabel,
+        onClick,
+        onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onClick();
+          }
+        },
+      }
+    : { role: "img", "aria-label": ariaLabel };
+
   if (variant === "pie") {
     return (
       <div
         title={title}
-        onClick={onClick}
         className={cn(
           "flex flex-col items-center gap-2 rounded-none p-2",
           "border-2 border-[color-mix(in_srgb,var(--foreground-muted)_30%,transparent)] bg-[var(--surface)]",
@@ -161,6 +191,7 @@ export function SegmentClock({
           paused && "opacity-60",
           className
         )}
+        {...a11yProps}
         {...props}
       >
         <PieClock filled={filled} total={total} mode={mode} redacted={redacted} />
@@ -183,7 +214,6 @@ export function SegmentClock({
     return (
       <div
         title={title}
-        onClick={onClick}
         className={cn(
           "inline-flex items-center gap-2 rounded-none px-2 py-1",
           "border-2 border-[color-mix(in_srgb,var(--foreground-muted)_30%,transparent)] bg-[var(--surface)]",
@@ -192,6 +222,7 @@ export function SegmentClock({
           shouldPulse && "animate-pixel-pulse",
           className
         )}
+        {...a11yProps}
         {...props}
       >
         {showLabel && (
@@ -226,7 +257,6 @@ export function SegmentClock({
   return (
     <div
       title={title}
-      onClick={onClick}
       className={cn(
         "rounded-none p-3",
         "border-2 border-[color-mix(in_srgb,var(--foreground-muted)_30%,transparent)] bg-[var(--surface)]",
@@ -235,6 +265,7 @@ export function SegmentClock({
         shouldPulse && "ring-2 ring-[var(--error)] animate-pixel-pulse",
         className
       )}
+      {...a11yProps}
       {...props}
     >
       {/* Header */}

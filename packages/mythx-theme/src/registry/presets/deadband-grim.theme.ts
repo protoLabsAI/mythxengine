@@ -22,6 +22,13 @@ export const deadbandGrimTheme: PixelThemeConfig = {
       error: grimColors.error,
       warning: grimColors.warning,
       info: grimColors.info,
+      // Contrast pin: derived success (#5d6b3f olive) reads 2.75:1 against
+      // the 20%-mix badge background on the warm near-black. A slightly
+      // lifted olive reaches 3.09:1 while staying rationed and de-neon
+      // (computed — see outcome-tokens.test.ts).
+      outcome: {
+        success: "#657545",
+      },
       background: { primary: "#14110f", secondary: "#1f1a16", tertiary: "#3a2c20" },
       foreground: { primary: "#c9b89a", secondary: "#9a8f78", muted: "#6a665c" },
       surface: { primary: "#23282d", elevated: "#2f363c", overlay: "rgba(20, 17, 15, 0.94)" },

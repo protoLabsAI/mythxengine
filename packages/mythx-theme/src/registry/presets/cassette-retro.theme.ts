@@ -22,6 +22,15 @@ export const cassetteRetroTheme: PixelThemeConfig = {
       error: oxideColors.error,
       warning: oxideColors.warning,
       info: oxideColors.info,
+      // Contrast pins: failure tiers derive from error (#c0241b), which
+      // reads 2.92:1 against the 20%-mix badge background (2.64:1 at the
+      // crit-failure 30% mix). A hotter fault red reaches 3.47:1 / 3.08:1
+      // while staying strictly-for-fault (computed — see
+      // outcome-tokens.test.ts).
+      outcome: {
+        failure: "#d9291e",
+        criticalFailure: "#d9291e",
+      },
       background: {
         primary: "#0D0A06",
         secondary: "#1A1409",

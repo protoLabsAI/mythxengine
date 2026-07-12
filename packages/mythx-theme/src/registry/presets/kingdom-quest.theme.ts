@@ -44,6 +44,14 @@ export const kingdomQuestTheme: PixelThemeConfig = {
       error: fantasyColors.error,
       warning: fantasyColors.warning,
       info: fantasyColors.info,
+      // Contrast pins: crit/partial derive from warning (#d68a1c), which
+      // reads 2.08:1 against the 20%-mix badge background on parchment.
+      // Deeper royal amber reaches 3.06:1 (computed — see
+      // outcome-tokens.test.ts).
+      outcome: {
+        criticalSuccess: "#a76b16",
+        partial: "#a76b16",
+      },
       background: {
         primary: "#f5f0e6",
         secondary: "#ebe5d8",

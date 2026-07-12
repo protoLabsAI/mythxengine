@@ -20,6 +20,15 @@ export const shadowRealmTheme: PixelThemeConfig = {
       error: horrorColors.error,
       warning: horrorColors.warning,
       info: horrorColors.info,
+      // Contrast pins: failure tiers derive from error (#8b2942), which
+      // reads 2.16:1 against the 20%-mix badge background (2.03:1 at the
+      // crit-failure 30% mix). A brighter blood crimson — between the
+      // horror primary 300/400 shades — reaches 3.43:1 / 3.06:1
+      // (computed — see outcome-tokens.test.ts).
+      outcome: {
+        failure: "#c63d60",
+        criticalFailure: "#c63d60",
+      },
       background: {
         primary: "#0a0808", // Near black with red tint
         secondary: "#0f0c0c",

@@ -81,6 +81,16 @@ export const OutcomeColorsSchema = z.object({
 export type OutcomeColors = z.infer<typeof OutcomeColorsSchema>;
 
 /**
+ * Per-preset outcome overrides — a partial `OutcomeColors`. Presets pin
+ * only the tiers whose derived color fails contrast against the 20%-mix
+ * badge background (see `resolveOutcomeColors`); unpinned tiers keep
+ * deriving from the status colors.
+ */
+export const OutcomeColorOverridesSchema = OutcomeColorsSchema.partial();
+
+export type OutcomeColorOverrides = z.infer<typeof OutcomeColorOverridesSchema>;
+
+/**
  * Color scheme configuration
  */
 export const ColorSchemeColorsSchema = z.object({
@@ -91,7 +101,7 @@ export const ColorSchemeColorsSchema = z.object({
   error: ColorScaleSchema.optional(),
   warning: ColorScaleSchema.optional(),
   info: ColorScaleSchema.optional(),
-  outcome: OutcomeColorsSchema.optional(),
+  outcome: OutcomeColorOverridesSchema.optional(),
   background: z.object({
     primary: z.string(),
     secondary: z.string().optional(),

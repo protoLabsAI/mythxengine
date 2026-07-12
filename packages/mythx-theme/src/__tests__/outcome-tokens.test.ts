@@ -59,7 +59,7 @@ describe("resolveOutcomeColors", () => {
     });
   });
 
-  it("honors explicit per-preset outcome overrides (partial application not allowed by schema, full block wins)", () => {
+  it("honors explicit per-preset outcome overrides (full block wins)", () => {
     const custom: ColorSchemeColors = {
       ...base,
       outcome: {
@@ -71,6 +71,23 @@ describe("resolveOutcomeColors", () => {
       },
     };
     expect(resolveOutcomeColors(custom)).toEqual(custom.outcome);
+  });
+
+  it("merges partial overrides with derived tiers (pinned tiers win, the rest derive)", () => {
+    const custom: ColorSchemeColors = {
+      ...base,
+      outcome: {
+        failure: "#ff0000",
+        criticalFailure: "#880000",
+      },
+    };
+    expect(resolveOutcomeColors(custom)).toEqual({
+      criticalSuccess: "#aaaa00", // derived from warning
+      success: "#00aa00", // derived from success
+      partial: "#aaaa00", // derived from warning
+      failure: "#ff0000", // pinned
+      criticalFailure: "#880000", // pinned
+    });
   });
 });
 
@@ -100,16 +117,92 @@ describe("outcome token emission", () => {
     }
   );
 
-  it("derives from each preset's own status colors", () => {
+  it("derives unpinned tiers from each preset's own status colors", () => {
     for (const theme of presets) {
       const colors = theme.colors.dark;
       const vars = generateCSSVariables(theme, "dark");
-      if (!colors.outcome) {
+      if (!colors.outcome?.success) {
         expect(vars["--outcome-success"]).toBe(colors.success?.["500"] ?? colors.accent["500"]);
+      }
+      if (!colors.outcome?.failure) {
         expect(vars["--outcome-failure"]).toBe(colors.error?.["500"] ?? colors.primary["500"]);
+      }
+      if (!colors.outcome?.partial) {
         expect(vars["--outcome-partial"]).toBe(colors.warning?.["500"] ?? colors.accent["500"]);
       }
     }
+  });
+});
+
+/* ────────────────────────────────────────────────────────────────────────
+ * Contrast pins (G2 follow-up from the G3 review)
+ *
+ * OutcomeBadge paints tier text in the tier color over a badge background
+ * of `color-mix(in srgb, <tier color> 20%, transparent)` (30% for
+ * critical_failure), composited over the scheme's `background.primary`.
+ * The G3 review measured the worst derived pairs below 3:1; those tiers
+ * are now pinned per preset via `colors.<scheme>.outcome`. These tests
+ * recompute the WCAG ratio so the pins can never silently regress.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+type Rgb = [number, number, number];
+
+function hexToRgbTuple(hex: string): Rgb {
+  const h = hex.replace("#", "");
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+
+function relativeLuminance([r, g, b]: Rgb): number {
+  const channel = (value: number) => {
+    const c = value / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+function contrastRatio(a: Rgb, b: Rgb): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  const [hi, lo] = la > lb ? [la, lb] : [lb, la];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Contrast of tier text vs. the `color-mix(tier <pct>%, transparent)` badge
+ * background composited over the scheme background. */
+function badgeContrast(tierHex: string, backgroundHex: string, mixPct: number): number {
+  const tier = hexToRgbTuple(tierHex);
+  const base = hexToRgbTuple(backgroundHex);
+  const badgeBg = tier.map((v, i) => Math.round(v * mixPct + base[i] * (1 - mixPct))) as Rgb;
+  return contrastRatio(tier, badgeBg);
+}
+
+describe("outcome-tier contrast pins (≥3:1 on the badge background)", () => {
+  // [preset, scheme, tier, badge mix] — the pairs the G3 review flagged
+  // (failure pins also cover critical_failure, which derives from the same
+  // status color and renders at a 30% mix).
+  const pinned: Array<[string, "dark" | "light", keyof OutcomeColors, number]> = [
+    ["alpha-complex", "light", "success", 0.2], // was 1.62:1 derived
+    ["kingdom-quest", "light", "criticalSuccess", 0.2], // was 2.08:1 derived
+    ["kingdom-quest", "light", "partial", 0.2], // was 2.08:1 derived
+    ["shadow-realm", "dark", "failure", 0.2], // was 2.16:1 derived
+    ["shadow-realm", "dark", "criticalFailure", 0.3], // was 2.03:1 derived
+    ["deep-dungeon", "dark", "failure", 0.2], // was 2.54:1 derived
+    ["deep-dungeon", "dark", "criticalFailure", 0.3], // was 2.33:1 derived
+    ["deadband-grim", "dark", "success", 0.2], // was 2.75:1 derived
+    ["cassette-retro", "dark", "failure", 0.2], // was 2.92:1 derived
+    ["cassette-retro", "dark", "criticalFailure", 0.3], // was 2.64:1 derived
+  ];
+
+  it.each(pinned)("%s/%s %s reaches ≥3:1", (presetId, scheme, tier, mixPct) => {
+    const theme = themeRegistry[presetId as keyof typeof themeRegistry];
+    const colors =
+      scheme === "dark" ? theme.colors.dark : (theme.colors.light ?? theme.colors.dark);
+    const resolved = resolveOutcomeColors(colors);
+    // The pin must be explicit (not a drifting derived value)…
+    expect(colors.outcome?.[tier]).toBeTruthy();
+    // …and must actually clear 3:1 on the badge background.
+    const ratio = badgeContrast(resolved[tier], colors.background.primary, mixPct);
+    expect(ratio).toBeGreaterThanOrEqual(3);
   });
 });
 
