@@ -115,38 +115,58 @@ planned merge direction — see
 analysis and [docs/frame-loop-design.md](./docs/frame-loop-design.md)
 for the presentation model.
 
-## MCP Tools (134 tools)
+## MCP Tools (158 tools)
 
 **Architecture Note:** Most MCP tools are now adapters over shared transport-agnostic tool implementations from `@mythxengine/tools`. The MCP server uses the `toMCPTools()` adapter to convert shared tools to MCP format, providing dependency injection for session management, world packs, and rules context. This allows the same tool logic to be used across MCP, LangGraph, and other transports.
 
-### Dice Tools (2)
+### Dice Tools (3)
 
 - `roll_dice` - Roll any dice expression (e.g., "2d6+3", "d20")
 - `roll_test` - Perform skill/ability tests with position/effect framing, returns five-tier outcome and suggested GM moves
+- `roll_custom_test` - Perform a custom test defined in the world pack rules (e.g., panic check, sanity roll)
 
-### Stress Tools (4) - FitD-Style Mechanics
+### Stress Tools (5) - FitD-Style Mechanics
 
+- `get_stress` - Get a character's current stress, trauma status, and push safety
 - `push_roll` - Spend 2 stress for +1d6 bonus after failure/partial
 - `resist_consequence` - Spend 1-3 stress to reduce consequence severity
 - `recover_stress` - Recover stress during rest (2 per short rest, all on long rest)
 - `flashback` - Spend 2 stress for retroactive preparation
 
-### Character Tools (5)
+### Character Tools (8)
 
 - `create_character` - Create a new character (`id` optional — auto-slugged from name when omitted)
 - `get_character` - Get character details
-- `update_character` - Modify HP, conditions, flags, gear
+- `heal_character` - Restore HP (capped at max)
+- `damage_character` - Deal narrative/environmental damage (combat uses `attack`/`apply_damage`)
+- `apply_condition` - Add a condition outside combat (combat uses `add_combat_condition`)
+- `remove_condition` - Remove a condition by id or display name
 - `list_characters` - List all characters in session
 - `delete_character` - Remove a character
 
-### Session Tools (6)
+### Inventory Tools (9)
+
+- `upgrade_inventory` - Convert a character from narrative to itemized inventory mode
+- `list_inventory` - List items, equipped status, weight, and gold
+- `add_item` - Add an item (from world pack template or custom)
+- `remove_item` - Remove an item (quantity-aware for stackables)
+- `modify_gold` - Add or subtract gold
+- `equip_item` - Equip an item to an equipment slot
+- `unequip_item` - Unequip an item (stays in inventory)
+- `use_item` - Use a consumable and apply its effects
+- `transfer_item` - Move an item between characters or party inventory
+
+### Session Tools (9)
 
 - `create_session` - Start a new game session
-- `get_session` - Get session details
+- `load_session` - Load an existing session by ID
 - `list_sessions` - List all sessions
 - `add_note` - Add timestamped session note
 - `search_notes` - Search notes by keyword/tags
 - `delete_session` - Delete a session (also exposed as `DELETE /api/sessions/:id` on the web surface)
+- `set_play_mode` - Set interactive vs. auto play mode
+- `update_pacing_state` - Track tension level, phase transitions, spotlight rotation
+- `add_npc` - Register a fabricated NPC with a stable `npcId`
 
 ### Combat Tools (8)
 
@@ -167,7 +187,7 @@ for the presentation model.
 - `add_deadline` - Create a timed deadline/countdown
 - `remove_deadline` - Remove a deadline
 
-### Player Tools (6)
+### Player Tools (7)
 
 - `create_player` - Add human or AI player
 - `get_player` - Get player details
@@ -175,6 +195,7 @@ for the presentation model.
 - `update_player` - Update player status or AI persona
 - `delete_player` - Remove a player
 - `assign_character` - Link player to character
+- `update_companion_state` - Update an AI companion's loyalty, mood, grievances, memories
 
 ### Turn Coordination Tools (8)
 
@@ -187,7 +208,26 @@ for the presentation model.
 - `get_ai_player_context` - Get context for AI decision
 - `submit_ai_player_action` - Record AI player's action
 
-### World Generation Tools (12)
+### Location Tools (1) - Party Position
+
+- `set_party_location` - Update the session's current party location (must exist in the active world pack)
+
+### Shop Tools (3) - Commerce
+
+- `browse_shop` - Open a shop from world pack NPC/location data (sets the shop stage)
+- `buy_item` - Purchase an item; deducts gold, adds to inventory
+- `sell_item` - Sell an inventory item for gold (default 50% of value)
+
+### Rest Tools (1) - Recovery
+
+- `take_rest` - Run a short/long/camp rest: recover HP and stress, advance time, optionally clear conditions
+
+### Dialogue Tools (2) - Structured NPC Conversation
+
+- `start_dialogue` - Start a structured NPC dialogue with portrait and response choices
+- `advance_dialogue` - Continue with the next line and choices, or end the conversation
+
+### World Generation Tools (17)
 
 - `generate_world_seed` - Create world foundation from prompt
 - `generate_archetypes` - Create playable character classes
@@ -196,11 +236,16 @@ for the presentation model.
 - `generate_encounters` - Create combat/event/social encounters
 - `generate_locations` - Create places with connections
 - `generate_npcs` - Create named characters
+- `generate_conditions` - Create status effects and conditions
 - `generate_narrative` - Create plot hooks and guidance
 - `generate_situations` - Create Alexandrian node-based situations
 - `generate_arcs` - Create story arcs grouping situations
 - `generate_factions` - Create factions with NPCs as members and locations as territory
+- `batch_generate` - Return all generation prompts at once for parallel LLM execution
+- `save_generation_result` - Save LLM-generated content back to the session
+- `get_generation_status` - Check generation progress by phase
 - `resume_generation` - Resume interrupted generation from file state
+- `assemble_world_pack` - Combine content into final pack
 
 > **Architecture note**: the canonical generation pipeline is the
 > deterministic LangGraph workflow in `packages/agents/src/graph/`,
@@ -221,10 +266,8 @@ for the presentation model.
 - `start_augmentation` - Begin adding new content to existing world pack
 - `merge_augmentation` - Merge generated content into world pack
 
-### World Pack Tools (14)
+### World Pack Tools (16)
 
-- `save_generation_result` - Save LLM-generated content
-- `assemble_world_pack` - Combine content into final pack
 - `validate_world_pack` - Check for errors and missing references
 - `export_world_pack` - Export to JSON/markdown
 - `list_world_packs` - List all world packs
@@ -242,18 +285,28 @@ for the presentation model.
 - `get_arc` - Get full arc details
 - `get_faction` - Get full faction details
 
-### Lookup Tools (2) - Deterministic Research
+### Book Tools (5) - Print-Ready Output
+
+- `generate_rulebook` - Generate the standalone rulebook prompt
+- `save_rulebook_result` - Save executed rulebook content
+- `generate_world_books` - Generate GM book / player book / bestiary / campaign setting prompts for a world pack
+- `save_book_result` - Save executed book content
+- `generate_appendices` - Generate appendices (items, conditions, encounters) for a world pack
+
+### Lookup Tools (3) - Deterministic Research
 
 - `quick_research` - Fast entity lookup with fuzzy matching (~5ms per lookup)
 - `batch_lookup` - Efficient multi-entity lookup in one call
+- `lookup_rule` - Pull exact rulebook entries by id or tag from `@mythxengine/rulebook`
 
-### Clock Tools (6) - Runtime GM Support
+### Clock Tools (7) - Runtime GM Support
 
 - `start_situation_clock` - Begin tracking situation countdown
 - `tick_clock` - Advance clock by one stage
 - `get_active_clocks` - Query all running clocks
 - `pause_clock` - Suspend a clock
 - `resume_clock` - Resume a paused clock
+- `reveal_clock` - Make a hidden clock visible on the player HUD
 - `check_clock_triggers` - Check for triggered effects
 
 ### Lead/Clue Tools (5) - Runtime GM Support
