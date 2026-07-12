@@ -120,6 +120,22 @@ import { ThemeSelector, ThemeToggle } from "@mythxengine/glyphkit";
 <ThemeToggle />              // cycle through themes
 ```
 
+### Component set
+
+All exported from the top level (motion-free):
+
+- **Surfaces & structure** — `Frame`, `Card`, `Dialog`, `Drawer`, `Popover`, `Tooltip`, `Separator`, `ScrollArea`, `EmptyState`
+- **Actions** — `Button`, `Toggle`, `ToggleGroup`, `DropdownMenu`
+- **Forms** — `Input`, `Textarea`, `Label`, `Select`, `PixelCheckbox`, `RadioGroup`, `Switch`, `PixelSlider`
+- **Status & data** — `Badge`, `Chip`, `Alert`, `Progress` (determinate / indeterminate / pixel-segment), `Spinner`, `Skeleton`, `Stat`, `Avatar` / `AvatarGroup`, `Kbd`
+- **Navigation** — `PixelTabs`, `PixelToast`
+- **Icons & theming** — `Icon`, `ThemeSelector`, `ThemeToggle`
+
+Interactive primitives follow the WAI-ARIA authoring patterns (roving
+tabindex + arrow keys on `RadioGroup`/`ToggleGroup`/`PixelTabs`,
+`role="switch"` on `Switch`, `aria-pressed` on `Toggle`, keyboard-operable
+dismiss on `Chip`/`Alert`).
+
 ### CSS Variables
 
 Every preset emits a consistent token surface:

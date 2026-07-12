@@ -73,6 +73,31 @@ export {
   type DrawerProps,
   type DrawerTitleProps,
 } from "./Drawer.js";
+export { Progress, type ProgressProps, type ProgressVariant } from "./Progress.js";
+export { Spinner, type SpinnerProps, type SpinnerSize, type SpinnerVariant } from "./Spinner.js";
+export { Chip, type ChipProps, type ChipVariant } from "./Chip.js";
+export {
+  Avatar,
+  AvatarGroup,
+  avatarColor,
+  type AvatarProps,
+  type AvatarGroupProps,
+  type AvatarSize,
+} from "./Avatar.js";
+export { Switch, type SwitchProps, type SwitchSize } from "./Switch.js";
+export { Alert, type AlertProps, type AlertVariant } from "./Alert.js";
+export { Kbd, type KbdProps } from "./Kbd.js";
+export { EmptyState, type EmptyStateProps } from "./EmptyState.js";
+export { Stat, type StatProps } from "./Stat.js";
+export { RadioGroup, type RadioGroupProps, type RadioOption } from "./RadioGroup.js";
+export { Toggle, toggleVariants, type ToggleProps } from "./Toggle.js";
+export {
+  ToggleGroup,
+  type ToggleGroupProps,
+  type ToggleGroupSingleProps,
+  type ToggleGroupMultipleProps,
+  type ToggleGroupItem,
+} from "./ToggleGroup.js";
 
 /* ─────────────────────────────────────────────────────────────────────
  * Domain primitives (TTRPG) — Batch G3

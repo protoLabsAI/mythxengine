@@ -38,6 +38,12 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # Machine-enforces the GlyphKit motion-free invariant (dist-graph
+      # walker) plus the package's render/behavior unit tests. Needs the
+      # library build above so dist/ exists.
+      - name: GlyphKit unit tests
+        run: pnpm --filter @mythxengine/glyphkit test
+
       - name: Lint
         run: pnpm lint
 
