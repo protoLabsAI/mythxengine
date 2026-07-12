@@ -395,10 +395,12 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 ## Environment Variables
 
 - `RPG_MCP_DATA_DIR` - Base directory for all data (default: `./data`). Contains:
-  - `<session-id>.session.json` - Session state files
-  - `worlds/<pack-id>.world.json` - World pack data
-  - `books/<pack-id>/` - Generated books per world
-  - `rules/` - Shared rulebook files
+  - `mythx.db` - the SQLite database (WAL mode for safe multi-process access —
+    MCP server + web app): sessions, world packs, messages, acts, gameplay
+    events, story pages, push subscriptions
+  - media asset files (world/session images) alongside the db
+  - Legacy JSON layouts (`<id>.session.json`, `worlds/<pack-id>.world.json`)
+    are upgraded by `packages/storage/src/migrate-v0-to-v1.ts`
 - `LANGFUSE_PUBLIC_KEY` - Langfuse public key (optional)
 - `LANGFUSE_SECRET_KEY` - Langfuse secret key (optional)
 
@@ -410,7 +412,7 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 2. **Pure Game Logic** - Engine package has no I/O, fully testable.
 
-3. **File-based Persistence** - Sessions stored as JSON files for simplicity.
+3. **SQLite Persistence** - One `mythx.db` (WAL mode) holds sessions, world packs, and event history, shared safely across processes (MCP server + web app); media assets stay on disk.
 
 4. **Type Safety** - Full TypeScript with Zod validation at boundaries. **Never use `any` type** - always use proper types from the appropriate packages (e.g., `WorldContentPack` from `@mythxengine/worlds`, `SessionState` from `@mythxengine/types`). If types are missing, add them to the source package rather than using `any`.
 
