@@ -89,7 +89,7 @@ Verified current process ([registry quickstart][reg-quickstart], [package types]
 - Registry hosts **metadata only** (`server.json`); artifacts live on npm/PyPI/OCI/GitHub Releases. ~9,400 servers listed as of mid-2026; Claude Code can search the public registry from the terminal, and Claude Desktop surfaces a curated extensions directory — a listing is cheap discovery, not the install mechanism itself.
 - Flow: publish package first → `mcp-publisher init` → `mcp-publisher login github` → `mcp-publisher publish`. Install: prebuilt binaries or `brew install mcp-publisher`.
 - Namespace auth: GitHub OAuth gives `io.github.<owner>/*`; DNS/HTTP verification unlocks a domain namespace (e.g. `ai.proto-labs/*` or `com.mythxengine/*` via TXT record).
-- Ownership verification per package type: npm requires `"mcpName": "io.github.protolabsai/mythxengine"` in the published `package.json`; **mcpb artifacts on GitHub Releases are a first-class `registryType: "mcpb"`** with a required `fileSha256` and a URL containing "mcp".
+- Ownership verification per package type: npm requires `"mcpName": "io.github.protoLabsAI/mythxengine"` in the published `package.json` (case must exactly match the org — verified the hard way on 0.2.0); **mcpb artifacts on GitHub Releases are a first-class `registryType: "mcpb"`** with a required `fileSha256` and a URL containing "mcp".
 - One `server.json` can list multiple packages — list both the npm package (stdio, `npx`) and the `.mcpb` release artifact.
 
 ### 2.5 What "seconds to install" looks like when everything ships
