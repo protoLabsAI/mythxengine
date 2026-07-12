@@ -9,13 +9,14 @@
  */
 
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as React from "react";
 import { Combobox, type ComboboxOption } from "../components/Combobox.js";
 import { Command, CommandDialog, type CommandItem } from "../components/Command.js";
 import { Dialog } from "../components/Dialog.js";
+import { AlertDialog } from "../components/AlertDialog.js";
 
 afterEach(cleanup);
 
@@ -482,6 +483,356 @@ describe("CommandDialog — Escape layering regression", () => {
     await user.keyboard("{ArrowDown}{Enter}"); // Roll dice → Open map
     expect(map).toHaveBeenCalledOnce();
     expect(palette()).toBeNull();
+  });
+});
+
+/* ────────────── Review-fix regressions (PR #612 findings) ────────────── */
+
+describe("Combobox — late-arriving options (async loading)", () => {
+  it("controlled: options arriving after `value` resync the input label", () => {
+    const { rerender } = render(<Combobox aria-label="Weapon" options={[]} value="bow" />);
+    expect(combobox().value).toBe(""); // nothing to resolve the label yet
+    rerender(<Combobox aria-label="Weapon" options={WEAPONS} value="bow" />);
+    expect(combobox().value).toBe("Short Bow");
+  });
+
+  it("uncontrolled: options arriving after `defaultValue` resync the input label", () => {
+    const { rerender } = render(<Combobox aria-label="Weapon" options={[]} defaultValue="bow" />);
+    expect(combobox().value).toBe("");
+    rerender(<Combobox aria-label="Weapon" options={WEAPONS} defaultValue="bow" />);
+    expect(combobox().value).toBe("Short Bow");
+  });
+
+  it("typing mid-fetch is not clobbered when options arrive", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Combobox aria-label="Weapon" options={[]} value="bow" />);
+    await user.click(combobox());
+    await user.keyboard("dr"); // in-flight draft while the fetch runs
+    rerender(<Combobox aria-label="Weapon" options={WEAPONS} value="bow" />);
+    expect(combobox().value).toBe("dr"); // draft preserved
+    // …and the arrived options are filtered by the preserved draft.
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(screen.getByRole("option", { name: /Dredge Hook/ })).toBeTruthy();
+  });
+
+  it("an options-driven label change resyncs while mirroring, but never mid-edit", async () => {
+    const user = userEvent.setup();
+    const relabeled = WEAPONS.map((w) =>
+      w.value === "bow" ? { ...w, label: "Short Bow MkII" } : w
+    );
+
+    // Not editing (input mirrors the selection) → the new label flows in.
+    const mirroring = render(<Combobox aria-label="Weapon" options={WEAPONS} value="bow" />);
+    expect(combobox().value).toBe("Short Bow");
+    mirroring.rerender(<Combobox aria-label="Weapon" options={relabeled} value="bow" />);
+    expect(combobox().value).toBe("Short Bow MkII");
+    mirroring.unmount();
+
+    // Mid-edit → the user's draft wins over the label change.
+    const editing = render(<Combobox aria-label="Weapon" options={WEAPONS} value="bow" />);
+    await user.clear(combobox());
+    await user.keyboard("dr");
+    editing.rerender(<Combobox aria-label="Weapon" options={relabeled} value="bow" />);
+    expect(combobox().value).toBe("dr");
+  });
+});
+
+describe("IME composition — keys during composition are ignored", () => {
+  it("Combobox: composing ArrowDown/Enter neither open, move the cursor, nor select", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<Combobox aria-label="Weapon" options={WEAPONS} onValueChange={onValueChange} />);
+    combobox().focus();
+
+    // Closed: a composing ArrowDown must not open the popup.
+    fireEvent.keyDown(combobox(), { key: "ArrowDown", isComposing: true });
+    expect(screen.queryByRole("listbox")).toBeNull();
+
+    await user.click(combobox()); // open for real
+    const before = activeDescendant();
+    fireEvent.keyDown(combobox(), { key: "ArrowDown", isComposing: true });
+    expect(activeDescendant()).toBe(before); // cursor unmoved
+
+    fireEvent.keyDown(combobox(), { key: "Enter", isComposing: true });
+    expect(onValueChange).not.toHaveBeenCalled(); // no selection
+    expect(screen.getByRole("listbox")).toBeTruthy(); // still open
+  });
+
+  it("Combobox: keyCode 229 (WebKit post-composition edge) is ignored too", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<Combobox aria-label="Weapon" options={WEAPONS} onValueChange={onValueChange} />);
+    await user.click(combobox());
+    fireEvent.keyDown(combobox(), { key: "Enter", keyCode: 229 });
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("listbox")).toBeTruthy();
+  });
+
+  it("Command: composing ArrowDown/Enter neither move the cursor nor run onSelect", () => {
+    const roll = vi.fn();
+    render(<Command aria-label="Actions" items={makeItems({ roll })} />);
+    const before = activeDescendant();
+    fireEvent.keyDown(combobox(), { key: "ArrowDown", isComposing: true });
+    expect(activeDescendant()).toBe(before);
+    fireEvent.keyDown(combobox(), { key: "Enter", isComposing: true });
+    expect(roll).not.toHaveBeenCalled();
+  });
+
+  it("Command: keyCode 229 is ignored too", () => {
+    const roll = vi.fn();
+    render(<Command aria-label="Actions" items={makeItems({ roll })} />);
+    fireEvent.keyDown(combobox(), { key: "Enter", keyCode: 229 });
+    expect(roll).not.toHaveBeenCalled();
+  });
+});
+
+describe("Command — duplicate labels (collision-proof identity)", () => {
+  const dupItems = (first: () => void, second: () => void): CommandItem[] => [
+    { label: "Open file", onSelect: first, group: "Files" },
+    { label: "Open file", onSelect: second, group: "Files" },
+  ];
+
+  it("colliding labels get unique DOM ids", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(
+      <Command
+        aria-label="Actions"
+        items={dupItems(
+          () => {},
+          () => {}
+        )}
+      />
+    );
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(2);
+    expect(options[0].id).toBeTruthy();
+    expect(options[1].id).toBeTruthy();
+    expect(options[0].id).not.toBe(options[1].id);
+    warn.mockRestore();
+  });
+
+  it("keyboard and pointer agree: hover the second, Enter runs the SECOND's onSelect", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const user = userEvent.setup();
+    const first = vi.fn();
+    const second = vi.fn();
+    render(<Command aria-label="Actions" items={dupItems(first, second)} />);
+    const options = screen.getAllByRole("option");
+
+    await user.hover(options[1]);
+    expect(activeDescendant()).toBe(options[1].id); // cursor followed the pointer
+
+    combobox().focus();
+    await user.keyboard("{Enter}");
+    expect(second).toHaveBeenCalledOnce();
+    expect(first).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("warns in dev suggesting an explicit `value`; explicit values do not warn", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(
+      <Command
+        aria-label="Actions"
+        items={dupItems(
+          () => {},
+          () => {}
+        )}
+      />
+    );
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("explicit"));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"Open file"'));
+
+    warn.mockClear();
+    render(
+      <Command
+        aria-label="Distinct"
+        items={[
+          { label: "Open file", value: "open-a", onSelect: () => {} },
+          { label: "Open file", value: "open-b", onSelect: () => {} },
+        ]}
+      />
+    );
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
+describe("Combobox — abandoned-edit blur semantics", () => {
+  it("Tab-out with an edited draft reverts to the selected label; value unchanged, no onValueChange", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <>
+        <Combobox aria-label="Weapon" options={WEAPONS} onValueChange={onValueChange} />
+        <button>after</button>
+      </>
+    );
+    combobox().focus();
+    await user.keyboard("{ArrowDown}{ArrowDown}{Enter}"); // select Short Bow
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+
+    await user.keyboard("{Backspace}{Backspace}"); // draft: "Short B"
+    expect(combobox().value).toBe("Short B");
+
+    await user.tab();
+    expect(combobox().value).toBe("Short Bow"); // reverted to the selection
+    expect(onValueChange).toHaveBeenCalledTimes(1); // value untouched, no extra event
+
+    // Selection intact: reopening marks Short Bow selected.
+    await user.click(combobox());
+    const bow = screen.getByRole("option", { name: /Short Bow/ });
+    expect(bow.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("with no selection, an abandoned draft clears on Tab-out", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <>
+        <Combobox aria-label="Weapon" options={WEAPONS} onValueChange={onValueChange} />
+        <button>after</button>
+      </>
+    );
+    await user.click(combobox());
+    await user.keyboard("xyz");
+    await user.tab();
+    expect(combobox().value).toBe(""); // reverted to the (empty) selection
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("Dialog — opt-in trapFocus", () => {
+  it("default (no trapFocus): Tab escapes the dialog — back-compat", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Dialog open aria-label="Plain dialog">
+          <button>inside</button>
+        </Dialog>
+        <button>outside</button>
+      </>
+    );
+    screen.getByRole("button", { name: "inside" }).focus();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "outside" }));
+  });
+
+  it("trapFocus: initial focus lands inside, Tab wraps at both ends, close restores focus", async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>opener</button>
+          <Dialog open={open} onClose={() => setOpen(false)} trapFocus aria-label="Trapped dialog">
+            <button>first</button>
+            <button>last</button>
+          </Dialog>
+        </>
+      );
+    }
+    render(<Harness />);
+    const opener = screen.getByRole("button", { name: "opener" });
+    await user.click(opener);
+    const first = screen.getByRole("button", { name: "first" });
+    const last = screen.getByRole("button", { name: "last" });
+    expect(document.activeElement).toBe(first); // trap's initial focus
+
+    await user.tab();
+    expect(document.activeElement).toBe(last);
+    await user.tab(); // wraps forward
+    expect(document.activeElement).toBe(first);
+    await user.tab({ shift: true }); // wraps backward
+    expect(document.activeElement).toBe(last);
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Trapped dialog" })).toBeNull();
+    expect(document.activeElement).toBe(opener); // focus returned
+  });
+});
+
+describe("CommandDialog — focus trap (modal, unlike inline Command)", () => {
+  function TrapHarness({ items }: { items: CommandItem[] }) {
+    const [open, setOpen] = React.useState(false);
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>open palette</button>
+        <button>decoy behind overlay</button>
+        <CommandDialog open={open} onClose={() => setOpen(false)} items={items} />
+      </>
+    );
+  }
+
+  it("Tab cycles inside the dialog and never lands behind the overlay", async () => {
+    const user = userEvent.setup();
+    render(<TrapHarness items={makeItems()} />);
+    await user.click(screen.getByRole("button", { name: "open palette" }));
+    expect(palette()).toBeTruthy();
+    expect(document.activeElement).toBe(combobox()); // trap's initial focus
+
+    await user.tab(); // the input is the only focusable → wraps onto itself
+    expect(palette()!.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(combobox());
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(combobox());
+  });
+
+  it("closing restores focus to the opener", async () => {
+    const user = userEvent.setup();
+    render(<TrapHarness items={makeItems()} />);
+    const opener = screen.getByRole("button", { name: "open palette" });
+    await user.click(opener);
+    expect(document.activeElement).toBe(combobox());
+
+    await user.keyboard("{Escape}"); // empty query → closes the dialog
+    expect(palette()).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("composes with an AlertDialog stacked on top (shared trap stack)", async () => {
+    function Stacked() {
+      const [alertOpen, setAlertOpen] = React.useState(false);
+      return (
+        <>
+          <CommandDialog
+            open
+            onClose={() => {}}
+            closeOnSelect={false}
+            items={[{ label: "Danger zone", onSelect: () => setAlertOpen(true) }]}
+          />
+          <AlertDialog open={alertOpen} onOpenChange={setAlertOpen} title="Sure?" />
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Stacked />);
+    expect(document.activeElement).toBe(combobox());
+
+    await user.keyboard("{Enter}"); // choose "Danger zone" → alert opens on top
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const confirm = screen.getByRole("button", { name: "Confirm" });
+    expect(document.activeElement).toBe(cancel); // top trap took initial focus
+
+    await user.tab();
+    expect(document.activeElement).toBe(confirm); // forward Tab reached confirm
+    await user.tab();
+    expect(document.activeElement).toBe(cancel); // …and wraps INSIDE the alert
+
+    await user.click(confirm); // close the alert
+    expect(document.activeElement).toBe(combobox()); // focus returned to the palette
+    await user.tab();
+    expect(document.activeElement).toBe(combobox()); // lower trap resumed owning Tab
+  });
+});
+
+describe("Combobox — theme-derived chevron", () => {
+  it("renders an inline SVG chevron on currentColor instead of a hardcoded data-URI fill", () => {
+    const { container } = render(<Combobox aria-label="Weapon" options={WEAPONS} />);
+    const chevron = container.querySelector("svg");
+    expect(chevron?.getAttribute("stroke")).toBe("currentColor");
+    expect(combobox().className).not.toContain("%23888");
+    expect(combobox().className).not.toContain("background-image");
   });
 });
 

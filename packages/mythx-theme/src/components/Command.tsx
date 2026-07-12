@@ -6,8 +6,10 @@
  * active-descendant visual cursor — same APG plumbing as `Combobox`).
  * Keyboard-first: ArrowDown/Up navigate with wrap and skip disabled
  * items, Enter runs the active item's `onSelect`, matched substrings are
- * highlighted, per-item `shortcut` renders as a `Kbd` cap. Tab is never
- * trapped — the palette is one tab stop and focus moves on naturally.
+ * highlighted, per-item `shortcut` renders as a `Kbd` cap. The INLINE
+ * palette never traps Tab — it is one tab stop and focus moves on
+ * naturally. `CommandDialog` is modal and DOES trap Tab (via the Dialog
+ * `trapFocus` prop), returning focus to the opener on close.
  *
  * Escape layering (G2 convention — topmost layer consumes exclusively):
  * while filtering, Escape CLEARS the query and stops propagation; with
@@ -54,7 +56,12 @@ export interface CommandItem {
   label: string;
   /** Runs when the item is chosen (Enter or click). */
   onSelect: () => void;
-  /** Stable identity when labels can collide. Defaults to the label. */
+  /**
+   * Stable identity when labels can collide. Defaults to the label;
+   * colliding defaults are de-duplicated by occurrence index (with a
+   * dev-mode warning) so DOM ids stay unique and keyboard/pointer agree —
+   * but prefer an explicit `value` for stable identity.
+   */
   value?: string;
   disabled?: boolean;
   /** Optional group heading. Adjacent items sharing a group merge under one header. */
@@ -80,7 +87,11 @@ export interface CommandProps {
   /** Empty-results slot. Default: pixel "NO SIGNAL". */
   emptyState?: React.ReactNode;
   pixelFont?: boolean;
-  /** Focus the input on mount. Default false (CommandDialog sets it). */
+  /**
+   * Focus the input on mount. Default false. (`CommandDialog` does NOT
+   * set this — its Dialog focus trap provides initial focus instead, so
+   * focus-return on close captures the real opener.)
+   */
   autoFocus?: boolean;
   /** Draw the standalone panel border. Default true (CommandDialog turns it off). */
   bordered?: boolean;
@@ -92,7 +103,53 @@ export interface CommandProps {
   "aria-labelledby"?: string;
 }
 
-const itemKey = (item: CommandItem) => item.value ?? item.label;
+interface KeyedCommandItem {
+  item: CommandItem;
+  /**
+   * Collision-proof identity: `value ?? label`, with an occurrence-index
+   * suffix appended on repeats. Stable across renders for a stable list
+   * (same order → same suffixes), unique within one render, so DOM ids
+   * never collide and keyboard/pointer always agree on the same item.
+   */
+  key: string;
+  /** Un-suffixed identity passed to `filter` as `option.value`. */
+  matchValue: string;
+  /** Hoisted for `groupEntries`. */
+  group?: string;
+}
+
+function keyItems(items: readonly CommandItem[]): KeyedCommandItem[] {
+  const occurrences = new Map<string, number>();
+  const collisions: string[] = [];
+  const keyed = items.map((item) => {
+    const base = item.value ?? item.label;
+    const occurrence = occurrences.get(base) ?? 0;
+    occurrences.set(base, occurrence + 1);
+    if (occurrence === 1) collisions.push(base);
+    return {
+      item,
+      key: occurrence === 0 ? base : `${base}#${occurrence}`,
+      matchValue: base,
+      group: item.group,
+    };
+  });
+  // Dev-only warning; the `typeof process` guard keeps bundler-free ESM
+  // consumers (no `process` global) from throwing.
+  if (
+    collisions.length > 0 &&
+    typeof process !== "undefined" &&
+    process.env.NODE_ENV !== "production"
+  ) {
+    console.warn(
+      `[glyphkit] Command: duplicate item identity for ${collisions
+        .map((c) => `"${c}"`)
+        .join(", ")}. ` +
+        "Keys were de-duplicated by occurrence index, but pass an explicit " +
+        "`value` per item for stable identity."
+    );
+  }
+  return keyed;
+}
 
 export function Command({
   items,
@@ -123,33 +180,35 @@ export function Command({
     onQueryChange?.(next);
   };
 
+  const keyedItems = React.useMemo(() => keyItems(items), [items]);
+
   const visible = React.useMemo(
     () =>
       currentQuery
-        ? items.filter((item) => filter({ value: itemKey(item), label: item.label }, currentQuery))
-        : items,
-    [items, filter, currentQuery]
+        ? keyedItems.filter(({ item, matchValue }) =>
+            filter({ value: matchValue, label: item.label }, currentQuery)
+          )
+        : keyedItems,
+    [keyedItems, filter, currentQuery]
   );
 
   const itemByKey = React.useMemo(() => {
+    // Keys are unique post-dedupe, so every visible item is addressable.
     const map = new Map<string, CommandItem>();
-    // First declaration wins on key collisions, matching render order.
-    for (const item of visible) if (!map.has(itemKey(item))) map.set(itemKey(item), item);
+    for (const { item, key } of visible) map.set(key, item);
     return map;
   }, [visible]);
 
   const itemIndexByKey = React.useMemo(() => {
     const map = new Map<string, number>();
-    items.forEach((item, i) => {
-      if (!map.has(itemKey(item))) map.set(itemKey(item), i);
-    });
+    keyedItems.forEach(({ key }, i) => map.set(key, i));
     return map;
-  }, [items]);
+  }, [keyedItems]);
 
   const optionId = (key: string) => `${baseId}-opt-${itemIndexByKey.get(key)}`;
 
   const navEntries = React.useMemo(
-    () => visible.map((item) => ({ key: itemKey(item), disabled: item.disabled })),
+    () => visible.map(({ item, key }) => ({ key, disabled: item.disabled })),
     [visible]
   );
 
@@ -167,6 +226,12 @@ export function Command({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // IME guard: while a composition session is active (CJK and other
+    // composed input), Enter/ArrowUp/ArrowDown belong to the IME — they
+    // commit or navigate the composition, not the palette. `keyCode 229`
+    // covers the WebKit/legacy edge where the post-composition keydown
+    // arrives with `isComposing` already false.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     switch (e.key) {
       case "ArrowDown":
         e.preventDefault();
@@ -193,14 +258,14 @@ export function Command({
         }
         break;
       // Home/End untouched — they move the input caret (editable field),
-      // never the list cursor. Tab is never trapped.
+      // never the list cursor. The inline palette never traps Tab
+      // (CommandDialog's trap lives in Dialog, not here).
     }
   };
 
   const grouped = groupEntries(visible);
 
-  const renderItem = (item: CommandItem) => {
-    const key = itemKey(item);
+  const renderItem = ({ item, key }: KeyedCommandItem) => {
     const isActive = key === activeKey;
     return (
       <div
@@ -316,11 +381,17 @@ export interface CommandDialogProps extends Omit<
 /**
  * CommandDialog — `Command` composed inside the existing `Dialog`.
  *
- * The palette input autofocuses on open. Escape layering follows the G2
- * menu-in-dialog convention: while a filter query is present, Escape #1
- * only clears the palette (Command consumes it with `stopPropagation`);
- * Escape #2 reaches the Dialog's own listener and closes it. Choosing an
- * item closes the dialog after its `onSelect` runs (`closeOnSelect`).
+ * Modal, unlike the inline palette: the Dialog `trapFocus` prop keeps
+ * Tab/Shift+Tab cycling inside the dialog (the trap's initial focus lands
+ * on the palette input — the first focusable element) and returns focus
+ * to the previously focused element on close. The trap shares the stack
+ * with `AlertDialog`, so an alert stacked over the palette composes.
+ *
+ * Escape layering follows the G2 menu-in-dialog convention: while a
+ * filter query is present, Escape #1 only clears the palette (Command
+ * consumes it with `stopPropagation`); Escape #2 reaches the Dialog's own
+ * listener and closes it. Choosing an item closes the dialog after its
+ * `onSelect` runs (`closeOnSelect`).
  */
 export function CommandDialog({
   open,
@@ -337,13 +408,17 @@ export function CommandDialog({
       onClose={onClose}
       size="lg"
       variant="primary"
+      trapFocus
       aria-label={ariaLabel}
       className={cn("p-0", dialogClassName)}
     >
+      {/* No `autoFocus` here: the Dialog focus trap provides initial
+          focus (input is the first focusable). An autoFocus that fires
+          during commit would ALSO poison the trap's focus-return capture
+          — document.activeElement would already be inside the dialog. */}
       <Command
         {...commandProps}
         aria-label={ariaLabel}
-        autoFocus
         bordered={false}
         onItemSelect={(item) => {
           onItemSelect?.(item);

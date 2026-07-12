@@ -139,7 +139,9 @@ Interactive primitives follow the WAI-ARIA authoring patterns (roving
 tabindex + arrow keys on `RadioGroup`/`ToggleGroup`/`PixelTabs` and across
 `Accordion` headers / `Menubar` items / menu items, `role="switch"` on
 `Switch`, `aria-pressed` on `Toggle`, keyboard-operable dismiss on
-`Chip`/`Alert`, focus trap + focus return on `AlertDialog`,
+`Chip`/`Alert`, focus trap + focus return on `AlertDialog` (and opt-in on
+`Dialog` via `trapFocus` — one shared trap stack, so stacked modals
+compose; `CommandDialog` uses it),
 `aria-current="page"` on `Breadcrumb`/`Pagination`, and the editable
 combobox pattern on `Combobox`/`Command` — `aria-activedescendant`
 visual cursor, DOM focus stays in the input).
@@ -198,10 +200,16 @@ import { Combobox, Command, CommandDialog } from "@mythxengine/glyphkit";
 
 Escape unwinds one layer per press (topmost consumes exclusively):
 Combobox closes the popup, then clears; `CommandDialog` clears an active
-filter first, then closes the dialog. Tab is never trapped — each surface
-is a single tab stop and Tab-out closes the popup. Positioning is the
-`Popover` model (no portal — string `placement`, popup rendered next to
-the input), so the same containing-block caveats apply.
+filter first, then closes the dialog. The **inline** surfaces never trap
+Tab — each is a single tab stop, and Tab (or any focus departure) closes
+the Combobox popup and reverts an abandoned draft to the selected
+option's label (value untouched, no `onValueChange`; Escape instead keeps
+the draft when closing, per the APG close-then-clear ladder).
+`CommandDialog` is modal and **does** trap Tab: it sets `Dialog`'s opt-in
+`trapFocus` prop (default false; shares the `AlertDialog` trap stack so
+stacked modals compose) and returns focus to the opener on close.
+Positioning is the `Popover` model (no portal — string `placement`, popup
+rendered next to the input), so the same containing-block caveats apply.
 
 ### CSS Variables
 

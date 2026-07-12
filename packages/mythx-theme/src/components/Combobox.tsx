@@ -10,11 +10,21 @@
  * second Escape clears the combobox; Home/End stay text-editing keys
  * (they move the input caret, never the list cursor). Typing filters —
  * case-insensitive substring on the label by default, `filter` prop to
- * customize. Tab or any focus departure closes the popup.
+ * customize. Tab or any focus departure closes the popup AND reverts an
+ * abandoned draft: edited text that never became a selection is restored
+ * to the selected option's label (the native-`<select>` feel — the value
+ * is untouched and `onValueChange` does not fire). Escape deliberately
+ * differs: per the APG close-then-clear ladder it keeps the draft when
+ * closing the popup, then clears on the next press.
  *
  * Escape layering: while consuming (popup open, or clearing text) Escape
  * is stopped with `stopPropagation` so a host `Dialog` doesn't close on
  * the same keypress; a no-op Escape (closed + empty) propagates.
+ *
+ * Known nit: typing the selected option's label out character-for-
+ * character shows the UNFILTERED list — text equal to the selected label
+ * is indistinguishable from the post-select mirror state, which
+ * deliberately browses everything so a filled combobox reopens unfiltered.
  *
  * No portal, no floating-ui: the popup renders absolutely inside the
  * wrapper (string `placement`, like `Popover`), so stacking behaves
@@ -149,14 +159,33 @@ export function Combobox({
   const [inputText, setInputText] = React.useState(selectedLabel);
   const [open, setOpen] = React.useState(false);
 
-  // Keep the input text mirroring the selected option when the value
-  // changes from outside (controlled parents). Internal selections set
-  // the text directly in select().
+  // The string most recently written into the input by selection
+  // mirroring (mount, external value change, options resolving, select(),
+  // blur revert, clear) — never by the user typing. While the input still
+  // shows exactly this string there is no in-progress edit, so a label
+  // resync is safe; the moment the text diverges, the user owns it.
+  const lastSyncedLabelRef = React.useRef(selectedLabel);
+  const lastSelectedValueRef = React.useRef(selectedValue);
+
+  // Keep the input text mirroring the selected option's label when either
+  // the selection identity changes from outside (controlled parents) or
+  // the LABEL for the current selection changes — i.e. async options
+  // arriving after `value` was set (keyed on `selectedLabel`, not options
+  // identity, so unrelated option churn never re-runs this).
+  //
+  // Guard: a selection change always syncs; an options-driven label
+  // change syncs ONLY while the input is not being actively edited (it
+  // still shows the last synced label), so late-arriving options never
+  // clobber in-flight typing.
   React.useEffect(() => {
-    setInputText(optionByValue.get(selectedValue)?.label ?? "");
-    // Deliberately keyed on the selection identity ONLY — resyncing on
-    // options identity would clobber in-flight typing.
-  }, [selectedValue]);
+    const selectionChanged = lastSelectedValueRef.current !== selectedValue;
+    lastSelectedValueRef.current = selectedValue;
+    setInputText((current) => {
+      if (!selectionChanged && current !== lastSyncedLabelRef.current) return current;
+      lastSyncedLabelRef.current = selectedLabel;
+      return selectedLabel;
+    });
+  }, [selectedValue, selectedLabel]);
 
   // Filter only while the text diverges from the selected label: right
   // after selecting (or with an empty input) the full list shows, so
@@ -200,16 +229,24 @@ export function Combobox({
     if (option.disabled) return;
     setValue(option.value);
     setInputText(option.label);
+    lastSyncedLabelRef.current = option.label;
     setOpen(false);
   };
 
   const clear = () => {
     setInputText("");
+    lastSyncedLabelRef.current = "";
     onInputValueChange?.("");
     if (selectedValue !== "") setValue("");
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // IME guard: while a composition session is active (CJK and other
+    // composed input), Enter/ArrowUp/ArrowDown belong to the IME — they
+    // commit or navigate the composition, not the listbox. `keyCode 229`
+    // covers the WebKit/legacy edge where the post-composition keydown
+    // arrives with `isComposing` already false.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     switch (e.key) {
       case "ArrowDown":
         e.preventDefault();
@@ -290,6 +327,14 @@ export function Combobox({
         // when focus actually left the combobox.
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
           setOpen(false);
+          // Abandoned-edit semantics: draft text that never became a
+          // selection reverts to the selected option's label (native
+          // <select> feel). The value is untouched, `onValueChange` does
+          // not fire, and the revert is not reported as an edit via
+          // `onInputValueChange`. Escape differs by design — the APG
+          // close-then-clear ladder keeps the draft on close.
+          setInputText(selectedLabel);
+          lastSyncedLabelRef.current = selectedLabel;
         }
       }}
     >
@@ -323,9 +368,7 @@ export function Combobox({
           "bg-[var(--surface)] text-[var(--foreground)]",
           "border-[color-mix(in_srgb,var(--foreground-muted)_30%,transparent)]",
           "placeholder:text-[var(--foreground-muted)]",
-          "appearance-none bg-no-repeat pr-8",
-          "[background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E\")]",
-          "[background-position:right_0.5rem_center]",
+          "appearance-none pr-8",
           "transition-none",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--background)]",
           "focus-visible:border-[var(--accent)]",
@@ -334,6 +377,28 @@ export function Combobox({
           inputClassName
         )}
       />
+      {/* Dropdown chevron — inline SVG on currentColor so it derives from
+          the theme (--foreground-muted) instead of a hardcoded data-URI
+          fill; pointer-events-none keeps clicks landing on the input. */}
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute right-2 top-1/2 -translate-y-1/2",
+          "text-[var(--foreground-muted)]",
+          disabled && "opacity-50"
+        )}
+      >
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </span>
       {open && (
         <div
           // Keep DOM focus in the input while clicking options — without
