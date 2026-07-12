@@ -73,3 +73,47 @@ export {
   type DrawerProps,
   type DrawerTitleProps,
 } from "./Drawer.js";
+
+/* ─────────────────────────────────────────────────────────────────────
+ * Domain primitives (TTRPG) — Batch G3
+ * ──────────────────────────────────────────────────────────────────── */
+export {
+  TypewriterText,
+  useTypewriter,
+  type TypewriterTextProps,
+  type UseTypewriterResult,
+} from "./TypewriterText.js";
+export {
+  SegmentClock,
+  REDACTED_CLOCK_LABEL,
+  type SegmentClockProps,
+  type SegmentClockMode,
+  type SegmentClockVariant,
+} from "./SegmentClock.js";
+export {
+  OutcomeBadge,
+  OUTCOME_TIERS,
+  OUTCOME_TIER_IDS,
+  isSuccessful,
+  isPartialOrBetter,
+  type OutcomeBadgeProps,
+  type OutcomeTier,
+  type OutcomeTierMeta,
+  type OutcomeTierAnimation,
+} from "./OutcomeBadge.js";
+export {
+  StakesChips,
+  STAKES_POSITIONS,
+  STAKES_EFFECTS,
+  STAKES_POSITION_COLORS,
+  STAKES_POSITION_CHIP_CLASSES,
+  formatStakesTest,
+  type StakesChipsProps,
+  type StakesDisplay,
+  type StakesPosition,
+  type StakesEffect,
+} from "./StakesChips.js";
+export { GrainVignette, type GrainVignetteProps } from "./GrainVignette.js";
+// Re-homed for domain primitives: framer-free matchMedia hook (also exported
+// from /motion for backwards compatibility).
+export { useReducedMotion, getReducedMotionPreference } from "../motion/hooks/useReducedMotion.js";
