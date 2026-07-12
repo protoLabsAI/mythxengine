@@ -130,6 +130,7 @@ All exported from the top level (motion-free):
 - **Status & data** — `Badge`, `Chip`, `Alert`, `Progress` (determinate / indeterminate / pixel-segment), `Spinner`, `Skeleton`, `Stat`, `Avatar` / `AvatarGroup`, `Kbd`
 - **Navigation** — `PixelTabs`, `PixelToast`
 - **Icons & theming** — `Icon`, `ThemeSelector`, `ThemeToggle`
+- **Domain (TTRPG)** — `TypewriterText`, `SegmentClock`, `OutcomeBadge`, `StakesChips`, `GrainVignette` — see [Domain primitives (TTRPG)](#domain-primitives-ttrpg)
 
 Interactive primitives follow the WAI-ARIA authoring patterns (roving
 tabindex + arrow keys on `RadioGroup`/`ToggleGroup`/`PixelTabs`,
@@ -308,7 +309,7 @@ import { getIconIdsByCategory, registerIcons } from "@mythxengine/glyphkit/icons
 <Icon name="condition-poisoned" size="lg" animation="pulse" />
 ```
 
-The built-in catalogs (UI / condition / genre) register **lazily on first registry read** — there is no side-effect import to keep alive, so the package is safe under aggressive tree-shaking (`"sideEffects": false`). Custom icons registered via `registerIcon` / `registerIcons` always win over the defaults, regardless of ordering. If you want eager registration (SSR warmup, tests), call `registerDefaultIcons()`.
+The built-in catalogs (UI / condition / genre) register **lazily on first registry read** — there is no side-effect import to keep alive, so the icon modules are safe under aggressive tree-shaking (the package's `"sideEffects": ["**/*.css"]` only shields stylesheet imports; every JS module remains tree-shakeable). Custom icons registered via `registerIcon` / `registerIcons` always win over the defaults, regardless of ordering. If you want eager registration (SSR warmup, tests), call `registerDefaultIcons()`.
 
 ## Customising the Registry
 
@@ -353,7 +354,7 @@ New components live in `src/components/<Name>.tsx` and follow a settled shape �
 1. **Styling** — variants via `cva` from `class-variance-authority`; every color/size/typography value reads a theme CSS var with a fallback (`text-[length:var(--typo-body,14px)]`, `bg-[var(--primary)]`, `border-[var(--foreground-muted)]`). No hardcoded palette values, no `border-radius` (this is a pixel system — `rounded-none`). Reuse the utility classes from `@mythxengine/glyphkit/styles` (`border-pixel*`, `shadow-pixel-*`, `font-pixel`).
 2. **Motion (only if the component animates)** — never import framer-motion in `src/components/`. Read the injected runtime via `useMotionRuntime()` from `../motion-runtime/index.js` and branch: static DOM when `null` (strip passthrough props with `stripMotionProps`), `runtime.motion.*` elements when present. Preset data comes from `src/motion/variants/*` (type-only framer imports there are fine). If you expose a `motion` prop, declare the preset union as a literal list (see `BUTTON_MOTION_PRESETS`) and add it to `src/__tests__/motion-presets-sync.test.ts`.
 3. **CSS generator** — only touch `src/generator/css-generator.ts` if the component needs a _new global_ utility class or keyframe (like the skeleton pulse). Component-local styling belongs in the component's cva classes.
-4. **Exports** — named export (+ `Props` type) from the component file, re-export through `src/components/index.ts`. Never add a `default` export; never make the module side-effectful (`"sideEffects": false` must stay true).
+4. **Exports** — named export (+ `Props` type) from the component file, re-export through `src/components/index.ts`. Never add a `default` export; never make the module side-effectful (`"sideEffects"` lists only `**/*.css` — JS modules must stay pure so they remain tree-shakeable).
 5. **Stories** — add `stories/3-Primitives/<Name>.stories.tsx` in the monorepo root with `title: "3 Primitives/<Name>"`. Cover each visual variant, and give at least the primary stories a `play` function (`storybook/test`: `within(canvasElement)` + `userEvent` + `expect`) asserting render and core interaction. `pnpm test-storybook` runs them headless.
 6. **Unit tests** — pure logic (class output, registry behavior, SSR rendering via `react-dom/server`) goes in `src/__tests__/*.test.ts(x)`; `pnpm --filter @mythxengine/glyphkit test` must stay green, including the motion-free dist-graph test.
 7. **Docs + changeset** — update the README (component mention, any new preset/util) and add a changeset (`pnpm changeset`).
