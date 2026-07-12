@@ -22,15 +22,29 @@
 "use client";
 
 import * as React from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../lib/cn.js";
-import {
-  dialogVariantPresets,
-  overlayVariants,
-  type DialogVariantPreset,
-} from "../motion/variants/dialog.js";
+import { dialogVariantPresets, overlayVariants } from "../motion/variants/dialog.js";
 import { useReducedMotion } from "../motion/hooks/useReducedMotion.js";
+import { useMotionRuntime } from "../motion-runtime/index.js";
+
+/**
+ * Motion preset names for Dialog. Literal list (not `keyof typeof
+ * dialogVariantPresets`) so the top-level `.d.ts` never references
+ * framer-motion types; a unit test guards against drift.
+ */
+export const DIALOG_MOTION_PRESETS = [
+  "slideTop",
+  "slideBottom",
+  "slideLeft",
+  "slideRight",
+  "scale",
+  "scaleY",
+  "fade",
+  "overlay",
+  "alert",
+] as const;
+export type DialogMotionPreset = (typeof DIALOG_MOTION_PRESETS)[number];
 
 const dialogClassVariants = cva(
   [
@@ -65,7 +79,7 @@ const dialogClassVariants = cva(
   }
 );
 
-type MotionMode = DialogVariantPreset | "none";
+type MotionMode = DialogMotionPreset | "none";
 
 export interface DialogProps
   extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof dialogClassVariants> {
@@ -107,6 +121,7 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
     ref
   ) => {
     const shouldReduceMotion = useReducedMotion();
+    const runtime = useMotionRuntime();
     const resolvedMotion: MotionMode = motionMode ?? "scale";
     const skipMotion = shouldReduceMotion || resolvedMotion === "none";
 
@@ -119,41 +134,69 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
       return () => window.removeEventListener("keydown", handler);
     }, [open, closeOnEscape, onClose]);
 
-    const overlayMotion = skipMotion
-      ? { hidden: { opacity: 0 }, visible: { opacity: 1 }, exit: { opacity: 0 } }
-      : overlayVariants;
-
-    const dialogMotion = skipMotion
-      ? { hidden: { opacity: 0 }, visible: { opacity: 1 }, exit: { opacity: 0 } }
-      : dialogVariantPresets[resolvedMotion as DialogVariantPreset];
-
     const handleOverlayClick = () => {
       if (closeOnOverlayClick && onClose) onClose();
     };
 
     const composedClass = cn(dialogClassVariants({ variant, size, className }));
 
+    const overlayStyle: React.CSSProperties = {
+      position: "fixed",
+      inset: 0,
+      backgroundColor: "var(--surface-overlay, rgba(0,0,0,0.7))",
+      zIndex: 999,
+    };
+
+    // Static fallback — no motion runtime mounted: mount/unmount without
+    // enter/exit animation (see GlyphMotionProvider in /motion).
+    if (!runtime) {
+      if (!open) return null;
+      return (
+        <>
+          {showOverlay && (
+            <div key="dialog-overlay" onClick={handleOverlayClick} style={overlayStyle} />
+          )}
+          <div
+            key="dialog-surface"
+            ref={ref}
+            role="dialog"
+            aria-modal="true"
+            className={composedClass}
+            {...props}
+          >
+            {children}
+          </div>
+        </>
+      );
+    }
+
+    const overlayMotion = skipMotion
+      ? { hidden: { opacity: 0 }, visible: { opacity: 1 }, exit: { opacity: 0 } }
+      : overlayVariants;
+
+    const dialogMotion = skipMotion
+      ? { hidden: { opacity: 0 }, visible: { opacity: 1 }, exit: { opacity: 0 } }
+      : dialogVariantPresets[resolvedMotion as DialogMotionPreset];
+
+    const { AnimatePresence, motion } = runtime;
+    const MotionDiv = motion.div;
+
     return (
       <AnimatePresence>
         {open && (
           <>
             {showOverlay && (
-              <motion.div
+              <MotionDiv
                 key="dialog-overlay"
                 variants={overlayMotion}
                 initial="hidden"
                 animate="visible"
                 exit="exit"
                 onClick={handleOverlayClick}
-                style={{
-                  position: "fixed",
-                  inset: 0,
-                  backgroundColor: "var(--surface-overlay, rgba(0,0,0,0.7))",
-                  zIndex: 999,
-                }}
+                style={overlayStyle}
               />
             )}
-            <motion.div
+            <MotionDiv
               key="dialog-surface"
               ref={ref}
               role="dialog"
@@ -163,10 +206,10 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
               animate="visible"
               exit="exit"
               className={composedClass}
-              {...(props as React.ComponentProps<typeof motion.div>)}
+              {...props}
             >
               {children}
-            </motion.div>
+            </MotionDiv>
           </>
         )}
       </AnimatePresence>

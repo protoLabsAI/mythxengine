@@ -11,19 +11,32 @@
 "use client";
 
 import React from "react";
-import { motion } from "framer-motion";
-import {
-  getIcon,
-  iconSizeMap,
-  type IconSize,
-} from "../icons/icon-registry.js";
-import { cursorVariantPresets, type CursorVariantPreset } from "../motion/variants/cursor.js";
+import { getIcon, iconSizeMap, type IconSize } from "../icons/icon-registry.js";
+import { cursorVariantPresets } from "../motion/variants/cursor.js";
 import { useReducedMotion } from "../motion/hooks/useReducedMotion.js";
+import { useMotionRuntime } from "../motion-runtime/index.js";
+
+/**
+ * Animation preset names for Icon (mirrors the cursor variant presets).
+ * Literal list so the top-level `.d.ts` never references framer-motion
+ * types; a unit test guards against drift.
+ */
+export const ICON_ANIMATION_PRESETS = [
+  "blink",
+  "bob",
+  "pulse",
+  "spin",
+  "arrow",
+  "loadingDot",
+  "attention",
+  "wiggle",
+] as const;
+export type IconAnimationPreset = (typeof ICON_ANIMATION_PRESETS)[number];
 
 /**
  * Animation state mappings for each variant type
  */
-const animationStates: Record<CursorVariantPreset, string> = {
+const animationStates: Record<IconAnimationPreset, string> = {
   blink: "blink",
   bob: "bob",
   pulse: "pulse",
@@ -45,7 +58,7 @@ export interface IconProps {
   /** Additional CSS classes */
   className?: string;
   /** Animation type (optional) */
-  animation?: CursorVariantPreset;
+  animation?: IconAnimationPreset;
   /** Animation intensity */
   intensity?: "normal" | "strong" | "fast";
   /** Whether the animation is active */
@@ -64,7 +77,7 @@ export interface IconProps {
  * Get the animation state based on variant and intensity
  */
 function getAnimationState(
-  animation: CursorVariantPreset,
+  animation: IconAnimationPreset,
   intensity: "normal" | "strong" | "fast",
   active: boolean,
   shouldReduceMotion: boolean
@@ -95,7 +108,7 @@ function getAnimationState(
 /**
  * Get the initial animation state
  */
-function getInitialState(animation: CursorVariantPreset): string {
+function getInitialState(animation: IconAnimationPreset): string {
   if (animation === "blink") return "visible";
   if (animation === "arrow") return "idle";
   return "still";
@@ -134,6 +147,7 @@ export function Icon({
   "aria-hidden": ariaHidden,
 }: IconProps) {
   const shouldReduceMotion = useReducedMotion();
+  const runtime = useMotionRuntime();
   const icon = getIcon(name);
   const sizeInPx = iconSizeMap[size];
 
@@ -167,9 +181,11 @@ export function Icon({
     );
   }
 
-  // Render function to wrap content with animation if needed
+  // Render function to wrap content with animation if needed. Falls back
+  // to a static span when no motion runtime is mounted (see
+  // GlyphMotionProvider in @mythxengine/glyphkit/motion).
   const renderWithAnimation = (content: React.ReactNode) => {
-    if (!animation) {
+    if (!animation || !runtime) {
       return (
         <span
           className={`pixel-icon ${className}`}
@@ -183,10 +199,11 @@ export function Icon({
       );
     }
 
+    const MotionSpan = runtime.motion.span;
     const variants = cursorVariantPresets[animation];
 
     return (
-      <motion.span
+      <MotionSpan
         className={`pixel-icon ${className}`}
         style={iconStyle}
         variants={shouldReduceMotion ? undefined : variants}
@@ -197,7 +214,7 @@ export function Icon({
         aria-hidden={ariaHidden ?? !ariaLabel}
       >
         {content}
-      </motion.span>
+      </MotionSpan>
     );
   };
 
@@ -240,9 +257,7 @@ export function Icon({
 
   // Shouldn't reach here, but show emoji as last resort
   return renderWithAnimation(
-    <span style={{ fontSize: sizeInPx * 0.75, lineHeight: 1 }}>
-      {icon.emoji ?? "?"}
-    </span>
+    <span style={{ fontSize: sizeInPx * 0.75, lineHeight: 1 }}>{icon.emoji ?? "?"}</span>
   );
 }
 
