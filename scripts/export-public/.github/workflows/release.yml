@@ -12,7 +12,8 @@ name: Release
 # Fresh-repo setup (one time): configure a TRUSTED PUBLISHER for
 # @mythxengine/mcp-server on npmjs.com (package → Settings → Trusted
 # Publisher): GitHub Actions, repository protoLabsAI/mythx-mcp, workflow
-# filename release.yml, environment blank. ZERO repo secrets — the publish
+# filename release.yml, environment blank, allowed actions "npm publish".
+# ZERO repo secrets — the publish
 # authenticates via the workflow's OIDC id-token, provenance comes with it,
 # and the Release is created with the default GITHUB_TOKEN.
 #
@@ -55,14 +56,13 @@ jobs:
       - uses: pnpm/action-setup@v4
         # version comes from the root package.json "packageManager" field
 
-      # No registry-url here: setup-node's registry-url writes an .npmrc
-      # auth line referencing NODE_AUTH_TOKEN, which trusted publishing
-      # neither needs nor tolerates (an unset token placeholder fails the
-      # publish before OIDC is attempted).
+      # Per the npm trusted-publishing docs: registry-url stays (their
+      # example includes it; npm >= 11.5.1 prefers OIDC over the .npmrc
+      # token placeholder), and no dependency caching in release builds.
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: pnpm
+          node-version: 22 # trusted publishing needs Node >= 22.14
+          registry-url: https://registry.npmjs.org
 
       # Trusted publishing (OIDC) requires npm >= 11.5.1; Node 22 bundles 10.x.
       - name: Upgrade npm for trusted publishing
@@ -94,9 +94,10 @@ jobs:
 
       # Everything is built; publishing starts here. No token: the trusted
       # publisher configured on npmjs.com exchanges this job's OIDC identity
-      # for a short-lived publish credential (provenance included).
+      # for a short-lived publish credential. Provenance is generated
+      # automatically with trusted publishing — no --provenance flag needed.
       - name: Publish to npm
-        run: npm publish release-artifacts/*.tgz --provenance --access public
+        run: npm publish release-artifacts/*.tgz --access public
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
