@@ -5,19 +5,14 @@
  */
 
 import type { SVGProps } from "react";
-import { registerIcons, type IconDefinition } from "./icon-registry.js";
+import type { IconDefinition } from "./icon-registry.js";
 
 /**
  * Create an SVG icon component from raw path data
  */
 function createSvgIcon(pathData: string) {
   const SvgIcon = (props: SVGProps<SVGSVGElement>) => (
-    <svg
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      {...props}
-    >
+    <svg fill="none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" {...props}>
       <path d={pathData} fill="currentColor" />
     </svg>
   );
@@ -81,23 +76,18 @@ const ICON_PATHS = {
     "M4 2h2v2H4V2zm4 4H6V4h2v2zm2 2H8V6h2v2zm2 2h-2V8h2v2zm2 2h-2v-2h2v2zm2 2h-2v-2h2v2zm0 0v2h2v-2h-2zm-8 4h4v2h-4v-2zM12 2h2v2h-2V2zm6 4h-4V4h4v2zm2 8h-2V8h-2V6h2v2h2v6zM4 14v-4h2V8h2v6H6v2H4v-2z",
   pin: "M12 2v4h2V4h4v4h-2v2h4v2h-5v3l2 2v2H7v-2l2-2v-3H4v-2h4V8H6V4h4v2h2V2zm-2 8V6H8v4h2zm6-4v4h-2V6h2z",
   lock: "M10 3h4v2h2v4h2v12H6V9h2V5h2V3zm4 6V5h-4v4h4zm-6 2v8h8v-8H8zm2 2h4v4h-4v-4z",
-  unlock:
-    "M10 3h4v2h2v4h-2V5h-4v4H8V5h2V3zM6 9h12v12H6V9zm2 2v8h8v-8H8zm2 2h4v4h-4v-4z",
+  unlock: "M10 3h4v2h2v4h-2V5h-4v4H8V5h2V3zM6 9h12v12H6V9zm2 2v8h8v-8H8zm2 2h4v4h-4v-4z",
   zap: "M9 2h8v2h-2v2h-2v2h4v2h-4v2h-2v2h-2v2h2v-2h2v-2h2v-2h4v-2h-2V8h-2V6h-2V4h-2V2zM7 8V6h2v2H7zm0 2H5V8h2v2zm0 2v-2h2v2H7zm0 2H5v-2h2v2zm0 2v-2h2v2H7zm0 0v2H5v-2h2z",
-  refresh:
-    "M19 4h-4v2h4v4h2V4h-2zM3 18V8h2v6h6v2H5v2h14v-2h-3v-2h5v6H3zm12-6V8H5V6h12v6h-2z",
-  download:
-    "M13 3h-2v8H8v-2H6v2h2v2h2v2h4v-2h2v-2h2v-2h-2v2h-3V3zM6 18v-2H4v4h16v-4h-2v2H6z",
+  refresh: "M19 4h-4v2h4v4h2V4h-2zM3 18V8h2v6h6v2H5v2h14v-2h-3v-2h5v6H3zm12-6V8H5V6h12v6h-2z",
+  download: "M13 3h-2v8H8v-2H6v2h2v2h2v2h4v-2h2v-2h2v-2h-2v2h-3V3zM6 18v-2H4v4h16v-4h-2v2H6z",
   upload:
     "M13 19h-2v-8H8v2H6v-2h2v-2h2V7h4v2h2v2h2v2h-2v-2h-3v8zM6 6V4H4v4h2V6zm14 0h-2v2h2V4h-2v2zm-4 14v-2H8v2H6v2h12v-2h-2z",
   play: "M6 4h2v2h2v2h2v2h2v2h-2v2h-2v2H8v2H6V4z",
   pause: "M6 4h4v16H6V4zm8 0h4v16h-4V4z",
   stop: "M6 6h12v12H6V6z",
   // Outcome icons
-  "star-filled":
-    "M12 2l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6l2-6z",
-  "half-circle":
-    "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10V2z",
+  "star-filled": "M12 2l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6l2-6z",
+  "half-circle": "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10V2z",
   skull:
     "M8 2h8v2h2v4h-2v2h-2v2h-4v-2H8V8H6V4h2V2zm2 4v2h4V6h-4zm-2 8h2v2H8v-2zm6 0h2v2h-2v-2zM6 16h12v2H6v-2zm2 4h8v2H8v-2z",
   // Control mode icons
@@ -110,13 +100,10 @@ const ICON_PATHS = {
     "M6 4h2v2h2v2h2V6h2V4h2v2h2v2h-2v2h-2v2h2v2h2v2h-2v2h-2v-2h-2v-2h-2v2H8v2H6v-2h2v-2h2v-2H8v-2H6V8h2V6H6V4z",
   brain:
     "M10 2h4v2h2v2h2v4h-2v2h2v4h-2v2h-2v2h-4v-2H8v-2H6v-4h2v-2H6V6h2V4h2V2zm0 4v2h4V6h-4zm-2 4h2v4h4v-4h2v4h-2v2h-4v-2H8v-4z",
-  flame:
-    "M10 2h4v2h2v2h-2v2h2v2h-2v2h-2v2h2v2h2v2h-2v2H8v-2H6v-2H4v-4h2v-2h2V8H6V6h2V4h2V2z",
-  lightning:
-    "M11 2h4v2h-2v2h-2v2h4v2h-2v2h-2v2h-2v2h-2v2h2v-2h2v-2h2v-2h2v-2h-4V8h2V6h2V4h-4V2z",
+  flame: "M10 2h4v2h2v2h-2v2h2v2h-2v2h-2v2h2v2h2v2h-2v2H8v-2H6v-2H4v-4h2v-2h2V8H6V6h2V4h2V2z",
+  lightning: "M11 2h4v2h-2v2h-2v2h4v2h-2v2h-2v2h-2v2h-2v2h2v-2h2v-2h2v-2h2v-2h-4V8h2V6h2V4h-4V2z",
   // Session icons
-  clipboard:
-    "M8 2h8v2h2v2h-2v14H8V6H6V4h2V2zm2 2v2h4V4h-4zm0 6h4v2h-4v-2zm0 4h4v2h-4v-2z",
+  clipboard: "M8 2h8v2h2v2h-2v14H8V6H6V4h2V2zm2 2v2h4V4h-4zm0 6h4v2h-4v-2zm0 4h4v2h-4v-2z",
   database:
     "M6 4h12v2H6V4zm0 4h2v2H6V8zm12 0h-2v2h2V8zM4 8h2v8H4V8zm14 0h2v8h-2V8zm-2 8H8v2h8v-2zm-12 0h2v2H4v-2zm14 0h2v2h-2v-2z",
 } as const;
@@ -498,8 +485,7 @@ const uiIconDefinitions: Record<string, IconDefinition> = {
   },
 };
 
-// Register all UI icons
-registerIcons(uiIconDefinitions);
-
-// Export for direct access if needed
+// Export for direct access. Registration happens lazily inside the
+// registry (see ensureDefaultIcons in icon-registry.ts) so this module
+// stays side-effect-free and safe to tree-shake.
 export { uiIconDefinitions };

@@ -31,6 +31,11 @@
       "inputs": ["src/**", "package.json", "vitest.config.*", "tsconfig.json"],
       "outputs": []
     },
+    "@mythxengine/glyphkit#test": {
+      "dependsOn": ["^build", "build"],
+      "inputs": ["src/**", "package.json", "vitest.config.*", "tsconfig.json", "tsup.config.*"],
+      "outputs": []
+    },
     "lint": {
       "inputs": ["src/**", "package.json", "eslint.config.*"],
       "outputs": []

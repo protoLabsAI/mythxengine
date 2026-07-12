@@ -1,7 +1,19 @@
 export { ThemeSelector, ThemeToggle } from "./ThemeSelector.js";
-export { Icon, type IconProps, type IconSize } from "./Icon.js";
+export {
+  Icon,
+  ICON_ANIMATION_PRESETS,
+  type IconProps,
+  type IconSize,
+  type IconAnimationPreset,
+} from "./Icon.js";
 export { PixelToast, type PixelToastProps } from "./PixelToast.js";
-export { Button, buttonVariants, type ButtonProps } from "./Button.js";
+export {
+  Button,
+  buttonVariants,
+  BUTTON_MOTION_PRESETS,
+  type ButtonProps,
+  type ButtonMotionPreset,
+} from "./Button.js";
 export {
   Card,
   CardHeader,
@@ -10,8 +22,10 @@ export {
   CardContent,
   CardFooter,
   cardVariants,
+  CARD_MOTION_PRESETS,
   type CardProps,
   type CardTitleProps,
+  type CardMotionPreset,
 } from "./Card.js";
 export {
   Dialog,
@@ -22,9 +36,11 @@ export {
   DialogFooter,
   DialogClose,
   dialogVariants,
+  DIALOG_MOTION_PRESETS,
   type DialogProps,
   type DialogTitleProps,
   type DialogCloseProps,
+  type DialogMotionPreset,
 } from "./Dialog.js";
 export { Badge, type BadgeProps } from "./Badge.js";
 export { Input, type InputProps } from "./Input.js";

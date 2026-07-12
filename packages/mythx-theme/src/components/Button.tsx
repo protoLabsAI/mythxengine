@@ -3,7 +3,9 @@
  *
  * Replaces the old `PixelButton` (animation-only) and the per-app shadcn
  * `Button` clones. Visual styling reads from theme CSS vars emitted by
- * `ThemeProvider`; motion variants come from `@mythxengine/glyphkit/motion`.
+ * `ThemeProvider`. Motion is opt-in: renders static DOM unless a
+ * `GlyphMotionProvider` (from `@mythxengine/glyphkit/motion`) is mounted,
+ * in which case the retro motion presets animate via the injected runtime.
  *
  * @example
  * <Button variant="pixel" size="lg">START</Button>
@@ -14,11 +16,24 @@
 "use client";
 
 import * as React from "react";
-import { motion, type HTMLMotionProps } from "framer-motion";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../lib/cn.js";
-import { buttonVariantPresets, type ButtonVariantPreset } from "../motion/variants/button.js";
+import { buttonVariantPresets } from "../motion/variants/button.js";
 import { useReducedMotion } from "../motion/hooks/useReducedMotion.js";
+import {
+  stripMotionProps,
+  useMotionRuntime,
+  type GlyphMotionPassthroughProps,
+} from "../motion-runtime/index.js";
+
+/**
+ * Motion preset names for Button. Kept as a literal list (rather than
+ * `keyof typeof buttonVariantPresets`) so the top-level `.d.ts` never
+ * references framer-motion types; a unit test guards against drift from
+ * the preset map in `motion/variants/button.ts`.
+ */
+export const BUTTON_MOTION_PRESETS = ["default", "pixel", "neon", "ghost", "icon"] as const;
+export type ButtonMotionPreset = (typeof BUTTON_MOTION_PRESETS)[number];
 
 const buttonClassVariants = cva(
   [
@@ -93,7 +108,7 @@ const buttonClassVariants = cva(
 // Motion variant default per visual variant.
 const motionDefaults: Record<
   NonNullable<VariantProps<typeof buttonClassVariants>["variant"]>,
-  ButtonVariantPreset
+  ButtonMotionPreset
 > = {
   default: "default",
   destructive: "default",
@@ -106,11 +121,12 @@ const motionDefaults: Record<
   clearance: "default",
 };
 
-type MotionMode = ButtonVariantPreset | "none";
+type MotionMode = ButtonMotionPreset | "none";
 
 export interface ButtonProps
   extends
-    Omit<HTMLMotionProps<"button">, "variants" | "ref" | "children">,
+    Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children">,
+    GlyphMotionPassthroughProps,
     VariantProps<typeof buttonClassVariants> {
   /** Motion preset to apply. Defaults to the canonical pairing for the visual variant; pass `"none"` to disable animation. */
   motion?: MotionMode;
@@ -126,9 +142,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const shouldReduceMotion = useReducedMotion();
+    const runtime = useMotionRuntime();
     const resolvedVariant = variant ?? "default";
     const resolvedMotion: MotionMode = motionMode ?? motionDefaults[resolvedVariant];
-    const useStaticButton = shouldReduceMotion || resolvedMotion === "none";
+    const useStaticButton = !runtime || shouldReduceMotion || resolvedMotion === "none";
 
     const composedClass = cn(
       buttonClassVariants({ variant, size, className }),
@@ -137,18 +154,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     if (useStaticButton) {
       // Strip motion-only props before forwarding to the DOM button.
-      const {
-        whileHover: _wh,
-        whileTap: _wt,
-        whileFocus: _wf,
-        whileDrag: _wd,
-        whileInView: _wi,
-        initial: _i,
-        animate: _a,
-        exit: _e,
-        transition: _t,
-        ...rest
-      } = props;
+      const rest = stripMotionProps(props);
       return (
         <button
           ref={ref}
@@ -162,10 +168,11 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       );
     }
 
+    const MotionButton = runtime.motion.button;
     const motionVariants = buttonVariantPresets[resolvedMotion];
 
     return (
-      <motion.button
+      <MotionButton
         ref={ref}
         type="button"
         className={composedClass}
@@ -178,7 +185,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         {...props}
       >
         {children}
-      </motion.button>
+      </MotionButton>
     );
   }
 );

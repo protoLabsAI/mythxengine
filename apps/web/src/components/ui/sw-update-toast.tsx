@@ -2,6 +2,7 @@
 
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { PixelToast } from "@mythxengine/glyphkit";
+import { GlyphMotionProvider } from "@mythxengine/glyphkit/motion";
 
 /**
  * Props for the SWUpdateToast component.
@@ -106,20 +107,24 @@ export function SWUpdateToast({
   }, [resetCountdown]);
 
   return (
-    <PixelToast
-      open={isOpen && !dismissed}
-      title="Update Available"
-      message="A new version is ready."
-      countdown={countdown}
-      error={error}
-      loading={isLoading}
-      actionLabel="UPDATE"
-      onAction={handleUpdate}
-      dismissLabel="DISMISS"
-      onDismiss={handleDismiss}
-      onMouseEnter={handleMouseEnterOrMove}
-      onMouseMove={handleMouseEnterOrMove}
-      onFocus={handleFocus}
-    />
+    // This toast mounts in the root layout, outside SettingsProviders, so it
+    // brings its own GlyphMotionProvider to keep the slide-up animation.
+    <GlyphMotionProvider>
+      <PixelToast
+        open={isOpen && !dismissed}
+        title="Update Available"
+        message="A new version is ready."
+        countdown={countdown}
+        error={error}
+        loading={isLoading}
+        actionLabel="UPDATE"
+        onAction={handleUpdate}
+        dismissLabel="DISMISS"
+        onDismiss={handleDismiss}
+        onMouseEnter={handleMouseEnterOrMove}
+        onMouseMove={handleMouseEnterOrMove}
+        onFocus={handleFocus}
+      />
+    </GlyphMotionProvider>
   );
 }

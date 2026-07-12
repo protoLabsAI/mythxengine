@@ -5,17 +5,20 @@
  * - Pixel borders (no border-radius)
  * - Theme CSS variables
  * - Pixel font (font-pixel)
- * - Step-based pixel animation (no smooth easing)
- * - PixelButton for action buttons
+ * - Step-based pixel animation (no smooth easing) when a motion runtime is
+ *   mounted (GlyphMotionProvider from @mythxengine/glyphkit/motion);
+ *   otherwise renders statically
  * - Optional countdown display
  * - Optional error state with destructive colors
  */
 
+"use client";
+
 import React from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { pixelEasing, pixelDurations } from "../motion/core/pixel-easing.js";
 import { useReducedMotion } from "../motion/hooks/useReducedMotion.js";
-import { PixelButton } from "../motion/components/PixelButton.js";
+import { buttonVariantPresets } from "../motion/variants/button.js";
+import { useMotionRuntime, type GlyphMotionRuntime } from "../motion-runtime/index.js";
 
 /**
  * Toast entrance/exit variants — pixel-perfect step animation from bottom
@@ -85,6 +88,46 @@ export interface PixelToastProps {
 }
 
 /**
+ * Toast action button — retro press animation via the injected motion
+ * runtime when available, plain button otherwise.
+ */
+function ToastButton({
+  runtime,
+  shouldReduceMotion,
+  motionPreset,
+  disabled = false,
+  children,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  runtime: GlyphMotionRuntime | null;
+  shouldReduceMotion: boolean;
+  motionPreset: "ghost" | "pixel";
+}) {
+  if (!runtime || shouldReduceMotion) {
+    return (
+      <button type="button" disabled={disabled} {...props}>
+        {children}
+      </button>
+    );
+  }
+  const MotionButton = runtime.motion.button;
+  return (
+    <MotionButton
+      type="button"
+      variants={buttonVariantPresets[motionPreset]}
+      initial="initial"
+      whileHover={disabled ? undefined : "hover"}
+      whileTap={disabled ? undefined : "tap"}
+      animate={disabled ? "disabled" : "initial"}
+      disabled={disabled}
+      {...props}
+    >
+      {children}
+    </MotionButton>
+  );
+}
+
+/**
  * PixelToast — Retro 16-bit toast notification
  *
  * @example
@@ -120,6 +163,7 @@ export function PixelToast({
   className,
 }: PixelToastProps) {
   const shouldReduceMotion = useReducedMotion();
+  const runtime = useMotionRuntime();
   const variants = shouldReduceMotion ? reducedMotionVariants : toastVariants;
 
   const containerStyle: React.CSSProperties = {
@@ -203,10 +247,96 @@ export function PixelToast({
     animation: "pixel-toast-blink 0.6s steps(2, end) infinite",
   };
 
+  const toastBody = (
+    <>
+      {/* Title */}
+      <p style={titleStyle}>{title}</p>
+
+      {/* Message with optional countdown */}
+      {message !== undefined && (
+        <p style={messageStyle}>
+          {message}
+          {countdown !== undefined && !loading && error == null && <> Auto in {countdown}s.</>}
+        </p>
+      )}
+
+      {/* Error state */}
+      {error != null && (
+        <div role="alert" style={errorBoxStyle}>
+          {error}
+        </div>
+      )}
+
+      {/* Action buttons */}
+      {(onDismiss !== undefined || onAction !== undefined) && (
+        <div style={buttonRowStyle}>
+          {onDismiss !== undefined && (
+            <ToastButton
+              runtime={runtime}
+              shouldReduceMotion={shouldReduceMotion}
+              motionPreset="ghost"
+              onClick={onDismiss}
+              aria-label={dismissLabel ?? "Dismiss"}
+              style={dismissButtonStyle}
+            >
+              {dismissLabel ?? "DISMISS"}
+            </ToastButton>
+          )}
+          {onAction !== undefined && (
+            <ToastButton
+              runtime={runtime}
+              shouldReduceMotion={shouldReduceMotion}
+              motionPreset="pixel"
+              onClick={onAction}
+              disabled={loading}
+              aria-label={loading ? "Loading…" : (actionLabel ?? "Confirm")}
+              aria-busy={loading}
+              style={actionButtonStyle}
+            >
+              {loading && <span aria-hidden="true" style={loadingDotStyle} />}
+              {loading ? "..." : (actionLabel ?? "CONFIRM")}
+            </ToastButton>
+          )}
+        </div>
+      )}
+
+      {/* Pixel blink keyframe — injected once */}
+      <style>{`
+        @keyframes pixel-toast-blink {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0; }
+        }
+      `}</style>
+    </>
+  );
+
+  // Static fallback — no motion runtime mounted: mount/unmount without
+  // the slide-up animation (see GlyphMotionProvider in /motion).
+  if (!runtime) {
+    if (!open) return null;
+    return (
+      <div
+        key="pixel-toast"
+        role="status"
+        aria-live="polite"
+        style={containerStyle}
+        className={className}
+        onMouseEnter={onMouseEnter}
+        onMouseMove={onMouseMove}
+        onFocus={onFocus}
+      >
+        {toastBody}
+      </div>
+    );
+  }
+
+  const { AnimatePresence, motion } = runtime;
+  const MotionDiv = motion.div;
+
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <MotionDiv
           key="pixel-toast"
           role="status"
           aria-live="polite"
@@ -220,63 +350,8 @@ export function PixelToast({
           onMouseMove={onMouseMove}
           onFocus={onFocus}
         >
-          {/* Title */}
-          <p style={titleStyle}>{title}</p>
-
-          {/* Message with optional countdown */}
-          {message !== undefined && (
-            <p style={messageStyle}>
-              {message}
-              {countdown !== undefined && !loading && error == null && (
-                <> Auto in {countdown}s.</>
-              )}
-            </p>
-          )}
-
-          {/* Error state */}
-          {error != null && (
-            <div role="alert" style={errorBoxStyle}>
-              {error}
-            </div>
-          )}
-
-          {/* Action buttons */}
-          {(onDismiss !== undefined || onAction !== undefined) && (
-            <div style={buttonRowStyle}>
-              {onDismiss !== undefined && (
-                <PixelButton
-                  variant="ghost"
-                  onClick={onDismiss}
-                  aria-label={dismissLabel ?? "Dismiss"}
-                  style={dismissButtonStyle}
-                >
-                  {dismissLabel ?? "DISMISS"}
-                </PixelButton>
-              )}
-              {onAction !== undefined && (
-                <PixelButton
-                  variant="pixel"
-                  onClick={onAction}
-                  disabled={loading}
-                  aria-label={loading ? "Loading…" : (actionLabel ?? "Confirm")}
-                  aria-busy={loading}
-                  style={actionButtonStyle}
-                >
-                  {loading && <span aria-hidden="true" style={loadingDotStyle} />}
-                  {loading ? "..." : (actionLabel ?? "CONFIRM")}
-                </PixelButton>
-              )}
-            </div>
-          )}
-
-          {/* Pixel blink keyframe — injected once */}
-          <style>{`
-            @keyframes pixel-toast-blink {
-              0%, 100% { opacity: 1; }
-              50% { opacity: 0; }
-            }
-          `}</style>
-        </motion.div>
+          {toastBody}
+        </MotionDiv>
       )}
     </AnimatePresence>
   );

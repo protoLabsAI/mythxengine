@@ -13,6 +13,10 @@ export * from "./registry/index.js";
 // Pixel transitions
 export * from "./transitions/index.js";
 
+// Motion runtime seam (framer-motion-free; see @mythxengine/glyphkit/motion
+// for the GlyphMotionProvider that switches animation on)
+export * from "./motion-runtime/index.js";
+
 // React components
 export * from "./components/index.js";
 

@@ -28,7 +28,6 @@
 "use client";
 
 import * as React from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../lib/cn.js";
 import {
@@ -39,6 +38,7 @@ import {
   overlayVariants,
 } from "../motion/variants/dialog.js";
 import { useReducedMotion } from "../motion/hooks/useReducedMotion.js";
+import { useMotionRuntime } from "../motion-runtime/index.js";
 
 const drawerClassVariants = cva(
   [
@@ -127,6 +127,7 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
     ref
   ) => {
     const shouldReduceMotion = useReducedMotion();
+    const runtime = useMotionRuntime();
 
     React.useEffect(() => {
       if (!open || !closeOnEscape || !onClose) return;
@@ -137,6 +138,42 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
       return () => window.removeEventListener("keydown", handler);
     }, [open, closeOnEscape, onClose]);
 
+    const composedClass = cn(drawerClassVariants({ side, size, className }));
+
+    const overlayStyle: React.CSSProperties = {
+      position: "fixed",
+      inset: 0,
+      backgroundColor: "var(--surface-overlay, rgba(0,0,0,0.7))",
+      zIndex: 999,
+    };
+
+    // Static fallback — no motion runtime mounted: mount/unmount without
+    // the slide animation (see GlyphMotionProvider in /motion).
+    if (!runtime) {
+      if (!open) return null;
+      return (
+        <>
+          {showOverlay && (
+            <div
+              key="drawer-overlay"
+              onClick={() => closeOnOverlayClick && onClose?.()}
+              style={overlayStyle}
+            />
+          )}
+          <div
+            key="drawer-surface"
+            ref={ref}
+            role="dialog"
+            aria-modal="true"
+            className={composedClass}
+            {...props}
+          >
+            {children}
+          </div>
+        </>
+      );
+    }
+
     const overlayMotion = shouldReduceMotion
       ? { hidden: { opacity: 0 }, visible: { opacity: 1 }, exit: { opacity: 0 } }
       : overlayVariants;
@@ -145,29 +182,25 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
       ? { hidden: { opacity: 0 }, visible: { opacity: 1 }, exit: { opacity: 0 } }
       : motionVariantsBySide[side ?? "right"];
 
-    const composedClass = cn(drawerClassVariants({ side, size, className }));
+    const { AnimatePresence, motion } = runtime;
+    const MotionDiv = motion.div;
 
     return (
       <AnimatePresence>
         {open && (
           <>
             {showOverlay && (
-              <motion.div
+              <MotionDiv
                 key="drawer-overlay"
                 variants={overlayMotion}
                 initial="hidden"
                 animate="visible"
                 exit="exit"
                 onClick={() => closeOnOverlayClick && onClose?.()}
-                style={{
-                  position: "fixed",
-                  inset: 0,
-                  backgroundColor: "var(--surface-overlay, rgba(0,0,0,0.7))",
-                  zIndex: 999,
-                }}
+                style={overlayStyle}
               />
             )}
-            <motion.div
+            <MotionDiv
               key="drawer-surface"
               ref={ref}
               role="dialog"
@@ -177,10 +210,10 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
               animate="visible"
               exit="exit"
               className={composedClass}
-              {...(props as React.ComponentProps<typeof motion.div>)}
+              {...props}
             >
               {children}
-            </motion.div>
+            </MotionDiv>
           </>
         )}
       </AnimatePresence>

@@ -20,6 +20,13 @@
  * @packageDocumentation
  */
 
+// Motion provider — injects framer-motion into the motion-free core
+export {
+  GlyphMotionProvider,
+  glyphMotionRuntime,
+  type GlyphMotionProviderProps,
+} from "./GlyphMotionProvider.js";
+
 // Core utilities
 export {
   pixelSteps,

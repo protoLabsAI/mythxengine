@@ -21,11 +21,30 @@
 "use client";
 
 import * as React from "react";
-import { motion, type HTMLMotionProps } from "framer-motion";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../lib/cn.js";
-import { cardVariantPresets, type CardVariantPreset } from "../motion/variants/card.js";
+import { cardVariantPresets } from "../motion/variants/card.js";
 import { useReducedMotion } from "../motion/hooks/useReducedMotion.js";
+import {
+  stripMotionProps,
+  useMotionRuntime,
+  type GlyphMotionPassthroughProps,
+} from "../motion-runtime/index.js";
+
+/**
+ * Motion preset names for Card. Literal list (not `keyof typeof
+ * cardVariantPresets`) so the top-level `.d.ts` never references
+ * framer-motion types; a unit test guards against drift.
+ */
+export const CARD_MOTION_PRESETS = [
+  "default",
+  "selectable",
+  "fan",
+  "flip",
+  "stack",
+  "grid",
+] as const;
+export type CardMotionPreset = (typeof CARD_MOTION_PRESETS)[number];
 
 const cardClassVariants = cva(["rounded-none border-pixel"].join(" "), {
   variants: {
@@ -50,7 +69,7 @@ const cardClassVariants = cva(["rounded-none border-pixel"].join(" "), {
 
 const motionDefaults: Record<
   NonNullable<VariantProps<typeof cardClassVariants>["variant"]>,
-  CardVariantPreset
+  CardMotionPreset
 > = {
   default: "default",
   elevated: "default",
@@ -58,11 +77,12 @@ const motionDefaults: Record<
   selectable: "selectable",
 };
 
-type MotionMode = CardVariantPreset | "none";
+type MotionMode = CardMotionPreset | "none";
 
 export interface CardProps
   extends
-    Omit<HTMLMotionProps<"div">, "variants" | "ref" | "children">,
+    Omit<React.HTMLAttributes<HTMLDivElement>, "children">,
+    GlyphMotionPassthroughProps,
     VariantProps<typeof cardClassVariants> {
   /** Motion preset to apply. Defaults based on `variant`; pass `"none"` to disable. */
   motion?: MotionMode;
@@ -80,23 +100,15 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
     ref
   ) => {
     const shouldReduceMotion = useReducedMotion();
+    const runtime = useMotionRuntime();
     const resolvedVariant = variant ?? "default";
     const resolvedMotion: MotionMode = motionMode ?? motionDefaults[resolvedVariant];
-    const useStaticDiv = shouldReduceMotion || resolvedMotion === "none";
+    const useStaticDiv = !runtime || shouldReduceMotion || resolvedMotion === "none";
 
     const composedClass = cn(cardClassVariants({ variant, className }));
 
     if (useStaticDiv) {
-      const {
-        whileHover: _wh,
-        whileTap: _wt,
-        whileInView: _wi,
-        initial: _i,
-        animate: _a,
-        exit: _e,
-        transition: _t,
-        ...rest
-      } = props;
+      const rest = stripMotionProps(props);
       return (
         <div
           ref={ref}
@@ -108,6 +120,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       );
     }
 
+    const MotionDiv = runtime.motion.div;
     const motionVariants = cardVariantPresets[resolvedMotion];
 
     // Each motion preset has a slightly different lifecycle vocabulary
@@ -124,7 +137,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       resolvedMotion === "fan" || resolvedMotion === "grid" ? "hidden" : "initial";
 
     return (
-      <motion.div
+      <MotionDiv
         ref={ref}
         className={composedClass}
         variants={motionVariants}
@@ -137,7 +150,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
         {...props}
       >
         {children}
-      </motion.div>
+      </MotionDiv>
     );
   }
 );

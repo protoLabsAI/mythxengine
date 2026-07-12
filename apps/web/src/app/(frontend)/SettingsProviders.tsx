@@ -2,6 +2,7 @@
 
 import { ReactNode, useEffect } from "react";
 import { ThemeProvider, themeRegistry, useTheme } from "@mythxengine/glyphkit";
+import { GlyphMotionProvider } from "@mythxengine/glyphkit/motion";
 import { SettingsProvider, useSettings } from "@/contexts/SettingsContext";
 import { SettingsHotkeyProvider } from "@/components/settings";
 
@@ -50,6 +51,8 @@ function InnerProviders({ children }: { children: ReactNode }) {
  *
  * Provides:
  * - ThemeProvider for CSS variable theming (from mythx-theme)
+ * - GlyphMotionProvider so GlyphKit core components animate (the design
+ *   system's top-level chunk is motion-free; this injects framer-motion)
  * - SettingsContext for persistent settings (localStorage)
  * - SettingsHotkeyProvider for Cmd+, / Ctrl+, hotkey
  * - Role-based tab visibility (AI Config hidden for non-admins)
@@ -58,7 +61,9 @@ function InnerProviders({ children }: { children: ReactNode }) {
 export function SettingsProviders({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider themes={themeRegistry} defaultTheme="shadow-realm" storageKey="mythx-theme">
-      <InnerProviders>{children}</InnerProviders>
+      <GlyphMotionProvider>
+        <InnerProviders>{children}</InnerProviders>
+      </GlyphMotionProvider>
     </ThemeProvider>
   );
 }

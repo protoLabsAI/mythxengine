@@ -4,7 +4,7 @@
  * Uses emoji fallbacks for now. Can be extended with custom icons later.
  */
 
-import { registerIcons, type IconDefinition } from "./icon-registry.js";
+import type { IconDefinition } from "./icon-registry.js";
 
 // Genre icon definitions with emoji fallbacks
 const genreIconDefinitions: Record<string, IconDefinition> = {
@@ -34,9 +34,6 @@ const genreIconDefinitions: Record<string, IconDefinition> = {
     emoji: "🏰",
   },
 };
-
-// Register all genre icons
-registerIcons(genreIconDefinitions);
 
 // Export for direct access if needed
 export { genreIconDefinitions };

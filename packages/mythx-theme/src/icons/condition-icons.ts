@@ -4,7 +4,7 @@
  * Uses emoji fallbacks for now. Can be extended with sprite-based icons later.
  */
 
-import { registerIcons, type IconDefinition } from "./icon-registry.js";
+import type { IconDefinition } from "./icon-registry.js";
 
 // Condition icon definitions with emoji fallbacks
 const conditionIconDefinitions: Record<string, IconDefinition> = {
@@ -206,9 +206,6 @@ const conditionIconDefinitions: Record<string, IconDefinition> = {
     emoji: "❓",
   },
 };
-
-// Register all condition icons
-registerIcons(conditionIconDefinitions);
 
 // Export for direct access if needed
 export { conditionIconDefinitions };

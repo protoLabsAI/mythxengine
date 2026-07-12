@@ -7,6 +7,7 @@ import {
   type ThemePresetId,
   type ColorScheme,
 } from "@mythxengine/glyphkit";
+import { GlyphMotionProvider } from "@mythxengine/glyphkit/motion";
 
 const DEFAULT_THEME: ThemePresetId = "cassette-retro";
 
@@ -53,19 +54,24 @@ export const withTheme: Decorator = (Story, context) => {
       defaultColorScheme={colorScheme}
       storageKey="glyphkit-storybook"
     >
-      <ThemeSync themeId={themeId} colorScheme={colorScheme}>
-        <div
-          style={{
-            backgroundColor: "var(--background)",
-            color: "var(--foreground)",
-            padding: "2rem",
-            minHeight: "200px",
-            fontFamily: "var(--font-body)",
-          }}
-        >
-          <Story />
-        </div>
-      </ThemeSync>
+      {/* The core is motion-free by default; the docs surface should show
+          components fully animated, exactly like the app (which mounts the
+          same provider in SettingsProviders / SWUpdateToast). */}
+      <GlyphMotionProvider>
+        <ThemeSync themeId={themeId} colorScheme={colorScheme}>
+          <div
+            style={{
+              backgroundColor: "var(--background)",
+              color: "var(--foreground)",
+              padding: "2rem",
+              minHeight: "200px",
+              fontFamily: "var(--font-body)",
+            }}
+          >
+            <Story />
+          </div>
+        </ThemeSync>
+      </GlyphMotionProvider>
     </ThemeProvider>
   );
 };

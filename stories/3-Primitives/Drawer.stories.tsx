@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import {
   Drawer,
   DrawerHeader,
@@ -51,8 +52,33 @@ function Demo({
   );
 }
 
-export const Right: Story = { render: () => <Demo side="right" /> };
-export const Left: Story = { render: () => <Demo side="left" /> };
+/** Open the drawer, assert contents, close it, and wait for the slide-out
+ * animation to unmount the surface. */
+async function openAssertClose(canvasElement: HTMLElement, side: string) {
+  const canvas = within(canvasElement);
+  await expect(canvas.queryByRole("dialog")).not.toBeInTheDocument();
+
+  await userEvent.click(canvas.getByRole("button", { name: `Open ${side} drawer` }));
+  await expect(await canvas.findByRole("dialog")).toBeVisible();
+  await expect(canvas.getByText("Inventory")).toBeVisible();
+  await expect(canvas.getByText("Iron Sword")).toBeVisible();
+
+  await userEvent.click(canvas.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(canvas.queryByRole("dialog")).not.toBeInTheDocument());
+}
+
+export const Right: Story = {
+  render: () => <Demo side="right" />,
+  play: async ({ canvasElement }) => {
+    await openAssertClose(canvasElement, "right");
+  },
+};
+export const Left: Story = {
+  render: () => <Demo side="left" />,
+  play: async ({ canvasElement }) => {
+    await openAssertClose(canvasElement, "left");
+  },
+};
 export const Top: Story = { render: () => <Demo side="top" /> };
 export const Bottom: Story = { render: () => <Demo side="bottom" /> };
 export const Large: Story = { render: () => <Demo side="right" size="lg" /> };
