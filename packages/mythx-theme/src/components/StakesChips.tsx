@@ -69,7 +69,7 @@ export function formatStakesTest(stakes: StakesDisplay): string {
 function Chip({ className, children }: { className?: string; children: React.ReactNode }) {
   // cn() is safe here: `border-pixel*` is registered as its own tailwind-merge
   // class group in src/lib/cn.ts (pinned by cn-border-pixel.test.tsx), so it
-  // no longer gets dropped against border-[var(--*)] color classes.
+  // no longer gets dropped against arbitrary border-color classes.
   return (
     <span
       className={cn(
