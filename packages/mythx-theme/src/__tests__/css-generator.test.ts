@@ -60,6 +60,14 @@ describe("generateUtilityCSS", () => {
   it("emits the skeleton pulse keyframes", () => {
     expect(css).toContain("@keyframes glyphkit-skeleton-pulse");
   });
+
+  it("emits the G1 animation keyframes (spinner, progress sweep, blink)", () => {
+    expect(css).toContain("@keyframes pixel-spin");
+    expect(css).toContain(".animate-pixel-spin");
+    expect(css).toContain("@keyframes glyphkit-progress-sweep");
+    expect(css).toContain("@keyframes pixel-blink");
+    expect(css).toContain(".animate-pixel-blink");
+  });
 });
 
 describe("generateFullStylesheet", () => {

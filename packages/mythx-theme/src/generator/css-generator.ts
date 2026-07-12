@@ -499,6 +499,18 @@ export function generateUtilityCSS(): string {
   100% { transform: scale(1); }
 }
 .animate-pixel-pop { animation: pixel-pop 200ms steps(4, end); }
+
+/* Indeterminate progress sweep — the 40%-wide fill marches across the
+ * track in steps. Translation is in the fill's own width units: -100%
+ * starts fully off the left edge, 300% exits fully off the right. */
+@keyframes glyphkit-progress-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
 `;
 }
 

@@ -67,11 +67,15 @@ export function formatStakesTest(stakes: StakesDisplay): string {
  * shared Chip primitive lands.
  */
 function Chip({ className, children }: { className?: string; children: React.ReactNode }) {
-  // Plain concat, not cn(): tailwind-merge misreads the custom `border-pixel`
-  // utility as a border-color class and drops it against border-[var(--*)].
+  // cn() is safe here: `border-pixel*` is registered as its own tailwind-merge
+  // class group in src/lib/cn.ts (pinned by cn-border-pixel.test.tsx), so it
+  // no longer gets dropped against border-[var(--*)] color classes.
   return (
     <span
-      className={`whitespace-nowrap border-pixel px-1.5 py-0.5 font-pixel text-[8px] uppercase ${className ?? ""}`}
+      className={cn(
+        "whitespace-nowrap border-pixel px-1.5 py-0.5 font-pixel text-[8px] uppercase",
+        className
+      )}
     >
       {children}
     </span>
