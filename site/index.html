@@ -6,14 +6,14 @@
     <title>MythXEngine - AI-Powered TTRPG Engine</title>
     <meta
       name="description"
-      content="116 MCP tools. 5 genre themes. One engine to rule them all. AI-powered tabletop RPG engine built for Claude Desktop."
+      content="134 MCP tools. 5 genre themes. One engine to rule them all. AI-powered tabletop RPG engine built for Claude Desktop."
     />
 
     <!-- Open Graph -->
     <meta property="og:title" content="MythXEngine - AI-Powered TTRPG Engine" />
     <meta
       property="og:description"
-      content="116 MCP tools. 5 genre themes. One engine to rule them all. AI-powered tabletop RPG engine built for Claude Desktop."
+      content="134 MCP tools. 5 genre themes. One engine to rule them all. AI-powered tabletop RPG engine built for Claude Desktop."
     />
     <meta property="og:image" content="og-image.png" />
     <meta property="og:type" content="website" />
@@ -86,12 +86,10 @@
         --surface-primary: #16161e;
         --surface-elevated: #1e1e28;
 
-        --shadow-raised:
-          2px 2px 0 rgba(0, 0, 0, 0.8), -1px -1px 0 rgba(212, 167, 44, 0.3);
+        --shadow-raised: 2px 2px 0 rgba(0, 0, 0, 0.8), -1px -1px 0 rgba(212, 167, 44, 0.3);
         --shadow-glow: 0 0 8px rgba(212, 167, 44, 0.5);
         --shadow-inset:
-          inset 2px 2px 0 rgba(0, 0, 0, 0.5),
-          inset -1px -1px 0 rgba(212, 167, 44, 0.2);
+          inset 2px 2px 0 rgba(0, 0, 0, 0.5), inset -1px -1px 0 rgba(212, 167, 44, 0.2);
         --border-style: 4px double var(--color-primary-500);
         --border-accent: 4px double var(--color-accent-500);
 
@@ -136,8 +134,7 @@
         --surface-primary: #10101a;
         --surface-elevated: #181828;
 
-        --shadow-raised:
-          0 0 8px rgba(0, 212, 255, 0.5), 2px 2px 0 rgba(0, 0, 0, 0.8);
+        --shadow-raised: 0 0 8px rgba(0, 212, 255, 0.5), 2px 2px 0 rgba(0, 0, 0, 0.8);
         --shadow-glow: 0 0 8px currentColor, 0 0 16px currentColor;
         --shadow-inset: inset 0 0 4px rgba(0, 212, 255, 0.3);
         --border-style: 2px solid var(--color-primary-500);
@@ -231,12 +228,10 @@
         --surface-primary: #0e0a0a;
         --surface-elevated: #161212;
 
-        --shadow-raised:
-          3px 3px 0 rgba(0, 0, 0, 0.9), -1px -1px 0 rgba(139, 41, 66, 0.3);
+        --shadow-raised: 3px 3px 0 rgba(0, 0, 0, 0.9), -1px -1px 0 rgba(139, 41, 66, 0.3);
         --shadow-glow: 0 0 12px rgba(139, 41, 66, 0.4);
         --shadow-inset:
-          inset 3px 3px 0 rgba(0, 0, 0, 0.6),
-          inset -1px -1px 0 rgba(139, 41, 66, 0.2);
+          inset 3px 3px 0 rgba(0, 0, 0, 0.6), inset -1px -1px 0 rgba(139, 41, 66, 0.2);
         --border-style: 4px solid var(--color-primary-500);
         --border-accent: 4px solid var(--color-accent-500);
 
@@ -281,13 +276,10 @@
         --surface-primary: #0c0c10;
         --surface-elevated: #141418;
 
-        --shadow-raised:
-          2px 2px 0 rgba(0, 0, 0, 0.7), -1px -1px 0 rgba(224, 112, 32, 0.2);
-        --shadow-glow:
-          0 0 16px rgba(224, 112, 32, 0.4), 0 0 32px rgba(224, 112, 32, 0.2);
+        --shadow-raised: 2px 2px 0 rgba(0, 0, 0, 0.7), -1px -1px 0 rgba(224, 112, 32, 0.2);
+        --shadow-glow: 0 0 16px rgba(224, 112, 32, 0.4), 0 0 32px rgba(224, 112, 32, 0.2);
         --shadow-inset:
-          inset 2px 2px 0 rgba(255, 255, 255, 0.1),
-          inset -2px -2px 0 rgba(0, 0, 0, 0.4);
+          inset 2px 2px 0 rgba(255, 255, 255, 0.1), inset -2px -2px 0 rgba(0, 0, 0, 0.4);
         --border-style: 4px solid var(--color-primary-400);
         --border-accent: 4px solid var(--color-accent-500);
 
@@ -349,11 +341,7 @@
         left: 0;
         width: 100%;
         height: 100%;
-        background: radial-gradient(
-          ellipse at center,
-          transparent 60%,
-          rgba(0, 0, 0, 0.4) 100%
-        );
+        background: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, 0.4) 100%);
         pointer-events: none;
         z-index: 9998;
       }
@@ -713,11 +701,7 @@
 
       /* Shadow Realm vignette extra darkness */
       [data-theme="shadow-realm"] .crt-frame::after {
-        background: radial-gradient(
-          ellipse at center,
-          transparent 40%,
-          rgba(0, 0, 0, 0.6) 100%
-        );
+        background: radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, 0.6) 100%);
       }
     </style>
   </head>
@@ -744,11 +728,7 @@
           <a
             href="#"
             class="font-pixel"
-            style="
-              font-size: 11px;
-              color: var(--color-primary-500);
-              text-decoration: none;
-            "
+            style="font-size: 11px; color: var(--color-primary-500); text-decoration: none"
           >
             MythXEngine
           </a>
@@ -795,7 +775,7 @@
           <!-- Links -->
           <div style="display: flex; gap: 16px; align-items: center">
             <a
-              href="https://github.com/ai-citizens/mythxengine"
+              href="https://github.com/protoLabsAI/mythx-mcp"
               class="font-pixel"
               style="
                 font-size: 8px;
@@ -828,21 +808,12 @@
          HERO
          ========================================== -->
       <section
-        style="
-          padding: 80px 24px 64px;
-          text-align: center;
-          max-width: 800px;
-          margin: 0 auto;
-        "
+        style="padding: 80px 24px 64px; text-align: center; max-width: 800px; margin: 0 auto"
       >
         <!-- ASCII art decoration -->
         <div
           class="pixel-reveal font-pixel float-pixel"
-          style="
-            font-size: 32px;
-            margin-bottom: 24px;
-            color: var(--color-accent-500);
-          "
+          style="font-size: 32px; margin-bottom: 24px; color: var(--color-accent-500)"
         >
           &#x2694;
         </div>
@@ -861,42 +832,24 @@
 
         <p
           class="hero-subtitle pixel-reveal font-pixel"
-          style="
-            font-size: 13px;
-            color: var(--color-accent-500);
-            margin: 0 0 24px;
-          "
+          style="font-size: 13px; color: var(--color-accent-500); margin: 0 0 24px"
         >
           AI-Powered TTRPG Engine
         </p>
 
         <p
           class="pixel-reveal font-body"
-          style="
-            font-size: 18px;
-            color: var(--fg-secondary);
-            margin: 0 0 40px;
-            line-height: 1.6;
-          "
+          style="font-size: 18px; color: var(--fg-secondary); margin: 0 0 40px; line-height: 1.6"
         >
-          116 MCP tools. 5 genre themes. One engine to rule them all.
+          134 MCP tools. 5 genre themes. One engine to rule them all.
         </p>
 
         <div
           class="pixel-reveal"
-          style="
-            display: flex;
-            gap: 16px;
-            justify-content: center;
-            flex-wrap: wrap;
-          "
+          style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap"
         >
-          <a
-            href="https://github.com/ai-citizens/mythxengine"
-            class="pixel-btn pixel-btn-primary"
-            >View on GitHub</a
-          >
-          <a href="#how-it-works" class="pixel-btn">Read the Docs</a>
+          <a href="#waitlist" class="pixel-btn pixel-btn-primary">Join the Waitlist</a>
+          <a href="https://github.com/protoLabsAI/mythx-mcp" class="pixel-btn">View on GitHub</a>
         </div>
       </section>
 
@@ -905,15 +858,10 @@
       <!-- ==========================================
          STATS BAR
          ========================================== -->
-      <section
-        class="pixel-reveal"
-        style="max-width: 800px; margin: 0 auto; padding: 32px 24px"
-      >
-        <div
-          style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0"
-        >
+      <section class="pixel-reveal" style="max-width: 800px; margin: 0 auto; padding: 32px 24px">
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0">
           <div class="stat-cell">
-            <span class="stat-number">116</span>
+            <span class="stat-number">134</span>
             <span class="stat-label">MCP Tools</span>
           </div>
           <div class="stat-cell">
@@ -972,18 +920,11 @@
             <div style="font-size: 28px; margin-bottom: 12px">&#x1F9D9;</div>
             <h3
               class="font-pixel"
-              style="
-                font-size: 10px;
-                color: var(--color-accent-500);
-                margin: 0 0 8px;
-              "
+              style="font-size: 10px; color: var(--color-accent-500); margin: 0 0 8px"
             >
               AI Game Master
             </h3>
-            <p
-              class="font-body"
-              style="font-size: 14px; color: var(--fg-secondary); margin: 0"
-            >
+            <p class="font-body" style="font-size: 14px; color: var(--fg-secondary); margin: 0">
               Run full TTRPG sessions with Claude as your GM
             </p>
           </div>
@@ -992,40 +933,24 @@
             <div style="font-size: 28px; margin-bottom: 12px">&#x1F30D;</div>
             <h3
               class="font-pixel"
-              style="
-                font-size: 10px;
-                color: var(--color-accent-500);
-                margin: 0 0 8px;
-              "
+              style="font-size: 10px; color: var(--color-accent-500); margin: 0 0 8px"
             >
               World Generation
             </h3>
-            <p
-              class="font-body"
-              style="font-size: 14px; color: var(--fg-secondary); margin: 0"
-            >
+            <p class="font-body" style="font-size: 14px; color: var(--fg-secondary); margin: 0">
               Create complete worlds with archetypes, monsters, NPCs, lore
             </p>
           </div>
 
           <div class="pixel-card pixel-reveal">
-            <div style="font-size: 28px; margin-bottom: 12px">
-              &#x2694;&#xFE0F;
-            </div>
+            <div style="font-size: 28px; margin-bottom: 12px">&#x2694;&#xFE0F;</div>
             <h3
               class="font-pixel"
-              style="
-                font-size: 10px;
-                color: var(--color-accent-500);
-                margin: 0 0 8px;
-              "
+              style="font-size: 10px; color: var(--color-accent-500); margin: 0 0 8px"
             >
               Combat Engine
             </h3>
-            <p
-              class="font-body"
-              style="font-size: 14px; color: var(--fg-secondary); margin: 0"
-            >
+            <p class="font-body" style="font-size: 14px; color: var(--fg-secondary); margin: 0">
               Initiative, attacks, damage, conditions &mdash; all automated
             </p>
           </div>
@@ -1034,18 +959,11 @@
             <div style="font-size: 28px; margin-bottom: 12px">&#x1F3B2;</div>
             <h3
               class="font-pixel"
-              style="
-                font-size: 10px;
-                color: var(--color-accent-500);
-                margin: 0 0 8px;
-              "
+              style="font-size: 10px; color: var(--color-accent-500); margin: 0 0 8px"
             >
               Runtime GM Tools
             </h3>
-            <p
-              class="font-body"
-              style="font-size: 14px; color: var(--fg-secondary); margin: 0"
-            >
+            <p class="font-body" style="font-size: 14px; color: var(--fg-secondary); margin: 0">
               Clocks, leads, relationships, pacing, investigations
             </p>
           </div>
@@ -1054,18 +972,11 @@
             <div style="font-size: 28px; margin-bottom: 12px">&#x1F465;</div>
             <h3
               class="font-pixel"
-              style="
-                font-size: 10px;
-                color: var(--color-accent-500);
-                margin: 0 0 8px;
-              "
+              style="font-size: 10px; color: var(--color-accent-500); margin: 0 0 8px"
             >
               Multi-Player
             </h3>
-            <p
-              class="font-body"
-              style="font-size: 14px; color: var(--fg-secondary); margin: 0"
-            >
+            <p class="font-body" style="font-size: 14px; color: var(--fg-secondary); margin: 0">
               Human + AI player coordination with turn management
             </p>
           </div>
@@ -1074,18 +985,11 @@
             <div style="font-size: 28px; margin-bottom: 12px">&#x1F4BE;</div>
             <h3
               class="font-pixel"
-              style="
-                font-size: 10px;
-                color: var(--color-accent-500);
-                margin: 0 0 8px;
-              "
+              style="font-size: 10px; color: var(--color-accent-500); margin: 0 0 8px"
             >
               Session Persistence
             </h3>
-            <p
-              class="font-body"
-              style="font-size: 14px; color: var(--fg-secondary); margin: 0"
-            >
+            <p class="font-body" style="font-size: 14px; color: var(--fg-secondary); margin: 0">
               File-based storage, seeded RNG, full replay
             </p>
           </div>
@@ -1145,30 +1049,18 @@
             >
               Kingdom Quest
             </div>
-            <div style="font-size: 10px; color: #808090; margin-bottom: 12px">
-              Fantasy
-            </div>
+            <div style="font-size: 10px; color: #808090; margin-bottom: 12px">Fantasy</div>
             <!-- Mini status bar mockup -->
             <div style="display: flex; gap: 2px; margin-bottom: 8px">
               <div
-                style="
-                  width: 100%;
-                  height: 6px;
-                  background: #9686ab;
-                  border: 1px solid #645574;
-                "
+                style="width: 100%; height: 6px; background: #9686ab; border: 1px solid #645574"
               ></div>
             </div>
             <div style="display: flex; gap: 4px">
               <div style="width: 8px; height: 8px; background: #9686ab"></div>
               <div style="width: 8px; height: 8px; background: #d4a72c"></div>
               <div
-                style="
-                  width: 8px;
-                  height: 8px;
-                  background: #0a0a0c;
-                  border: 1px solid #645574;
-                "
+                style="width: 8px; height: 8px; background: #0a0a0c; border: 1px solid #645574"
               ></div>
             </div>
           </div>
@@ -1189,9 +1081,7 @@
             >
               Neon Terminal
             </div>
-            <div style="font-size: 10px; color: #607090; margin-bottom: 12px">
-              Sci-Fi
-            </div>
+            <div style="font-size: 10px; color: #607090; margin-bottom: 12px">Sci-Fi</div>
             <div style="display: flex; gap: 2px; margin-bottom: 8px">
               <div
                 style="
@@ -1207,12 +1097,7 @@
               <div style="width: 8px; height: 8px; background: #00d4ff"></div>
               <div style="width: 8px; height: 8px; background: #ff00ff"></div>
               <div
-                style="
-                  width: 8px;
-                  height: 8px;
-                  background: #0a0a10;
-                  border: 1px solid #008099;
-                "
+                style="width: 8px; height: 8px; background: #0a0a10; border: 1px solid #008099"
               ></div>
             </div>
           </div>
@@ -1233,29 +1118,17 @@
             >
               Alpha Complex
             </div>
-            <div style="font-size: 10px; color: #888888; margin-bottom: 12px">
-              Paranoia
-            </div>
+            <div style="font-size: 10px; color: #888888; margin-bottom: 12px">Paranoia</div>
             <div style="display: flex; gap: 2px; margin-bottom: 8px">
               <div
-                style="
-                  width: 100%;
-                  height: 6px;
-                  background: #cc0000;
-                  border: 1px solid #7a0000;
-                "
+                style="width: 100%; height: 6px; background: #cc0000; border: 1px solid #7a0000"
               ></div>
             </div>
             <div style="display: flex; gap: 4px">
               <div style="width: 8px; height: 8px; background: #cc0000"></div>
               <div style="width: 8px; height: 8px; background: #ffcc00"></div>
               <div
-                style="
-                  width: 8px;
-                  height: 8px;
-                  background: #1a1a1a;
-                  border: 1px solid #520000;
-                "
+                style="width: 8px; height: 8px; background: #1a1a1a; border: 1px solid #520000"
               ></div>
             </div>
           </div>
@@ -1276,29 +1149,17 @@
             >
               Shadow Realm
             </div>
-            <div style="font-size: 10px; color: #605858; margin-bottom: 12px">
-              Horror
-            </div>
+            <div style="font-size: 10px; color: #605858; margin-bottom: 12px">Horror</div>
             <div style="display: flex; gap: 2px; margin-bottom: 8px">
               <div
-                style="
-                  width: 100%;
-                  height: 6px;
-                  background: #8b2942;
-                  border: 1px solid #561929;
-                "
+                style="width: 100%; height: 6px; background: #8b2942; border: 1px solid #561929"
               ></div>
             </div>
             <div style="display: flex; gap: 4px">
               <div style="width: 8px; height: 8px; background: #8b2942"></div>
               <div style="width: 8px; height: 8px; background: #4a8b2a"></div>
               <div
-                style="
-                  width: 8px;
-                  height: 8px;
-                  background: #0a0808;
-                  border: 1px solid #561929;
-                "
+                style="width: 8px; height: 8px; background: #0a0808; border: 1px solid #561929"
               ></div>
             </div>
           </div>
@@ -1319,9 +1180,7 @@
             >
               Deep Dungeon
             </div>
-            <div style="font-size: 10px; color: #686058; margin-bottom: 12px">
-              Dungeon Crawl
-            </div>
+            <div style="font-size: 10px; color: #686058; margin-bottom: 12px">Dungeon Crawl</div>
             <div style="display: flex; gap: 2px; margin-bottom: 8px">
               <div
                 style="
@@ -1337,12 +1196,7 @@
               <div style="width: 8px; height: 8px; background: #4a4a58"></div>
               <div style="width: 8px; height: 8px; background: #e07020"></div>
               <div
-                style="
-                  width: 8px;
-                  height: 8px;
-                  background: #08080a;
-                  border: 1px solid #2c2c35;
-                "
+                style="width: 8px; height: 8px; background: #08080a; border: 1px solid #2c2c35"
               ></div>
             </div>
           </div>
@@ -1354,10 +1208,7 @@
       <!-- ==========================================
          HOW IT WORKS
          ========================================== -->
-      <section
-        id="how-it-works"
-        style="max-width: 800px; margin: 0 auto; padding: 64px 24px"
-      >
+      <section id="how-it-works" style="max-width: 800px; margin: 0 auto; padding: 64px 24px">
         <h2
           class="pixel-reveal font-pixel"
           style="
@@ -1417,8 +1268,8 @@
             line-height: 1.6;
           "
         >
-          MythXEngine is a Model Context Protocol server. Connect it to any
-          MCP-compatible client and start playing.
+          MythXEngine is a Model Context Protocol server. Connect it to any MCP-compatible client
+          and start playing.
         </p>
 
         <!-- Quick Start Code -->
@@ -1457,9 +1308,7 @@
           >
             Quick Start
           </div>
-          <pre
-            class="pixel-code"
-          ><code><span class="comment"># Install dependencies</span>
+          <pre class="pixel-code"><code><span class="comment"># Install dependencies</span>
 pnpm install
 
 <span class="comment"># Build all packages</span>
@@ -1475,48 +1324,24 @@ pnpm test</code></pre>
       <!-- ==========================================
          GLYPHKIT CALLOUT
          ========================================== -->
-      <section
-        style="
-          max-width: 800px;
-          margin: 0 auto;
-          padding: 64px 24px;
-          text-align: center;
-        "
-      >
+      <section style="max-width: 800px; margin: 0 auto; padding: 64px 24px; text-align: center">
         <div class="pixel-card pixel-reveal" style="padding: 40px">
           <h2
             class="font-pixel"
-            style="
-              font-size: 12px;
-              color: var(--color-primary-500);
-              margin: 0 0 16px;
-            "
+            style="font-size: 12px; color: var(--color-primary-500); margin: 0 0 16px"
           >
             Built with GlyphKit
           </h2>
           <p
             class="font-body"
-            style="
-              font-size: 16px;
-              color: var(--fg-secondary);
-              margin: 0 0 24px;
-              line-height: 1.6;
-            "
+            style="font-size: 16px; color: var(--fg-secondary); margin: 0 0 24px; line-height: 1.6"
           >
-            A 16-bit pixel-art design system for TTRPG applications. Pixel
-            fonts, 8px grid, step-based animations, CRT effects, and 5
-            genre-specific themes.
+            A 16-bit pixel-art design system for TTRPG applications. Pixel fonts, 8px grid,
+            step-based animations, CRT effects, and 5 genre-specific themes.
           </p>
 
           <!-- Theme swatches inline -->
-          <div
-            style="
-              display: flex;
-              justify-content: center;
-              gap: 12px;
-              margin-bottom: 24px;
-            "
-          >
+          <div style="display: flex; justify-content: center; gap: 12px; margin-bottom: 24px">
             <div style="text-align: center">
               <div
                 style="
@@ -1527,11 +1352,7 @@ pnpm test</code></pre>
                   margin: 0 auto 4px;
                 "
               ></div>
-              <span
-                class="font-pixel"
-                style="font-size: 6px; color: var(--fg-muted)"
-                >Fantasy</span
-              >
+              <span class="font-pixel" style="font-size: 6px; color: var(--fg-muted)">Fantasy</span>
             </div>
             <div style="text-align: center">
               <div
@@ -1543,11 +1364,7 @@ pnpm test</code></pre>
                   margin: 0 auto 4px;
                 "
               ></div>
-              <span
-                class="font-pixel"
-                style="font-size: 6px; color: var(--fg-muted)"
-                >Sci-Fi</span
-              >
+              <span class="font-pixel" style="font-size: 6px; color: var(--fg-muted)">Sci-Fi</span>
             </div>
             <div style="text-align: center">
               <div
@@ -1559,9 +1376,7 @@ pnpm test</code></pre>
                   margin: 0 auto 4px;
                 "
               ></div>
-              <span
-                class="font-pixel"
-                style="font-size: 6px; color: var(--fg-muted)"
+              <span class="font-pixel" style="font-size: 6px; color: var(--fg-muted)"
                 >Paranoia</span
               >
             </div>
@@ -1575,11 +1390,7 @@ pnpm test</code></pre>
                   margin: 0 auto 4px;
                 "
               ></div>
-              <span
-                class="font-pixel"
-                style="font-size: 6px; color: var(--fg-muted)"
-                >Horror</span
-              >
+              <span class="font-pixel" style="font-size: 6px; color: var(--fg-muted)">Horror</span>
             </div>
             <div style="text-align: center">
               <div
@@ -1591,11 +1402,7 @@ pnpm test</code></pre>
                   margin: 0 auto 4px;
                 "
               ></div>
-              <span
-                class="font-pixel"
-                style="font-size: 6px; color: var(--fg-muted)"
-                >Dungeon</span
-              >
+              <span class="font-pixel" style="font-size: 6px; color: var(--fg-muted)">Dungeon</span>
             </div>
           </div>
 
@@ -1615,14 +1422,77 @@ pnpm test</code></pre>
       <hr class="section-divider" />
 
       <!-- ==========================================
+         WAITLIST — MythXEngine Desktop
+         ========================================== -->
+      <section
+        id="waitlist"
+        style="max-width: 800px; margin: 0 auto; padding: 64px 24px; text-align: center"
+      >
+        <div class="pixel-card pixel-reveal" style="padding: 40px">
+          <h2
+            class="font-pixel"
+            style="font-size: 14px; color: var(--color-primary-500); margin: 0 0 16px"
+          >
+            MythXEngine Desktop
+          </h2>
+          <p
+            class="font-body"
+            style="font-size: 16px; color: var(--fg-secondary); margin: 0 0 8px; line-height: 1.6"
+          >
+            The full game: a visual frame-based play surface, scene imagery, generated world books,
+            and polish. In development now — the engine you see on this page already powers it.
+          </p>
+          <p
+            class="font-body"
+            style="font-size: 14px; color: var(--fg-muted); margin: 0 0 24px; line-height: 1.6"
+          >
+            Leave your email and play it the day it ships.
+          </p>
+          <form
+            action="https://buttondown.com/api/emails/embed-subscribe/mythxengine"
+            method="post"
+            target="_blank"
+            style="
+              display: flex;
+              gap: 12px;
+              justify-content: center;
+              flex-wrap: wrap;
+              margin: 0 0 12px;
+            "
+          >
+            <input
+              type="email"
+              name="email"
+              required
+              placeholder="you@example.com"
+              autocomplete="email"
+              aria-label="Email address"
+              class="font-body"
+              style="
+                font-size: 16px;
+                padding: 12px 16px;
+                border: var(--border-style);
+                background: var(--bg-secondary);
+                color: var(--fg-primary);
+                min-width: 260px;
+              "
+            />
+            <button type="submit" class="pixel-btn pixel-btn-primary">Join the Waitlist</button>
+          </form>
+          <p class="font-pixel" style="font-size: 8px; color: var(--fg-muted); margin: 0">
+            One email when it ships. Nothing else.
+          </p>
+        </div>
+      </section>
+
+      <hr class="section-divider" />
+
+      <!-- ==========================================
          FOOTER
          ========================================== -->
       <footer style="padding: 40px 24px; text-align: center">
         <div style="max-width: 800px; margin: 0 auto">
-          <p
-            class="font-pixel"
-            style="font-size: 8px; color: var(--fg-muted); margin: 0 0 12px"
-          >
+          <p class="font-pixel" style="font-size: 8px; color: var(--fg-muted); margin: 0 0 12px">
             Built by
             <a
               href="https://protolabs.studio"
@@ -1630,16 +1500,9 @@ pnpm test</code></pre>
               >protoLabs</a
             >
           </p>
-          <div
-            style="
-              display: flex;
-              justify-content: center;
-              gap: 24px;
-              margin-bottom: 16px;
-            "
-          >
+          <div style="display: flex; justify-content: center; gap: 24px; margin-bottom: 16px">
             <a
-              href="https://github.com/ai-citizens/mythxengine"
+              href="https://github.com/protoLabsAI/mythx-mcp"
               class="font-pixel"
               style="
                 font-size: 8px;
@@ -1651,11 +1514,7 @@ pnpm test</code></pre>
               onmouseout="this.style.color = 'var(--fg-muted)'"
               >GitHub</a
             >
-            <span
-              class="font-pixel"
-              style="font-size: 8px; color: var(--fg-muted)"
-              >&#x2022;</span
-            >
+            <span class="font-pixel" style="font-size: 8px; color: var(--fg-muted)">&#x2022;</span>
             <a
               href="https://protolabs.studio"
               class="font-pixel"
@@ -1669,25 +1528,14 @@ pnpm test</code></pre>
               onmouseout="this.style.color = 'var(--fg-muted)'"
               >protoLabs.studio</a
             >
-            <span
-              class="font-pixel"
-              style="font-size: 8px; color: var(--fg-muted)"
-              >&#x2022;</span
-            >
-            <span
-              class="font-pixel"
-              style="font-size: 8px; color: var(--fg-muted)"
+            <span class="font-pixel" style="font-size: 8px; color: var(--fg-muted)">&#x2022;</span>
+            <span class="font-pixel" style="font-size: 8px; color: var(--fg-muted)"
               >Built for Claude Desktop</span
             >
           </div>
           <p
             class="font-pixel"
-            style="
-              font-size: 7px;
-              color: var(--fg-muted);
-              margin: 0;
-              opacity: 0.6;
-            "
+            style="font-size: 7px; color: var(--fg-muted); margin: 0; opacity: 0.6"
           >
             &copy; 2025 AI Citizens. MIT License.
           </p>
@@ -1747,7 +1595,7 @@ pnpm test</code></pre>
                   function () {
                     entry.target.classList.add("visible");
                   },
-                  Math.min(delay, 300),
+                  Math.min(delay, 300)
                 );
 
                 observer.unobserve(entry.target);
@@ -1757,7 +1605,7 @@ pnpm test</code></pre>
           {
             threshold: 0.1,
             rootMargin: "0px 0px -40px 0px",
-          },
+          }
         );
 
         revealElements.forEach(function (el) {
