@@ -50,7 +50,7 @@ function YourApp() {
 
 `ThemeProvider` injects the active theme's CSS custom properties on `<html>` and listens for `prefers-color-scheme` changes.
 
-For the pixel-utility classes (`.border-pixel*`, `.shadow-pixel-*`, `.font-pixel`, `.effect-scanlines`, etc.) plus reduced-motion / focus-visible defaults, import the baseline stylesheet once at app entry:
+For the pixel-utility classes (`.border-pixel*`, `.shadow-pixel-*`, `.font-pixel`, `.effect-scanlines`, etc.), the stepped animation utilities (`.animate-pixel-pulse/bounce/blink/spin/fade-in/pop`), the screen transitions (`.transition-pixel-scanline-in`, `-flash-*`, `-wipe-*`, `-pixelate-*`, `-glitch-*`), plus reduced-motion / focus-visible defaults, import the baseline stylesheet once at app entry:
 
 ```ts
 import "@mythxengine/glyphkit/styles";
@@ -141,6 +141,13 @@ Every preset emits a consistent token surface:
 --shadow-raised;
 --shadow-glow;
 
+/* Outcome tiers (five-tier resolution vocabulary) */
+--outcome-critical-success;
+--outcome-success;
+--outcome-partial;
+--outcome-failure;
+--outcome-critical-failure;
+
 /* Typography */
 --font-pixel: "Press Start 2P", monospace;
 --font-terminal: "VT323", monospace;
@@ -152,6 +159,8 @@ Every preset emits a consistent token surface:
 --duration-slow: 400ms;
 ```
 
+Outcome-tier tokens are emitted for every preset: explicit per-preset values via `colors.<scheme>.outcome`, otherwise derived from the preset's status colors (crit-gold ← warning, success ← success, partial ← warning, failure/crit-failure ← error). `resolveOutcomeColors(colors)` exposes the resolved palette programmatically.
+
 ### Programmatic CSS
 
 ```tsx
@@ -160,6 +169,29 @@ import { generateFullStylesheet, generateCSSVariables } from "@mythxengine/glyph
 const css = generateFullStylesheet(theme, "dark"); // full :root + [data-theme] block
 const vars = generateCSSVariables(theme, "dark"); // object for inline styles or SSR
 ```
+
+### Domain primitives (TTRPG)
+
+Higher-level primitives for tabletop play surfaces, ported from the MythX frame loop:
+
+```tsx
+import {
+  TypewriterText, useTypewriter,   // char-reveal narration; click-to-skip, reduced-motion aware
+  SegmentClock,                    // situation clocks: segment / compact / pie, paused + redacted (▓▓▓▓▓)
+  OutcomeBadge, OUTCOME_TIERS,     // five-tier outcome badge + tier metadata (labels/icons/tokens)
+  StakesChips,                     // position/effect (+ "WIT · hard" test line) chips
+  GrainVignette,                   // film-grain + vignette overlay wash (mount once)
+  useReducedMotion,                // framer-free matchMedia hook (also on /motion)
+} from "@mythxengine/glyphkit";
+
+<TypewriterText text={narration} onDone={showActions} />
+<SegmentClock label="The Ritual Completes" filled={4} total={6} mode="countdown" />
+<OutcomeBadge outcome="partial" />
+<StakesChips stakes={{ position: "risky", effect: "standard", ability: "WIT", difficulty: "hard" }} />
+<GrainVignette grain={0.06} vignette={0.55} />
+```
+
+`OutcomeBadge` colors read the `--outcome-*` tokens; `OUTCOME_TIERS` exposes each tier's label, short label, banner label, icon id, css var, and mount animation so consumers can compose their own tier surfaces.
 
 ## Motion
 

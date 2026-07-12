@@ -62,6 +62,25 @@ export const TransitionVariantSchema = z.enum([
 export type TransitionVariant = z.infer<typeof TransitionVariantSchema>;
 
 /**
+ * Outcome-tier colors — the five-tier resolution vocabulary
+ * (critical_success / success / partial / failure / critical_failure)
+ * used across TTRPG surfaces (OutcomeBadge, resolution banners, roll
+ * feedback). Optional on a preset: when omitted, the generator derives
+ * each tier from the preset's status colors (crit-gold ← warning,
+ * success ← success, partial ← warning, failure/crit-failure ← error),
+ * matching how the app surfaces have always rendered tiers.
+ */
+export const OutcomeColorsSchema = z.object({
+  criticalSuccess: z.string(),
+  success: z.string(),
+  partial: z.string(),
+  failure: z.string(),
+  criticalFailure: z.string(),
+});
+
+export type OutcomeColors = z.infer<typeof OutcomeColorsSchema>;
+
+/**
  * Color scheme configuration
  */
 export const ColorSchemeColorsSchema = z.object({
@@ -72,6 +91,7 @@ export const ColorSchemeColorsSchema = z.object({
   error: ColorScaleSchema.optional(),
   warning: ColorScaleSchema.optional(),
   info: ColorScaleSchema.optional(),
+  outcome: OutcomeColorsSchema.optional(),
   background: z.object({
     primary: z.string(),
     secondary: z.string().optional(),

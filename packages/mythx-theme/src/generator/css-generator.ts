@@ -1,4 +1,10 @@
-import type { PixelThemeConfig, ColorScheme, ColorScale } from "../config/theme-config.js";
+import type {
+  PixelThemeConfig,
+  ColorScheme,
+  ColorScale,
+  ColorSchemeColors,
+  OutcomeColors,
+} from "../config/theme-config.js";
 import { hexToRgb, formatRgbSpaced } from "./color-converter.js";
 import {
   spacing,
@@ -8,6 +14,48 @@ import {
   timingFunctions,
   durations,
 } from "../config/pixel-tokens.js";
+import { generateTransitionsStylesheet } from "../transitions/pixel-transitions.js";
+
+/**
+ * Resolve the five outcome-tier colors for a color scheme.
+ *
+ * Presets may pin explicit values via `colors.<scheme>.outcome`; when the
+ * block is omitted (all 8 built-in presets today) each tier derives from
+ * the preset's status colors, mirroring how the app surfaces have always
+ * painted tiers (OutcomeBadge/OutcomeCard in apps/web):
+ *
+ * - critical_success → warning (the "crit-gold" treatment), falling back
+ *   to accent for a preset with no warning scale
+ * - success          → success
+ * - partial          → warning (same hue as crit; surfaces distinguish the
+ *   two by treatment — filled banner vs. outlined text — not by color)
+ * - failure          → error
+ * - critical_failure → error
+ *
+ * Exported so consumers (and tests) can inspect the resolved tier palette
+ * without parsing generated CSS.
+ */
+export function resolveOutcomeColors(colors: ColorSchemeColors): OutcomeColors {
+  const warning = colors.warning?.["500"] ?? colors.accent["500"];
+  const error = colors.error?.["500"] ?? colors.primary["500"];
+  const success = colors.success?.["500"] ?? colors.accent["500"];
+  return {
+    criticalSuccess: colors.outcome?.criticalSuccess ?? warning,
+    success: colors.outcome?.success ?? success,
+    partial: colors.outcome?.partial ?? warning,
+    failure: colors.outcome?.failure ?? error,
+    criticalFailure: colors.outcome?.criticalFailure ?? error,
+  };
+}
+
+/** CSS custom-property names for the five outcome tiers. */
+export const OUTCOME_CSS_VARS = {
+  criticalSuccess: "--outcome-critical-success",
+  success: "--outcome-success",
+  partial: "--outcome-partial",
+  failure: "--outcome-failure",
+  criticalFailure: "--outcome-critical-failure",
+} as const satisfies Record<keyof OutcomeColors, string>;
 
 /**
  * Generate CSS custom properties from a theme config
@@ -106,6 +154,14 @@ export function generateThemeCSS(
   if (colors.success) lines.push(`  --success: ${colors.success["500"]};`);
   if (colors.warning) lines.push(`  --warning: ${colors.warning["500"]};`);
   if (colors.info) lines.push(`  --info: ${colors.info["500"]};`);
+
+  // Outcome-tier tokens (five-tier resolution vocabulary). Always emitted:
+  // explicit per-preset values when configured, otherwise derived from the
+  // status colors above — see resolveOutcomeColors().
+  const outcome = resolveOutcomeColors(colors);
+  (Object.keys(OUTCOME_CSS_VARS) as Array<keyof OutcomeColors>).forEach((tier) => {
+    lines.push(`  ${OUTCOME_CSS_VARS[tier]}: ${outcome[tier]};`);
+  });
 
   // Clearance levels (for Paranoia)
   if (theme.clearanceLevels) {
@@ -390,6 +446,59 @@ export function generateUtilityCSS(): string {
     opacity: 0.45;
   }
 }
+
+/* ── Pixel animation utilities ──────────────────────────────────────
+ * Stepped micro-animations, ported from apps/web/src/app/globals.css
+ * ("Pixel Animation Utilities") so app stylesheets can eventually drop
+ * their local copies. Class + keyframe names intentionally identical. */
+
+/* Stepped pulse animation for loading states */
+@keyframes pixel-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+.animate-pixel-pulse { animation: pixel-pulse 1s steps(4, end) infinite; }
+
+/* Stepped bounce animation for attention */
+@keyframes pixel-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+.animate-pixel-bounce { animation: pixel-bounce 0.5s steps(4, end) infinite; }
+
+/* Stepped blink for cursors/indicators */
+@keyframes pixel-blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+.animate-pixel-blink { animation: pixel-blink 1s steps(2, end) infinite; }
+
+/* Stepped spin for loading */
+@keyframes pixel-spin {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(90deg); }
+  50% { transform: rotate(180deg); }
+  75% { transform: rotate(270deg); }
+  100% { transform: rotate(360deg); }
+}
+.animate-pixel-spin { animation: pixel-spin 1s steps(4, end) infinite; }
+
+/* Stepped fade in */
+@keyframes pixel-fade-in {
+  0% { opacity: 0; }
+  25% { opacity: 0.33; }
+  50% { opacity: 0.66; }
+  100% { opacity: 1; }
+}
+.animate-pixel-fade-in { animation: pixel-fade-in 200ms steps(4, end) forwards; }
+
+/* Stepped scale pop for selections */
+@keyframes pixel-pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+.animate-pixel-pop { animation: pixel-pop 200ms steps(4, end); }
 `;
 }
 
@@ -413,6 +522,7 @@ ${generateThemeCSS(theme, colorScheme)}
 
 ${generateUtilityCSS()}
 ${generateEffectCSS(theme)}
+${generateTransitionsStylesheet()}
 `;
 }
 
@@ -495,6 +605,12 @@ export function generateCSSVariables(
   if (colors.success) vars["--success"] = colors.success["500"];
   if (colors.warning) vars["--warning"] = colors.warning["500"];
   if (colors.info) vars["--info"] = colors.info["500"];
+
+  // Outcome-tier tokens — kept in sync with the line-based path above.
+  const outcome = resolveOutcomeColors(colors);
+  (Object.keys(OUTCOME_CSS_VARS) as Array<keyof OutcomeColors>).forEach((tier) => {
+    vars[OUTCOME_CSS_VARS[tier]] = outcome[tier];
+  });
 
   // Theme metadata
   vars["--theme-name"] = theme.name;

@@ -10,6 +10,8 @@
  *   - declares every effect class with all five genre effects enabled
  *     (so consumers can adopt `.effect-scanlines`, `.effect-glitch`, etc.
  *      regardless of the active theme)
+ *   - declares the screen-transition keyframes + `.transition-pixel-*`
+ *     utilities (scanline/flash/wipe/pixelate/glitch)
  *   - declares the active theme's runtime CSS-var block as a first-paint
  *     default (kingdom-quest / dark — apps can override via ThemeProvider)
  *
@@ -25,9 +27,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const pkgDir = join(here, "..");
 const distDir = join(pkgDir, "dist");
 
-const { generateBaseCSS, generateThemeCSS, generateUtilityCSS, generateEffectCSS } = await import(
-  join(distDir, "index.js")
-);
+const {
+  generateBaseCSS,
+  generateThemeCSS,
+  generateUtilityCSS,
+  generateEffectCSS,
+  generateTransitionsStylesheet,
+} = await import(join(distDir, "index.js"));
 const { kingdomQuestTheme } = await import(join(distDir, "index.js"));
 
 // Force every effect on so consumers can adopt them without theme coupling.
@@ -59,6 +65,7 @@ ${generateThemeCSS(kingdomQuestTheme, "dark")}
 
 ${generateUtilityCSS()}
 ${generateEffectCSS(effectsTheme)}
+${generateTransitionsStylesheet()}
 `;
 
 mkdirSync(distDir, { recursive: true });
