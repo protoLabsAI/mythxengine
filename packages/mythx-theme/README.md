@@ -127,7 +127,8 @@ All exported from the top level (motion-free):
 - **Surfaces & structure** — `Frame`, `Card`, `Dialog`, `AlertDialog` / `ConfirmDialog`, `Drawer`, `Popover`, `Tooltip`, `Separator`, `ScrollArea`, `EmptyState`
 - **Disclosure** — `Collapsible` / `CollapsibleContent` (stepped grid-rows height animation, framer-free), `Accordion` (single/multiple, composed from Collapsible)
 - **Actions & menus** — `Button`, `Toggle`, `ToggleGroup`, `DropdownMenu`, `ContextMenu` (right-click at pointer, viewport-clamped), `Menubar` (APG menubar keyboard pattern) — all three menus share the `DropdownMenuItem[]` model (items, separators, `disabled`, `danger`). ⚠️ `ContextMenu` positions with `position: fixed` + viewport coordinates, so it must not sit inside a transformed/filtered ancestor (CSS `transform`, `filter`, `will-change`, … make that ancestor the containing block — this includes framer-motion elements mid-animation); see the component JSDoc.
-- **Forms** — `Input`, `Textarea`, `Label`, `Select`, `PixelCheckbox`, `RadioGroup`, `Switch`, `PixelSlider`
+- **Forms** — `Input`, `Textarea`, `Label`, `Select`, `Combobox` (APG editable combobox: typeahead-filtered listbox popup, groups, loading + empty states), `PixelCheckbox`, `RadioGroup`, `Switch`, `PixelSlider`
+- **Command palette** — `Command` (inline ⌘K-style palette: filter input over grouped results, match highlighting, `Kbd` shortcuts) and `CommandDialog` (the same palette composed inside `Dialog`) — see [Combobox & Command](#combobox--command)
 - **Status & data** — `Badge`, `Chip`, `Alert`, `Progress` (determinate / indeterminate / pixel-segment), `Spinner`, `Skeleton`, `Stat`, `Avatar` / `AvatarGroup`, `Kbd`
 - **Feedback** — `PixelToast` (standalone), `ToastProvider` + `useToast` + `Toaster` (FIFO queue — see [Toasts](#toasts))
 - **Navigation** — `PixelTabs`, `Breadcrumb` (nav landmark, collapsed-middle overflow), `Pagination` (ellipsis ranges, `compact` variant)
@@ -138,8 +139,12 @@ Interactive primitives follow the WAI-ARIA authoring patterns (roving
 tabindex + arrow keys on `RadioGroup`/`ToggleGroup`/`PixelTabs` and across
 `Accordion` headers / `Menubar` items / menu items, `role="switch"` on
 `Switch`, `aria-pressed` on `Toggle`, keyboard-operable dismiss on
-`Chip`/`Alert`, focus trap + focus return on `AlertDialog`,
-`aria-current="page"` on `Breadcrumb`/`Pagination`).
+`Chip`/`Alert`, focus trap + focus return on `AlertDialog` (and opt-in on
+`Dialog` via `trapFocus` — one shared trap stack, so stacked modals
+compose; `CommandDialog` uses it),
+`aria-current="page"` on `Breadcrumb`/`Pagination`, and the editable
+combobox pattern on `Combobox`/`Command` — `aria-activedescendant`
+visual cursor, DOM focus stays in the input).
 
 ### Toasts
 
@@ -163,6 +168,48 @@ Variants: `info` / `success` / `warning` / `error` (assertive `role="alert"`) /
 `maxVisible` on screen; hovering or focusing the viewport pauses every
 visible countdown. Toasts render the `PixelToast` visuals — which also
 remain available standalone (`variant` and `inline` props are additive).
+
+### Combobox & Command
+
+Both ride one internal listbox core (APG editable-combobox pattern:
+`role="combobox"` input, `aria-activedescendant` visual cursor with
+wrap-around arrows + disabled-skip, DOM focus never leaves the input;
+case-insensitive substring filtering by default, `filter` prop to
+customize; "NO SIGNAL" pixel empty state).
+
+```tsx
+import { Combobox, Command, CommandDialog } from "@mythxengine/glyphkit";
+
+<Combobox
+  aria-label="Weapon"
+  options={[
+    { value: "sword", label: "Rust Sword", group: "Melee" },
+    { value: "bow", label: "Short Bow", group: "Ranged", disabled: true },
+  ]}
+  onValueChange={setWeapon} // controlled via `value`, uncontrolled via `defaultValue`
+  loading={isFetching} // popup shows a Spinner
+/>;
+
+<Command
+  aria-label="Actions"
+  items={[{ label: "Roll dice", onSelect: roll, group: "Play", shortcut: "R" }]}
+/>; // inline panel; matched substrings highlight, shortcuts render as Kbd
+
+<CommandDialog open={paletteOpen} onClose={closePalette} items={items} />;
+```
+
+Escape unwinds one layer per press (topmost consumes exclusively):
+Combobox closes the popup, then clears; `CommandDialog` clears an active
+filter first, then closes the dialog. The **inline** surfaces never trap
+Tab — each is a single tab stop, and Tab (or any focus departure) closes
+the Combobox popup and reverts an abandoned draft to the selected
+option's label (value untouched, no `onValueChange`; Escape instead keeps
+the draft when closing, per the APG close-then-clear ladder).
+`CommandDialog` is modal and **does** trap Tab: it sets `Dialog`'s opt-in
+`trapFocus` prop (default false; shares the `AlertDialog` trap stack so
+stacked modals compose) and returns focus to the opener on close.
+Positioning is the `Popover` model (no portal — string `placement`, popup
+rendered next to the input), so the same containing-block caveats apply.
 
 ### CSS Variables
 

@@ -1,0 +1,19 @@
+---
+"@mythxengine/glyphkit": minor
+---
+
+Combobox + Command palette — the final GlyphKit 0.2.0 component batch, built on a shared internal listbox core.
+
+**New components** (cva/theme CSS vars + pixel utilities; static DOM — the motion-free dist-graph invariant still holds; no portal, no floating-ui):
+
+- `Combobox` — APG editable combobox: `role="combobox"` text input + filterable `role="listbox"` popup with `aria-expanded`/`aria-controls`/`aria-activedescendant` (visual cursor — DOM focus stays in the input). ArrowDown/Up navigate with wrap-around and skip disabled options (ArrowUp from closed opens on the last option); Enter selects; Escape closes the popup first, then clears the combobox; Home/End remain text-editing keys (input caret, never the list cursor). Typeahead filtering is case-insensitive substring on the label by default with a `filter` prop to customize; the active option is kept while it survives the filter and snaps to the first enabled match when filtered out. Controlled (`value`/`onValueChange`) + uncontrolled (`defaultValue`); late-arriving async options resync the input label (without ever clobbering in-flight typing); a draft abandoned by focus departure reverts to the selected option's label (value untouched — native-`<select>` feel); `options: { value, label, disabled?, group? }[]` with `role="group"`-labelled non-focusable group headers; loading state (Spinner in the popup); "NO SIGNAL" pixel empty state (`emptyState` slot); string `placement` (`top`/`bottom`) positioned like `Popover`; styling consistent with `Select`/`Input` (theme-derived currentColor chevron, pixel borders, elevated popup surface).
+- `Command` — ⌘K-style palette on the same core: full-width filter input over an always-visible grouped result list; keyboard-first (the inline palette never traps Tab), per-item `onSelect`, optional `shortcut` rendered as `Kbd`, matched-substring highlighting, same empty-state slot. Query is controlled (`query`/`onQueryChange`) or uncontrolled (`defaultQuery`). Item identity defaults to the label; colliding labels are de-duplicated by occurrence index (unique DOM ids, keyboard/pointer agree) with a dev-mode warning suggesting an explicit `value`. Works standalone inline (bordered panel) and composed in a dialog.
+- `CommandDialog` — `Command` inside the existing `Dialog` (`closeOnSelect`), modal: Tab is trapped inside the dialog and focus returns to the opener on close (via the new Dialog `trapFocus`). Escape layering follows the G2 topmost-layer convention and is regression-tested: while a filter query is present, Escape #1 clears only the palette state (consumed with `stopPropagation` so the host Dialog survives); Escape #2 closes the dialog.
+
+**`Dialog` gains an opt-in `trapFocus` prop** (default false — existing consumers keep managing focus themselves): while open, Tab/Shift+Tab cycle inside the dialog, the first focusable element receives initial focus, and focus returns to the previously focused element on close. The trap shares one module-level stack with `AlertDialog`, so stacked modal surfaces compose (topmost owns Tab; covered traps suspend and resume).
+
+**Interaction hardening**: keyboard handlers on both surfaces ignore keydowns from an active IME composition session (`isComposing` / keyCode 229), so Enter/ArrowUp/ArrowDown while composing CJK text neither select nor move the cursor.
+
+**Shared core** (internal `listbox-core`, not exported except `defaultOptionFilter` + the `OptionFilter` type): `useListboxNav` active-descendant cursor hook (wrap, disabled-skip, identity-preserving reset when the visible set changes), group partitioning, match highlighting, and the shared option-row/group-header/empty-state fragments — `Combobox` and `Command` do not duplicate the navigation or filter logic. (`MenuList` could adopt the hook for its enabled-index bookkeeping later; noted, not refactored.)
+
+No breaking changes.
