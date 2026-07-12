@@ -157,15 +157,15 @@ Direction of truth: **private monorepo is upstream, always.** Public-repo PRs ge
 
 ## 5. What stays private
 
-| Stays private                                                                                                          | Why                                                                            |
-| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `packages/license-kit`                                                                                                 | Paid-product license signing/verification — the moat                           |
-| `packages/storage` license manager + quota                                                                             | Paid rollout schema (§1.3)                                                     |
-| `packages/prompts` langfuse-executor, `generated/`, `raw/` agent prompts                                               | Telemetry integration + prompt IP (§1.2)                                       |
-| `packages/agents` (LangGraph pipeline), `packages/training-export`                                                     | Canonical generation pipeline + finetuning data tooling — paid-side capability |
-| `apps/desktop`, `apps/web`, `apps/agent`, `apps/cms`                                                                   | The product                                                                    |
-| `docs/license-system-spec.md`, `docs/telemetry-system-spec.md`, gateway config, Orbis references, handoffs/, projects/ | Internal/business docs                                                         |
-| All CI secrets, gateway keys, Langfuse keys                                                                            | Public CI needs exactly one secret: `NPM_TOKEN`                                |
+| Stays private                                                                                                          | Why                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `packages/license-kit`                                                                                                 | Paid-product license signing/verification — the moat                                                            |
+| `packages/storage` license manager + quota                                                                             | Paid rollout schema (§1.3)                                                                                      |
+| `packages/prompts` langfuse-executor, `generated/`, `raw/` agent prompts                                               | Telemetry integration + prompt IP (§1.2)                                                                        |
+| `packages/agents` (LangGraph pipeline), `packages/training-export`                                                     | Canonical generation pipeline + finetuning data tooling — paid-side capability                                  |
+| `apps/desktop`, `apps/web`, `apps/agent`, `apps/cms`                                                                   | The product                                                                                                     |
+| `docs/license-system-spec.md`, `docs/telemetry-system-spec.md`, gateway config, Orbis references, handoffs/, projects/ | Internal/business docs                                                                                          |
+| All CI secrets, gateway keys, Langfuse keys                                                                            | Public CI needs **zero secrets** — npm publish uses trusted publishing (OIDC; GAT tokens deprecated 2026-07-08) |
 
 The public repo's threat model: nothing in it may reference `api.proto-labs.ai`, Orbis, internal Langfuse orgs, or license mechanics. The export script's gitleaks gate plus the exclude list enforce this mechanically.
 
