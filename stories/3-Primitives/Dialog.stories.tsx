@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import {
   Dialog,
   DialogHeader,
@@ -53,9 +54,45 @@ function Demo({
   );
 }
 
-export const Default: Story = { render: () => <Demo /> };
+/** Open the dialog, assert its contents, close it via Cancel, and wait for
+ * the exit animation to finish unmounting the surface. */
+async function openAssertClose(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await expect(canvas.queryByRole("dialog")).not.toBeInTheDocument();
+
+  await userEvent.click(canvas.getByRole("button", { name: "Open dialog" }));
+  const dialog = await canvas.findByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(canvas.getByText("Confirm action")).toBeVisible();
+
+  await userEvent.click(canvas.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(canvas.queryByRole("dialog")).not.toBeInTheDocument());
+}
+
+export const Default: Story = {
+  render: () => <Demo />,
+  play: async ({ canvasElement }) => {
+    await openAssertClose(canvasElement);
+  },
+};
 export const Destructive: Story = { render: () => <Demo variant="destructive" /> };
 export const Primary: Story = { render: () => <Demo variant="primary" /> };
 export const Neon: Story = { render: () => <Demo variant="neon" /> };
 export const Small: Story = { render: () => <Demo size="sm" /> };
-export const Large: Story = { render: () => <Demo size="lg" /> };
+export const Large: Story = {
+  render: () => <Demo size="lg" />,
+  play: async ({ canvasElement }) => {
+    await openAssertClose(canvasElement);
+  },
+};
+
+export const EscapeKey: Story = {
+  render: () => <Demo />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Open dialog" }));
+    await canvas.findByRole("dialog");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(canvas.queryByRole("dialog")).not.toBeInTheDocument());
+  },
+};

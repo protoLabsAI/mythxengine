@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
+import { expect, userEvent, within } from "storybook/test";
 import {
   Card,
   CardHeader,
@@ -34,6 +35,12 @@ export const Default: Story = {
       </CardFooter>
     </Card>
   ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Iron Sword")).toBeVisible();
+    await expect(canvas.getByText("+2 attack, +1 to-hit")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Equip" })).toBeVisible();
+  },
 };
 
 export const Elevated: Story = {
@@ -45,6 +52,10 @@ export const Elevated: Story = {
       <CardContent>The miller's daughter is missing.</CardContent>
     </Card>
   ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Quest Available")).toBeVisible();
+  },
 };
 
 export const Outlined: Story = {
@@ -53,6 +64,10 @@ export const Outlined: Story = {
       <CardContent>Outlined card — transparent background.</CardContent>
     </Card>
   ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/Outlined card/)).toBeVisible();
+  },
 };
 
 export const Selectable: Story = {
@@ -72,5 +87,13 @@ export const Selectable: Story = {
         </CardHeader>
       </Card>
     );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Not selected")).toBeVisible();
+    await userEvent.click(canvas.getByText("Click to select"));
+    await expect(canvas.getByText("Selected")).toBeVisible();
+    await userEvent.click(canvas.getByText("Click to select"));
+    await expect(canvas.getByText("Not selected")).toBeVisible();
   },
 };

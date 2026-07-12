@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
+import { expect, within } from "storybook/test";
 import { Frame, Badge } from "@mythxengine/glyphkit";
 
 const meta: Meta<typeof Frame> = {
@@ -21,6 +22,11 @@ export const Default: Story = {
       </ul>
     ),
   },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Inventory")).toBeVisible();
+    await expect(canvas.getByText("Iron Sword")).toBeVisible();
+  },
 };
 
 export const Ornate: Story = {
@@ -28,6 +34,10 @@ export const Ornate: Story = {
     title: "Royal Decree",
     variant: "ornate",
     children: <p>By the king's hand, this scroll bears witness.</p>,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Royal Decree")).toBeVisible();
   },
 };
 
@@ -38,11 +48,21 @@ export const Tech: Story = {
     headerAction: <Badge variant="success">LIVE</Badge>,
     children: <p>All systems nominal.</p>,
   },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("System Status")).toBeVisible();
+    await expect(canvas.getByText("LIVE")).toBeVisible();
+    await expect(canvas.getByText("All systems nominal.")).toBeVisible();
+  },
 };
 
 export const Simple: Story = {
   args: {
     variant: "simple",
     children: <p>Minimal framing, no title bar.</p>,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Minimal framing, no title bar.")).toBeVisible();
   },
 };
