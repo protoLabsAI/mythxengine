@@ -2,9 +2,9 @@
 
 > `@mythxengine/glyphkit` — a 16-bit pixel-art React design system
 
-GlyphKit is a dark-mode-first, genre-aware design system built for retro and TTRPG-style applications. Themes are generated as CSS custom properties at runtime, so swapping between Fantasy, Sci-Fi, Paranoia, Horror, and Dungeon aesthetics is a single hook call — no static CSS bundle, no FOUC.
+GlyphKit is a dark-mode-first, genre-aware design system built for retro and TTRPG-style applications. Themes are generated as CSS custom properties at runtime, so swapping between the 8 built-in presets (Fantasy, Sci-Fi, Paranoia, Horror, and Dungeon aesthetics) is a single hook call — no static CSS bundle, no FOUC.
 
-An optional `@mythxengine/glyphkit/motion` subpath ships pixel-perfect Framer Motion wrappers with step-based easing that matches `steps(N, end)` timing.
+The top-level entry is **motion-free**: components render static DOM unless you opt in to animation. The optional `@mythxengine/glyphkit/motion` subpath ships `GlyphMotionProvider` (which switches the core components to pixel-perfect Framer Motion animation) plus standalone motion wrappers with step-based easing that matches `steps(N, end)` timing.
 
 ## Installation
 
@@ -16,11 +16,13 @@ npm install @mythxengine/glyphkit
 
 Peer dependencies:
 
-| Package         | Version                | Required?                                                        |
-| --------------- | ---------------------- | ---------------------------------------------------------------- |
-| `react`         | `^18.0.0 \|\| ^19.0.0` | yes                                                              |
-| `react-dom`     | `^18.0.0 \|\| ^19.0.0` | yes                                                              |
-| `framer-motion` | `^11.0.0 \|\| ^12.0.0` | optional, only if you import from `@mythxengine/glyphkit/motion` |
+| Package         | Version                | Required?                                                                                       |
+| --------------- | ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `react`         | `^18.0.0 \|\| ^19.0.0` | yes                                                                                             |
+| `react-dom`     | `^18.0.0 \|\| ^19.0.0` | yes                                                                                             |
+| `framer-motion` | `^11.0.0 \|\| ^12.0.0` | optional — only if you import from `@mythxengine/glyphkit/motion` (incl. `GlyphMotionProvider`) |
+
+The top-level import never loads framer-motion — theming, components, and icons work without it installed.
 
 ## Quick Start
 
@@ -58,22 +60,25 @@ The stylesheet is theme-neutral — `ThemeProvider` will overwrite the first-pai
 
 ## Subpath exports
 
-| Subpath                        | Purpose                                                                  |
-| ------------------------------ | ------------------------------------------------------------------------ |
-| `@mythxengine/glyphkit`        | Theme provider, registry, generator, components, transitions             |
-| `@mythxengine/glyphkit/motion` | Framer Motion wrappers (`PixelButton`, `PixelCard`, hooks, …)            |
-| `@mythxengine/glyphkit/icons`  | Theme-aware icon registry built on pixelarticons                         |
-| `@mythxengine/glyphkit/styles` | Baseline stylesheet: pixel utility classes, effects, a11y defaults (CSS) |
+| Subpath                        | Purpose                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------- |
+| `@mythxengine/glyphkit`        | Theme provider, registry, generator, components, transitions, icons — motion-free     |
+| `@mythxengine/glyphkit/motion` | `GlyphMotionProvider` + Framer Motion wrappers (`PixelButton`, `PixelCard`, hooks, …) |
+| `@mythxengine/glyphkit/icons`  | Theme-aware icon registry built on pixelarticons                                      |
+| `@mythxengine/glyphkit/styles` | Baseline stylesheet: pixel utility classes, effects, a11y defaults (CSS)              |
 
 ## Theme Presets
 
-| ID              | Name          | Genre    | Primary              | Accent                 |
-| --------------- | ------------- | -------- | -------------------- | ---------------------- |
-| `kingdom-quest` | Kingdom Quest | Fantasy  | Purple (#9686ab)     | Gold (#d4a72c)         |
-| `neon-terminal` | Neon Terminal | Sci-Fi   | Cyan (#00d4ff)       | Magenta (#ff00ff)      |
-| `alpha-complex` | Alpha Complex | Paranoia | Red (#cc0000)        | Yellow (#ffcc00)       |
-| `shadow-realm`  | Shadow Realm  | Horror   | Crimson (#8b2942)    | Sickly Green (#4a8b2a) |
-| `deep-dungeon`  | Deep Dungeon  | Dungeon  | Stone Gray (#4a4a58) | Torchlight (#e07020)   |
+| ID                  | Name                   | Genre    | Primary                  | Accent                 |
+| ------------------- | ---------------------- | -------- | ------------------------ | ---------------------- |
+| `deadband-grim`     | Deadband — Doomed Seas | Horror   | Rust (#c8804a)           | Lantern Gold (#e0a020) |
+| `cassette-retro`    | Deadband Terminal      | Sci-Fi   | Oxide Amber (#d35600)    | CRT Amber (#f2a900)    |
+| `cassette-phosphor` | Deadband Phosphor      | Sci-Fi   | Phosphor Green (#33ff66) | Lime (#aaff33)         |
+| `kingdom-quest`     | Kingdom Quest          | Fantasy  | Purple (#9686ab)         | Gold (#d4a72c)         |
+| `neon-terminal`     | Neon Terminal          | Sci-Fi   | Cyan (#00d4ff)           | Magenta (#ff00ff)      |
+| `alpha-complex`     | Alpha Complex          | Paranoia | Red (#cc0000)            | Yellow (#ffcc00)       |
+| `shadow-realm`      | Shadow Realm           | Horror   | Crimson (#8b2942)        | Sickly Green (#4a8b2a) |
+| `deep-dungeon`      | Deep Dungeon           | Dungeon  | Stone Gray (#4a4a58)     | Torchlight (#e07020)   |
 
 ## API
 
@@ -156,11 +161,39 @@ const css = generateFullStylesheet(theme, "dark"); // full :root + [data-theme] 
 const vars = generateCSSVariables(theme, "dark"); // object for inline styles or SSR
 ```
 
-## Motion Module
+## Motion
+
+### The motion-free core (default)
+
+The top-level `@mythxengine/glyphkit` chunk **never imports framer-motion** — its whole module graph is motion-free (a build-time test enforces this). Components that support motion (`Button`, `Card`, `Dialog`, `Drawer`, `Icon`, `PixelToast`) render static DOM by default. The `motion` prop and animation passthrough props (`whileHover`, `transition`, …) are still accepted for API compatibility; without a motion runtime they're simply stripped before reaching the DOM.
+
+This means styles-only / theming-only consumers don't need framer-motion installed at all.
+
+### Turning animation on
+
+Install the optional peer and mount `GlyphMotionProvider` once near your app root:
 
 ```bash
 pnpm add framer-motion
 ```
+
+```tsx
+import { ThemeProvider, themeRegistry, Button } from "@mythxengine/glyphkit";
+import { GlyphMotionProvider } from "@mythxengine/glyphkit/motion";
+
+<ThemeProvider themes={themeRegistry}>
+  <GlyphMotionProvider>
+    {/* every GlyphKit component below now animates with its retro presets */}
+    <Button variant="pixel">START</Button>
+  </GlyphMotionProvider>
+</ThemeProvider>;
+```
+
+No prop changes needed — the provider injects a framer-motion-backed runtime through context and the same components switch to their animated rendering path (`prefers-reduced-motion` still wins). Advanced consumers can supply a custom runtime via `MotionRuntimeProvider` from the top-level entry.
+
+### Motion wrappers
+
+The `/motion` subpath also ships the standalone animation-only wrappers:
 
 ```tsx
 import { PixelMotion, PixelButton, pixelEasing } from "@mythxengine/glyphkit/motion";
@@ -217,6 +250,18 @@ Each variant family has its own lifecycle state names. Stick to these when compo
 | `cursorVariantPresets`    | `still`, `visible`, `blink`, `bob`, `pulse`, `spin`, `selected`             |
 | genre presets             | each variant exposes its own (`chestOpen`, `hologram`, `bloodDrip`, …)      |
 
+## Icons
+
+```tsx
+import { Icon } from "@mythxengine/glyphkit";
+import { getIconIdsByCategory, registerIcons } from "@mythxengine/glyphkit/icons";
+
+<Icon name="ui-close" />
+<Icon name="condition-poisoned" size="lg" animation="pulse" />
+```
+
+The built-in catalogs (UI / condition / genre) register **lazily on first registry read** — there is no side-effect import to keep alive, so the package is safe under aggressive tree-shaking (`"sideEffects": false`). Custom icons registered via `registerIcon` / `registerIcons` always win over the defaults, regardless of ordering. If you want eager registration (SSR warmup, tests), call `registerDefaultIcons()`.
+
 ## Customising the Registry
 
 ```tsx
@@ -252,6 +297,18 @@ export function Providers({ children }: { children: React.ReactNode }) {
 ```
 
 The motion subpath requires the same `"use client"` boundary because Framer Motion is client-only.
+
+## Contributing: adding a component
+
+New components live in `src/components/<Name>.tsx` and follow a settled shape — copy an existing sibling (e.g. `Frame.tsx` for static, `Button.tsx` for motion-capable) rather than inventing structure:
+
+1. **Styling** — variants via `cva` from `class-variance-authority`; every color/size/typography value reads a theme CSS var with a fallback (`text-[length:var(--typo-body,14px)]`, `bg-[var(--primary)]`, `border-[var(--foreground-muted)]`). No hardcoded palette values, no `border-radius` (this is a pixel system — `rounded-none`). Reuse the utility classes from `@mythxengine/glyphkit/styles` (`border-pixel*`, `shadow-pixel-*`, `font-pixel`).
+2. **Motion (only if the component animates)** — never import framer-motion in `src/components/`. Read the injected runtime via `useMotionRuntime()` from `../motion-runtime/index.js` and branch: static DOM when `null` (strip passthrough props with `stripMotionProps`), `runtime.motion.*` elements when present. Preset data comes from `src/motion/variants/*` (type-only framer imports there are fine). If you expose a `motion` prop, declare the preset union as a literal list (see `BUTTON_MOTION_PRESETS`) and add it to `src/__tests__/motion-presets-sync.test.ts`.
+3. **CSS generator** — only touch `src/generator/css-generator.ts` if the component needs a _new global_ utility class or keyframe (like the skeleton pulse). Component-local styling belongs in the component's cva classes.
+4. **Exports** — named export (+ `Props` type) from the component file, re-export through `src/components/index.ts`. Never add a `default` export; never make the module side-effectful (`"sideEffects": false` must stay true).
+5. **Stories** — add `stories/3-Primitives/<Name>.stories.tsx` in the monorepo root with `title: "3 Primitives/<Name>"`. Cover each visual variant, and give at least the primary stories a `play` function (`storybook/test`: `within(canvasElement)` + `userEvent` + `expect`) asserting render and core interaction. `pnpm test-storybook` runs them headless.
+6. **Unit tests** — pure logic (class output, registry behavior, SSR rendering via `react-dom/server`) goes in `src/__tests__/*.test.ts(x)`; `pnpm --filter @mythxengine/glyphkit test` must stay green, including the motion-free dist-graph test.
+7. **Docs + changeset** — update the README (component mention, any new preset/util) and add a changeset (`pnpm changeset`).
 
 ## Versioning & Releases
 
