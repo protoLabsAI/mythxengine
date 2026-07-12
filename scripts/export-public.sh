@@ -52,6 +52,8 @@
 #     - "protoLabsAI/mythx-mcp"   — the public repo slug itself
 #     - "github.com/protoLabsAI"  — public repo URLs
 #     - "io.github.protolabsai"   — MCP Registry namespace / npm mcpName
+#     - "io.github.protoLabsAI"   — canonical-case form (the registry matches
+#                                    the org case exactly; 0.2.1+ uses this)
 #     - "protoLabs Studio"        — the LICENSE copyright holder
 #
 #   Per-file allowlist (token -> files where matches are known-benign;
@@ -386,6 +388,7 @@ scrub_allowed_substrings() {
     -e 's|protoLabsAI/mythx-mcp||g' \
     -e 's|github\.com/protoLabsAI||g' \
     -e 's|io\.github\.protolabsai||g' \
+    -e 's|io\.github\.protoLabsAI||g' \
     -e 's|protoLabs Studio||g'
 }
 
