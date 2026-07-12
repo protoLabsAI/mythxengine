@@ -124,18 +124,45 @@ import { ThemeSelector, ThemeToggle } from "@mythxengine/glyphkit";
 
 All exported from the top level (motion-free):
 
-- **Surfaces & structure** — `Frame`, `Card`, `Dialog`, `Drawer`, `Popover`, `Tooltip`, `Separator`, `ScrollArea`, `EmptyState`
-- **Actions** — `Button`, `Toggle`, `ToggleGroup`, `DropdownMenu`
+- **Surfaces & structure** — `Frame`, `Card`, `Dialog`, `AlertDialog` / `ConfirmDialog`, `Drawer`, `Popover`, `Tooltip`, `Separator`, `ScrollArea`, `EmptyState`
+- **Disclosure** — `Collapsible` / `CollapsibleContent` (stepped grid-rows height animation, framer-free), `Accordion` (single/multiple, composed from Collapsible)
+- **Actions & menus** — `Button`, `Toggle`, `ToggleGroup`, `DropdownMenu`, `ContextMenu` (right-click at pointer, viewport-clamped), `Menubar` (APG menubar keyboard pattern) — all three menus share the `DropdownMenuItem[]` model (items, separators, `disabled`, `danger`)
 - **Forms** — `Input`, `Textarea`, `Label`, `Select`, `PixelCheckbox`, `RadioGroup`, `Switch`, `PixelSlider`
 - **Status & data** — `Badge`, `Chip`, `Alert`, `Progress` (determinate / indeterminate / pixel-segment), `Spinner`, `Skeleton`, `Stat`, `Avatar` / `AvatarGroup`, `Kbd`
-- **Navigation** — `PixelTabs`, `PixelToast`
+- **Feedback** — `PixelToast` (standalone), `ToastProvider` + `useToast` + `Toaster` (FIFO queue — see [Toasts](#toasts))
+- **Navigation** — `PixelTabs`, `Breadcrumb` (nav landmark, collapsed-middle overflow), `Pagination` (ellipsis ranges, `compact` variant)
 - **Icons & theming** — `Icon`, `ThemeSelector`, `ThemeToggle`
 - **Domain (TTRPG)** — `TypewriterText`, `SegmentClock`, `OutcomeBadge`, `StakesChips`, `GrainVignette` — see [Domain primitives (TTRPG)](#domain-primitives-ttrpg)
 
 Interactive primitives follow the WAI-ARIA authoring patterns (roving
-tabindex + arrow keys on `RadioGroup`/`ToggleGroup`/`PixelTabs`,
-`role="switch"` on `Switch`, `aria-pressed` on `Toggle`, keyboard-operable
-dismiss on `Chip`/`Alert`).
+tabindex + arrow keys on `RadioGroup`/`ToggleGroup`/`PixelTabs` and across
+`Accordion` headers / `Menubar` items / menu items, `role="switch"` on
+`Switch`, `aria-pressed` on `Toggle`, keyboard-operable dismiss on
+`Chip`/`Alert`, focus trap + focus return on `AlertDialog`,
+`aria-current="page"` on `Breadcrumb`/`Pagination`).
+
+### Toasts
+
+```tsx
+import { ToastProvider, Toaster, useToast } from "@mythxengine/glyphkit";
+
+// once, near the app root
+<ToastProvider maxVisible={3} duration={5000}>
+  <App />
+  <Toaster placement="bottom-right" />
+</ToastProvider>;
+
+// anywhere below the provider
+const { toast, update, dismiss } = useToast();
+const id = toast({ title: "SAVING…", variant: "loading" }); // persists
+update(id, { title: "SAVED", variant: "success", duration: 3000 });
+```
+
+Variants: `info` / `success` / `warning` / `error` (assertive `role="alert"`) /
+`loading` (persistent, blinking indicator). The queue is FIFO with at most
+`maxVisible` on screen; hovering or focusing the viewport pauses every
+visible countdown. Toasts render the `PixelToast` visuals — which also
+remain available standalone (`variant` and `inline` props are additive).
 
 ### CSS Variables
 
@@ -176,7 +203,7 @@ Every preset emits a consistent token surface:
 --duration-slow: 400ms;
 ```
 
-Outcome-tier tokens are emitted for every preset: explicit per-preset values via `colors.<scheme>.outcome`, otherwise derived from the preset's status colors (crit-gold ← warning, success ← success, partial ← warning, failure/crit-failure ← error). `resolveOutcomeColors(colors)` exposes the resolved palette programmatically.
+Outcome-tier tokens are emitted for every preset: explicit per-preset values via `colors.<scheme>.outcome` (a _partial_ block — pinned tiers win, unpinned tiers derive), otherwise derived from the preset's status colors (crit-gold ← warning, success ← success, partial ← warning, failure/crit-failure ← error). Built-in presets pin the tiers whose derived color fell below 3:1 contrast on the 20%-mix badge background (guarded by unit tests). `resolveOutcomeColors(colors)` exposes the resolved palette programmatically.
 
 ### Programmatic CSS
 

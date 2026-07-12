@@ -6,7 +6,12 @@ export {
   type IconSize,
   type IconAnimationPreset,
 } from "./Icon.js";
-export { PixelToast, type PixelToastProps } from "./PixelToast.js";
+export {
+  PixelToast,
+  PIXEL_TOAST_VARIANTS,
+  type PixelToastProps,
+  type PixelToastVariant,
+} from "./PixelToast.js";
 export {
   Button,
   buttonVariants,
@@ -98,6 +103,44 @@ export {
   type ToggleGroupMultipleProps,
   type ToggleGroupItem,
 } from "./ToggleGroup.js";
+
+/* ─────────────────────────────────────────────────────────────────────
+ * Overlays, disclosure, feedback — Batch G2
+ * ──────────────────────────────────────────────────────────────────── */
+export {
+  AlertDialog,
+  ConfirmDialog,
+  type AlertDialogProps,
+  type ConfirmDialogProps,
+} from "./AlertDialog.js";
+export {
+  ToastProvider,
+  Toaster,
+  useToast,
+  type ToastProviderProps,
+  type ToasterProps,
+  type ToasterPlacement,
+  type ToastOptions,
+  type ToastRecord,
+  type ToastContextValue,
+  type ToastVariant,
+} from "./Toast.js";
+export {
+  Collapsible,
+  CollapsibleContent,
+  type CollapsibleProps,
+  type CollapsibleContentProps,
+} from "./Collapsible.js";
+export { Accordion, type AccordionProps, type AccordionItemDef } from "./Accordion.js";
+export { ContextMenu, type ContextMenuProps } from "./ContextMenu.js";
+export { Menubar, type MenubarProps, type MenubarMenu } from "./Menubar.js";
+export { Breadcrumb, type BreadcrumbProps, type BreadcrumbItem } from "./Breadcrumb.js";
+export {
+  Pagination,
+  paginationRange,
+  type PaginationProps,
+  type PaginationEntry,
+} from "./Pagination.js";
 
 /* ─────────────────────────────────────────────────────────────────────
  * Domain primitives (TTRPG) — Batch G3
