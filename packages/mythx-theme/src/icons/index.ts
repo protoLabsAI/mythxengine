@@ -1,8 +1,12 @@
 /**
  * Icon System
  *
- * Exports icon registry, utilities, and all icon registrations.
- * Import this module to ensure all icons are registered.
+ * Exports the icon registry, utilities, and the built-in icon catalogs.
+ *
+ * The built-in catalogs (UI / condition / genre) are registered lazily on
+ * first registry read — no import-order or side-effect requirements, and
+ * safe under aggressive tree-shaking. Call `registerDefaultIcons()` to
+ * force eager registration if you need it.
  */
 
 // Registry and types
@@ -21,9 +25,10 @@ export {
   getIconEmoji,
   registerIcon,
   registerIcons,
+  registerDefaultIcons,
 } from "./icon-registry.js";
 
-// Icon registrations - import to ensure icons are registered
+// Built-in icon catalogs (pure data modules — registered lazily by the registry)
 export * from "./ui-icons.js";
 export * from "./condition-icons.js";
 export * from "./genre-icons.js";
