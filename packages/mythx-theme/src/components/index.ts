@@ -143,6 +143,24 @@ export {
 } from "./Pagination.js";
 
 /* ─────────────────────────────────────────────────────────────────────
+ * Combobox + Command palette — Batch G4
+ * ──────────────────────────────────────────────────────────────────── */
+export {
+  Combobox,
+  type ComboboxProps,
+  type ComboboxOption,
+  type ComboboxPlacement,
+} from "./Combobox.js";
+export {
+  Command,
+  CommandDialog,
+  type CommandProps,
+  type CommandItem,
+  type CommandDialogProps,
+} from "./Command.js";
+export { defaultOptionFilter, type OptionFilter } from "./listbox-core.js";
+
+/* ─────────────────────────────────────────────────────────────────────
  * Domain primitives (TTRPG) — Batch G3
  * ──────────────────────────────────────────────────────────────────── */
 export {
