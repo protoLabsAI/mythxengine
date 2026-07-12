@@ -47,6 +47,12 @@ export const alphaComplexTheme: PixelThemeConfig = {
       error: paranoiaColors.error,
       warning: paranoiaColors.warning,
       info: paranoiaColors.info,
+      // Contrast pin: derived success (#00cc00) reads 1.62:1 against the
+      // 20%-mix badge background on clinical white. Darker clearance green
+      // reaches 3.07:1 (computed — see outcome-tokens.test.ts).
+      outcome: {
+        success: "#008a00",
+      },
       background: {
         primary: "#f0f0f0", // Clinical white
         secondary: "#e8e8e8",

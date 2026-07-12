@@ -20,6 +20,14 @@ export const deepDungeonTheme: PixelThemeConfig = {
       error: dungeonColors.error,
       warning: dungeonColors.warning,
       info: dungeonColors.info,
+      // Contrast pins: failure tiers derive from error (#a03030), which
+      // reads 2.54:1 against the 20%-mix badge background on cave black
+      // (2.33:1 at the crit-failure 30% mix). A brighter ember red reaches
+      // 3.45:1 / 3.05:1 (computed — see outcome-tokens.test.ts).
+      outcome: {
+        failure: "#c64040",
+        criticalFailure: "#c64040",
+      },
       background: {
         primary: "#08080a", // Cave black
         secondary: "#0e0e12",

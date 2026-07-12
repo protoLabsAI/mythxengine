@@ -10,6 +10,11 @@
  *   otherwise renders statically
  * - Optional countdown display
  * - Optional error state with destructive colors
+ * - Optional status variant (info/success/warning/error/loading) coloring
+ *   the border + title indicator; `inline` renders in-flow for the
+ *   `Toaster` viewport (see ./Toast.tsx)
+ * - Zero injected CSS: the loading blink rides the generator-shipped
+ *   `pixel-blink` keyframe
  */
 
 "use client";
@@ -53,6 +58,19 @@ const reducedMotionVariants = {
   exit: { opacity: 0 },
 };
 
+/** Status variants for PixelToast (and the Toaster queue built on it). */
+export const PIXEL_TOAST_VARIANTS = ["info", "success", "warning", "error", "loading"] as const;
+export type PixelToastVariant = (typeof PIXEL_TOAST_VARIANTS)[number];
+
+/** Border/indicator color per toast variant (theme status tokens). */
+const VARIANT_COLOR: Record<PixelToastVariant, string> = {
+  info: "var(--info, var(--foreground))",
+  success: "var(--success, var(--foreground))",
+  warning: "var(--warning, var(--foreground))",
+  error: "var(--destructive, var(--foreground))",
+  loading: "var(--foreground)",
+};
+
 /**
  * Props for PixelToast component
  */
@@ -61,6 +79,17 @@ export interface PixelToastProps {
   open: boolean;
   /** Title text */
   title: string;
+  /**
+   * Status variant — colors the border and title indicator block
+   * (`loading` blinks it). Omit for the neutral foreground-bordered look.
+   */
+  variant?: PixelToastVariant;
+  /**
+   * Render in-flow instead of fixed to the viewport corner — used by the
+   * `Toaster` viewport to stack toasts. Default false (fixed bottom-right,
+   * the standalone behavior).
+   */
+  inline?: boolean;
   /** Body text */
   message?: string;
   /** Countdown value to display (omit to hide countdown) */
@@ -149,6 +178,8 @@ function ToastButton({
 export function PixelToast({
   open,
   title,
+  variant,
+  inline = false,
   message,
   countdown,
   error,
@@ -166,16 +197,19 @@ export function PixelToast({
   const runtime = useMotionRuntime();
   const variants = shouldReduceMotion ? reducedMotionVariants : toastVariants;
 
+  const borderColor = variant ? VARIANT_COLOR[variant] : "var(--foreground)";
+  const role = variant === "error" ? "alert" : "status";
+  const ariaLive = variant === "error" ? "assertive" : "polite";
+
   const containerStyle: React.CSSProperties = {
-    position: "fixed",
-    bottom: "24px",
-    right: "24px",
-    zIndex: 9999,
+    ...(inline
+      ? { position: "relative" as const }
+      : { position: "fixed" as const, bottom: "24px", right: "24px", zIndex: 9999 }),
     maxWidth: "352px",
     width: "100%",
     backgroundColor: "var(--background)",
     color: "var(--foreground)",
-    border: "4px solid var(--foreground)",
+    border: `4px solid ${borderColor}`,
     fontFamily: "var(--font-pixel)",
     padding: "16px 20px",
     pointerEvents: "auto",
@@ -187,6 +221,21 @@ export function PixelToast({
     fontSize: "12px",
     marginBottom: "4px",
     color: "var(--foreground)",
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+  };
+
+  // Pixel status indicator — an 8×8 block in the variant color; the
+  // loading variant blinks it via the generator-shipped `pixel-blink`
+  // keyframe (no injected CSS).
+  const indicatorStyle: React.CSSProperties = {
+    display: "inline-block",
+    width: "8px",
+    height: "8px",
+    flexShrink: 0,
+    backgroundColor: borderColor,
+    animation: variant === "loading" ? "pixel-blink 0.6s steps(2, end) infinite" : undefined,
   };
 
   const messageStyle: React.CSSProperties = {
@@ -237,20 +286,25 @@ export function PixelToast({
     gap: "6px",
   };
 
-  // Pixel-style loading indicator — blinking block, no smooth spinner
+  // Pixel-style loading indicator — blinking block, no smooth spinner.
+  // Rides the generator's `pixel-blink` keyframe (shipped by
+  // `generateUtilityCSS()` / the baseline stylesheet).
   const loadingDotStyle: React.CSSProperties = {
     display: "inline-block",
     width: "8px",
     height: "8px",
     backgroundColor: "var(--foreground)",
     opacity: 0.7,
-    animation: "pixel-toast-blink 0.6s steps(2, end) infinite",
+    animation: "pixel-blink 0.6s steps(2, end) infinite",
   };
 
   const toastBody = (
     <>
-      {/* Title */}
-      <p style={titleStyle}>{title}</p>
+      {/* Title (with variant indicator block) */}
+      <p style={titleStyle}>
+        {variant && <span aria-hidden="true" style={indicatorStyle} />}
+        {title}
+      </p>
 
       {/* Message with optional countdown */}
       {message !== undefined && (
@@ -299,14 +353,6 @@ export function PixelToast({
           )}
         </div>
       )}
-
-      {/* Pixel blink keyframe — injected once */}
-      <style>{`
-        @keyframes pixel-toast-blink {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0; }
-        }
-      `}</style>
     </>
   );
 
@@ -317,8 +363,8 @@ export function PixelToast({
     return (
       <div
         key="pixel-toast"
-        role="status"
-        aria-live="polite"
+        role={role}
+        aria-live={ariaLive}
         style={containerStyle}
         className={className}
         onMouseEnter={onMouseEnter}
@@ -338,8 +384,8 @@ export function PixelToast({
       {open && (
         <MotionDiv
           key="pixel-toast"
-          role="status"
-          aria-live="polite"
+          role={role}
+          aria-live={ariaLive}
           variants={variants}
           initial="hidden"
           animate="visible"

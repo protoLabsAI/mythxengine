@@ -19,10 +19,13 @@ import { generateTransitionsStylesheet } from "../transitions/pixel-transitions.
 /**
  * Resolve the five outcome-tier colors for a color scheme.
  *
- * Presets may pin explicit values via `colors.<scheme>.outcome`; when the
- * block is omitted (all 8 built-in presets today) each tier derives from
- * the preset's status colors, mirroring how the app surfaces have always
- * painted tiers (OutcomeBadge/OutcomeCard in apps/web):
+ * Presets may pin explicit values per tier via `colors.<scheme>.outcome`
+ * (a partial block — pinned tiers win, the rest derive). Built-in presets
+ * pin only the tiers whose derived color fails a 3:1 contrast check
+ * against the 20%-mix badge background (see outcome-tokens.test.ts).
+ * Underived tiers come from the preset's status colors, mirroring how the
+ * app surfaces have always painted tiers (OutcomeBadge/OutcomeCard in
+ * apps/web):
  *
  * - critical_success → warning (the "crit-gold" treatment), falling back
  *   to accent for a preset with no warning scale
