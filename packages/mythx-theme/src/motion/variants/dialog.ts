@@ -198,16 +198,21 @@ export const overlayVariants: Variants = {
 
 /**
  * Alert/notification variants - slide + bounce
+ *
+ * Animates `y` only. It used to bake `x: "-50%"` into the poses to
+ * re-create `left: 50%` translate centering, but that clobbered any
+ * surface centered by CSS (double-translated Dialog under
+ * GlyphMotionProvider, #617). Surfaces now center with inset + auto
+ * margins (see Dialog / PixelAlert), so `transform` stays free for
+ * motion and no preset may carry positional percentages.
  */
 export const alertVariants: Variants = {
   hidden: {
     y: -50,
-    x: "-50%",
     opacity: 0,
   },
   visible: {
     y: 0,
-    x: "-50%",
     opacity: 1,
     transition: dialogTransition,
   },

@@ -55,7 +55,13 @@ export type DialogMotionPreset = (typeof DIALOG_MOTION_PRESETS)[number];
 
 const dialogClassVariants = cva(
   [
-    "fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2",
+    // Centering deliberately avoids transform/translate: motion presets
+    // animate `transform` (x/y/scale) under GlyphMotionProvider, which
+    // would clobber translate-based centering mid-animation (#617).
+    // `inset-0` + auto margins center the fixed surface (explicit width
+    // from the size variants, `h-fit` so the box doesn't stretch), leaving
+    // `transform` entirely free for motion.
+    "fixed inset-0 m-auto h-fit",
     "z-[1000]",
     "flex flex-col",
     "border-pixel-thick",

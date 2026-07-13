@@ -42,6 +42,10 @@ import { useMotionRuntime } from "../motion-runtime/index.js";
 
 const drawerClassVariants = cva(
   [
+    // Positioning is pure edge anchoring (top/left/right/bottom-0 per
+    // side) — never transform/translate — so the slide motion presets,
+    // which animate `transform` and rest at x/y 0, cannot knock the
+    // surface off its anchor (same invariant as Dialog, #617).
     "fixed z-[1000] flex flex-col",
     "bg-[var(--surface)] text-[var(--foreground)]",
     "border-[var(--foreground-muted)]",

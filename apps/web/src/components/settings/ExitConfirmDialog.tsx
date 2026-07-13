@@ -27,7 +27,9 @@ export function ExitConfirmDialog({ open, onCancel, onConfirm }: ExitConfirmDial
       variant="scale"
       showOverlay
       closeOnOverlayClick={false}
-      className={cn("top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2", "w-full max-w-md mx-4")}
+      // Center via inset + auto margins — translate centering would be
+      // clobbered by the scale motion preset animating transform (#617).
+      className={cn("inset-0 m-auto h-fit", "w-[min(28rem,calc(100vw-2rem))]")}
     >
       <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none shadow-2xl">
         <div className="px-4 py-3 border-b-2 border-[var(--foreground-muted)]/30">

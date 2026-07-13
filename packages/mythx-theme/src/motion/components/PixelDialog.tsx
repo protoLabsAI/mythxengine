@@ -4,7 +4,11 @@
 
 import React from "react";
 import { motion, AnimatePresence, type HTMLMotionProps } from "framer-motion";
-import { dialogVariantPresets, overlayVariants, type DialogVariantPreset } from "../variants/dialog.js";
+import {
+  dialogVariantPresets,
+  overlayVariants,
+  type DialogVariantPreset,
+} from "../variants/dialog.js";
 import { useReducedMotion } from "../hooks/useReducedMotion.js";
 
 /**
@@ -127,17 +131,17 @@ export interface PixelAlertProps extends Omit<PixelDialogProps, "variant" | "sho
   position?: "top" | "bottom";
 }
 
-export function PixelAlert({
-  position = "top",
-  children,
-  style,
-  ...props
-}: PixelAlertProps) {
+export function PixelAlert({ position = "top", children, style, ...props }: PixelAlertProps) {
+  // Horizontal centering via inset + auto margins, NOT transform: the
+  // motion presets animate `transform`, so a translateX(-50%) here would
+  // be clobbered mid-animation and the alert would jump off-center (#617).
   const positionStyles: React.CSSProperties = {
     top: position === "top" ? "20px" : "auto",
     bottom: position === "bottom" ? "20px" : "auto",
-    left: "50%",
-    transform: "translateX(-50%)",
+    left: 0,
+    right: 0,
+    marginInline: "auto",
+    width: "fit-content",
   };
 
   return (
