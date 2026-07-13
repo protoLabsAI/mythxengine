@@ -1,6 +1,6 @@
 {
   "name": "@mythxengine/glyphkit",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "GlyphKit — 16-bit pixel-art React design system with genre-specific themes, runtime CSS variable generation, and optional Framer Motion integration.",
   "keywords": [
     "design-system",
