@@ -510,6 +510,10 @@ gate_invariants() {
   assert "marketplace source string unrewritten" \
     grep -qF '"source": "./world-builder"' "$TARGET/.claude-plugin/marketplace.json"
   assert "world-builder/ at output root" test -d "$TARGET/world-builder"
+  assert "agent-kit/ at output root" test -d "$TARGET/agent-kit"
+  assert "agent-kit SYSTEM-PROMPT.md present" test -f "$TARGET/agent-kit/SYSTEM-PROMPT.md"
+  assert "agent-kit RECOMMENDATIONS.md present" test -f "$TARGET/agent-kit/RECOMMENDATIONS.md"
+  assert "agent-kit README.md present" test -f "$TARGET/agent-kit/README.md"
   assert "LICENSE present" test -f "$TARGET/LICENSE"
   assert "prompts langfuse-executor.ts absent" \
     not_exists "$TARGET/packages/prompts/src/langfuse-executor.ts"
