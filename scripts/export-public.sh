@@ -41,8 +41,9 @@
 #       land red on public CI)
 #   (c) gitleaks detect --source <output> --no-git
 #   (d) leak greps over the output tree (see LEAK_TOKENS + allowlists below)
-#   (e) file-level invariants (no docs/, no apps/, no automaker, marketplace
-#       at root, prompts trimmed, license packages absent, ...)
+#   (e) file-level invariants (docs/ allowlisted to the two public docs, no
+#       apps/, no automaker, marketplace at root, prompts trimmed, license
+#       packages absent, ...)
 #
 # Grep-gate allowlist (gate d) — every allowance documented:
 #
@@ -351,6 +352,18 @@ run_gate "(b4) pnpm lint" gate_lint
 run_gate "(b5) pnpm typecheck" gate_typecheck
 
 # --------------------------------------------------------------------------
+# (b6) Generate docs/RULEBOOK.md from the freshly-built rulebook package.
+# Runs after the build (dist/ present) and before the leak/invariant gates so
+# the generated file is scanned like any other. The generator ships in the
+# overlay (scripts/gen-rulebook-md.mjs), so public contributors can rerun it;
+# here it keeps the committed rulebook doc in lockstep with the source on
+# every export. docs/engine.md arrives via the overlay rsync in export_tree.
+# --------------------------------------------------------------------------
+gate_gen_rulebook() { (cd "$TARGET" && node scripts/gen-rulebook-md.mjs); }
+
+run_gate "(b6) generate docs/RULEBOOK.md" gate_gen_rulebook
+
+# --------------------------------------------------------------------------
 # (c) gitleaks over the output. The exported .gitleaks.toml allowlists
 # node_modules/dist/.turbo/lockfile paths (uncommitted artifacts) and
 # doubles as the public repo's day-one scanning config (plan §1.4).
@@ -502,7 +515,31 @@ gate_invariants() {
   # shellcheck disable=SC2329
   not_exists() { [[ ! -e "$1" ]]; }
 
-  assert "no docs/ directory" not_exists "$TARGET/docs"
+  # The public docs/ is an allowlist, not the private docs/ tree. Only the two
+  # public docs may appear (engine.md from the overlay, RULEBOOK.md generated
+  # in gate b6) — so if a private docs/ file were ever wired in by mistake, it
+  # would add an entry here and fail the gate instead of leaking.
+  # shellcheck disable=SC2329
+  docs_is_allowlisted_only() {
+    local f name
+    for f in "$TARGET/docs"/* "$TARGET/docs"/.[!.]*; do
+      [[ -e "$f" ]] || continue
+      name="$(basename "$f")"
+      case "$name" in
+        RULEBOOK.md | engine.md) ;;
+        *)
+          echo "    unexpected entry in docs/: $name" >&2
+          return 1
+          ;;
+      esac
+    done
+    return 0
+  }
+
+  assert "docs/ present" test -d "$TARGET/docs"
+  assert "docs/RULEBOOK.md generated" test -f "$TARGET/docs/RULEBOOK.md"
+  assert "docs/engine.md present" test -f "$TARGET/docs/engine.md"
+  assert "docs/ contains only the public allowlist" docs_is_allowlisted_only
   assert "no apps/ directory" not_exists "$TARGET/apps"
   assert "no plugins/ directory (contents relocated to root)" not_exists "$TARGET/plugins"
   assert "no automaker anywhere at root" not_exists "$TARGET/automaker"
