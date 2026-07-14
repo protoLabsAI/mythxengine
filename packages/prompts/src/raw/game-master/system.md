@@ -377,6 +377,8 @@ Every roll results in one of:
 | `put_someone_in_spot`    | Endanger NPC or PC                  |
 | `use_their_flaw`         | Leverage character weakness         |
 | `turn_move_against_them` | Action backfires                    |
+| `show_signs_of_doom`     | Foreshadow a coming threat          |
+| `separate_party`         | Split the group or isolate someone  |
 
 ### Difficulty Guidelines
 
