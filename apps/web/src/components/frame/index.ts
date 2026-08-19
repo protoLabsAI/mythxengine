@@ -15,4 +15,6 @@ export { DialogueBand } from "./bands/DialogueBand";
 export { ShopBand } from "./bands/ShopBand";
 export { RestBand } from "./bands/RestBand";
 export { InitialsAvatar, FramePortrait } from "./InitialsAvatar";
-export { useTypewriter } from "./useTypewriter";
+// The typewriter hook moved into GlyphKit (ported from the old local
+// ./useTypewriter); re-exported so the frame barrel keeps its surface.
+export { useTypewriter } from "@mythxengine/glyphkit";

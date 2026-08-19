@@ -5,10 +5,9 @@
  * choices. Responses appear once the text completes (click to skip).
  */
 
-import { Badge } from "@mythxengine/glyphkit";
+import { Badge, useTypewriter } from "@mythxengine/glyphkit";
 import type { FrameDialogue } from "@mythxengine/types";
 import { FramePortrait } from "../InitialsAvatar";
-import { useTypewriter } from "../useTypewriter";
 
 export function DialogueBand({
   dialogue,

@@ -1,167 +1,26 @@
 "use client";
 
-import { PixelMotion } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+/**
+ * Outcome badge — the five-tier outcome vocabulary now lives in GlyphKit
+ * (`OutcomeBadge`, `OUTCOME_TIERS`, `isSuccessful`, `isPartialOrBetter`),
+ * reading the `--outcome-*` theme tokens with the status-color fallbacks
+ * this file used to hardcode. Re-exported here so existing
+ * `@/components/game/OutcomeBadge` imports keep working.
+ *
+ * Position/Effect badges remain local: GlyphKit ships `StakesChips` for
+ * the position/effect readout, but that's a different presentation
+ * (lowercase text chips) than these labeled, tinted badges.
+ */
+
 import { cn } from "@/lib/utils";
-import type { OutcomeType, Position, EffectLevel } from "@mythxengine/types";
+import type { Position, EffectLevel } from "@mythxengine/types";
 
-/**
- * Outcome configuration
- */
-interface OutcomeConfig {
-  label: string;
-  shortLabel: string;
-  color: string;
-  bgColor: string;
-  borderColor: string;
-  iconId: string;
-  animation: "none" | "pulse" | "bounce" | "shake";
-}
-
-const OUTCOME_CONFIG: Record<OutcomeType, OutcomeConfig> = {
-  critical_success: {
-    label: "Critical Success",
-    shortLabel: "CRIT!",
-    color: "text-[var(--warning)]",
-    bgColor: "bg-[var(--warning)]/20",
-    borderColor: "border-[var(--warning)]",
-    iconId: "ui-outcome-critical-success",
-    animation: "bounce",
-  },
-  success: {
-    label: "Success",
-    shortLabel: "SUCCESS",
-    color: "text-[var(--success)]",
-    bgColor: "bg-[var(--success)]/20",
-    borderColor: "border-[var(--success)]",
-    iconId: "ui-outcome-success",
-    animation: "none",
-  },
-  partial: {
-    label: "Partial Success",
-    shortLabel: "PARTIAL",
-    color: "text-[var(--warning)]",
-    bgColor: "bg-[var(--warning)]/20",
-    borderColor: "border-[var(--warning)]",
-    iconId: "ui-outcome-partial",
-    animation: "pulse",
-  },
-  failure: {
-    label: "Failure",
-    shortLabel: "FAIL",
-    color: "text-[var(--error)]",
-    bgColor: "bg-[var(--error)]/20",
-    borderColor: "border-[var(--error)]",
-    iconId: "ui-outcome-failure",
-    animation: "none",
-  },
-  critical_failure: {
-    label: "Critical Failure",
-    shortLabel: "CRIT FAIL",
-    color: "text-[var(--error)]",
-    bgColor: "bg-[var(--error)]/30",
-    borderColor: "border-[var(--error)]",
-    iconId: "ui-outcome-critical-failure",
-    animation: "shake",
-  },
-};
-
-/**
- * Props for OutcomeBadge component
- */
-export interface OutcomeBadgeProps {
-  /** The outcome type to display */
-  outcome: OutcomeType;
-  /** Visual variant */
-  variant?: "default" | "compact" | "mini" | "large";
-  /** Whether to show icon */
-  showIcon?: boolean;
-  /** Whether to animate on mount */
-  animate?: boolean;
-  /** Additional CSS classes */
-  className?: string;
-}
-
-/**
- * OutcomeBadge - Displays outcome type with distinct styling
- *
- * Shows critical_success, success, partial, failure, or critical_failure
- * with appropriate colors, icons, and animations.
- *
- * @example
- * ```tsx
- * <OutcomeBadge outcome="critical_success" />
- * <OutcomeBadge outcome="partial" variant="compact" />
- * ```
- */
-export function OutcomeBadge({
-  outcome,
-  variant = "default",
-  showIcon = true,
-  animate = true,
-  className,
-}: OutcomeBadgeProps) {
-  const config = OUTCOME_CONFIG[outcome];
-
-  // Guard against undefined outcome (e.g. streaming tool call with incomplete args)
-  if (!config) return null;
-
-  const sizeClasses = {
-    large: "px-4 py-2 text-[length:var(--typo-title)]",
-    default: "px-3 py-1.5 text-[length:var(--typo-body)]",
-    compact: "px-2 py-1 text-[length:var(--typo-label)]",
-    mini: "px-1.5 py-0.5 text-[10px]",
-  };
-
-  const content = (
-    <span
-      className={cn(
-        // rounded-none: GlyphKit pixel-perfect — no border-radius (overrides shadcn default)
-        "inline-flex items-center gap-1.5 font-bold rounded-none border",
-        sizeClasses[variant],
-        config.color,
-        config.bgColor,
-        config.borderColor,
-        className
-      )}
-    >
-      {showIcon && variant !== "mini" && (
-        <Icon name={config.iconId} size="xs" className="text-current" aria-hidden />
-      )}
-      <span>{variant === "mini" ? config.shortLabel : config.label}</span>
-    </span>
-  );
-
-  if (!animate || config.animation === "none") {
-    return content;
-  }
-
-  // Map animation names to actual animate props
-  const animationProps = {
-    bounce: {
-      initial: { y: 0 },
-      animate: { y: [0, -4, 0] },
-      // duration 0.4 = pixelDurations.slow (pixel-step, not ease)
-      transition: { duration: 0.4, repeat: 1 },
-    },
-    pulse: {
-      animate: { scale: [1, 1.05, 1] },
-      // duration 0.4 = pixelDurations.slow (pixel-step, not ease)
-      transition: { duration: 0.4, repeat: Infinity },
-    },
-    shake: {
-      animate: { x: [-2, 2, -2, 2, 0] },
-      // duration 0.4 = pixelDurations.slow (pixel-step, not ease)
-      transition: { duration: 0.4 },
-    },
-  }[config.animation];
-
-  if (!animationProps) {
-    return content;
-  }
-
-  return <PixelMotion {...animationProps}>{content}</PixelMotion>;
-}
+export {
+  OutcomeBadge,
+  isSuccessful,
+  isPartialOrBetter,
+  type OutcomeBadgeProps,
+} from "@mythxengine/glyphkit";
 
 /**
  * Props for PositionBadge component
@@ -296,18 +155,4 @@ export function PositionEffectBadge({
       <EffectBadge effect={effect} variant={variant} />
     </div>
   );
-}
-
-/**
- * Helper to check if outcome is successful
- */
-export function isSuccessful(outcome: OutcomeType): boolean {
-  return outcome === "critical_success" || outcome === "success";
-}
-
-/**
- * Helper to check if outcome allows partial effect
- */
-export function isPartialOrBetter(outcome: OutcomeType): boolean {
-  return outcome === "critical_success" || outcome === "success" || outcome === "partial";
 }

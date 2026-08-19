@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isSuccessful } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { PositionEffectSelector } from "./PositionSelector";
 import { GMGuidancePanel } from "./GMMovesSuggestion";
@@ -121,11 +122,7 @@ export function GMToolsPanel({
   };
 
   // Show guidance for failure/partial outcomes
-  const showGuidance =
-    latestOutcome &&
-    (latestOutcome.outcome === "partial" ||
-      latestOutcome.outcome === "failure" ||
-      latestOutcome.outcome === "critical_failure");
+  const showGuidance = latestOutcome && !isSuccessful(latestOutcome.outcome);
 
   return (
     <div className={cn("flex flex-col", className)}>

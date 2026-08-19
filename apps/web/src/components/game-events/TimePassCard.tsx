@@ -1,7 +1,7 @@
 "use client";
 
 import { PixelMotion } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { Icon, Spinner } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 
 /**
@@ -56,7 +56,7 @@ export function TimePassCard({
         )}
       >
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 border-2 border-(--accent) border-t-transparent rounded-none animate-pixel-spin" />
+          <Spinner size="sm" variant="accent" />
           <span className="text-[length:var(--typo-heading)] font-pixel text-(--foreground-muted)">
             Advancing time...
           </span>

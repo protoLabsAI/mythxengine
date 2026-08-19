@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { Spinner } from "@mythxengine/glyphkit";
 import { useImageGen } from "@/hooks/useImageGen";
 import { ImageGenCompact } from "@/components/imagegen";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
@@ -35,7 +36,7 @@ export function ImageGenClient() {
         <main className="flex-1 min-h-0 flex items-center justify-center bg-[var(--background)]">
           <PixelWindow title="CONNECTING" className="w-56">
             <div className="flex flex-col items-center gap-2 py-2">
-              <div className="w-6 h-6 border-4 border-[var(--primary)] border-t-transparent animate-pixel-spin" />
+              <Spinner />
               <p className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
                 Preparing...
               </p>

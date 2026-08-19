@@ -1,6 +1,7 @@
 "use client";
 
 import { PixelMotion } from "@mythxengine/glyphkit/motion";
+import { Spinner } from "@mythxengine/glyphkit";
 import { HPBar } from "@/components/game/HPBar";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
@@ -66,7 +67,7 @@ export function CharacterUpdateCard({
         )}
       >
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-none animate-pixel-spin" />
+          <Spinner size="sm" variant="accent" />
           <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-muted)]">
             Updating {characterName}...
           </span>

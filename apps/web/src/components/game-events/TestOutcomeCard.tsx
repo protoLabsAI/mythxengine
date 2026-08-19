@@ -1,6 +1,7 @@
 "use client";
 
 import { PixelMotion } from "@mythxengine/glyphkit/motion";
+import { Spinner } from "@mythxengine/glyphkit";
 import { OutcomeDisplay, type TestOutcome } from "@/components/game/OutcomeDisplay";
 import { cn } from "@/lib/utils";
 import type { OutcomeType, Position, EffectLevel, GMMove } from "@mythxengine/types";
@@ -93,7 +94,7 @@ export function TestOutcomeCard({
         )}
       >
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-none animate-pixel-spin" />
+          <Spinner size="sm" variant="accent" />
           <span className="text-[length:var(--typo-heading)] font-pixel text-[var(--foreground-muted)]">
             {characterName} tests {skill}...
           </span>
