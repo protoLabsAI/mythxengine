@@ -33,6 +33,8 @@ export interface TimeSnapshot {
  * Output type for set_time
  */
 export interface SetTimeOutput {
+  /** Headline for the envelope — every sibling time/clock tool returns one (#581). */
+  message: string;
   previous: TimeSnapshot;
   current: TimeSnapshot;
 }
@@ -84,6 +86,7 @@ export const setTimeTool = defineSharedTool({
     await ctx.sessions.save(session);
 
     return {
+      message: `Time set to ${formatGameTime(session.gameTime)} (was ${formatGameTime(previous)})`,
       previous: {
         day: previous.day,
         hour: previous.hour,

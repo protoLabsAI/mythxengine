@@ -17,6 +17,12 @@ export const SuggestClueDeliveryInputSchema = z.object({
   currentLocationId: z.string().optional().describe("Current location"),
   presentNpcIds: z.array(z.string()).optional().describe("NPCs present"),
   currentActivity: z.string().optional().describe("What's happening now"),
+  sceneContext: z
+    .string()
+    .optional()
+    .describe(
+      "Free-text description of the current scene — matched against each suggested source's id/description, so a rich narration string counts as context",
+    ),
 });
 
 export type SuggestClueDeliveryInput = z.infer<typeof SuggestClueDeliveryInputSchema>;
@@ -70,6 +76,24 @@ export const suggestClueDeliveryTool = defineSharedTool({
       matchesContext: boolean;
     }> = [];
 
+    // The scene-context string counts as context (#581): a source whose id or
+    // description appears in the narration is present in the scene, even when
+    // the caller didn't resolve structured ids. Word-level, case-insensitive.
+    const sceneWords = new Set(
+      (input.sceneContext ?? "")
+        .toLowerCase()
+        .split(/[^a-z0-9-]+/)
+        .filter((w) => w.length > 2),
+    );
+    const inScene = (text?: string): boolean => {
+      if (!text || sceneWords.size === 0) return false;
+      const words = text.toLowerCase().split(/[^a-z0-9-]+/).filter((w) => w.length > 2);
+      // A source matches when most of its meaningful words appear in the scene —
+      // "harrow-house" matches "the Harrow house on Delve Street".
+      const hits = words.filter((w) => sceneWords.has(w)).length;
+      return words.length > 0 && hits >= Math.max(1, Math.ceil(words.length / 2));
+    };
+
     // Check each suggested source against current context
     for (const source of clue.suggestedSources) {
       let matchesContext = false;
@@ -86,6 +110,9 @@ export const suggestClueDeliveryTool = defineSharedTool({
       }
       if (source.type === "observation") {
         matchesContext = true; // Can always observe
+      }
+      if (!matchesContext && (inScene(source.id) || inScene(source.description))) {
+        matchesContext = true;
       }
 
       suggestions.push({
