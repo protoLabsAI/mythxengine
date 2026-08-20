@@ -3,7 +3,7 @@
   "name": "io.github.protoLabsAI/mythxengine",
   "title": "MythxEngine",
   "description": "Tabletop RPG engine over MCP: dice, combat, stress, clocks, world generation, four bundled worlds",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "websiteUrl": "https://mythxengine.com",
   "repository": {
     "url": "https://github.com/protoLabsAI/mythx-mcp",
@@ -14,7 +14,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@mythxengine/mcp-server",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "transport": {
         "type": "stdio"
       },
@@ -29,9 +29,9 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/protoLabsAI/mythx-mcp/releases/download/v0.3.0/mythxengine-0.3.0.mcpb",
-      "version": "0.3.0",
-      "fileSha256": "75f4b5a77fc63bf2d945f2de1c0349ebcd2196166c41c1a1e02710c22bea75c8",
+      "identifier": "https://github.com/protoLabsAI/mythx-mcp/releases/download/v0.3.1/mythxengine-0.3.1.mcpb",
+      "version": "0.3.1",
+      "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "transport": {
         "type": "stdio"
       }
