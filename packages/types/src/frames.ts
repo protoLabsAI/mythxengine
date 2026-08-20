@@ -162,6 +162,21 @@ export const FrameResolutionSchema = z.object({
       traumaGained: z.string().optional(),
     })
     .optional(),
+  /**
+   * The consequence carries damage the actor could still resist (1–3 stress by
+   * CON roll; `reduced` halves it, `absorbed` pays full stress AND takes the
+   * hit). Set by the producer when a partial/failure's state delta shows damage
+   * landing on the actor — a GM-side override may clear it. Feeds the RESIST
+   * affordance (issue #578); absent = nothing to resist this beat.
+   */
+  resistable: z
+    .object({
+      /** How the offer reads on the chip ("2 harm — Dock Ganger's hook"). */
+      severity: z.string(),
+      /** The damage figure the resist would halve. */
+      damage: z.number().optional(),
+    })
+    .optional(),
 });
 export type FrameResolution = z.infer<typeof FrameResolutionSchema>;
 
