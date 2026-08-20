@@ -31,7 +31,7 @@
       "registryType": "mcpb",
       "identifier": "https://github.com/protoLabsAI/mythx-mcp/releases/download/v0.3.1/mythxengine-0.3.1.mcpb",
       "version": "0.3.1",
-      "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "fileSha256": "3b9af424639ab92dc0b89c82b7aecec4dc062109c8bfb6cab707463f93053558",
       "transport": {
         "type": "stdio"
       }
