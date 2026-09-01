@@ -16,7 +16,8 @@ on:
 
 jobs:
   deploy:
-    runs-on: ${{ vars.NSC_RUNNER || 'namespace-profile-protolabs-linux' }}
+    # workspace-config: allow-hosted-runner linux CI runs on GitHub-hosted runners; volume fits the free allowance
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       deployments: write
