@@ -104,7 +104,14 @@ Pipeline:
    `frameHistory` as conversation memory, streams narration deltas live
    over the event bus (`stream-events.ts`, append-only), and returns the
    complete next frame.
-4. **Page** — `/frame/[sessionId]` renders `FrameSurface`
+4. **Scene art** — the image slot resolves from the compiled pack, then
+   from the world-media manifest (art generated after compile lands only
+   there). With neither, the frame ships `status: "pending"` and
+   `requestSceneArt` (`apps/web/src/server/frames/scene-art.ts`) generates
+   detached; `FRAME_IMAGE_READY` on the session chat channel patches the
+   frame **by id** when it lands. Narration never waits on art, and a
+   failed generation degrades to a pulsing slot, never an error.
+5. **Page** — `/frame/[sessionId]` renders `FrameSurface`
    (`apps/web/src/components/frame/`, layout A "Crawler" — scene art as
    the hero viewport, party/world column, narration beneath, action bar
    across the bottom) with ◀▶

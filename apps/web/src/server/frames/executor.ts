@@ -44,6 +44,7 @@ import {
 import { buildGameSnapshot } from "../game-loop/sync";
 import { getWorldSummary } from "../world-summary";
 import { projectGameFrame } from "./project";
+import { requestSceneArt } from "./scene-art";
 import {
   FrameStreamEventTypes,
   frameChatChannel,
@@ -528,7 +529,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     }
 
     // ── Merge turn artifacts onto the state projection ────────────────
-    const frame = projectGameFrame(sessionId, { turn });
+    const frame = await projectGameFrame(sessionId, { turn });
     if (!frame) {
       throw new Error(`Session disappeared during turn: ${sessionId}`);
     }
@@ -616,6 +617,16 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     if (openingSceneCard?.imageUrl && frame.image.status !== "ready") {
       frame.image = { url: openingSceneCard.imageUrl, status: "ready" };
     }
+
+    // Still no art for this location: flip the slot to `pending` and
+    // generate detached. The POST returns now; FRAME_IMAGE_READY patches
+    // the viewport when it lands. With layout A the image is the hero
+    // slot, so an unfilled one is a real gap rather than a nicety.
+    requestSceneArt(ctx, frame, {
+      sessionId,
+      worldPackId: worldPackId ?? null,
+      locationId: (session as { currentLocationId?: string }).currentLocationId ?? null,
+    });
 
     // Persist counter + the played frame ONLY on success — failed turns
     // must not burn turn numbers, and GET /frame must return this beat.

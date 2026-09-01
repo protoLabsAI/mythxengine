@@ -17,7 +17,7 @@ export async function GET(
 ) {
   const { sessionId } = await params;
 
-  const frame = projectGameFrame(sessionId);
+  const frame = await projectGameFrame(sessionId);
   if (!frame) {
     return NextResponse.json({ error: "Session not found" }, { status: 404 });
   }

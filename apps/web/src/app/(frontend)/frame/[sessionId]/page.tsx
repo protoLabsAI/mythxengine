@@ -31,6 +31,7 @@ import {
   FrameStreamEventTypes,
   frameChatChannel,
   isFrameNarrationDeltaPayload,
+  isFrameImageReadyPayload,
   isFrameTurnStartedPayload,
 } from "@/server/frames/stream-events";
 import { flags } from "@/lib/flags";
@@ -117,6 +118,18 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       // Append-only — the executor never rewinds streamed prose.
       streamedRef.current += event.payload.delta;
       setStreamingText(streamedRef.current);
+    }
+    if (event.type === FrameStreamEventTypes.IMAGE_READY) {
+      if (!isFrameImageReadyPayload(event.payload)) return;
+      const { frameId, url, caption } = event.payload;
+      const image = { url, status: "ready" as const, ...(caption ? { caption } : {}) };
+      // Art can land long after its turn — the player may have taken
+      // another turn or paged back into history. Patch by frame id
+      // everywhere the frame is held, and let whichever one is on
+      // screen re-render; never assume it is the live frame.
+      setFrame((f) => (f && f.id === frameId ? { ...f, image } : f));
+      setHistory((hs) => hs.map((h) => (h.id === frameId ? { ...h, image } : h)));
+      return;
     }
     // FRAME_TURN_FINISHED needs no handling — the POST response is the
     // authoritative end of the turn and swaps in the full frame.

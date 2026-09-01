@@ -24,6 +24,7 @@ import {
   type GameFrame,
 } from "@mythxengine/types";
 import { buildGameSnapshot } from "../game-loop/sync";
+import { getWorldMediaManager } from "../../lib/sqlite-tool-context";
 import { DB_PATH } from "../../lib/data-paths";
 
 interface RawEnemy {
@@ -52,34 +53,74 @@ interface CompiledPackForFrames {
   locations?: Record<string, CompiledLocation>;
 }
 
-function resolveLocation(
+/**
+ * Art role preference, shared by both lookup sources. Bundled packs ship
+ * location art under `portrait` only; without the fallback their frames
+ * render imageless despite having pack art.
+ */
+const SCENE_ROLES = ["scene", "banner", "portrait"] as const;
+
+async function resolveLocation(
   worldPackId: string | null,
   locationId: string | null
-): { name: string | null; sceneUrl: string | null; caption?: string } {
+): Promise<{ name: string | null; sceneUrl: string | null; caption?: string }> {
   if (!worldPackId || !locationId) return { name: null, sceneUrl: null };
+
+  let name: string | null = null;
+  let sceneUrl: string | null = null;
+  let caption: string | undefined;
+
   try {
     const db = getDb(DB_PATH);
     const compiledJson = getWorldCompiled(db, worldPackId);
-    if (!compiledJson) return { name: null, sceneUrl: null };
-    const pack = JSON.parse(compiledJson) as CompiledPackForFrames;
-    // Compiled packs key locations by id (Record, not array) — the
-    // previous `.find()` call threw on every lookup, so the HUD showed
-    // "Unknown" even when currentLocationId was set.
-    const loc = pack.locations?.[locationId];
-    if (!loc) return { name: null, sceneUrl: null };
-    // Role preference: scene → banner → portrait. Bundled packs ship
-    // location art under `portrait` only; without the fallback their
-    // frames render imageless despite having pack art.
-    const scene = loc.images?.scene ?? loc.images?.banner ?? loc.images?.portrait;
-    return {
-      name: loc.name ?? null,
-      sceneUrl: scene?.url ?? null,
-      caption: scene?.alt,
-    };
+    if (compiledJson) {
+      const pack = JSON.parse(compiledJson) as CompiledPackForFrames;
+      // Compiled packs key locations by id (Record, not array) — the
+      // previous `.find()` call threw on every lookup, so the HUD showed
+      // "Unknown" even when currentLocationId was set.
+      const loc = pack.locations?.[locationId];
+      if (loc) {
+        name = loc.name ?? null;
+        for (const role of SCENE_ROLES) {
+          const img = loc.images?.[role];
+          if (img?.url) {
+            sceneUrl = img.url;
+            caption = img.alt;
+            break;
+          }
+        }
+      }
+    }
   } catch (err) {
-    console.error("[Frames] location resolution failed", { worldPackId, locationId }, err);
-    return { name: null, sceneUrl: null };
+    console.error("[Frames] compiled location lookup failed", { worldPackId, locationId }, err);
   }
+
+  // Second source: the world-media manifest. Art generated AFTER the pack
+  // was compiled (the entity image endpoints, `generate_scene_image`)
+  // lands here and never makes it into the compiled JSON `images` field.
+  // The chat path's scene card always read this store, so the same pack
+  // showed art in chat and `status: "none"` on the frame — the source
+  // divergence called out in docs/frame-loop-audit.md §3.
+  if (!sceneUrl) {
+    try {
+      const entries = await getWorldMediaManager().listByEntity(
+        worldPackId,
+        "location",
+        locationId
+      );
+      const match =
+        SCENE_ROLES.map((role) => entries.find((e) => e.role === role)).find(Boolean) ?? entries[0];
+      if (match) {
+        // MediaEntry carries no alt text, so the caption stays whatever
+        // the compiled pack supplied (usually nothing on this path).
+        sceneUrl = `/api/media/world/${worldPackId}/${match.filename}`;
+      }
+    } catch (err) {
+      console.error("[Frames] world-media lookup failed", { worldPackId, locationId }, err);
+    }
+  }
+
+  return { name, sceneUrl, ...(caption ? { caption } : {}) };
 }
 
 /**
@@ -89,7 +130,10 @@ function resolveLocation(
  * @param turn — monotonic frame counter, owned by the turn flow. The
  * state-only projection defaults to 0 ("pre-turn HUD frame").
  */
-export function projectGameFrame(sessionId: string, opts?: { turn?: number }): GameFrame | null {
+export async function projectGameFrame(
+  sessionId: string,
+  opts?: { turn?: number }
+): Promise<GameFrame | null> {
   const snapshot = buildGameSnapshot(sessionId);
   if (!snapshot) return null;
 
@@ -102,7 +146,7 @@ export function projectGameFrame(sessionId: string, opts?: { turn?: number }): G
     console.error("[Frames] failed to read raw session state", sessionId, err);
   }
 
-  const location = resolveLocation(snapshot.worldPackId, snapshot.currentLocationId);
+  const location = await resolveLocation(snapshot.worldPackId, snapshot.currentLocationId);
 
   let combat: FrameCombat | undefined;
   if (snapshot.combat?.active) {
