@@ -217,21 +217,30 @@ Steps 1–3 are parallel-safe. Step 5 can run alongside 3–4.
 
 ---
 
-## 6. Open calls
+## 6. Decisions (all four settled 2026-09-01)
 
-- **C1 — Crawler at 800×600.** If the degrade case can't hold an
-  image-forward layout, the honest options are raising the floor to
-  1024×768 or a responsive drop to a Terminal-ish fallback. Decide from the
-  Storybook comp, not in the abstract.
-- **C2 — The fork.** Every week it stays alive costs an upstream sync
-  (~2h, ~25 conflicts/round). Nothing in this plan needs it running; the
-  Leg 1/2 PRs read fine as a spec from a frozen tree.
-- **C3 — Desktop.** `apps/desktop` already shipped a signed Tauri 0.3.0
-  with `license_keychain.rs`, and `license-kit` / `license-store` exist.
-  Confirm this is the ship vehicle so WS-A's 4:3 constraint is anchored to
-  a real window.
-- **C4 — `/api/chat` after convergence.** Does it survive as a debug/agent
-  surface, or does `runGMTurn` become the only entry point?
+- **C1 — Crawler at 800×600. SETTLED by comp, not argument.** Layout A is
+  revived at `stories/4-GameFrame/layouts/CrawlerFrame.tsx` with an
+  identical prop contract to `TerminalFrameProps`. It **holds at 1024×768**
+  — combat reads as a game screen rather than a transcript. At **800×600 it
+  holds but is tight**: the first pass crushed narration to a single line,
+  fixed by giving prose a floor so the scene viewport yields first. Two
+  stories are the decision surface — `◆ A vs C` and `◆ C1 — degrade to
+800×600`. KJ eyes on those before promotion.
+- **C2 — The fork. KILLED.** `protoLabsAI/mythxAgent` is archived on GitHub
+  (2026-09-01). Nothing was lost: main was in sync with origin, no unpushed
+  or uncommitted work. The local clone stays read-only as the WS-D spec
+  source. Weekly upstream syncs stop.
+- **C3 — Desktop. `apps/desktop` is the ship vehicle** — Tauri 0.3.0,
+  signed, `license_keychain.rs`. That anchors WS-B's constraint to a real
+  window: 1024×768, floor 960×720.
+- **C4 — `/api/chat` survives** the `runGMTurn` convergence as a debug and
+  agent surface. It is not deleted; only the March game-loop engine is.
+
+**Agent runtime (decided alongside):** converge on the Next.js executor
+now, but treat `runGMTurn` as the seam, so a LangGraph-JS runtime with
+subagents and checkpointing can slot in behind it later without touching
+the frame contract or the UI.
 
 ---
 
