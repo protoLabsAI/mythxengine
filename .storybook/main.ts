@@ -46,6 +46,12 @@ const config: StorybookConfig = {
           // Resolve @mythxengine/glyphkit to source for HMR while developing in this monorepo.
           "@mythxengine/glyphkit/motion": join(__dirname, "../packages/mythx-theme/src/motion"),
           "@mythxengine/glyphkit": join(__dirname, "../packages/mythx-theme/src"),
+
+          // apps/web's own path alias, so shell and play-surface stories can
+          // import the real components instead of re-implementing them.
+          // The trailing slash is load-bearing: a bare "@" key would also
+          // prefix-match "@mythxengine/*" and hijack the aliases above.
+          "@/": join(__dirname, "../apps/web/src") + "/",
         },
       },
       esbuild: {
