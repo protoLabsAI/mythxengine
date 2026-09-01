@@ -1,15 +1,8 @@
 "use client";
 
 /**
- * CrawlerFrame — layout A comp, revived for the February-vision
- * restoration (handoffs/036-feb-vision-restoration.md).
- *
- * Layout A was comped and passed over on 2026-06-10 in favour of C
- * (Terminal) on 4:3 grounds. C is the most transcript-like of the three
- * and its scene art is a 266×150 inset; A is the composed game screen
- * the Feb vision and V2's GameLoopView both describe. This comp exists
- * to settle open call C1 — does A hold at 1024×768, and does it
- * degrade to 800×600 — with real GameFrame fixtures rather than argument.
+ * FrameSurface — the frame loop's play surface. Renders one GameFrame as
+ * a composed retro screen:
  *
  *   ┌─ scene viewport (the hero) ──────────────┐ ┌ party ┐
  *   │  location · time · turn nav overlaid     │ │       │
@@ -18,44 +11,103 @@
  *   ├──────────────────────────────────────────┴─┴───────┤
  *   │ action bar — full width                            │
  *
- * Deliberate differences from TerminalFrame, each with a reason:
+ * This is layout **A (Crawler)** from docs/frame-loop-design.md. The June
+ * 2026 pick was C (Terminal) — text-first, with the scene art as a 266×150
+ * inset — chosen on the grounds that it handled the 4:3 window best. That
+ * constraint turned out not to exist: `tauri.conf.json` opens at 1024×768
+ * with a 960×720 floor and this page renders into a fixed 1024×768 box, so
+ * the design doc's "degrade to 800×600" was unreachable. C was also the
+ * most transcript-like of the three, which is the shape the whole product
+ * has been trying to get away from since February. See
+ * handoffs/036-feb-vision-restoration.md.
  *
- * - **The image is a viewport, not an inset.** It takes the top ~55% of
- *   the left column and `object-fit: cover`s, so it fills whatever the
- *   window gives it instead of being letterboxed at a fixed 266×150.
- * - **Location, time and turn nav overlay the art** rather than eating
- *   panel chrome. At 800×600 that reclaimed chrome is the whole margin.
- * - **The combat band is pinned under the viewport**, outside the
- *   narration scroll — targeting has to stay reachable while you read.
- *   Dialogue/shop/rest bands follow their prose inside the scroll,
- *   because those choices only make sense after the line lands.
- * - **The action bar spans both columns.** Full width buys the free-text
- *   field room at the degrade size.
- * - **No image → no viewport.** `image.status === "none"` collapses the
- *   slot and narration takes the height, so a pack with no art (or a
- *   failed generation) degrades to something close to Terminal rather
- *   than to a hole in the screen.
+ * Layout decisions worth keeping, each with a reason:
  *
- * Prop contract is deliberately identical to TerminalFrameProps so a
- * promotion is a drop-in swap at the page.
+ * - **The image is a viewport, not an inset.** It takes the top ~55% of the
+ *   left column and `object-fit: cover`s, filling whatever the window gives
+ *   it rather than being letterboxed at a fixed size.
+ * - **Location, time and turn nav overlay the art** instead of consuming
+ *   panel chrome.
+ * - **The combat band is pinned under the viewport**, outside the narration
+ *   scroll — targeting has to stay reachable while you read. Dialogue, shop
+ *   and rest bands follow their prose inside the scroll, because those
+ *   choices only make sense after the line lands.
+ * - **The action bar spans both columns.**
+ * - **No image → no viewport.** `image.status: "none"` collapses the slot
+ *   and narration takes the height, so a pack without art (or a failed
+ *   generation) degrades gracefully rather than leaving a hole. The
+ *   location/turn line moves into the narration panel in that case — it is
+ *   normally drawn on the art, and must not vanish with it.
+ *
+ * The component is presentational: the page owns frame fetching, turn
+ * submission, and selection state.
  */
 
 import React from "react";
 import { Frame, useTypewriter } from "@mythxengine/glyphkit";
 import type { GameFrame } from "@mythxengine/types";
-import type { TerminalFrameProps } from "../../../apps/web/src/components/frame";
-import {
-  CombatBand,
-  DialogueBand,
-  OutcomeCard,
-  ParserInput,
-  PartyPanel,
-  RestBand,
-  ShopBand,
-  WorldPanel,
-} from "../../../apps/web/src/components/frame";
+import { CombatBand } from "./bands/CombatBand";
+import { DialogueBand } from "./bands/DialogueBand";
+import { RestBand } from "./bands/RestBand";
+import { ShopBand } from "./bands/ShopBand";
+import { OutcomeCard } from "./OutcomeCard";
+import { ParserInput, type ParserSubmission } from "./ParserInput";
+import { PartyPanel } from "./PartyPanel";
+import { WorldPanel } from "./WorldPanel";
 
-export type CrawlerFrameProps = TerminalFrameProps;
+/**
+ * Turn-history navigation state — page-owned, rendered as compact ◀ ▶
+ * buttons over the scene art. ArrowLeft/ArrowRight drive onPrev/onNext
+ * when the text input is NOT focused.
+ */
+export interface FrameTurnNav {
+  /** Turn number of the frame being displayed. */
+  current: number;
+  /** Latest (live) turn number. */
+  total: number;
+  canPrev: boolean;
+  canNext: boolean;
+  onPrev: () => void;
+  onNext: () => void;
+}
+
+export interface FrameSurfaceProps {
+  frame: GameFrame;
+  /** Target/selection state is page-owned so it can ride on the next turn submission. */
+  targetEnemyId?: string | null;
+  selectedChoiceId?: string | null;
+  onTargetEnemy?: (enemyId: string) => void;
+  onSelectDialogueResponse?: (responseId: string) => void;
+  onSelectShopItem?: (itemId: string) => void;
+  onSelectRestOption?: (optionId: string) => void;
+  onSubmit?: (submission: ParserSubmission) => void;
+  /** Disables input while a turn is resolving. */
+  busy?: boolean;
+  /**
+   * Live narration streamed from the in-flight turn. When non-empty it
+   * renders in place of the current frame's typewriter narration (the
+   * GM-thinking pulse shows only until the first delta arrives).
+   */
+  streamingText?: string;
+  /**
+   * Echo of the player's submitted action — rendered as a dim "> {text}"
+   * line while the turn resolves.
+   */
+  pendingPlayerLine?: string | null;
+  /**
+   * Reveal the narration instantly instead of typing it out — set when the
+   * player already read the text while it streamed.
+   */
+  instantNarration?: boolean;
+  /**
+   * Render the frame as a read-only past turn: the parser input is replaced
+   * by a "VIEWING TURN N" banner and band selection callbacks are dropped.
+   */
+  readOnly?: boolean;
+  /** Turn-history navigation — omit to hide the nav controls. */
+  turnNav?: FrameTurnNav;
+  className?: string;
+}
 
 /**
  * The hero slot. Returns null on `status: "none"` so the caller's flex
@@ -77,10 +129,10 @@ function SceneViewport({
   if (image.status === "none") return null;
 
   return (
-    // The viewport is the slot that yields when the window gets short:
-    // it has a floor so it never becomes a sliver, but narration's floor
-    // is what wins first. At 800×600 with combat's pinned band, letting
-    // the art take what it wants crushed the prose to a single line.
+    // The viewport is the slot that yields when the window gets short: it
+    // has a floor so it never becomes a sliver, but narration's floor wins
+    // first — letting the art take what it wants crushed the prose to a
+    // single line at the smallest window.
     <div className="relative min-h-[140px] flex-[1.35] border-pixel border-[var(--primary)] bg-[var(--surface)]">
       {image.status === "ready" && image.url ? (
         <img
@@ -119,7 +171,7 @@ function SceneViewport({
   );
 }
 
-export function CrawlerFrame({
+export function FrameSurface({
   frame,
   targetEnemyId,
   selectedChoiceId,
@@ -135,7 +187,7 @@ export function CrawlerFrame({
   readOnly = false,
   turnNav,
   className,
-}: CrawlerFrameProps) {
+}: FrameSurfaceProps) {
   const tw = useTypewriter(frame.narration, 4, !instantNarration);
 
   React.useEffect(() => {
@@ -160,19 +212,50 @@ export function CrawlerFrame({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [turnNav]);
 
+  // Streaming replaces the typewriter only once VISIBLE prose arrives —
+  // whitespace-only deltas must not swap the panel to a bare cursor.
   const streaming = (streamingText ?? "").trim().length > 0;
+
+  // Past frames render their bands inert — selections are no-ops.
   const handleTargetEnemy = readOnly ? undefined : onTargetEnemy;
   const handleDialogueResponse = readOnly ? undefined : onSelectDialogueResponse;
   const handleShopItem = readOnly ? undefined : onSelectShopItem;
   const handleRestOption = readOnly ? undefined : onSelectRestOption;
 
   const showBands = !streaming && tw.done;
+  const hasViewport = frame.image.status !== "none";
 
   const playerEcho = pendingPlayerLine?.trim() ? (
     <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground-muted)] opacity-70">
       {"> "}
       {pendingPlayerLine.trim()}
     </p>
+  ) : null;
+
+  const turnControls = turnNav ? (
+    <div className="flex items-center gap-1 font-pixel text-[8px] tracking-widest">
+      <button
+        type="button"
+        aria-label="Previous turn"
+        disabled={!turnNav.canPrev}
+        onClick={turnNav.onPrev}
+        className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-1.5 py-1 text-[var(--primary)] disabled:opacity-30"
+      >
+        ◀
+      </button>
+      <span className="px-1 text-[var(--foreground-muted)]">
+        TURN {turnNav.current} / {turnNav.total}
+      </span>
+      <button
+        type="button"
+        aria-label="Next turn"
+        disabled={!turnNav.canNext}
+        onClick={turnNav.onNext}
+        className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-1.5 py-1 text-[var(--primary)] disabled:opacity-30"
+      >
+        ▶
+      </button>
+    </div>
   ) : null;
 
   return (
@@ -188,28 +271,7 @@ export function CrawlerFrame({
             time={frame.time}
             turn={frame.turn}
           >
-            {turnNav && (
-              <div className="flex items-center gap-1 font-pixel text-[8px] tracking-widest">
-                <button
-                  type="button"
-                  aria-label="Previous turn"
-                  disabled={!turnNav.canPrev}
-                  onClick={turnNav.onPrev}
-                  className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-1.5 py-1 text-[var(--primary)] disabled:opacity-30"
-                >
-                  ◀
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next turn"
-                  disabled={!turnNav.canNext}
-                  onClick={turnNav.onNext}
-                  className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-1.5 py-1 text-[var(--primary)] disabled:opacity-30"
-                >
-                  ▶
-                </button>
-              </div>
-            )}
+            {turnControls}
           </SceneViewport>
 
           {/* Combat tableau stays pinned — targeting must not scroll away. */}
@@ -223,10 +285,30 @@ export function CrawlerFrame({
             </div>
           )}
 
-          {/* Floor of roughly three lines — prose is the thing the player
-              is actually reading, so it does not get squeezed out by art. */}
+          {/* Floor of roughly three lines — prose is what the player is
+              actually reading, so it is not squeezed out by art. */}
           <Frame variant="default" fillContent className="min-h-[124px] flex-1">
             <div className="flex h-full flex-col gap-3 overflow-y-auto font-mono" onClick={tw.skip}>
+              {/* With no art there is no viewport to carry the location,
+                  time and turn controls — they move in here rather than
+                  disappearing with it. */}
+              {!hasViewport && (
+                <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--foreground-muted)]/30 pb-2">
+                  <span className="font-pixel text-[9px] uppercase tracking-widest text-[var(--foreground)]">
+                    {frame.location ?? "Unknown"}
+                    <span className="ml-2 text-[var(--primary)]">TURN {frame.turn}</span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    {frame.time && (
+                      <span className="font-pixel text-[8px] tracking-widest text-[var(--foreground-muted)]">
+                        {frame.time.formatted}
+                      </span>
+                    )}
+                    {turnControls}
+                  </span>
+                </div>
+              )}
+
               {!streaming && frame.resolution && <OutcomeCard resolution={frame.resolution} />}
 
               {streaming ? (

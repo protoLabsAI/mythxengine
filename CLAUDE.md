@@ -104,8 +104,10 @@ Pipeline:
    `frameHistory` as conversation memory, streams narration deltas live
    over the event bus (`stream-events.ts`, append-only), and returns the
    complete next frame.
-4. **Page** — `/frame/[sessionId]` renders `TerminalFrame`
-   (`apps/web/src/components/frame/`, Terminal layout) with ◀▶
+4. **Page** — `/frame/[sessionId]` renders `FrameSurface`
+   (`apps/web/src/components/frame/`, layout A "Crawler" — scene art as
+   the hero viewport, party/world column, narration beneath, action bar
+   across the bottom) with ◀▶
    navigation through `GET .../frame/history` (last 100 frames).
 
 The executor currently duplicates much of `/api/chat`'s context
@@ -114,6 +116,14 @@ planned merge direction — see
 [docs/frame-loop-audit.md](./docs/frame-loop-audit.md) for the gap
 analysis and [docs/frame-loop-design.md](./docs/frame-loop-design.md)
 for the presentation model.
+
+> **Direction (2026-09-01):** MythxEngine itself is the product — the
+> protoAgent fork is archived. The target is February's vision: a 16-bit
+> retro storytelling desktop game, with the World Forge as a game-menu
+> entry. The `GameFrame` contract is kept (it is February's `set_stage`,
+> formalized); the play surface moved from Terminal to layout A, and the
+> shell and dead engines are being consolidated. Plan of record:
+> [handoffs/036-feb-vision-restoration.md](./handoffs/036-feb-vision-restoration.md).
 
 ## MCP Tools (158 tools)
 

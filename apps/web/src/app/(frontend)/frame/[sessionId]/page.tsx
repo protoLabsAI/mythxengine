@@ -23,7 +23,7 @@
 import React from "react";
 import { useParams } from "next/navigation";
 import type { GameFrame } from "@mythxengine/types";
-import { PushOverlay, TerminalFrame } from "@/components/frame";
+import { PushOverlay, FrameSurface } from "@/components/frame";
 import type { FrameTurnNav, ParserSubmission } from "@/components/frame";
 import { EventBusProvider, useEventListener } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
@@ -297,7 +297,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     <main className="flex h-screen w-screen items-center justify-center bg-black">
       <div className="relative h-[768px] w-[1024px] max-h-screen max-w-screen">
         {viewedFrame ? (
-          <TerminalFrame
+          <FrameSurface
             frame={viewedFrame}
             busy={viewingPast ? false : busy}
             streamingText={!viewingPast && busy ? streamingText : undefined}

@@ -69,21 +69,39 @@ Three candidate layouts, built as comps in `stories/4-Game Frame/`:
 All three target the 4:3 retro viewport (1024×768) first — that's the
 Tauri window minimum — and must degrade to 800×600.
 
-> **Direction picked (KJ, 2026-06-10): Terminal (C)** — it handles the
-> size constraints best. Refinements from review: no CRT/background
-> glow (flat pixel borders only); right column runs full height with
-> the party panel on top and a dedicated **World panel** (clocks /
-> timers / location) beneath it; the parser input sits directly under
-> the terminal panel at the same width. All five MVP scene types are
-> comped in this layout.
+> **Direction picked (KJ, 2026-06-10): Terminal (C)** — on the grounds
+> that it handled the size constraints best. Refinements from review: no
+> CRT/background glow (flat pixel borders only); right column full height
+> with the party panel over a World panel; parser input directly under
+> the terminal panel. Promoted the same day to
+> `apps/web/src/components/frame/` (`TerminalFrame` + bands + panels).
 >
-> **Promoted (same day):** the Terminal layout now lives at
-> `apps/web/src/components/frame/` (`TerminalFrame` + bands + panels),
-> typed against the real `GameFrame` contract in
-> `@mythxengine/types/frames`. Stories in `stories/4-GameFrame` render
-> the promoted components with GameFrame fixtures. The A/B comps and
-> the story-local lib were deleted with the promotion (greenfield rule;
-> git history has them).
+> **REVERSED (KJ, 2026-09-01): the surface is Crawler (A).** See
+> [handoffs/036-feb-vision-restoration.md](../handoffs/036-feb-vision-restoration.md).
+> Two reasons:
+>
+> 1. **The constraint that picked C did not exist.** "Degrade to 800×600"
+>    above predates the shipped window config. `apps/desktop/src-tauri/tauri.conf.json`
+>    opens at 1024×768 with `minWidth: 960 / minHeight: 720`, and
+>    `/frame/[sessionId]` renders into a fixed `1024×768` box clamped by
+>    the viewport — so the smallest reachable window is **960×720**, where
+>    A holds comfortably on the densest scene type.
+> 2. **C was the most transcript-like of the three.** Its scene art is a
+>    266×150 inset floated into a `flex-[2.6]` monospace column. The
+>    product has been trying to get away from the transcript since
+>    February's "stage as interface"; C quietly walked back toward it.
+>
+> A is the composed game screen that February's stage system and March's
+> `GameLoopView` both describe: scene viewport as the hero, party HUD
+> column, narration beneath, action bar across the bottom. The
+> `GameFrame` contract below is unchanged — this was always a
+> presentation choice.
+>
+> **Promoted 2026-09-01:** `apps/web/src/components/frame/FrameSurface.tsx`
+> (layout-neutral name, so a future presentation change doesn't need a
+> rename). `TerminalFrame` and the A/B comps are deleted per the
+> greenfield rule; git history has them. Stories:
+> `stories/4-GameFrame/FrameSurface.stories.tsx`.
 
 ## Frame data contract (sketch)
 
