@@ -285,13 +285,16 @@ Three PRs merged to `main`. What is done, and what the next session picks up.
   states, act count, story pages and pacing the chat path always had; frame
   turns are wrapped in the same OTel span. Still frame-only gaps:
   **`dispatch_subagent`** (a deliberate hold — the frame writes one beat
-  directly, per `narrationMode: "direct"`), **training events**
-  (`CHAT_TURN_STARTED` / `NARRATOR_GENERATED`, so frame turns still don't
-  reach the training corpus), and **`loadedSkills`** — `ctx.loadedSkills`
+  directly, per `narrationMode: "direct"`) and **`loadedSkills`** — `ctx.loadedSkills`
   is undefined on the frame path, so `requireSkill` gates pass vacuously
   rather than blocking. Fixing that last one is a real behaviour change
   (gated tools start refusing), so it wants its own pass.
   `ctx.sessionId` was already fixed — the audit is stale on that row.
+  Training-turn markers now ride a shared
+  `server/gm-turn/training-events.ts`; the frame path emits them, and
+  **`/api/chat` should adopt the same helper** — its own copy is tangled
+  up with the `pendingFinish` / `onFinish` safety net, so it was left
+  alone rather than refactored blind.
 - **WS-C deletions.** `startGameLoop()` still boots the March engine on
   every request (`apps/web/server.ts:125`); `SoloView`/`NarrativeChat`/
   `GameLoopView` and the `/multiplayer`, `/lobby`, `/join` routes are all
