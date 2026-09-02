@@ -2,7 +2,7 @@
  * Browse Shop Tool
  *
  * Load shop inventory from a world pack NPC (merchant) or location,
- * and set the stage to "shop" for the UI.
+ * and set the frame's scene type to "shop".
  */
 
 import { z } from "zod";
@@ -49,7 +49,7 @@ export interface BrowseShopOutput {
 export const browseShopTool = defineSharedTool({
   name: "browse_shop",
   description:
-    "Open a shop interface for the player. Loads items from world pack NPC/location data. Sets the stage to 'shop' so the player can browse, buy, and sell items.",
+    "Open a shop for the player. Loads items from world pack NPC/location data and switches the frame to the shop scene so the player can browse, buy, and sell.",
   inputSchema: BrowseShopInputSchema,
 
   // Gate: require the engine-flows skill loaded first. The skill body

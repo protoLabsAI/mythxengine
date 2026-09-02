@@ -15,6 +15,12 @@ export interface MenuOption {
   external?: boolean;
   /** Action callback instead of navigation */
   onAction?: () => void;
+  /**
+   * Render dim and unselectable, keeping the item in place. Used for
+   * CONTINUE with no runs yet — hiding it would change the menu's
+   * length between visits and move every item below it.
+   */
+  disabled?: boolean;
 }
 
 interface GameMenuProps {
@@ -23,8 +29,23 @@ interface GameMenuProps {
   className?: string;
 }
 
+/** Advance to the next selectable option, wrapping and skipping disabled ones. */
+function stepIndex(options: MenuOption[], from: number, dir: 1 | -1): number {
+  let next = from;
+  for (let i = 0; i < options.length; i++) {
+    next = (next + dir + options.length) % options.length;
+    if (!options[next]?.disabled) return next;
+  }
+  return from;
+}
+
 export function GameMenu({ options, title, className }: GameMenuProps) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [selectedIndex, setSelectedIndex] = useState(() =>
+    Math.max(
+      0,
+      options.findIndex((o) => !o.disabled)
+    )
+  );
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const { navigate } = usePixelTransition();
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -37,19 +58,19 @@ export function GameMenu({ options, title, className }: GameMenuProps) {
         case "w":
         case "W":
           e.preventDefault();
-          setSelectedIndex((prev) => (prev > 0 ? prev - 1 : options.length - 1));
+          setSelectedIndex((prev) => stepIndex(options, prev, -1));
           break;
         case "ArrowDown":
         case "s":
         case "S":
           e.preventDefault();
-          setSelectedIndex((prev) => (prev < options.length - 1 ? prev + 1 : 0));
+          setSelectedIndex((prev) => stepIndex(options, prev, 1));
           break;
         case "Enter":
         case " ": {
           e.preventDefault();
           const option = options[selectedIndex];
-          if (option) {
+          if (option && !option.disabled) {
             if (option.onAction) {
               option.onAction();
             } else if (option.external) {
@@ -75,7 +96,7 @@ export function GameMenu({ options, title, className }: GameMenuProps) {
   const handleSelect = useCallback(
     (index: number) => {
       const option = options[index];
-      if (option) {
+      if (option && !option.disabled) {
         setSelectedIndex(index);
         if (option.onAction) {
           option.onAction();
@@ -102,17 +123,18 @@ export function GameMenu({ options, title, className }: GameMenuProps) {
       )}
       <div className="space-y-1">
         {options.map((option, index) => (
-          <MenuItem
-            key={option.id}
-            ref={(el) => {
-              itemRefs.current[index] = el;
-            }}
-            label={option.label}
-            isSelected={selectedIndex === index}
-            isHovered={hoveredIndex === index}
-            onSelect={() => handleSelect(index)}
-            onHover={() => setHoveredIndex(index)}
-          />
+          <div key={option.id} className={option.disabled ? "pointer-events-none opacity-30" : ""}>
+            <MenuItem
+              ref={(el) => {
+                itemRefs.current[index] = el;
+              }}
+              label={option.label}
+              isSelected={selectedIndex === index}
+              isHovered={hoveredIndex === index}
+              onSelect={() => handleSelect(index)}
+              onHover={() => setHoveredIndex(index)}
+            />
+          </div>
         ))}
       </div>
     </nav>
