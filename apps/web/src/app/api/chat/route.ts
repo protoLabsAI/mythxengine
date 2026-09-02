@@ -39,6 +39,7 @@ import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { toAISDKTools } from "@/lib/tool-adapter";
 import { channelMarkerTransform, stripChannelMarkers } from "@/lib/chat/channel-marker-filter";
 import { getActiveTools, type GamePhase as ToolPhase } from "@/lib/active-tools";
+import { buildGMTurnPromptInputs } from "@/server/gm-turn/prompt-inputs";
 import { getClientTools } from "@/lib/client-tools";
 import { createDispatchSubagentTool } from "@/lib/subagents/dispatch";
 import {
@@ -47,11 +48,7 @@ import {
   type FramingContext,
   type OnSessionStartRanResult,
 } from "@/lib/lifecycle/on-session-start";
-import {
-  createSqliteToolContext,
-  getActManager,
-  getStoryPageManager,
-} from "@/lib/sqlite-tool-context";
+import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 import {
   buildSystemPromptParts,
   detectGamePhase,
@@ -353,172 +350,22 @@ export async function POST(req: Request) {
     }
 
     // Build multiplayer player lists
-    let humanPlayers:
-      | Array<{ playerId: string; name: string; characterName: string; characterId: string }>
-      | undefined;
-    let aiCompanions:
-      | Array<{ playerId: string; name: string; characterName: string; playstyle: string }>
-      | undefined;
-
-    type LoyaltyTrigger = {
-      id: string;
-      condition: string;
-      effect: "increase" | "decrease" | "betray" | "sacrifice";
-      magnitude: number;
-      fired: boolean;
-    };
-
-    type PlayerSnapshot = {
-      id?: string;
-      name?: string;
-      controlType?: string;
-      characterId?: string;
-      role?: string;
-      aiPersona?: { playstyle?: string };
-      companionState?: {
-        loyalty?: {
-          toParty?: number;
-          hiddenAgenda?: string | null;
-          triggers?: LoyaltyTrigger[];
-        };
-        opinions?: { currentMood?: string; grievances?: string[]; disagreements?: string[] };
-      };
-    };
-
-    let companionStates:
-      | Array<{
-          characterId: string;
-          characterName: string;
-          playstyle: string;
-          loyalty: number;
-          mood: string;
-          grievances: string[];
-          disagreements: string[];
-          behaviorHint: string;
-          loyaltyTriggers?: LoyaltyTrigger[];
-        }>
-      | undefined;
-
-    if (sessionSnapshot?.players && typeof sessionSnapshot.players === "object") {
-      const players = Object.values(sessionSnapshot.players as Record<string, PlayerSnapshot>);
-
-      const chars = sessionSnapshot.characters as Record<string, { name?: string }> | undefined;
-
-      // Include ALL human players — the GM/host is also a player with a character
-      // in multiplayer sessions. Only exclude spectators.
-      humanPlayers = players
-        .filter((p) => p.controlType === "human" && p.role !== "spectator" && p.characterId)
-        .map((p) => ({
-          playerId: p.id ?? "",
-          name: p.name ?? "Unknown",
-          characterName: chars?.[p.characterId ?? ""]?.name ?? p.name ?? "Unknown",
-          characterId: p.characterId ?? "",
-        }));
-
-      aiCompanions = players
-        .filter((p) => p.controlType === "ai" && p.characterId)
-        .map((p) => ({
-          playerId: p.id ?? "",
-          name: p.name ?? "AI",
-          characterName: chars?.[p.characterId ?? ""]?.name ?? p.name ?? "AI",
-          playstyle: p.aiPersona?.playstyle ?? "tactical",
-        }));
-
-      // Build companion state summaries for AI companions that have tracked state
-      const companionsWithState = players.filter((p) => p.controlType === "ai" && p.companionState);
-      if (companionsWithState.length > 0) {
-        companionStates = companionsWithState.map((p) => {
-          const cs = p.companionState!;
-          const loyalty = cs.loyalty?.toParty ?? 50;
-          const mood = cs.opinions?.currentMood ?? "neutral";
-          const grievances = cs.opinions?.grievances ?? [];
-          const disagreements = cs.opinions?.disagreements ?? [];
-          const characterName = chars?.[p.characterId ?? ""]?.name ?? p.name ?? "AI";
-          const playstyle = p.aiPersona?.playstyle ?? "tactical";
-
-          // Derive a behavior hint from loyalty + mood
-          let behaviorHint: string;
-          if (loyalty >= 75) {
-            behaviorHint = "act loyally and support the party";
-          } else if (loyalty >= 50) {
-            behaviorHint = "cooperate but voice concerns";
-          } else if (loyalty >= 25) {
-            behaviorHint = "act cautiously, prioritise self-interest";
-          } else {
-            behaviorHint = "be uncooperative and may act against party interests";
-          }
-          if (mood === "angry" || mood === "furious") {
-            behaviorHint += " — currently angry, may snap or refuse";
-          } else if (mood === "frightened" || mood === "scared") {
-            behaviorHint += " — currently frightened, may hesitate or flee";
-          }
-
-          const loyaltyTriggers = cs.loyalty?.triggers;
-
-          return {
-            characterId: p.characterId ?? "",
-            characterName,
-            playstyle,
-            loyalty,
-            mood,
-            grievances,
-            disagreements,
-            behaviorHint,
-            loyaltyTriggers,
-          };
-        });
-      }
-    }
-
-    // Get current act message count for the scene-transition nudge, and
-    // load all complete story pages — the canonical history-summary
-    // unit. The chat history visible to the model is just the active
-    // act, so without pages the model loses narrative memory at every
-    // act break. `listCompleteForSession` filters out pending/failed
-    // pages so they never enter the prompt.
-    let actMessageCount: number | undefined;
-    let activeActNumber: number | undefined;
-    let storyPages: Array<{
-      pageNumber: number;
-      actNumber: number;
-      title?: string;
-      text: string;
-      keyEvents?: string[];
-    }> = [];
-    try {
-      const actManager = getActManager();
-      const activeAct = await actManager.getActiveAct(sessionId);
-      actMessageCount = activeAct?.messageCount;
-      activeActNumber = activeAct?.actNumber;
-    } catch {
-      // Act system not initialized — no nudge.
-    }
-    try {
-      const pageManager = getStoryPageManager();
-      const pages = await pageManager.listCompleteForSession(sessionId);
-      storyPages = pages.map((p) => ({
-        pageNumber: p.pageNumber,
-        actNumber: p.actNumber,
-        title: p.title,
-        text: p.text,
-        keyEvents: p.keyEvents,
-      }));
-    } catch (err) {
-      // Page system not initialized for this session — render without history.
-      console.warn("[/api/chat] story-page load failed:", err);
-    }
-
-    // Extract pacing state from session snapshot
-    const pacingState =
-      (sessionSnapshot?.pacingState as
-        | {
-            currentPhase: "setup" | "rising" | "peak" | "resolution" | "decompression";
-            tensionLevel: number;
-            perPlayerSpotlight: Record<string, { lastSpotlightAt: string; totalBeats: number }>;
-            sceneBeatCount: number;
-          }
-        | undefined
-        | null) ?? null;
+    // Roster, companion states, act count, story pages and pacing all
+    // derive from the session the same way on both play paths, so they
+    // live in one place now (see server/gm-turn/prompt-inputs.ts). The
+    // frame turn executor calls the same function — that shared call is
+    // what stops the two transports drifting apart again, which is how
+    // the frame GM ended up blind in the first place
+    // (docs/frame-loop-audit.md §1).
+    const {
+      humanPlayers,
+      aiCompanions,
+      companionStates,
+      actMessageCount,
+      activeActNumber,
+      storyPages,
+      pacingState,
+    } = await buildGMTurnPromptInputs(sessionId, sessionSnapshot);
 
     // Build the system prompt as two halves so the static slab can be
     // pinned for Anthropic prompt caching (the dynamic tail changes
