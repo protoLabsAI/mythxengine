@@ -251,3 +251,46 @@ describe("FrameSurface — hidden clock redaction", () => {
     expect(screen.queryByText(/⏵ DOOM/)).toBeNull();
   });
 });
+
+describe("FrameSurface — the RESIST window (#578)", () => {
+  it("names the harm on offer, not just that there is one", () => {
+    const frame: GameFrame = {
+      ...baseFrame,
+      resolution: {
+        tier: "failure",
+        summary: "The hook finds a gap",
+        roll: { natural: 6, total: 9, margin: -5 },
+        position: "risky",
+        effect: "standard",
+        gmMoves: [],
+        clocksTicked: [],
+        pushAvailable: false,
+        resistable: { severity: "2 harm — Dock Ganger", damage: 2 },
+      },
+    };
+    render(<FrameSurface frame={frame} instantNarration />);
+
+    expect(screen.getByText("RESIST?")).toBeDefined();
+    // The figure and its source are what make this a decision.
+    expect(screen.getByText("2 harm — Dock Ganger")).toBeDefined();
+    expect(screen.getByText(/spend 1–3 stress/)).toBeDefined();
+  });
+
+  it("shows no resist affordance when the beat landed nothing to resist", () => {
+    const frame: GameFrame = {
+      ...baseFrame,
+      resolution: {
+        tier: "success",
+        summary: "Clean",
+        roll: { natural: 18, total: 22, margin: 7 },
+        position: "risky",
+        effect: "standard",
+        gmMoves: [],
+        clocksTicked: [],
+        pushAvailable: false,
+      },
+    };
+    render(<FrameSurface frame={frame} instantNarration />);
+    expect(screen.queryByText("RESIST?")).toBeNull();
+  });
+});

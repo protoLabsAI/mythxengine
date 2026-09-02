@@ -84,6 +84,61 @@ export interface ToolResultLike {
   result?: unknown;
 }
 
+/**
+ * Consequence shapes the resist window reads. Both `damage_character` and
+ * `attack` report the target by NAME rather than id, so the match is on
+ * the party roster's names.
+ */
+interface DamageEnvelopeLike {
+  character?: string;
+  amount?: number;
+  result?: { attacker?: string; defender?: string; damage?: number; grazeDamage?: number };
+  attacker?: string;
+  defender?: string;
+  damage?: number;
+  grazeDamage?: number;
+}
+
+/**
+ * Find the harm this beat landed on `actorName`, if any — the offer the
+ * RESIST chip makes (#578). Two shapes, both from the feel-report's
+ * transcript: the GM damages the actor after a failed roll, or an enemy
+ * attack names them defender.
+ *
+ * Scans only results AFTER the resolution: damage that preceded the roll
+ * belongs to an earlier beat and is not resistable now.
+ */
+function resistableOf(
+  later: ToolResultLike[],
+  actorName: string
+): { severity: string; damage: number } | undefined {
+  for (const r of later) {
+    const env = (r.output ?? r.result) as DamageEnvelopeLike | undefined;
+    if (!env) continue;
+
+    if (r.toolName === "damage_character" && env.character === actorName) {
+      const amount = env.amount;
+      if (typeof amount === "number" && amount > 0) {
+        return { severity: `${Math.round(amount)} harm`, damage: amount };
+      }
+    }
+
+    if (r.toolName === "attack") {
+      const res = env.result ?? env;
+      if (res.defender !== actorName) continue;
+      const dmg = res.damage ?? res.grazeDamage;
+      if (typeof dmg === "number" && dmg > 0) {
+        const attacker = res.attacker;
+        return {
+          severity: `${Math.round(dmg)} harm${attacker ? ` — ${attacker}` : ""}`,
+          damage: dmg,
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
 function resultsOf(steps: Array<{ toolResults?: unknown[] }>): ToolResultLike[] {
   return steps.flatMap((s) => (s.toolResults ?? []) as ToolResultLike[]);
 }
@@ -137,7 +192,53 @@ interface ResolutionEnvelopeLike {
  * without dice or the envelope is missing its core fields (errored tool
  * outputs ride the results array too — see #549).
  */
-export function resolutionOf(results: ToolResultLike[]): FrameResolution | undefined {
+/**
+ * The RESIST offer for a resolution, if this beat landed harm the player
+ * could spend stress to reduce (#578). Returns a spreadable partial so
+ * the caller stays a single object literal.
+ *
+ * Shape 1 — a partial/failure roll, then harm on the actor afterwards.
+ * Shape 2 — the resolution IS an enemy attack that hit a party member;
+ * there is no "later" damage call because the attack itself is the harm.
+ */
+function resistableFor(
+  results: ToolResultLike[],
+  index: number,
+  env: ResolutionEnvelopeLike,
+  toolName: string,
+  party?: Array<{ id: string; name: string }>
+): { resistable: { severity: string; damage?: number } } | undefined {
+  const roster = party ?? [];
+
+  // Shape 1: the consequence of a failed roll.
+  if (
+    env.outcome === "partial" ||
+    env.outcome === "failure" ||
+    env.outcome === "critical_failure"
+  ) {
+    const actorName = roster.find((c) => c.id === env.result?.characterId)?.name;
+    if (actorName) {
+      const hit = resistableOf(results.slice(index + 1), actorName);
+      if (hit) return { resistable: hit };
+    }
+  }
+
+  // Shape 2: an enemy swung and connected with someone in the party.
+  if (toolName === "attack") {
+    const defender = env.result?.defender;
+    if (defender && roster.some((c) => c.name === defender)) {
+      const hit = resistableOf([results[index]], defender);
+      if (hit) return { resistable: hit };
+    }
+  }
+
+  return undefined;
+}
+
+export function resolutionOf(
+  results: ToolResultLike[],
+  party?: Array<{ id: string; name: string }>
+): FrameResolution | undefined {
   for (let i = results.length - 1; i >= 0; i--) {
     const { toolName } = results[i];
     if (toolName !== "roll_test" && toolName !== "attack") continue;
@@ -193,6 +294,7 @@ export function resolutionOf(results: ToolResultLike[]): FrameResolution | undef
       ),
       pushAvailable: env.state_delta?.push_available ?? false,
       actorId: env.result?.characterId,
+      ...(resistableFor(results, i, env, toolName, party) ?? {}),
     };
   }
   return undefined;
@@ -663,7 +765,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       frame.sceneType = "rest";
     }
 
-    const resolution = resolutionOf(results);
+    const resolution = resolutionOf(results, frame.party);
     if (resolution) {
       frame.resolution = resolution;
     }
