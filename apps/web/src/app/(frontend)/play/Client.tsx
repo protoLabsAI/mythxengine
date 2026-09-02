@@ -1,31 +1,53 @@
 "use client";
 
+/**
+ * Continue — the save-file screen.
+ *
+ * This route was the March-era multiplayer lobby: Quick Join with a code
+ * field, a JOIN GAME panel, and a link to `/multiplayer/new`. Multiplayer
+ * has been deferred indefinitely since May and those panels sat behind
+ * `flags.multiplayer` (default off), so the lobby was mostly invisible
+ * chrome around a session list. February's word for this screen was
+ * "save files", and that is what it is now: your runs, as slots, with
+ * enough state on each to remember which one you were in the middle of.
+ *
+ * The multiplayer code is deleted rather than left flag-guarded, per
+ * CLAUDE.md's greenfield rule — git history has it.
+ *
+ * See handoffs/036-feb-vision-restoration.md (WS-A).
+ */
+
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
 import { PixelMotion } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { PixelHealthBar, PixelSegmentBar } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";
 import { AppShell, AppBar } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { type SessionData, type SessionStatus } from "@/components/play-hub";
 import { flags } from "@/lib/flags";
 
 // ─── API Schemas ────────────────────────────────────────────────────────────
+
+/** Save-slot summary the sessions endpoint projects from persisted state. */
+const RunSchema = z.object({
+  turn: z.number(),
+  characterName: z.string().nullable(),
+  hp: z.number().nullable(),
+  maxHp: z.number().nullable(),
+  stress: z.number().nullable(),
+  maxStress: z.number().nullable(),
+  locationId: z.string().nullable(),
+});
 
 const SessionApiSchema = z.object({
   id: z.string(),
   name: z.string(),
   worldName: z.string().optional(),
-  playerCount: z.number().optional(),
-  maxPlayers: z.number().optional(),
-  status: z.string().optional(),
   lastActivity: z.string().optional(),
-  joinable: z.boolean().optional(),
-  joinCode: z.string().optional(),
+  run: RunSchema.nullable().optional(),
 });
 
 const SessionsResponseSchema = z.object({
@@ -33,355 +55,166 @@ const SessionsResponseSchema = z.object({
   total: z.number().optional(),
 });
 
-const WorldApiSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  genre: z.string().optional(),
-  sessionsCount: z.number().optional(),
-});
+type Run = z.infer<typeof RunSchema>;
+type SessionRow = z.infer<typeof SessionApiSchema>;
 
-const WorldsResponseSchema = z.object({ worlds: z.array(WorldApiSchema) });
+// ─── Helpers ────────────────────────────────────────────────────────────────
 
-// ─── Types ──────────────────────────────────────────────────────────────────
-
-interface WorldData {
-  id: string;
-  name: string;
-  genre: string;
-  sessionsCount: number;
+/**
+ * Location ids are slugs (`location:the-cinder-exchange`). The list
+ * endpoint summarises state and does not load world packs, so the slug is
+ * humanised here rather than paying a pack read per session.
+ */
+function locationLabel(locationId: string | null): string | null {
+  if (!locationId) return null;
+  const slug = locationId.includes(":") ? locationId.split(":").slice(1).join(":") : locationId;
+  return slug
+    .split("-")
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
 }
 
-const VALID_STATUSES: SessionStatus[] = ["active", "paused", "ended"];
-function isValidStatus(s: unknown): s is SessionStatus {
-  return typeof s === "string" && VALID_STATUSES.includes(s as SessionStatus);
+function playHref(id: string): string {
+  return flags.frameLoop ? `/frame/${id}` : `/solo/${id}`;
 }
 
-// ─── Main Component ─────────────────────────────────────────────────────────
+// ─── Slot ───────────────────────────────────────────────────────────────────
+
+function SaveSlot({ session }: { session: SessionRow }) {
+  const run: Run | null = session.run ?? null;
+  const where = locationLabel(run?.locationId ?? null);
+
+  return (
+    <Link
+      href={playHref(session.id)}
+      className="block border-pixel border-[var(--foreground-muted)] bg-[var(--surface)] p-3 transition-colors hover:border-[var(--primary)]"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="truncate font-pixel text-[11px] uppercase text-[var(--foreground)]">
+          {run?.characterName ?? session.name}
+        </span>
+        {run && run.turn > 0 && (
+          <span className="flex-shrink-0 font-pixel text-[8px] tracking-widest text-[var(--foreground-muted)]">
+            TURN {run.turn}
+          </span>
+        )}
+      </div>
+
+      <div className="mt-1 truncate font-mono text-[11px] text-[var(--foreground-muted)]">
+        {session.worldName ?? "Unknown World"}
+      </div>
+
+      {run && run.hp !== null && run.maxHp !== null && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="flex items-center gap-2">
+            <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">HP</span>
+            <PixelHealthBar
+              value={run.hp}
+              max={run.maxHp}
+              fillColor="var(--success)"
+              className="h-2 w-28 border border-black/50"
+            />
+            <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+              {run.hp}/{run.maxHp}
+            </span>
+          </div>
+
+          {run.stress !== null && run.maxStress !== null && (
+            <div className="flex items-center gap-2 text-[var(--error)]">
+              <span className="font-pixel text-[8px] text-[var(--foreground-muted)]">ST</span>
+              <PixelSegmentBar
+                value={run.stress}
+                max={run.maxStress}
+                gap={2}
+                className="[&>div]:!h-2 [&>div]:!w-2"
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 font-mono text-[10px] text-[var(--foreground-muted)]">
+        <span className="truncate">{where ?? ""}</span>
+        <span className="flex-shrink-0">{session.lastActivity ?? ""}</span>
+      </div>
+    </Link>
+  );
+}
+
+// ─── Screen ─────────────────────────────────────────────────────────────────
 
 export function PlayClient() {
-  const router = useRouter();
   const [loading, setLoading] = useState(true);
-  const [sessions, setSessions] = useState<SessionData[]>([]);
-  const [worlds, setWorlds] = useState<WorldData[]>([]);
-  const [joinCode, setJoinCode] = useState("");
+  const [sessions, setSessions] = useState<SessionRow[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
 
-    const fetchData = async () => {
-      try {
-        const requests: Promise<Response>[] = [
-          fetch("/api/sessions", { signal: controller.signal }),
-        ];
-        if (flags.dev) {
-          requests.push(fetch("/api/worlds", { signal: controller.signal }));
-        }
-        const [sessRes, worldsRes] = await Promise.all(requests);
-
-        if (sessRes.ok) {
-          const json = await sessRes.json();
-          const result = SessionsResponseSchema.safeParse(json);
-          if (result.success) {
-            setSessions(
-              result.data.sessions.map((s) => ({
-                id: s.id,
-                name: s.name,
-                worldName: s.worldName ?? "Unknown World",
-                playerCount: s.playerCount ?? 0,
-                maxPlayers: s.maxPlayers ?? 5,
-                status: isValidStatus(s.status) ? s.status : "active",
-                lastActivity: s.lastActivity ?? "Unknown",
-                joinable: false,
-              }))
-            );
-          }
-        }
-
-        if (worldsRes?.ok) {
-          const json = await worldsRes.json();
-          const result = WorldsResponseSchema.safeParse(json);
-          if (result.success) {
-            setWorlds(
-              result.data.worlds.map((w) => ({
-                id: w.id,
-                name: w.name,
-                genre: w.genre ?? "",
-                sessionsCount: w.sessionsCount ?? 0,
-              }))
-            );
-          }
-        }
-      } catch (err) {
+    fetch("/api/sessions", { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const result = SessionsResponseSchema.safeParse(json);
+        if (result.success) setSessions(result.data.sessions);
+      })
+      .catch((err) => {
         if (err instanceof Error && err.name !== "AbortError") {
-          console.error("[PlayHub] Fetch error:", err);
+          console.error("[Continue] session fetch failed:", err);
         }
-      } finally {
+      })
+      .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
-      }
-    };
+      });
 
-    fetchData();
     return () => controller.abort();
   }, []);
 
-  const recentSession = sessions[0];
-
-  const handleJoinGame = () => {
-    const code = joinCode.trim().toUpperCase();
-    if (code.length === 6) router.push(`/join?code=${code}`);
-  };
-
   return (
     <AppShell withSettings>
-      <AppBar breadcrumbs={[{ label: "Home", href: "/" }, { label: "Play" }]} />
-      {/* Content — recent + new + session list, no chrome of its own. */}
-      <main className="flex-1 min-h-0 flex flex-col p-3 gap-3 overflow-hidden">
-        {/* Continue + New */}
-        <div className="flex gap-3">
-          {recentSession && (
-            <Link href={`/solo/${recentSession.id}`} className="flex-1">
-              <PixelMotion
-                steps={4}
-                duration="fast"
-                whileHover={{ scale: 1.02 }}
-                className={cn(
-                  "flex items-center gap-3 p-3",
-                  "border-2 border-[var(--primary)]/40 bg-[var(--surface)]",
-                  "hover:border-[var(--primary)] cursor-pointer"
-                )}
-              >
-                <Icon name="ui-play" size="sm" className="text-[var(--primary)]" />
-                <div className="flex-1 min-w-0">
-                  <span className={cn("block", typo.bodyPixel, "text-[var(--foreground)]")}>
-                    Continue
-                  </span>
-                  <span
-                    className={cn(
-                      "block truncate",
-                      typo.secondary,
-                      "text-[var(--foreground-muted)]"
-                    )}
-                  >
-                    {recentSession.name}
-                  </span>
-                </div>
-                <Icon
-                  name="ui-chevron-right"
-                  size="xs"
-                  className="text-[var(--foreground-muted)]"
-                />
-              </PixelMotion>
-            </Link>
-          )}
-          <Link href="/solo/new" className={recentSession ? "" : "flex-1"}>
-            <PixelMotion
-              steps={4}
-              duration="fast"
-              whileHover={{ scale: 1.02 }}
-              className={cn(
-                "flex items-center gap-3 p-3 h-full",
-                "border-2 border-[var(--success)]/40 bg-[var(--surface)]",
-                "hover:border-[var(--success)] cursor-pointer"
-              )}
-            >
-              <Icon name="ui-user" size="sm" className="text-[var(--success)]" />
-              <div>
-                <span className={cn("block", typo.bodyPixel, "text-[var(--foreground)]")}>
-                  New Adventure
-                </span>
-                <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>
-                  Solo with AI
+      <div className="flex h-full flex-col overflow-hidden">
+        <AppBar breadcrumbs={[{ label: "Home", href: "/" }, { label: "Continue" }]} />
+
+        <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+          <PixelWindow title="RUNS" variant="simple" fillContent>
+            {loading ? (
+              <div className="flex h-full items-center justify-center">
+                <span
+                  className={cn(
+                    typo.label,
+                    "animate-pixel-pulse text-[var(--foreground-muted)] uppercase tracking-widest"
+                  )}
+                >
+                  Loading…
                 </span>
               </div>
-            </PixelMotion>
-          </Link>
-          {flags.multiplayer && (
-            <Link href="/multiplayer/new">
-              <PixelMotion
-                steps={4}
-                duration="fast"
-                whileHover={{ scale: 1.02 }}
-                className={cn(
-                  "flex items-center gap-3 p-3 h-full",
-                  "border-2 border-[var(--accent)]/40 bg-[var(--surface)]",
-                  "hover:border-[var(--accent)] cursor-pointer"
-                )}
-              >
-                <Icon name="ui-users" size="sm" className="text-[var(--accent)]" />
-                <div>
-                  <span className={cn("block", typo.bodyPixel, "text-[var(--foreground)]")}>
-                    Multiplayer
-                  </span>
-                  <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>
-                    Play with friends
-                  </span>
-                </div>
-              </PixelMotion>
-            </Link>
-          )}
-        </div>
-
-        {/* Sessions (and Worlds when dev flag is on) */}
-        <div
-          className={cn(
-            "grid grid-cols-1 gap-3 flex-1 min-h-0 auto-rows-fr",
-            flags.dev && "md:grid-cols-2"
-          )}
-        >
-          {/* Sessions */}
-          <PixelWindow title="SESSIONS" variant="simple" fillContent>
-            <ScrollArea variant="pixel" className="h-full">
-              {loading ? (
-                <div className="space-y-2">
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <div
-                      key={i}
-                      className="h-10 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
-                    />
-                  ))}
-                </div>
-              ) : sessions.length > 0 ? (
-                <div className="space-y-1">
-                  {sessions.map((session) => (
-                    <SessionRow
-                      key={session.id}
-                      session={session}
-                      onClick={() => router.push(`/solo/${session.id}`)}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p
-                  className={cn(typo.secondary, "text-[var(--foreground-muted)] text-center py-4")}
-                >
-                  No sessions yet
+            ) : sessions.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
+                <p className="font-pixel text-[11px] uppercase tracking-widest text-[var(--foreground-muted)]">
+                  No runs yet
                 </p>
-              )}
-            </ScrollArea>
-          </PixelWindow>
-
-          {/* Worlds — dev-only */}
-          {flags.dev && (
-            <PixelWindow title="WORLDS" variant="simple" fillContent>
-              <ScrollArea variant="pixel" className="h-full">
-                {loading ? (
-                  <div className="space-y-2">
-                    {Array.from({ length: 2 }).map((_, i) => (
-                      <div
-                        key={i}
-                        className="h-10 bg-[var(--foreground-muted)]/10 animate-pixel-pulse"
-                      />
-                    ))}
-                  </div>
-                ) : worlds.length > 0 ? (
-                  <div className="space-y-1">
-                    {worlds.map((world) => (
-                      <WorldRow key={world.id} world={world} />
-                    ))}
-                  </div>
-                ) : (
-                  <Link
-                    href="/generate"
-                    className={cn(
-                      typo.secondary,
-                      "text-[var(--foreground-muted)] text-center py-4 block hover:text-[var(--accent)]"
-                    )}
-                  >
-                    Create your first world
-                  </Link>
-                )}
+                <p className="max-w-xs font-mono text-[11px] leading-relaxed text-[var(--foreground-muted)]">
+                  Start a new game to pick a world and make a character. Your runs appear here.
+                </p>
+              </div>
+            ) : (
+              <ScrollArea className="h-full">
+                <PixelMotion className="flex flex-col gap-2 pr-2">
+                  {sessions.map((s) => (
+                    <SaveSlot key={s.id} session={s} />
+                  ))}
+                </PixelMotion>
               </ScrollArea>
-            </PixelWindow>
-          )}
-        </div>
-
-        {/* Join Game */}
-        {flags.multiplayer && (
-          <PixelWindow title="JOIN GAME" variant="simple">
-            <div className="py-2 px-2 flex items-center justify-center gap-2">
-              <input
-                type="text"
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.slice(0, 6))}
-                onKeyDown={(e) => e.key === "Enter" && handleJoinGame()}
-                placeholder="XXXXXX"
-                maxLength={6}
-                className={cn(
-                  typo.bodyPixel,
-                  "text-[var(--foreground)] text-center uppercase",
-                  "bg-[var(--background)] border-2 border-[var(--foreground-muted)]/40",
-                  "focus:border-[var(--primary)] focus:outline-none",
-                  "w-24 px-2 py-1 tracking-widest"
-                )}
-              />
-              <button
-                onClick={handleJoinGame}
-                disabled={joinCode.trim().length !== 6}
-                className={cn(
-                  typo.label,
-                  "px-3 py-1 border-2 border-[var(--primary)] text-[var(--primary)]",
-                  "hover:bg-[var(--primary)] hover:text-white",
-                  "disabled:opacity-30 disabled:cursor-not-allowed"
-                )}
-              >
-                JOIN
-              </button>
-            </div>
+            )}
           </PixelWindow>
-        )}
-      </main>
-    </AppShell>
-  );
-}
 
-// ─── Sub-components ─────────────────────────────────────────────────────────
-
-function SessionRow({ session, onClick }: { session: SessionData; onClick: () => void }) {
-  return (
-    <PixelMotion
-      steps={4}
-      duration="fast"
-      whileHover={{ scale: 1.01 }}
-      onClick={onClick}
-      className="flex items-center gap-2 p-2 border border-[var(--foreground-muted)]/20 hover:border-[var(--primary)]/50 cursor-pointer"
-    >
-      <div className="flex-1 min-w-0">
-        <span className={cn("block truncate", typo.bodyPixel, "text-[var(--foreground)]")}>
-          {session.name}
-        </span>
-        <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>
-          {session.worldName}
-        </span>
-      </div>
-      {session.lastActivity && (
-        <span className={cn(typo.secondary, "text-[var(--foreground-muted)] shrink-0")}>
-          {session.lastActivity}
-        </span>
-      )}
-    </PixelMotion>
-  );
-}
-
-function WorldRow({ world }: { world: WorldData }) {
-  return (
-    <Link href={`/world/${world.id}`}>
-      <PixelMotion
-        steps={4}
-        duration="fast"
-        whileHover={{ scale: 1.01 }}
-        className="flex items-center gap-2 p-2 border border-[var(--foreground-muted)]/20 hover:border-[var(--accent)]/50 cursor-pointer"
-      >
-        <Icon name="ui-globe" size="xs" className="text-[var(--foreground-muted)]" />
-        <div className="flex-1 min-w-0">
-          <span className={cn("block truncate", typo.bodyPixel, "text-[var(--foreground)]")}>
-            {world.name}
-          </span>
-          <span className={cn("block", typo.secondary, "text-[var(--foreground-muted)]")}>
-            {world.genre}
-            {world.sessionsCount > 0 ? ` · ${world.sessionsCount} sessions` : ""}
-          </span>
+          <Link
+            href="/solo/new"
+            className="flex-shrink-0 border-pixel border-[var(--primary)] bg-[var(--surface)] p-3 text-center font-pixel text-[10px] uppercase tracking-widest text-[var(--primary)]"
+          >
+            New Game
+          </Link>
         </div>
-      </PixelMotion>
-    </Link>
+      </div>
+    </AppShell>
   );
 }

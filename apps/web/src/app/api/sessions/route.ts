@@ -84,20 +84,61 @@ export async function GET(request: Request) {
     const db = getDb(DB_PATH);
     const rows = listSessionsMeta(db, { limit });
 
+    /**
+     * The slice of persisted session state the list endpoint reads. Kept
+     * local and narrow on purpose — this route only summarises.
+     */
+    interface SessionStateForList {
+      players?: Record<string, unknown>;
+      worldState?: Record<string, unknown> & { joinCode?: string; frameTurn?: number };
+      currentLocationId?: string;
+      characters?: Record<
+        string,
+        {
+          name?: string;
+          hp?: { current?: number; max?: number };
+          stress?: { current?: number; max?: number };
+        }
+      >;
+    }
+
+    /** Save-slot summary shown on the Continue screen. */
+    interface RunSummary {
+      turn: number;
+      characterName: string | null;
+      hp: number | null;
+      maxHp: number | null;
+      stress: number | null;
+      maxStress: number | null;
+      locationId: string | null;
+    }
+
     // Transform to API response format
     const sessions = rows.map((row) => {
       // Parse state JSON to get player count + join code
       let playerCount = 0;
       let joinCode: string | undefined;
+      let run: RunSummary | null = null;
       const stateJson = getSessionState(db, row.id);
       if (stateJson) {
         try {
-          const state = JSON.parse(stateJson) as {
-            players?: Record<string, unknown>;
-            worldState?: Record<string, unknown>;
-          };
+          const state = JSON.parse(stateJson) as SessionStateForList;
           playerCount = Object.keys(state.players ?? {}).length;
           joinCode = state.worldState?.joinCode as string | undefined;
+
+          // Save-slot summary for the Continue screen. Parsed from the
+          // state we already loaded — no extra reads. The first
+          // character is the PC (AI companions are appended after it).
+          const pc = Object.values(state.characters ?? {})[0];
+          run = {
+            turn: typeof state.worldState?.frameTurn === "number" ? state.worldState.frameTurn : 0,
+            characterName: pc?.name ?? null,
+            hp: pc?.hp?.current ?? null,
+            maxHp: pc?.hp?.max ?? null,
+            stress: pc?.stress?.current ?? null,
+            maxStress: pc?.stress?.max ?? null,
+            locationId: state.currentLocationId ?? null,
+          };
         } catch {
           // ignore parse errors
         }
@@ -121,6 +162,7 @@ export async function GET(request: Request) {
         lastActivity: formatRelativeTime(row.updated_at),
         joinable: !!joinCode,
         joinCode,
+        run,
       };
     });
 

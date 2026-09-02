@@ -2,7 +2,7 @@
  * Advance Dialogue Tool
  *
  * Continue an NPC dialogue by providing the NPC's next line
- * and new response choices. Updates the dialogue stage.
+ * and new response choices.
  */
 
 import { z } from "zod";
@@ -21,7 +21,7 @@ export const AdvanceDialogueInputSchema = z.object({
     .boolean()
     .optional()
     .default(false)
-    .describe("If true, end the dialogue and return to narrative stage"),
+    .describe("If true, end the dialogue and return to the exploration scene"),
 });
 
 export type AdvanceDialogueInput = z.infer<typeof AdvanceDialogueInputSchema>;

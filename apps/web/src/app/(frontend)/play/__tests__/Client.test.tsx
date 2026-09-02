@@ -1,8 +1,11 @@
 /**
- * Smoke tests for /play after the AppShell + AppBar migration.
+ * Smoke tests for /play — the Continue (save-file) screen.
  *
- * Verifies the new chrome wires correctly:
- *   - Breadcrumb chain Home → Play with right semantics
+ * The route was the March multiplayer lobby; handoffs/036 (WS-A) turned
+ * it into the save-file screen, so the breadcrumb reads "Continue".
+ *
+ * Verifies the chrome wires correctly:
+ *   - Breadcrumb chain Home → Continue with right semantics
  *
  * @vitest-environment jsdom
  */
@@ -49,8 +52,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Play hub — AppShell + AppBar migration", () => {
-  it("renders the Home → Play breadcrumb chain", async () => {
+describe("Continue screen — chrome", () => {
+  it("renders the Home → Continue breadcrumb chain", async () => {
     const { PlayClient } = await import("../Client");
     render(<PlayClient />);
 
@@ -59,7 +62,7 @@ describe("Play hub — AppShell + AppBar migration", () => {
     const home = within(nav).getByRole("link", { name: /home/i });
     expect(home).toHaveAttribute("href", "/");
 
-    const current = within(nav).getByText("Play");
+    const current = within(nav).getByText("Continue");
     expect(current).toHaveAttribute("aria-current", "page");
     expect(current.tagName).not.toBe("A");
   });

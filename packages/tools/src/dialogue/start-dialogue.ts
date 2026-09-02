@@ -2,7 +2,7 @@
  * Start Dialogue Tool
  *
  * Initiate a structured NPC dialogue from world pack data.
- * Sets the stage to "dialogue" with NPC portrait, initial greeting,
+ * Switches the frame to the "dialogue" scene with NPC portrait, greeting,
  * and context-appropriate response choices.
  */
 
@@ -66,7 +66,7 @@ function getDefaultResponses(narrativeRole?: string): string[] {
 export const startDialogueTool = defineSharedTool({
   name: "start_dialogue",
   description:
-    "Start a structured NPC dialogue. Loads NPC data from the world pack, sets the UI to dialogue stage with portrait and response choices.",
+    "Start a structured NPC dialogue. Loads NPC data from the world pack and switches the frame to the dialogue scene, with portrait and response choices.",
   inputSchema: StartDialogueInputSchema,
   emits: [EventTypes.DIALOGUE_STARTED],
 
