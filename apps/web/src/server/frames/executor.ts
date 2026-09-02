@@ -23,6 +23,7 @@ import { streamText, stepCountIs, type ModelMessage } from "ai";
 import { allSharedTools } from "@mythxengine/tools";
 import type { FrameSceneOutput } from "@mythxengine/tools";
 import { buildSystemPromptParts } from "@mythxengine/agents/system-prompt";
+import { startChatTurnSpan, endChatTurnSpan } from "@mythxengine/agents";
 import type {
   FrameDialogue,
   FrameResolution,
@@ -44,6 +45,7 @@ import {
 } from "../../lib/lifecycle/on-session-start";
 import { buildGameSnapshot } from "../game-loop/sync";
 import { getWorldSummary } from "../world-summary";
+import { buildGMTurnPromptInputs } from "../gm-turn/prompt-inputs";
 import { projectGameFrame } from "./project";
 import { requestSceneArt } from "./scene-art";
 import {
@@ -301,10 +303,22 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     }
   }
 
+  // Same derivation the chat path runs — roster, companion states, act
+  // count, story pages, pacing. Before this the frame GM had no narrative
+  // memory across act breaks, could not see companion loyalty or mood, and
+  // did not know the party's own names; docs/frame-loop-audit.md §1 rows
+  // 5-8. Sharing the call is what keeps the two transports from drifting
+  // apart again.
+  const promptInputs = await buildGMTurnPromptInputs(
+    sessionId,
+    session as unknown as Record<string, unknown>
+  );
+
   const { staticPart, dynamicPart } = await buildSystemPromptParts({
     sessionId,
     worldPackId,
     phase: "gameplay",
+    ...promptInputs,
     // The frame executor does not surface `dispatch_subagent`, and a
     // frame IS one narration beat. Without this the gameplay prompts
     // instruct the model three times over to emit no prose and route
@@ -315,8 +329,6 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     playMode: session.playMode ?? undefined,
     sessionSnapshot: session as unknown as Record<string, unknown>,
     worldSummary: worldSummaryMarkdown,
-    pacingState:
-      (session.pacingState as Parameters<typeof buildSystemPromptParts>[0]["pacingState"]) ?? null,
     framingContext,
   });
 
@@ -408,6 +420,9 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
   let pendingDelta = "";
   let lastFlushAt = 0;
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
+  // Hoisted so the catch can close the span on the throw path — an
+  // unclosed span shows as "stuck open" in Langfuse forever.
+  let turnSpan: ReturnType<typeof startChatTurnSpan> | null = null;
 
   const flushDelta = (): void => {
     if (flushTimer) {
@@ -458,6 +473,17 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
   });
 
   try {
+    // Frame turns were invisible to tracing: /api/chat has wrapped every
+    // turn in an OTel span since cc-2.18, but the surface players actually
+    // play produced nothing in Langfuse. Same span name, so both
+    // transports land in one view.
+    turnSpan = startChatTurnSpan(sessionId, {
+      "chat.phase": "gameplay",
+      "chat.transport": "frame",
+      "frame.turn": turn,
+      ...(worldPackId ? { "chat.world_pack_id": worldPackId } : {}),
+    });
+
     const result = streamText({
       model,
       system: `${staticPart}\n\n${dynamicPart}${frameInstruction}`,
@@ -676,6 +702,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       status: "ok",
     });
 
+    if (turnSpan) endChatTurnSpan(turnSpan.span, "ok");
     return frame;
   } catch (err) {
     // Stop any pending delta flush, then close the stream marker so
@@ -690,6 +717,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       turn,
       status: "error",
     });
+    if (turnSpan) endChatTurnSpan(turnSpan.span, err);
     throw err;
   }
 }

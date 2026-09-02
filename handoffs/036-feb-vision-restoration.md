@@ -279,10 +279,19 @@ Three PRs merged to `main`. What is done, and what the next session picks up.
 
 ### Not started
 
-- **The rest of the `runGMTurn` convergence.** The prompt contradiction and
-  channel-marker stripping are fixed, but the frame executor still lacks
-  `dispatch_subagent`, turn spans, training events, `loadedSkills` gating,
-  `storyPages` memory and `companionStates`. This still gates the deletions.
+- **The tail of the `runGMTurn` convergence.** Mostly done — the shared
+  `buildGMTurnPromptInputs` (`apps/web/src/server/gm-turn/prompt-inputs.ts`)
+  is now called by both paths, so the frame GM has the roster, companion
+  states, act count, story pages and pacing the chat path always had; frame
+  turns are wrapped in the same OTel span. Still frame-only gaps:
+  **`dispatch_subagent`** (a deliberate hold — the frame writes one beat
+  directly, per `narrationMode: "direct"`), **training events**
+  (`CHAT_TURN_STARTED` / `NARRATOR_GENERATED`, so frame turns still don't
+  reach the training corpus), and **`loadedSkills`** — `ctx.loadedSkills`
+  is undefined on the frame path, so `requireSkill` gates pass vacuously
+  rather than blocking. Fixing that last one is a real behaviour change
+  (gated tools start refusing), so it wants its own pass.
+  `ctx.sessionId` was already fixed — the audit is stale on that row.
 - **WS-C deletions.** `startGameLoop()` still boots the March engine on
   every request (`apps/web/server.ts:125`); `SoloView`/`NarrativeChat`/
   `GameLoopView` and the `/multiplayer`, `/lobby`, `/join` routes are all
