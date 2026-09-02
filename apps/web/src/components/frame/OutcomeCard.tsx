@@ -44,8 +44,18 @@ function Chip({ className, children }: { className?: string; children: React.Rea
 }
 
 export function OutcomeCard({ resolution }: { resolution: FrameResolution }) {
-  const { tier, summary, testLabel, roll, position, effect, gmMoves, clocksTicked, pushed } =
-    resolution;
+  const {
+    tier,
+    summary,
+    testLabel,
+    roll,
+    position,
+    effect,
+    gmMoves,
+    clocksTicked,
+    pushed,
+    resistable,
+  } = resolution;
   const showMoves =
     (tier === "partial" || tier === "failure" || tier === "critical_failure") && gmMoves.length > 0;
 
@@ -83,6 +93,24 @@ export function OutcomeCard({ resolution }: { resolution: FrameResolution }) {
 
         {/* Diegetic summary */}
         {summary && <p className="text-[12px] leading-snug text-[var(--foreground)]">{summary}</p>}
+
+        {/* The RESIST offer (#578). The contract has carried `resistable`
+            since engine 0.3.1 but nothing surfaced it, so the one moment
+            the feel-report calls the heart of the loop — weighing stress
+            against a consequence you can still change — was invisible.
+            Naming the harm is the point: "2 harm — Dock Ganger's hook"
+            is a decision; an unlabelled button is not. */}
+        {resistable && (
+          <div className="flex flex-wrap items-center gap-1">
+            <Chip className="border-[var(--error)] bg-[var(--error)] text-black">RESIST?</Chip>
+            <span className="text-[11px] leading-snug text-[var(--foreground)]">
+              {resistable.severity}
+            </span>
+            <span className="text-[10px] leading-snug text-[var(--foreground-muted)]">
+              — spend 1–3 stress to reduce it
+            </span>
+          </div>
+        )}
 
         {/* The GM move, named */}
         {showMoves && (

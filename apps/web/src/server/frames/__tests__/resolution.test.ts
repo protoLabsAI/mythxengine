@@ -161,3 +161,122 @@ describe("resolutionOf", () => {
     expect(resolutionOf(results)).toBeUndefined();
   });
 });
+
+describe("resolutionOf — the RESIST window (#578)", () => {
+  const party = [
+    { id: "char:marlowe", name: "Marlowe Kane" },
+    { id: "char:kez", name: "Kez" },
+  ];
+
+  const failedRoll = {
+    toolName: "roll_test",
+    output: {
+      outcome: "failure",
+      summary: "Marlowe failed at WIT",
+      result: { characterId: "char:marlowe", roll: { natural: 4, total: 8 }, margin: -6 },
+    },
+  };
+
+  it("offers a resist when the GM damages the actor after a failed roll", () => {
+    const r = resolutionOf(
+      [
+        failedRoll,
+        { toolName: "damage_character", output: { character: "Marlowe Kane", amount: 3 } },
+      ],
+      party
+    );
+    expect(r?.resistable).toEqual({ severity: "3 harm", damage: 3 });
+  });
+
+  it("names the attacker when the harm came from an enemy swing", () => {
+    // "2 harm — Dock Ganger" is a decision the player can weigh; an
+    // unlabelled offer is not.
+    const r = resolutionOf(
+      [
+        failedRoll,
+        {
+          toolName: "attack",
+          output: { result: { attacker: "Dock Ganger", defender: "Marlowe Kane", damage: 2 } },
+        },
+      ],
+      party
+    );
+    expect(r?.resistable?.severity).toBe("2 harm — Dock Ganger");
+  });
+
+  it("offers a resist when the resolution IS the enemy attack that connected", () => {
+    // Shape 2: there is no later damage call — the attack is the harm.
+    const r = resolutionOf(
+      [
+        {
+          toolName: "attack",
+          output: {
+            outcome: "success",
+            summary: "The hook bites",
+            result: {
+              attacker: "Dock Ganger",
+              defender: "Kez",
+              damage: 4,
+              roll: { natural: 15, total: 18 },
+            },
+          },
+        },
+      ],
+      party
+    );
+    expect(r?.resistable).toEqual({ severity: "4 harm — Dock Ganger", damage: 4 });
+  });
+
+  it("counts a graze as resistable harm", () => {
+    const r = resolutionOf(
+      [
+        failedRoll,
+        { toolName: "attack", output: { result: { defender: "Marlowe Kane", grazeDamage: 1 } } },
+      ],
+      party
+    );
+    expect(r?.resistable?.damage).toBe(1);
+  });
+
+  it("offers nothing when the harm landed on someone else", () => {
+    const r = resolutionOf(
+      [failedRoll, { toolName: "damage_character", output: { character: "Kez", amount: 3 } }],
+      party
+    );
+    expect(r?.resistable).toBeUndefined();
+  });
+
+  it("ignores damage that PRECEDED the roll — that belongs to an earlier beat", () => {
+    const r = resolutionOf(
+      [
+        { toolName: "damage_character", output: { character: "Marlowe Kane", amount: 5 } },
+        failedRoll,
+      ],
+      party
+    );
+    expect(r?.resistable).toBeUndefined();
+  });
+
+  it("offers nothing on a success with no consequence, or with no party context", () => {
+    const clean = resolutionOf(
+      [
+        {
+          toolName: "roll_test",
+          output: {
+            outcome: "success",
+            result: { characterId: "char:marlowe", roll: { natural: 18, total: 22 } },
+          },
+        },
+      ],
+      party
+    );
+    expect(clean?.resistable).toBeUndefined();
+
+    // No roster → no name to match on; degrade to no offer, never throw.
+    const noParty = resolutionOf([
+      failedRoll,
+      { toolName: "damage_character", output: { character: "Marlowe Kane", amount: 3 } },
+    ]);
+    expect(noParty?.resistable).toBeUndefined();
+  });
+});
