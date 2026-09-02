@@ -1,8 +1,6 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import WorldsClient from "./WorldsClient";
 import { AppShell } from "@/components/layouts";
-import { flags } from "@/lib/flags";
 
 /**
  * Loading fallback for WorldsClient
@@ -74,7 +72,6 @@ function WorldsLoadingSkeleton() {
  * Uses AppShell for viewport constraints.
  */
 export default function WorldsPage() {
-  if (!flags.dev) redirect("/play");
   return (
     <Suspense fallback={<WorldsLoadingSkeleton />}>
       <WorldsClient />

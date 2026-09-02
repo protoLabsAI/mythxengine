@@ -6,7 +6,30 @@ import { useParams, useRouter } from "next/navigation";
 import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { Icon } from "@mythxengine/glyphkit";
 import { AppShell, AppBar } from "@/components/layouts";
-import { WorldBrowser } from "@/components/world-browser/WorldBrowser";
+import dynamic from "next/dynamic";
+
+/**
+ * `WorldBrowser` reads `useLocalStorage` (its read-only-mode toggle),
+ * and that hook throws outright when `window` is undefined rather than
+ * degrading. "use client" still server-renders on the first request, so
+ * the component has to opt out of SSR entirely or the route 500s.
+ *
+ * This was invisible while `/world/[worldId]` sat behind `flags.dev`;
+ * making the Forge a real menu destination surfaced it.
+ */
+const WorldBrowser = dynamic(
+  () => import("@/components/world-browser/WorldBrowser").then((m) => m.WorldBrowser),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center p-8">
+        <span className="animate-pixel-pulse font-pixel text-[10px] uppercase tracking-widest text-[var(--foreground-muted)]">
+          Loading world…
+        </span>
+      </div>
+    ),
+  }
+);
 import { pixelSurface, typo } from "@/lib/styles";
 import { cn } from "@/lib/utils";
 
