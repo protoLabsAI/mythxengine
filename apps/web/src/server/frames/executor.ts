@@ -46,6 +46,7 @@ import {
 import { buildGameSnapshot } from "../game-loop/sync";
 import { getWorldSummary } from "../world-summary";
 import { buildGMTurnPromptInputs } from "../gm-turn/prompt-inputs";
+import { startTrainingTurn, type TrainingTurnHandle } from "../gm-turn/training-events";
 import { projectGameFrame } from "./project";
 import { requestSceneArt } from "./scene-art";
 import {
@@ -423,6 +424,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
   // Hoisted so the catch can close the span on the throw path — an
   // unclosed span shows as "stuck open" in Langfuse forever.
   let turnSpan: ReturnType<typeof startChatTurnSpan> | null = null;
+  let trainingTurn: TrainingTurnHandle | null = null;
 
   const flushDelta = (): void => {
     if (flushTimer) {
@@ -477,6 +479,19 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     // turn in an OTel span since cc-2.18, but the surface players actually
     // play produced nothing in Langfuse. Same span name, so both
     // transports land in one view.
+    // Without this the frame path emits no CHAT_TURN_STARTED, so every
+    // gameplay_events row it produces lands with turn_id = NULL and the
+    // export pipeline cannot group it. The corpus has been collecting
+    // from the path players don't use.
+    trainingTurn = startTrainingTurn(ctx, {
+      sessionId,
+      systemPrompt: `${staticPart}\n\n${dynamicPart}${frameInstruction}`,
+      transport: "frame",
+      messageCount: messages.length,
+      worldPackId,
+      activeActNumber: promptInputs.activeActNumber,
+    });
+
     turnSpan = startChatTurnSpan(sessionId, {
       "chat.phase": "gameplay",
       "chat.transport": "frame",
@@ -702,6 +717,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       status: "ok",
     });
 
+    trainingTurn?.finish({ outcome: "ok", finishReason: "stop", stepCap: STEP_CAP });
     if (turnSpan) endChatTurnSpan(turnSpan.span, "ok");
     return frame;
   } catch (err) {
@@ -717,6 +733,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       turn,
       status: "error",
     });
+    trainingTurn?.finish({ outcome: "error", finishReason: "error" });
     if (turnSpan) endChatTurnSpan(turnSpan.span, err);
     throw err;
   }
