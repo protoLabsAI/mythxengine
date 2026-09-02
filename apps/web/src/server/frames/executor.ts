@@ -34,6 +34,7 @@ import { GM_MOVE_DESCRIPTIONS, type GMMove } from "@mythxengine/types";
 import { getEventBus, createEvent } from "../eventBus";
 import { getModel } from "../../lib/ai-provider";
 import { toAISDKTools } from "../../lib/tool-adapter";
+import { channelMarkerTransform } from "../../lib/chat/channel-marker-filter";
 import { getActiveTools, type GamePhase } from "../../lib/active-tools";
 import { createSqliteToolContext } from "../../lib/sqlite-tool-context";
 import {
@@ -463,6 +464,13 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       messages,
       tools,
       stopWhen: stepCountIs(STEP_CAP),
+      // gpt-oss-family models (and some quantized local builds) leak
+      // tokenizer tokens like `<|channel>thought<channel|>` into visible
+      // output. /api/chat has always stripped these; the frame path never
+      // did, so they reached the narration panel verbatim — and, worse,
+      // got persisted into frameHistory and replayed as memory on every
+      // later turn.
+      experimental_transform: channelMarkerTransform(),
     });
 
     // Consume the full stream as it arrives. Every step's prose is kept
@@ -520,6 +528,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
         ];
         const followup = streamText({
           model,
+          experimental_transform: channelMarkerTransform(),
           system: `${staticPart}\n\n${dynamicPart}${frameInstruction}`,
           messages: followupMessages,
           tools,

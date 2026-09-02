@@ -255,3 +255,50 @@ the frame contract or the UI.
 | `docs/frame-feel-report.md`                                               | **What the game should feel like.** The deepest artifact here |
 | `docs/design-audit.md`                                                    | Standing survey of chrome misapplication                      |
 | `packages/types/src/frames.ts`                                            | The contract to keep                                          |
+
+---
+
+## 8. Progress (2026-09-01)
+
+Three PRs merged to `main`. What is done, and what the next session picks up.
+
+### Shipped
+
+|      | Item                                                                                                                                                                                  | Where |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| WS-B | **Layout A promoted.** `FrameSurface` replaces `TerminalFrame`; `/frame` renders the composed game screen. Contract untouched.                                                        | #627  |
+| —    | **C1 dissolved.** "Degrade to 800×600" predates the shipped window config — the floor is 960×720, where A holds.                                                                      | #627  |
+| WS-D | **Scene art end to end.** World-media fallback closes the §3 source divergence; frames with no art ship `pending` and generate detached, patched by frame id via `FRAME_IMAGE_READY`. | #627  |
+| WS-A | **Game menu restored.** `CONTINUE / NEW GAME / FORGE / RULEBOOK / SETTINGS`; the Forge is a destination again, not `flags.dev`.                                                       | #628  |
+| WS-A | **`/play` is the save-file screen**, not the multiplayer lobby. Fixed a real bug: resume linked to the legacy `/solo/` surface.                                                       | #628  |
+| WS-C | **Vestigial stage strings swept** — shop/dialogue tools no longer describe a runtime deleted in March.                                                                                | #628  |
+| WS-C | **The critical contradiction closed.** `narrationMode: "direct"` stops the frame prompt telling the GM three times per turn to emit no prose via a tool it wasn't given.              | #629  |
+| —    | **CI off Namespace.** Five of six jobs; the spend was Namespace, not Actions minutes.                                                                                                 | #627  |
+| —    | **Pre-push unblocked.** 16 tests failed on `main` (Node ≥22 shadows jsdom's `localStorage`; CI's Node 22 hid it).                                                                     | #627  |
+| C2   | **Fork archived.** `protoLabsAI/mythxAgent` is read-only; weekly syncs stopped.                                                                                                       | —     |
+
+### Not started
+
+- **The rest of the `runGMTurn` convergence.** The prompt contradiction and
+  channel-marker stripping are fixed, but the frame executor still lacks
+  `dispatch_subagent`, turn spans, training events, `loadedSkills` gating,
+  `storyPages` memory and `companionStates`. This still gates the deletions.
+- **WS-C deletions.** `startGameLoop()` still boots the March engine on
+  every request (`apps/web/server.ts:125`); `SoloView`/`NarrativeChat`/
+  `GameLoopView` and the `/multiplayer`, `/lobby`, `/join` routes are all
+  still present. The multiplayer routes chain into `middleware.ts`, so they
+  want a focused pass rather than a drive-by.
+- **WS-D first-run and the feel tail.** The biggest remaining product gap
+  is first-run — there is still no guided path from a cold install to a
+  first narration.
+
+### Landmines found along the way
+
+- `packages/agents` sets `dts: false` and copies **hand-written**
+  `src/*.d.ts` into `dist/`. Public types do not follow the `.ts` source;
+  edit both. The convergence will hit this.
+- `.gitignore` ignores `comps/` under an `# external` heading — that is why
+  June's layout comps were never committed. Story comps go in `layouts/`
+  or `screens/`.
+- `stories/` is in no tsconfig project, so `pnpm tsgo --noEmit` does not
+  typecheck stories. `pnpm build-storybook` is the real gate.
