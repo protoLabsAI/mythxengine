@@ -30,7 +30,6 @@ import {
   createRewardReconciler,
 } from "@mythxengine/storage";
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
-import { startGameLoop, stopGameLoop } from "./src/server/game-loop";
 import { startImageGenHandler } from "./src/server/imagegen/handler";
 import { verifySessionToken } from "./src/lib/session-token";
 
@@ -120,9 +119,6 @@ function validateServiceToken(req: IncomingMessage): boolean {
 app.prepare().then(async () => {
   // Ensure data directory exists on startup
   mkdirSync(DATA_DIR, { recursive: true });
-
-  // Start the game loop service singleton
-  startGameLoop();
 
   // Start the in-process imagegen handler unless IMAGEGEN_SIDECAR=true, which
   // means an external services/imagegen Python service is handling generation
@@ -515,9 +511,6 @@ app.prepare().then(async () => {
     console.log("[Server] Shutting down...");
 
     clearInterval(pingInterval);
-
-    // Stop game loop service
-    stopGameLoop();
 
     // Stop imagegen handler
     stopImageGen();

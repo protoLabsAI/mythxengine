@@ -32,7 +32,6 @@ import { WebSocketServer, WebSocket } from "ws";
 import { getDb, getSessionMeta } from "@mythxengine/storage";
 
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
-import { startGameLoop, stopGameLoop } from "./src/server/game-loop";
 import { startImageGenHandler } from "./src/server/imagegen/handler";
 import {
   type ExtendedWebSocket,
@@ -104,9 +103,8 @@ async function main() {
     keepAliveTimeout: undefined,
   } as unknown as Parameters<typeof initialize>[0]);
 
-  // Set up our event bus + game loop singletons.
+  // Set up the event bus singleton.
   const eventBus = getEventBus();
-  startGameLoop();
   const stopImageGen =
     process.env.IMAGEGEN_SIDECAR !== "true" ? startImageGenHandler(eventBus) : () => {};
 
@@ -298,7 +296,6 @@ async function main() {
   // Graceful shutdown
   function shutdown() {
     console.log("[server] shutting down…");
-    stopGameLoop();
     stopImageGen();
     closeEventBus().catch(() => {});
     server.close(() => process.exit(0));
