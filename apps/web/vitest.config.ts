@@ -11,6 +11,9 @@ export default defineConfig({
     globals: true,
     environment: "node",
     testTimeout: 15000,
+    // Repairs the Web Storage globals that Vitest's jsdom environment
+    // drops on Node >= 22 — see vitest.setup.ts for the mechanism.
+    setupFiles: ["./vitest.setup.ts"],
     include: [
       "src/__tests__/**/*.test.{ts,tsx}",
       "src/**/__tests__/**/*.test.{ts,tsx}",

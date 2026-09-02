@@ -1,10 +1,10 @@
 /**
  * Frame loop play surface — renders GameFrame envelopes
- * (@mythxengine/types) as composed retro screens. Terminal layout per
+ * (@mythxengine/types) as composed retro screens. Layout A (Crawler) per
  * docs/frame-loop-design.md.
  */
 
-export { TerminalFrame, type TerminalFrameProps, type FrameTurnNav } from "./TerminalFrame";
+export { FrameSurface, type FrameSurfaceProps, type FrameTurnNav } from "./FrameSurface";
 export { OutcomeCard } from "./OutcomeCard";
 export { PushOverlay, type PushOverlayProps } from "./PushOverlay";
 export { ParserInput, type ParserSubmission } from "./ParserInput";

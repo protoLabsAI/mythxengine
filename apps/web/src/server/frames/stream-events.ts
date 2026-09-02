@@ -21,6 +21,7 @@ export const FrameStreamEventTypes = {
   TURN_STARTED: "FRAME_TURN_STARTED",
   NARRATION_DELTA: "FRAME_NARRATION_DELTA",
   TURN_FINISHED: "FRAME_TURN_FINISHED",
+  IMAGE_READY: "FRAME_IMAGE_READY",
 } as const;
 
 export interface FrameTurnStartedPayload {
@@ -47,6 +48,24 @@ export interface FrameTurnFinishedPayload {
   status: "ok" | "error";
 }
 
+/**
+ * Scene art finished generating for a frame that already shipped with
+ * `image.status: "pending"`.
+ *
+ * This is the half that makes "narration never waits on art" true rather
+ * than aspirational: the turn returns immediately, generation runs
+ * detached, and the viewport swaps the image in when it lands. Addressed
+ * by `frameId` — NOT by turn number — because the player may have paged
+ * back through history by the time art arrives, and a late image must
+ * patch the frame it belongs to instead of whatever is on screen.
+ */
+export interface FrameImageReadyPayload {
+  /** GameFrame.id the art belongs to. */
+  frameId: string;
+  url: string;
+  caption?: string;
+}
+
 /** The session chat channel the frame stream events ride on. */
 export function frameChatChannel(sessionId: string): string {
   return `session:${sessionId}:chat`;
@@ -67,5 +86,14 @@ export function isFrameNarrationDeltaPayload(p: unknown): p is FrameNarrationDel
     p !== null &&
     typeof (p as FrameNarrationDeltaPayload).turnToken === "string" &&
     typeof (p as FrameNarrationDeltaPayload).delta === "string"
+  );
+}
+
+export function isFrameImageReadyPayload(p: unknown): p is FrameImageReadyPayload {
+  return (
+    typeof p === "object" &&
+    p !== null &&
+    typeof (p as FrameImageReadyPayload).frameId === "string" &&
+    typeof (p as FrameImageReadyPayload).url === "string"
   );
 }

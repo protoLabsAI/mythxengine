@@ -23,7 +23,7 @@
 import React from "react";
 import { useParams } from "next/navigation";
 import type { GameFrame } from "@mythxengine/types";
-import { PushOverlay, TerminalFrame } from "@/components/frame";
+import { PushOverlay, FrameSurface } from "@/components/frame";
 import type { FrameTurnNav, ParserSubmission } from "@/components/frame";
 import { EventBusProvider, useEventListener } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
@@ -31,6 +31,7 @@ import {
   FrameStreamEventTypes,
   frameChatChannel,
   isFrameNarrationDeltaPayload,
+  isFrameImageReadyPayload,
   isFrameTurnStartedPayload,
 } from "@/server/frames/stream-events";
 import { flags } from "@/lib/flags";
@@ -117,6 +118,18 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       // Append-only — the executor never rewinds streamed prose.
       streamedRef.current += event.payload.delta;
       setStreamingText(streamedRef.current);
+    }
+    if (event.type === FrameStreamEventTypes.IMAGE_READY) {
+      if (!isFrameImageReadyPayload(event.payload)) return;
+      const { frameId, url, caption } = event.payload;
+      const image = { url, status: "ready" as const, ...(caption ? { caption } : {}) };
+      // Art can land long after its turn — the player may have taken
+      // another turn or paged back into history. Patch by frame id
+      // everywhere the frame is held, and let whichever one is on
+      // screen re-render; never assume it is the live frame.
+      setFrame((f) => (f && f.id === frameId ? { ...f, image } : f));
+      setHistory((hs) => hs.map((h) => (h.id === frameId ? { ...h, image } : h)));
+      return;
     }
     // FRAME_TURN_FINISHED needs no handling — the POST response is the
     // authoritative end of the turn and swaps in the full frame.
@@ -297,7 +310,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     <main className="flex h-screen w-screen items-center justify-center bg-black">
       <div className="relative h-[768px] w-[1024px] max-h-screen max-w-screen">
         {viewedFrame ? (
-          <TerminalFrame
+          <FrameSurface
             frame={viewedFrame}
             busy={viewingPast ? false : busy}
             streamingText={!viewingPast && busy ? streamingText : undefined}

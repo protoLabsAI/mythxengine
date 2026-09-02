@@ -14,7 +14,7 @@ import React from "react";
 import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GameFrame } from "@mythxengine/types";
-import { TerminalFrame, type FrameTurnNav } from "../TerminalFrame";
+import { FrameSurface, type FrameTurnNav } from "../FrameSurface";
 
 const baseFrame: GameFrame = {
   id: "frame-2-test",
@@ -36,10 +36,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("TerminalFrame", () => {
+describe("FrameSurface", () => {
   it("renders the POST-returned narration with zero streamed deltas", () => {
     vi.useFakeTimers();
-    render(<TerminalFrame frame={baseFrame} />);
+    render(<FrameSurface frame={baseFrame} />);
 
     // Let the typewriter run to completion (24ms per tick, 4 chars/tick).
     act(() => {
@@ -51,28 +51,32 @@ describe("TerminalFrame", () => {
 
   it("does not enter the streaming branch for whitespace-only streamed text", () => {
     vi.useFakeTimers();
-    render(<TerminalFrame frame={baseFrame} busy streamingText={"\n\n"} instantNarration />);
+    render(<FrameSurface frame={baseFrame} busy streamingText={"\n\n"} instantNarration />);
 
     // instantNarration => the frame narration shows immediately; the
     // whitespace-only stream must not have replaced it with a bare cursor.
     expect(screen.getByText(/The fog rolls in off the harbor/, { exact: false })).toBeDefined();
-    expect(screen.queryByText(`TURN ${baseFrame.turn + 1} ▸`, { exact: false })).toBeNull();
+    // The blinking cursor renders in the streaming branch, and in the
+    // typewriter branch only while it is still typing. With instantNarration
+    // the typewriter is already done, so a cursor here means the whitespace
+    // deltas wrongly flipped the panel into streaming.
+    expect(screen.queryByText("▌")).toBeNull();
   });
 
   it("enters the streaming branch once visible prose arrives", () => {
-    render(<TerminalFrame frame={baseFrame} busy streamingText={"You press the attack and"} />);
+    render(<FrameSurface frame={baseFrame} busy streamingText={"You press the attack and"} />);
     expect(screen.getByText(/You press the attack and/, { exact: false })).toBeDefined();
   });
 
   it("echoes the pending player line as a dim '>' prompt", () => {
     render(
-      <TerminalFrame frame={baseFrame} busy instantNarration pendingPlayerLine="press the attack" />
+      <FrameSurface frame={baseFrame} busy instantNarration pendingPlayerLine="press the attack" />
     );
     expect(screen.getByText(/> press the attack/, { exact: false })).toBeDefined();
   });
 
   it("readOnly hides the parser input and shows the viewing banner", () => {
-    render(<TerminalFrame frame={baseFrame} readOnly instantNarration />);
+    render(<FrameSurface frame={baseFrame} readOnly instantNarration />);
 
     // No free-text input, no submit affordance — past is read-only.
     expect(screen.queryByPlaceholderText(/what do you do/)).toBeNull();
@@ -95,7 +99,7 @@ describe("TerminalFrame", () => {
       onPrev,
       onNext,
     };
-    render(<TerminalFrame frame={baseFrame} readOnly instantNarration turnNav={turnNav} />);
+    render(<FrameSurface frame={baseFrame} readOnly instantNarration turnNav={turnNav} />);
 
     expect(screen.getByText("TURN 2 / 5", { exact: false })).toBeDefined();
     fireEvent.click(screen.getByLabelText("Previous turn"));
@@ -115,7 +119,7 @@ describe("TerminalFrame", () => {
       onPrev,
       onNext,
     };
-    render(<TerminalFrame frame={baseFrame} instantNarration turnNav={turnNav} />);
+    render(<FrameSurface frame={baseFrame} instantNarration turnNav={turnNav} />);
 
     // Input not focused → ArrowLeft pages back; ArrowRight is a no-op at live.
     fireEvent.keyDown(window, { key: "ArrowLeft" });
@@ -131,7 +135,48 @@ describe("TerminalFrame", () => {
   });
 });
 
-describe("TerminalFrame — outcome card", () => {
+describe("FrameSurface — scene viewport", () => {
+  it("renders the art as the viewport, with location/time/turn overlaid on it", () => {
+    const withArt: GameFrame = {
+      ...baseFrame,
+      image: {
+        url: "/api/media/world/pack/stair.png",
+        status: "ready",
+        caption: "A flooded stair",
+      },
+      time: { day: 3, hour: 22, minute: 30, formatted: "Day 3, 22:30" },
+    };
+    render(<FrameSurface frame={withArt} instantNarration />);
+
+    const art = screen.getByAltText("A flooded stair") as HTMLImageElement;
+    expect(art.getAttribute("src")).toBe("/api/media/world/pack/stair.png");
+    // Location and turn are drawn on the art, not in panel chrome.
+    expect(screen.getAllByText("Port Miriam").length).toBeGreaterThan(0);
+    expect(screen.getByText(`TURN ${withArt.turn}`, { exact: false })).toBeDefined();
+  });
+
+  it("shows the pending pulse rather than waiting on art", () => {
+    const pending: GameFrame = { ...baseFrame, image: { url: null, status: "pending" } };
+    render(<FrameSurface frame={pending} instantNarration />);
+
+    expect(screen.getByText(/CONJURING/)).toBeDefined();
+    // Narration never waits on the image.
+    expect(screen.getByText(/The fog rolls in off the harbor/, { exact: false })).toBeDefined();
+  });
+
+  it("collapses the viewport with no art but keeps location and turn visible", () => {
+    // baseFrame is status:"none". The location/turn line normally lives on
+    // the art — it must move into the narration panel, not vanish with it.
+    render(<FrameSurface frame={baseFrame} instantNarration />);
+
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByText(/CONJURING/)).toBeNull();
+    expect(screen.getAllByText("Port Miriam").length).toBeGreaterThan(0);
+    expect(screen.getByText(`TURN ${baseFrame.turn}`, { exact: false })).toBeDefined();
+  });
+});
+
+describe("FrameSurface — outcome card", () => {
   const resolvedFrame: GameFrame = {
     ...baseFrame,
     resolution: {
@@ -159,7 +204,7 @@ describe("TerminalFrame — outcome card", () => {
   };
 
   it("stages the resolution beat: tier banner, stakes chips, GM move, clock tick", () => {
-    render(<TerminalFrame frame={resolvedFrame} instantNarration />);
+    render(<FrameSurface frame={resolvedFrame} instantNarration />);
 
     expect(screen.getByText("FAILURE", { exact: true })).toBeDefined();
     expect(screen.getByText("WIT · DC 14")).toBeDefined();
@@ -173,17 +218,17 @@ describe("TerminalFrame — outcome card", () => {
 
   it("hides the card while streaming and omits it for dice-less frames", () => {
     const { unmount } = render(
-      <TerminalFrame frame={resolvedFrame} busy streamingText="The GM is typing" />
+      <FrameSurface frame={resolvedFrame} busy streamingText="The GM is typing" />
     );
     expect(screen.queryByText("FAILURE", { exact: true })).toBeNull();
     unmount();
 
-    render(<TerminalFrame frame={baseFrame} instantNarration />);
+    render(<FrameSurface frame={baseFrame} instantNarration />);
     expect(screen.queryByText("FAILURE", { exact: true })).toBeNull();
   });
 });
 
-describe("TerminalFrame — hidden clock redaction", () => {
+describe("FrameSurface — hidden clock redaction", () => {
   it("renders a redacted advance line for hidden-clock ticks", () => {
     const frame: GameFrame = {
       ...baseFrame,
@@ -200,7 +245,7 @@ describe("TerminalFrame — hidden clock redaction", () => {
         pushAvailable: false,
       },
     };
-    render(<TerminalFrame frame={frame} instantNarration />);
+    render(<FrameSurface frame={frame} instantNarration />);
 
     expect(screen.getByText(/▓▓▓▓▓ ADVANCES…/)).toBeDefined();
     expect(screen.queryByText(/⏵ DOOM/)).toBeNull();
