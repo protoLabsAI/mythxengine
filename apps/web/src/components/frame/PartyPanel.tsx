@@ -22,13 +22,22 @@ function MemberCard({ m }: { m: CharacterSnapshot }) {
             {m.name}
           </span>
           {m.trauma && m.trauma.length > 0 && (
-            <Badge
-              variant="error"
-              className="!px-1 !py-0 !text-[8px]"
-              title={m.trauma.map((t) => t.name).join(", ")}
+            // Scar pips, not a count. Trauma is permanent and the
+            // meta-progression direction treats it as prestige — it
+            // should read as marks earned on the sheet, each one
+            // nameable, rather than a tally that means nothing on sight.
+            <span
+              className="flex flex-shrink-0 items-center gap-0.5"
+              aria-label={`Trauma: ${m.trauma.map((t) => t.name).join(", ")}`}
             >
-              {m.trauma.length}✖
-            </Badge>
+              {m.trauma.map((t) => (
+                <span
+                  key={t.id}
+                  title={t.description ? `${t.name} — ${t.description}` : t.name}
+                  className="inline-block h-2 w-2 rotate-45 border border-[var(--error)] bg-[var(--error)]"
+                />
+              ))}
+            </span>
           )}
         </div>
         <div className="mt-1 flex items-center gap-1">

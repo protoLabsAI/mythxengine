@@ -225,6 +225,34 @@ export function FrameSurface({
   const showBands = !streaming && tw.done;
   const hasViewport = frame.image.status !== "none";
 
+  // Standing FLASHBACK affordance (#580). The feel-report calls this the
+  // least discoverable mechanic in the set — it is never reachable from
+  // free text alone because a player who doesn't know it exists has no
+  // reason to type it. So it stands in the action bar whenever the PC can
+  // actually afford it, rather than waiting for the GM to offer it.
+  //
+  // Exploration only: mid-combat and mid-dialogue a retroactive
+  // preparation beat reads as an escape hatch rather than a flourish.
+  const pc = frame.party[0];
+  const canFlashback =
+    frame.sceneType === "exploration" &&
+    !readOnly &&
+    !!pc?.stress &&
+    pc.stress.current + 2 <= pc.stress.max;
+
+  const actions = canFlashback
+    ? [
+        ...frame.actions,
+        {
+          id: "action:flashback",
+          label: "Flashback",
+          kind: "custom" as const,
+          hint: "2 stress — you prepared for this",
+          disabled: false,
+        },
+      ]
+    : frame.actions;
+
   const playerEcho = pendingPlayerLine?.trim() ? (
     <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground-muted)] opacity-70">
       {"> "}
@@ -387,7 +415,7 @@ export function FrameSurface({
         </div>
       ) : (
         <ParserInput
-          actions={frame.actions}
+          actions={actions}
           allowFreeText={frame.allowFreeText}
           onSubmit={onSubmit}
           disabled={busy}

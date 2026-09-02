@@ -294,3 +294,94 @@ describe("FrameSurface — the RESIST window (#578)", () => {
     expect(screen.queryByText("RESIST?")).toBeNull();
   });
 });
+
+describe("FrameSurface — standing affordances and chrome (#579, #580)", () => {
+  const withPc = (
+    stress: { current: number; max: number },
+    extra: Partial<GameFrame> = {},
+    trauma: Array<{ id: string; name: string; description: string; acquiredAt: string }> = []
+  ): GameFrame =>
+    ({
+      ...baseFrame,
+      party: [
+        {
+          id: "char:pc",
+          name: "Marlowe Kane",
+          hp: 7,
+          maxHp: 7,
+          conditions: [],
+          stress,
+          ...(trauma.length > 0 ? { trauma } : {}),
+        },
+      ],
+      ...extra,
+    }) as unknown as GameFrame;
+
+  it("offers FLASHBACK when the PC can afford it — it is never reachable from free text alone", () => {
+    render(<FrameSurface frame={withPc({ current: 3, max: 9 })} instantNarration />);
+    expect(screen.getByText("Flashback")).toBeDefined();
+  });
+
+  it("withholds FLASHBACK when the stress cost cannot be paid", () => {
+    render(<FrameSurface frame={withPc({ current: 8, max: 9 })} instantNarration />);
+    expect(screen.queryByText("Flashback")).toBeNull();
+  });
+
+  it("withholds FLASHBACK outside exploration — mid-combat it reads as an escape hatch", () => {
+    render(
+      <FrameSurface
+        frame={withPc({ current: 0, max: 9 }, { sceneType: "combat" })}
+        instantNarration
+      />
+    );
+    expect(screen.queryByText("Flashback")).toBeNull();
+  });
+
+  it("withholds FLASHBACK on a past turn — you cannot act from history", () => {
+    render(<FrameSurface frame={withPc({ current: 0, max: 9 })} readOnly instantNarration />);
+    expect(screen.queryByText("Flashback")).toBeNull();
+  });
+
+  it("marks a clock one stage from doom so it reads between turns", () => {
+    const frame = withPc(
+      { current: 0, max: 9 },
+      {
+        clocks: [
+          {
+            id: "c1",
+            name: "The Leak Spreads",
+            segments: 4,
+            filled: 3,
+            type: "countdown",
+            paused: false,
+            playerVisible: true,
+          },
+          {
+            id: "c2",
+            name: "Lantern Oil",
+            segments: 6,
+            filled: 1,
+            type: "countdown",
+            paused: false,
+            playerVisible: true,
+          },
+        ] as GameFrame["clocks"],
+      }
+    );
+    render(<FrameSurface frame={frame} instantNarration />);
+
+    // Only the near-doom clock carries the standing danger cue.
+    expect(screen.getByText(/one stage left/i)).toBeDefined();
+    expect(screen.queryAllByText(/one stage left/i)).toHaveLength(1);
+  });
+
+  it("renders trauma as named scar pips rather than a bare count", () => {
+    const frame = withPc({ current: 2, max: 9 }, {}, [
+      { id: "t1", name: "Haunted", description: "", acquiredAt: "" },
+    ]);
+    render(<FrameSurface frame={frame} instantNarration />);
+
+    expect(screen.getByLabelText(/Trauma: Haunted/)).toBeDefined();
+    expect(screen.queryByText("1✖")).toBeNull();
+  });
+});
