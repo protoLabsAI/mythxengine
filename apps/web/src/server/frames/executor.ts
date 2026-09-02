@@ -618,22 +618,32 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       frame.image = { url: openingSceneCard.imageUrl, status: "ready" };
     }
 
-    // Still no art for this location: flip the slot to `pending` and
-    // generate detached. The POST returns now; FRAME_IMAGE_READY patches
-    // the viewport when it lands. With layout A the image is the hero
-    // slot, so an unfilled one is a real gap rather than a nicety.
-    requestSceneArt(ctx, frame, {
-      sessionId,
-      worldPackId: worldPackId ?? null,
-      locationId: (session as { currentLocationId?: string }).currentLocationId ?? null,
-    });
-
     // Persist counter + the played frame ONLY on success — failed turns
     // must not burn turn numbers, and GET /frame must return this beat.
     // Each successful frame also appends to frameHistory (capped at
     // FRAME_HISTORY_CAP, oldest dropped) so the page can tab back
     // through prior turns. lastFrame stays the fast-path read.
     const fresh = await ctx.sessions.get(sessionId);
+
+    // Still no art for this location: flip the slot to `pending` and
+    // generate detached. The POST returns now; FRAME_IMAGE_READY patches
+    // the viewport when it lands. With layout A the image is the hero
+    // slot, so an unfilled one is a real gap rather than a nicety.
+    //
+    // Keyed off the FRESH session, not the one loaded before the model
+    // ran: the prompt tells the GM to call `set_party_location` when the
+    // party moves, and the projection above already read post-move state.
+    // Using the stale id would generate and cache art for the location
+    // the party just left, then hang it on this frame.
+    requestSceneArt(ctx, frame, {
+      sessionId,
+      worldPackId: worldPackId ?? null,
+      locationId:
+        (fresh as { currentLocationId?: string } | null)?.currentLocationId ??
+        (session as { currentLocationId?: string }).currentLocationId ??
+        null,
+    });
+
     if (fresh) {
       const freshWorld = (fresh.worldState ?? {}) as Record<string, unknown>;
       const priorHistory = Array.isArray(freshWorld.frameHistory)
