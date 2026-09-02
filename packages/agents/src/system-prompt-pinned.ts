@@ -102,6 +102,7 @@ function buildPartyRoster(opts: BuildSystemPromptOptions): string {
  */
 export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<string> {
   const { sessionId, worldPackId, phase, tone } = opts;
+  const directProse = opts.narrationMode === "direct";
 
   const baseTemplate = await getRawPrompt(PromptName.DeepAgentSystem);
   let pinned = compileTemplate(baseTemplate, {
@@ -224,27 +225,31 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
     }
 
     // Subagent dispatch is THE narration path under cc-2.18 pure split.
+    // Skipped in direct mode — the frame loop has no dispatch_subagent to
+    // pick a persona for.
     // This block exists to anchor *which persona* fits which moment —
     // the rule that you always dispatch (no orchestrator prose) is
     // already drilled in system.md's <orchestration_mode>. Adding
     // "save dispatch for special moments" language here would give the
     // orchestrator permission to narrate directly, which broke the
     // architecture in earlier testing. Don't.
-    const subagentBlock = [
-      "## Picking a persona for `dispatch_subagent`",
-      "",
-      "Every prose beat the player reads comes from `dispatch_subagent`. Your job is to pick the persona that fits the moment and brief it well. Personas:",
-      "",
-      "- `scene_framer` — scene openings, location changes, major reveals. Renders the scene card AND its prose in one shot. Use for the first beat of a new scene; not for in-between moments. **First-turn opener of a session always uses this** (party location is already set by the deterministic onSessionStart hook).",
-      "- `npc_dialogue` — NPC speaks, charged confrontation, villain monologue, emotional beat. Use when a specific NPC voice carries the moment.",
-      "- `combat_runner` — a combatant's beat inside an active fight. Pair with `attack` resolution: call `attack` first, then dispatch combat_runner with the outcome envelope folded into the brief.",
-      '- `ambient_narrator` — short outcome narration (post `roll_test`), atmospheric beats, "what do you do?" openings, in-between moments. Cheaper and tighter than scene_framer. **This is your default when no other persona obviously fits.**',
-      "",
-      "Dispatch budget is 8 per turn. Most turns use 1-2 dispatches; complex combat rounds use more.",
-      "",
-      "The subagent only sees what you give it — your `brief` is its entire context. Include: who/what to address, the player's last words, current scene state, tone cues, any `gm_moves` you picked from a failed roll.",
-    ].join("\n");
-    pinned += "\n\n---\n\n" + subagentBlock;
+    const subagentBlock = directProse
+      ? null
+      : [
+          "## Picking a persona for `dispatch_subagent`",
+          "",
+          "Every prose beat the player reads comes from `dispatch_subagent`. Your job is to pick the persona that fits the moment and brief it well. Personas:",
+          "",
+          "- `scene_framer` — scene openings, location changes, major reveals. Renders the scene card AND its prose in one shot. Use for the first beat of a new scene; not for in-between moments. **First-turn opener of a session always uses this** (party location is already set by the deterministic onSessionStart hook).",
+          "- `npc_dialogue` — NPC speaks, charged confrontation, villain monologue, emotional beat. Use when a specific NPC voice carries the moment.",
+          "- `combat_runner` — a combatant's beat inside an active fight. Pair with `attack` resolution: call `attack` first, then dispatch combat_runner with the outcome envelope folded into the brief.",
+          '- `ambient_narrator` — short outcome narration (post `roll_test`), atmospheric beats, "what do you do?" openings, in-between moments. Cheaper and tighter than scene_framer. **This is your default when no other persona obviously fits.**',
+          "",
+          "Dispatch budget is 8 per turn. Most turns use 1-2 dispatches; complex combat rounds use more.",
+          "",
+          "The subagent only sees what you give it — your `brief` is its entire context. Include: who/what to address, the player's last words, current scene state, tone cues, any `gm_moves` you picked from a failed roll.",
+        ].join("\n");
+    if (subagentBlock) pinned += "\n\n---\n\n" + subagentBlock;
   }
 
   // Assist mode template intentionally not loaded — its only behavioral
@@ -257,6 +262,27 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
   // when the moment genuinely fits. Lives in the pinned slab because
   // party composition is stable mid-session; if a companion
   // joins/leaves the cache takes one miss.
+  // Direct-prose override. The doctrine it supersedes is baked into
+  // system.md and phase-gameplay.md, which the chat path still needs, so
+  // it is countermanded here rather than forked. Placed last on purpose:
+  // it is the final word the model reads before the state slab.
+  if (directProse) {
+    pinned +=
+      "\n\n---\n\n" +
+      [
+        "## Narration mode: DIRECT (supersedes the orchestration rules above)",
+        "",
+        "Everything above about emitting tool calls only, never narrating, and routing every prose beat through `dispatch_subagent` **does not apply on this transport**. `dispatch_subagent` is not available to you here — do not attempt to call it.",
+        "",
+        "You are the narrator. One turn produces ONE beat:",
+        "",
+        "1. Call whatever engine tools the moment needs (rolls, damage, clocks, location, bands).",
+        "2. Then write the beat yourself, in prose, as your final message.",
+        "",
+        "The prose you write IS what the player reads. A turn that ends without it renders an empty frame.",
+      ].join("\n");
+  }
+
   const roster = buildPartyRoster(opts);
   if (roster) pinned += "\n\n---\n\n" + roster;
 

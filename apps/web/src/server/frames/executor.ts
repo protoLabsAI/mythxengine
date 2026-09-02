@@ -304,6 +304,13 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     sessionId,
     worldPackId,
     phase: "gameplay",
+    // The frame executor does not surface `dispatch_subagent`, and a
+    // frame IS one narration beat. Without this the gameplay prompts
+    // instruct the model three times over to emit no prose and route
+    // everything through a tool that isn't in its toolset — the
+    // contradiction docs/frame-loop-audit.md §3 traced the blank-turn
+    // recovery pass back to.
+    narrationMode: "direct",
     playMode: session.playMode ?? undefined,
     sessionSnapshot: session as unknown as Record<string, unknown>,
     worldSummary: worldSummaryMarkdown,

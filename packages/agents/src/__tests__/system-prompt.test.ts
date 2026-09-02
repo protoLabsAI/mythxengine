@@ -99,3 +99,43 @@ describe("buildSystemPrompt — storyPages Story so far block", () => {
     expect(idx3).toBeGreaterThan(idx2);
   });
 });
+
+describe("buildSystemPrompt — narrationMode", () => {
+  const base = { sessionId: "s1", worldPackId: "pack", phase: "gameplay" as const };
+
+  it("keeps the dispatch doctrine by default (the chat path's contract)", async () => {
+    const prompt = await buildSystemPrompt(base);
+
+    // The pure-split doctrine and the persona picker both stand.
+    expect(prompt).toContain("dispatch_subagent");
+    expect(prompt).toContain("Picking a persona for `dispatch_subagent`");
+    expect(prompt).not.toContain("Narration mode: DIRECT");
+  });
+
+  it("countermands the doctrine and drops the persona picker in direct mode", async () => {
+    const prompt = await buildSystemPrompt({ ...base, narrationMode: "direct" });
+
+    // The frame executor has no dispatch_subagent, and a frame IS one
+    // narration beat. Without the override the model reads "You emit
+    // tool calls only. Period." and "No direct prose." on every turn —
+    // instructions to use a tool it wasn't given and to withhold the one
+    // thing the frame needs (docs/frame-loop-audit.md §3).
+    expect(prompt).toContain("Narration mode: DIRECT");
+    expect(prompt).toContain("does not apply on this transport");
+    expect(prompt).toContain("The prose you write IS what the player reads");
+
+    // Persona guidance is pointless without the tool it selects for.
+    expect(prompt).not.toContain("Picking a persona for `dispatch_subagent`");
+  });
+
+  it("puts the override AFTER the doctrine it supersedes", async () => {
+    const prompt = await buildSystemPrompt({ ...base, narrationMode: "direct" });
+
+    // Order is load-bearing: the override only reads as an override if
+    // the model meets it after the rules it countermands.
+    const doctrine = prompt.indexOf("dispatch_subagent");
+    const override = prompt.indexOf("Narration mode: DIRECT");
+    expect(doctrine).toBeGreaterThan(-1);
+    expect(override).toBeGreaterThan(doctrine);
+  });
+});

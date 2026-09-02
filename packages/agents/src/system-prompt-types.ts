@@ -55,6 +55,22 @@ export interface BuildSystemPromptOptions {
   phase?: GamePhase;
   tone?: string | null;
   playMode?: "interactive" | "auto";
+  /**
+   * Who writes the prose the player reads.
+   *
+   * `"dispatch"` (default) is the cc-2.18 pure split the chat path runs:
+   * the orchestrator emits tool calls only and every visible word comes
+   * from a `dispatch_subagent` persona.
+   *
+   * `"direct"` is the frame loop. A frame is ONE narration beat returned
+   * by the turn executor, which does not surface `dispatch_subagent` at
+   * all. Without this switch the frame path inherits system.md's
+   * "You emit tool calls only. Period." and phase-gameplay's "No direct
+   * prose." — instructions to use a tool that isn't in its toolset, and
+   * to withhold the one thing the frame requires. See
+   * docs/frame-loop-audit.md §3 ("the critical contradiction").
+   */
+  narrationMode?: "dispatch" | "direct";
   /** Pre-loaded session state — injected to skip load_session tool call */
   sessionSnapshot?: Record<string, unknown> | null;
   /** Pre-loaded world summary markdown — injected to skip load_world_summary */
