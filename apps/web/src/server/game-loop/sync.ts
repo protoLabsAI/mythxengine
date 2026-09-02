@@ -10,6 +10,20 @@
  * - Provide a per-client full-state send for reconnecting players
  */
 
+/*
+ * NOTE (2026-09-01): this directory no longer contains a game loop.
+ * The March V2 turn engine that lived here — the action dispatcher,
+ * tool registry, narrator, auto-mode and presence manager — was
+ * deleted in the WS-C cleanup (handoffs/036). Nothing published to the
+ * `session:*:action` channel it subscribed to, yet it was started on
+ * every boot alongside the frame executor: two turn engines, one of
+ * them unreachable.
+ *
+ * What survives is state projection: `buildGameSnapshot` here (used by
+ * the frame projection and executor) and the turn-coordination types
+ * in ./turns.ts. Renaming the directory to match is a follow-up.
+ */
+
 import { getDb, getSessionMeta, getSessionState } from "@mythxengine/storage";
 import { getEventBus, Channels, createEvent } from "../eventBus";
 import { DB_PATH } from "../../lib/data-paths";

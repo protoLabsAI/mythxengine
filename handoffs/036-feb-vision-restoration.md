@@ -295,11 +295,18 @@ Three PRs merged to `main`. What is done, and what the next session picks up.
   **`/api/chat` should adopt the same helper** — its own copy is tangled
   up with the `pendingFinish` / `onFinish` safety net, so it was left
   alone rather than refactored blind.
-- **WS-C deletions.** `startGameLoop()` still boots the March engine on
-  every request (`apps/web/server.ts:125`); `SoloView`/`NarrativeChat`/
-  `GameLoopView` and the `/multiplayer`, `/lobby`, `/join` routes are all
-  still present. The multiplayer routes chain into `middleware.ts`, so they
-  want a focused pass rather than a drive-by.
+- **WS-C deletions — engine done, surfaces remain.** The March V2 turn
+  engine is deleted: nothing published to the `session:*:action` channel it
+  subscribed to (its only publishers were a hook no component rendered and
+  an EventBus adapter never instantiated), yet it started on every boot
+  alongside the frame executor. Gone with it: `/api/decide` (no callers),
+  `use-game-loop.ts` (no importers), and the boot calls in BOTH `server.ts`
+  and `server-prod.ts`. Kept: `sync.ts` (`buildGameSnapshot` is load-bearing
+  for the frame projection) and `turns.ts` types — the directory is now
+  misnamed and wants renaming.
+  Still present: `SoloView`/`NarrativeChat`/`GameLoopView` and the
+  `/multiplayer`, `/lobby`, `/join` routes. The multiplayer routes chain
+  into `middleware.ts`, so they want a focused pass rather than a drive-by.
 - **WS-D first-run and the feel tail.** The biggest remaining product gap
   is first-run — there is still no guided path from a cold install to a
   first narration.
