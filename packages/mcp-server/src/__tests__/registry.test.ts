@@ -17,7 +17,7 @@ import type { MCPToolEntry, MCPToolRegistry } from "@mythxengine/types";
 // data dir must point somewhere disposable before the tools index loads.
 process.env.RPG_MCP_DATA_DIR = mkdtempSync(join(tmpdir(), "mythx-registry-test-"));
 
-const EXPECTED_TOTAL = 158;
+const EXPECTED_TOTAL = 159; // +suggest_actions (#577 producer)
 
 /** Tool names per bridged play domain (v0.3.0 additions). */
 const BRIDGED_DOMAINS: Record<string, string[]> = {
