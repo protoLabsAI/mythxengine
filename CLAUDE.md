@@ -132,7 +132,7 @@ for the presentation model.
 > shell and dead engines are being consolidated. Plan of record:
 > [handoffs/036-feb-vision-restoration.md](./handoffs/036-feb-vision-restoration.md).
 
-## MCP Tools (158 tools)
+## MCP Tools (159 tools)
 
 **Architecture Note:** Most MCP tools are now adapters over shared transport-agnostic tool implementations from `@mythxengine/tools`. The MCP server uses the `toMCPTools()` adapter to convert shared tools to MCP format, providing dependency injection for session management, world packs, and rules context. This allows the same tool logic to be used across MCP, LangGraph, and other transports.
 
@@ -350,11 +350,12 @@ for the presentation model.
 
 - `load_skill` - Load a runtime GM skill playbook on demand (combat-runner, companion-intelligence, engine-flows, image-generation, player-interaction)
 
-### Scene Framing Tools (3) - Session Flow
+### Scene Framing Tools (4) - Session Flow
 
 - `analyze_scene` - Detect pacing issues (dragging/rushed)
 - `suggest_scene_cut` - Transition recommendations
 - `frame_scene` - Generate scene descriptions
+- `suggest_actions` - Offer 2-4 action chips for the frame's action bar, with pre-roll `stakes` (position/effect) so the player reads the odds before committing
 
 ### Encounter Tools (3) - Session Flow
 
@@ -513,7 +514,7 @@ Shared tools are transport-agnostic and work with both MCP and LangGraph.
 ```typescript
 // packages/tools/src/dice/roll-dice.ts
 import { z } from "zod";
-import { defineSharedTool } from "../helpers.js";
+import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes, GameChannels, emitEvent } from "../events/index.js";
 
 export const RollDiceInputSchema = z.object({

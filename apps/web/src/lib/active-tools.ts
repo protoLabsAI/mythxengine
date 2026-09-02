@@ -26,6 +26,10 @@ export type GamePhase = "exploration" | "combat" | "dialogue" | "world-gen";
  * Tool names always available regardless of phase.
  */
 const CORE_TOOLS = [
+  // The frame's action bar producer (#577). Core rather than
+  // phase-scoped: every scene type wants affordances, and the
+  // executor maps its output onto `frame.actions` regardless.
+  "suggest_actions",
   // Dice
   "roll_dice",
   "roll_test",

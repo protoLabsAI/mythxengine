@@ -364,6 +364,15 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     "narration beat — never end the turn on a tool call alone.",
     ...(nowLines.length > 0 ? ["", "Current frame state:", ...nowLines] : []),
     "",
+    "Offer the player their next moves:",
+    "- Call `suggest_actions` once per turn with 2-4 concrete things they",
+    "  could do, in the world's voice. These render as chips on the action",
+    "  bar; free text stays available alongside them.",
+    "- Attach `stakes` (position + effect) to anything you would roll. The",
+    "  player has to be able to read the odds BEFORE committing — stakes",
+    "  revealed after the dice land as fiat, and a failure framed up front",
+    "  is the one that feels fair.",
+    "",
     "Keep the world moving:",
     "- Call `advance_time` after meaningful actions (scenes, travel,",
     "  rests, lengthy tasks) — the HUD clock only moves when you do.",
@@ -663,7 +672,15 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     // Stored alongside the frame so frameHistory replays as real
     // user/assistant conversation memory on later turns.
     frame.playerInput = input.text;
-    if (frame.sceneType === "combat" && frame.actions.length === 0) {
+    // GM-curated affordances (#577 producer half). The executor used to
+    // fill `actions` with a static per-scene-type list, so outside combat
+    // the player got free text and nothing else. A `suggest_actions` call
+    // wins over the static list; combat still falls back to its verbs so a
+    // turn that forgets to curate is never actionless.
+    const curated = outputOf<{ actions?: GameFrame["actions"] }>(results, "suggest_actions");
+    if (curated?.actions?.length) {
+      frame.actions = curated.actions;
+    } else if (frame.sceneType === "combat" && frame.actions.length === 0) {
       frame.actions = COMBAT_ACTIONS;
     }
 
