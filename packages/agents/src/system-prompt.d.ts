@@ -38,6 +38,14 @@ export interface BuildSystemPromptOptions {
   phase?: GamePhase;
   tone?: string | null;
   playMode?: "interactive" | "auto";
+  /**
+   * Who writes the prose the player reads. `"dispatch"` (default) is the
+   * pure split the chat path runs — orchestrator emits tool calls only,
+   * prose comes from `dispatch_subagent`. `"direct"` is the frame loop,
+   * which has no `dispatch_subagent` and needs the beat written inline.
+   * See docs/frame-loop-audit.md §3.
+   */
+  narrationMode?: "dispatch" | "direct";
   sessionSnapshot?: Record<string, unknown> | null;
   worldSummary?: string | null;
   actMessageCount?: number;
