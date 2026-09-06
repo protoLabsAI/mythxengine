@@ -26,6 +26,7 @@ import {
   type Connection,
   type ConnectionModelRef,
   type ConnectionsConfig,
+  type OAuthSource,
 } from "./connections-schema.js";
 import { ROLE_TO_TIER, type RPGAgentRole, type TierName } from "@mythxengine/types";
 import {
@@ -198,7 +199,7 @@ function resolveOpenAICompatEnvAuth(role: RPGAgentRole, tier: TierName): Resolve
   return value ? { type: "apiKey", value } : { type: "none" };
 }
 
-function resolveAnthropicOAuth(source?: Connection["oauthSource"]): string | null {
+function resolveAnthropicOAuth(source?: OAuthSource): string | null {
   const cacheKey = source ?? "";
   const cached = oauthTokenCache.get(cacheKey);
   if (cached && cached.expires > Date.now()) {
@@ -215,7 +216,7 @@ function resolveAnthropicOAuth(source?: Connection["oauthSource"]): string | nul
   return token;
 }
 
-function readAnthropicOAuthSync(source?: Connection["oauthSource"]): string | null {
+function readAnthropicOAuthSync(source?: OAuthSource): string | null {
   // 1. Claude CLI credentials file
   if (!source || source === "claude-cli") {
     try {

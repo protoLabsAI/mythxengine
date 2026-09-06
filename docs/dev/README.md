@@ -4,6 +4,10 @@ Documentation for developers working on the MythxEngine TTRPG platform.
 
 ## Contents
 
+### Runtime Maintenance
+
+- **[Runtime Dependency Refresh](./runtime-refresh.md)** - AI stack, generated types, and dependency policy
+
 ### GlyphKit Design System
 
 - **[GlyphKit Design System Guide](./design-system.md)** - Architecture, APIs, and creating themes

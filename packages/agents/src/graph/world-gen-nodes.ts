@@ -8,6 +8,7 @@
 import type { RunnableConfig } from "@langchain/core/runnables";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { withLLMSpan, recordLLMUsage } from "../telemetry.js";
+import { extractMessageText } from "../message-text.js";
 import {
   parseSeedXML,
   parseArchetypesXML,
@@ -29,7 +30,6 @@ import {
   type WorldMeta,
   type WorldSeed,
   type WorldArchetype,
-  type WorldMonster,
   type WorldEncounter,
   type WorldLocation,
   type WorldNPC,
@@ -285,14 +285,6 @@ function resolveArchetypeRefs(
   return archetypes.map((a) => ({
     ...a,
     startingItems: resolveRefs(a.startingItems, itemMan, `archetype:${a.id}.startingItems`),
-  }));
-}
-
-function resolveMonsterRefs(monsters: WorldMonster[], worldSeed: WorldSeed): WorldMonster[] {
-  const itemMan = manifestIds(worldSeed.itemSeeds);
-  return monsters.map((m) => ({
-    ...m,
-    loot: m.loot ? resolveRefs(m.loot, itemMan, `monster:${m.id}.loot`) : m.loot,
   }));
 }
 
@@ -757,9 +749,7 @@ async function runSeedWithFeedback(opts: {
         async (span) => {
           const response = await model.invoke([{ role: "user", content: promptForAttempt }]);
           recordLLMUsage(span, response, modelName, provider);
-          return typeof response.content === "string"
-            ? response.content
-            : JSON.stringify(response.content);
+          return extractMessageText(response.content);
         }
       );
     } catch (err) {
@@ -929,10 +919,7 @@ Output ONLY valid XML in the <archetypes> format shown above.`;
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
             recordLLMUsage(span, response, modelName, provider);
-            const content =
-              typeof response.content === "string"
-                ? response.content
-                : JSON.stringify(response.content);
+            const content = extractMessageText(response.content);
             return reassignIdsByPosition(parseArchetypesXML(content), targets);
           }
         );
@@ -1014,10 +1001,7 @@ Output ONLY valid XML in the <monsters> format shown above.`;
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
             recordLLMUsage(span, response, modelName, provider);
-            const content =
-              typeof response.content === "string"
-                ? response.content
-                : JSON.stringify(response.content);
+            const content = extractMessageText(response.content);
             return reassignIdsByPosition(parseMonstersXML(content), targets);
           }
         );
@@ -1025,9 +1009,8 @@ Output ONLY valid XML in the <monsters> format shown above.`;
       { maxAttempts: 2, delayMs: 2000, label: "generateMonstersNode", targetCount: count }
     );
 
-    const resolved = resolveMonsterRefs(monsters, worldSeed);
-    console.log(`[generateMonstersNode] Generated ${resolved.length} monsters`);
-    return { monsters: resolved };
+    console.log(`[generateMonstersNode] Generated ${monsters.length} monsters`);
+    return { monsters };
   } catch (error) {
     console.error("[generateMonstersNode] Error after retries:", error);
     return { monsters: [] };
@@ -1090,10 +1073,7 @@ Output ONLY valid XML in the <items> format shown above.`;
         return withLLMSpan("world-gen:items", { phase: "items", tier, count }, async (span) => {
           const response = await model.invoke([{ role: "user", content: fullPrompt }]);
           recordLLMUsage(span, response, modelName, provider);
-          const content =
-            typeof response.content === "string"
-              ? response.content
-              : JSON.stringify(response.content);
+          const content = extractMessageText(response.content);
           return reassignIdsByPosition(parseItemsXML(content), targets);
         });
       },
@@ -1178,10 +1158,7 @@ Output ONLY valid XML in the <encounters> format shown above.`;
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
             recordLLMUsage(span, response, modelName, provider);
-            const content =
-              typeof response.content === "string"
-                ? response.content
-                : JSON.stringify(response.content);
+            const content = extractMessageText(response.content);
             return reassignIdsByPosition(parseEncountersXML(content), targets);
           }
         );
@@ -1262,10 +1239,7 @@ Output ONLY valid XML in the <locations> format shown above.`;
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
             recordLLMUsage(span, response, modelName, provider);
-            const content =
-              typeof response.content === "string"
-                ? response.content
-                : JSON.stringify(response.content);
+            const content = extractMessageText(response.content);
             return reassignIdsByPosition(parseLocationsXML(content), targets);
           }
         );
@@ -1344,10 +1318,7 @@ Output ONLY valid XML in the <npcs> format shown above.`;
         return withLLMSpan("world-gen:npcs", { phase: "npcs", tier, count }, async (span) => {
           const response = await model.invoke([{ role: "user", content: fullPrompt }]);
           recordLLMUsage(span, response, modelName, provider);
-          const content =
-            typeof response.content === "string"
-              ? response.content
-              : JSON.stringify(response.content);
+          const content = extractMessageText(response.content);
           return reassignIdsByPosition(parseNPCsXML(content), targets);
         });
       },
@@ -1433,10 +1404,7 @@ Output ONLY valid XML:
       async (span) => {
         const response = await model.invoke([{ role: "user", content: fullPrompt }]);
         recordLLMUsage(span, response, modelName, provider);
-        const content =
-          typeof response.content === "string"
-            ? response.content
-            : JSON.stringify(response.content);
+        const content = extractMessageText(response.content);
         return parseNarrativeXML(content);
       }
     );
@@ -1583,10 +1551,7 @@ Output ONLY valid XML in the <situations> format shown above.`;
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
             recordLLMUsage(span, response, modelName, provider);
-            const content =
-              typeof response.content === "string"
-                ? response.content
-                : JSON.stringify(response.content);
+            const content = extractMessageText(response.content);
             return reassignIdsByPosition(parseSituationsXML(content), targets);
           }
         );
@@ -1678,10 +1643,7 @@ Output ONLY valid XML in the <arcs> format shown above.`;
         return withLLMSpan("world-gen:arcs", { phase: "arcs", tier, count }, async (span) => {
           const response = await model.invoke([{ role: "user", content: fullPrompt }]);
           recordLLMUsage(span, response, modelName, provider);
-          const content =
-            typeof response.content === "string"
-              ? response.content
-              : JSON.stringify(response.content);
+          const content = extractMessageText(response.content);
           return reassignIdsByPosition(parseArcsXML(content), targets);
         });
       },
@@ -1785,10 +1747,7 @@ Output ONLY valid XML in the <factions> format shown above.`;
           async (span) => {
             const response = await model.invoke([{ role: "user", content: fullPrompt }]);
             recordLLMUsage(span, response, modelName, provider);
-            const content =
-              typeof response.content === "string"
-                ? response.content
-                : JSON.stringify(response.content);
+            const content = extractMessageText(response.content);
             return reassignIdsByPosition(parseFactionsXML(content), targets);
           }
         );

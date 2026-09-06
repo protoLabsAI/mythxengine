@@ -28,8 +28,8 @@ MythxEngine turns natural conversation into full RPG sessions. Dice rolls, comba
 
 ### Prerequisites
 
-- Node.js 18+
-- [pnpm](https://pnpm.io/) 9+
+- Node.js 22.13+ (`nvm use` selects the CI-aligned Node 22 release line)
+- [pnpm](https://pnpm.io/) 9.15.0 (pinned in `packageManager`)
 - A protoLabs gateway API key (for the AI GM — get one from the team)
 
 ### Install & Run
