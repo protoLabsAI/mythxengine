@@ -30,7 +30,6 @@ import {
   type WorldMeta,
   type WorldSeed,
   type WorldArchetype,
-  type WorldMonster,
   type WorldEncounter,
   type WorldLocation,
   type WorldNPC,
@@ -286,14 +285,6 @@ function resolveArchetypeRefs(
   return archetypes.map((a) => ({
     ...a,
     startingItems: resolveRefs(a.startingItems, itemMan, `archetype:${a.id}.startingItems`),
-  }));
-}
-
-function resolveMonsterRefs(monsters: WorldMonster[], worldSeed: WorldSeed): WorldMonster[] {
-  const itemMan = manifestIds(worldSeed.itemSeeds);
-  return monsters.map((m) => ({
-    ...m,
-    loot: m.loot ? resolveRefs(m.loot, itemMan, `monster:${m.id}.loot`) : m.loot,
   }));
 }
 
@@ -1018,9 +1009,8 @@ Output ONLY valid XML in the <monsters> format shown above.`;
       { maxAttempts: 2, delayMs: 2000, label: "generateMonstersNode", targetCount: count }
     );
 
-    const resolved = resolveMonsterRefs(monsters, worldSeed);
-    console.log(`[generateMonstersNode] Generated ${resolved.length} monsters`);
-    return { monsters: resolved };
+    console.log(`[generateMonstersNode] Generated ${monsters.length} monsters`);
+    return { monsters };
   } catch (error) {
     console.error("[generateMonstersNode] Error after retries:", error);
     return { monsters: [] };

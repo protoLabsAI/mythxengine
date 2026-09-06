@@ -1,7 +1,7 @@
 /**
  * @mythxengine/agents
  *
- * Deep Agents SDK integration for RPG MCP.
+ * LangGraph world generation and shared AI runtime helpers.
  */
 
 // Re-export commonly used LangChain types for consumers
@@ -39,17 +39,6 @@ export {
   type BuildSystemPromptOptions,
   type SystemPromptParts,
 } from "./system-prompt.js";
-
-// World generation agent factory
-export {
-  createWorldGenAgent,
-  type WorldGenAgentConfig,
-  type WorldGenAgentInput,
-  type WorldGenAgent,
-  WorldGenAgentConfigSchema,
-  WorldGenAgentInputSchema,
-  WORLD_GEN_COORDINATOR_TOOLS,
-} from "./world-gen-agent.js";
 
 // OTel telemetry helpers — used by the host route to wrap world-gen runs
 // in a parent span and to wrap the image-bake step. World-gen nodes use

@@ -7,7 +7,6 @@ helpers used by the AI-SDK chat surface.
 | Export                   | Purpose                                                                                                           |
 | :----------------------- | :---------------------------------------------------------------------------------------------------------------- |
 | `createWorldGenWorkflow` | Deterministic world-pack generation (PR #244–#247) — registered as `worldGenAgent` in `apps/agent/langgraph.json` |
-| `createWorldGenAgent`    | LangChain factory used inside the workflow's content-generator subagent                                           |
 | `buildSystemPrompt` etc. | System-prompt assembly shared between `/api/chat` (streamText) and world-gen                                      |
 | `startChatTurnSpan` etc. | OTel telemetry helpers used by `/api/chat` to wrap each chat turn                                                 |
 
@@ -22,6 +21,15 @@ helpers used by the AI-SDK chat surface.
 
 The rest of this README focuses on the world-gen workflow, which has
 the most moving parts and the most history.
+
+## Build and type safety
+
+`pnpm --filter @mythxengine/agents build` bundles the runtime and emits public
+declarations from source using the workspace's pinned native TypeScript compiler.
+`typecheck` runs the same compiler without emitting files; development watch
+builds regenerate declarations too. The unused Deep Agents coordinator factory
+and handwritten declaration copies have been removed. Production generation
+continues to use `createWorldGenWorkflow` directly.
 
 ## World Generation Architecture
 

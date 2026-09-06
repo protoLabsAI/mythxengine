@@ -53,6 +53,7 @@ comps/
 **/importMap.js
 storybook-static/
 .pnpm-store/
+package-lock.json
 
 # Generated media files
 apps/web/media/

@@ -39,11 +39,10 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      # Machine-enforces the GlyphKit motion-free invariant (dist-graph
-      # walker) plus the package's render/behavior unit tests. Needs the
-      # library build above so dist/ exists.
-      - name: GlyphKit unit tests
-        run: pnpm --filter @mythxengine/glyphkit test
+      # Includes the GlyphKit dist-graph invariant, model content regression
+      # tests, and engine/web suites. Bound concurrency on hosted runners.
+      - name: Workspace unit tests
+        run: pnpm turbo test --concurrency=2
 
       - name: Lint
         run: pnpm lint
@@ -74,4 +73,3 @@ jobs:
 
       - name: Audit dependencies
         run: pnpm audit --prod
-        continue-on-error: true

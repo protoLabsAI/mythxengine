@@ -18,6 +18,3 @@ export {
   type WorldGenInput,
   type WorldGenOutput,
 } from "./world-gen.js";
-
-// Content generator subagent (for world generation)
-export { createContentGeneratorSubagent, CONTENT_GENERATOR_TOOLS } from "./content-generator.js";
