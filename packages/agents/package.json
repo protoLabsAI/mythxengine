@@ -33,7 +33,7 @@
   "scripts": {
     "build": "tsup && pnpm build:types",
     "build:types": "tsgo --declaration --emitDeclarationOnly --declarationMap false --incremental false --composite false",
-    "dev": "tsup --watch --onSuccess 'pnpm build:types'",
+    "dev": "tsup --watch src --onSuccess 'pnpm build:types'",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint src/",
