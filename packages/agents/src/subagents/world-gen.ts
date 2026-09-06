@@ -18,6 +18,7 @@
 import { Annotation, StateGraph, Send, END } from "@langchain/langgraph";
 import { z } from "zod";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { extractMessageText } from "../message-text.js";
 
 // ============================================================================
 // Input/Output Schemas
@@ -179,9 +180,7 @@ Respond with JSON in this format:
 }`;
 
     const response = await model.invoke(prompt);
-    const content = typeof response.content === "string"
-      ? response.content
-      : JSON.stringify(response.content);
+    const content = extractMessageText(response.content);
 
     // Extract JSON from response
     const jsonMatch = content.match(/\{[\s\S]*\}/);
@@ -255,9 +254,7 @@ async function generateContentNode(
   try {
     const prompt = buildGeneratorPrompt(generatorType, generatorCount, worldSeed);
     const response = await model.invoke(prompt);
-    const content = typeof response.content === "string"
-      ? response.content
-      : JSON.stringify(response.content);
+    const content = extractMessageText(response.content);
 
     // Extract JSON array from response
     const jsonMatch = content.match(/\[[\s\S]*\]/);
