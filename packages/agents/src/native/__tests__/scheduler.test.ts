@@ -280,6 +280,35 @@ describe("native runtime-profile scheduler", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("lets queued waiters expire and other profiles proceed while an aborted worker stays unclean", async () => {
+    vi.useFakeTimers();
+    const scheduler = new NativeOperationScheduler();
+    const first = controlled();
+    const active = scheduler.schedule(request, first.worker);
+    const next = vi.fn(immediate);
+    const queued = scheduler.schedule({ ...request, budget: { queueTimeoutMs: 10 } }, next);
+    active.cancel();
+    await expect(active.result).rejects.toMatchObject({ code: "aborted" });
+    await vi.advanceTimersByTimeAsync(10);
+    await expect(queued.result).rejects.toMatchObject({ code: "timeout" });
+    await queued.settled;
+    expect(next).not.toHaveBeenCalled();
+    expect(active.state).toBe("cancelling");
+    const independent = scheduler.schedule(
+      { ...request, key: { ...request.key, profileId: "independent" } },
+      immediate
+    );
+    await expect(independent.result).resolves.toBe("done");
+    await independent.settled;
+    expect(active.state).toBe("cancelling");
+    // Both worker promises remained pending through queue expiry and independent
+    // completion. Release the fixture explicitly so the test leaves no timers.
+    first.result.reject(new NativeRuntimeError("aborted"));
+    first.cleanup.resolve();
+    await active.settled;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("times out active work but never force-releases an unclean worker", async () => {
     vi.useFakeTimers();
     const scheduler = new NativeOperationScheduler();
