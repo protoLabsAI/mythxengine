@@ -58,6 +58,50 @@ afterEach(() => {
 });
 
 describe("AddConnectionModal", () => {
+  it("defaults the Claude preset to auto-detect when fetching and saving", async () => {
+    const onSubmit = vi.fn();
+    render(<AddConnectionModal open={true} onClose={() => {}} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getAllByRole("combobox")[0], {
+      target: { value: "anthropic-oauth" },
+    });
+    expect(screen.getAllByRole("combobox")[2]).toHaveValue("");
+    mockFetch.mockResolvedValueOnce(jsonResponse({ models: ["claude-test"], capabilities: {} }));
+    fireEvent.click(screen.getByRole("button", { name: /test & fetch models/i }));
+    await waitFor(() => expect(screen.getByText(/1 model found/i)).toBeInTheDocument());
+    const request = mockFetch.mock.calls.at(-1)?.[1];
+    expect(JSON.parse(request?.body as string)).toEqual({ kind: "anthropic-oauth" });
+    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      kind: "anthropic-oauth",
+      name: "Claude Code",
+    });
+    expect(onSubmit.mock.calls[0][0].oauthSource).toBeUndefined();
+    expect(JSON.parse(JSON.stringify(onSubmit.mock.calls[0][0]))).not.toHaveProperty("oauthSource");
+  });
+
+  it.each(["claude-cli", "keychain"] as const)(
+    "preserves an existing explicit OAuth source: %s",
+    (oauthSource) => {
+      const onSubmit = vi.fn();
+      const existing: Connection = {
+        id: "explicit-oauth",
+        kind: "anthropic-oauth",
+        name: "Claude",
+        oauthSource,
+        availableModels: ["claude-test"],
+        enabled: true,
+      };
+      render(
+        <AddConnectionModal open={true} onClose={() => {}} editing={existing} onSubmit={onSubmit} />
+      );
+      expect(screen.getAllByRole("combobox")[1]).toHaveValue(oauthSource);
+      fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ oauthSource }));
+      expect(mockFetch).not.toHaveBeenCalled();
+    }
+  );
+
   it("does not render when closed", () => {
     const onSubmit = vi.fn();
     render(<AddConnectionModal open={false} onClose={() => {}} onSubmit={onSubmit} />);
