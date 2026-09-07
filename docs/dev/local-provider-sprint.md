@@ -70,10 +70,11 @@ silently declare a one-provider sprint complete.
 | Disconnect                       | Remove Mythx selection/access only; do not silently log out the user's CLI                                 |
 
 Native status must distinguish **not installed**, **signed out**, **unsupported**,
-**checking**, **ready**, and **failed**. Keep installation/auth/protocol/inference
+**available (not verified)**, **checking**, **ready**, and **failed**. Keep installation/auth/protocol/inference
 results separate with timestamps and safe diagnostic codes. Display Ready only
 after the relevant operation has passed verification; recheck configuration
-changes without silently issuing a paid model call.
+changes without silently issuing a paid model call. A model, path, login or
+capability change invalidates prior readiness and returns to an unverified state.
 
 ## Architecture boundaries
 
