@@ -36,6 +36,9 @@ There are three connection kinds in v1:
 3. Pick a kind from the dropdown — the form fields adapt:
    - `anthropic`: Name + API key (+ optional baseUrl override).
    - `anthropic-oauth`: Name + OAuth source picker (Auto / Claude CLI / macOS Keychain).
+     The Claude Code OAuth preset defaults to **Auto-detect**, checking the CLI
+     credentials file and then macOS Keychain. Explicit source selections on
+     existing connections are preserved.
    - `openai-compatible`: Name + **baseUrl** (required) + optional API key.
 4. Click **Test & fetch models**. The server hits the provider's
    `/v1/models` endpoint (with `/v1`, `/api/v1`, `/openai/v1` retry

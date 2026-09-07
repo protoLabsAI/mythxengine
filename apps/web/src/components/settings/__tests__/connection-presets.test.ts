@@ -32,12 +32,10 @@ describe("CONNECTION_PRESETS", () => {
     }
   });
 
-  it("anthropic-oauth presets carry an oauthSource", () => {
-    for (const p of CONNECTION_PRESETS) {
-      if (p.kind === "anthropic-oauth") {
-        expect(p.oauthSource).toBeDefined();
-      }
-    }
+  it("the Claude OAuth preset defaults to auto-detect instead of pinning the CLI file", () => {
+    const preset = CONNECTION_PRESETS.find((p) => p.kind === "anthropic-oauth");
+    expect(preset).toBeDefined();
+    expect(preset?.oauthSource).toBeUndefined();
   });
 });
 
