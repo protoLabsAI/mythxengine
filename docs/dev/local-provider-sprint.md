@@ -1,0 +1,232 @@
+# Sprint: local-first native providers
+
+Status: planned, not implemented. Local desktop and localhost dev scope confirmed
+by KJ. Tracking: [milestone](https://github.com/protoLabsAI/mythxengine/milestone/1)
+and [parent #641](https://github.com/protoLabsAI/mythxengine/issues/641).
+
+## Sprint outcome
+
+A user who has Claude Code or Codex can connect the installed runtime, verify it,
+and use it for a real GM turn, AI-player decision, and world generation without
+manually supplying an API key or choosing a credential-file location. Both native
+providers must pass the same acceptance checklist. A model list or a successful
+login is not the deliverable: a complete game operation is.
+
+This is an outcome-scoped sprint, not a promised calendar duration. Effort below
+is relative; staffing and dates are not assigned. The first checkpoint is the
+isolation/protocol proof in S1–S3. If either runtime cannot meet the boundary,
+report that provider as blocked and revise scope explicitly; do not enable it or
+silently declare a one-provider sprint complete.
+
+## Scope and platform assumptions
+
+- Local desktop and localhost web dev; the runtime runs on the user's machine.
+- Claude Code and Codex are equal first-class choices. Existing API-key/gateway
+  paths remain available under Advanced; no automatic fallback to them.
+- All three use cases are in scope: GM, AI players, canonical LangGraph worldgen.
+- Initial validation target: macOS live acceptance and Linux fixture CI, using
+  Node 22 for dev and Bun for the actual desktop sidecar. This is an explicit
+  proposed platform boundary, not a claim of Windows support. S7 must display
+  Windows native execution as unsupported until its cleanup/isolation/launcher
+  tests pass. Expanding that support is a separate capacity decision.
+- Hosted multi-user auth, shared subscription accounts, cloud sandboxes, native
+  installers/auto-updaters, desktop signing/notarization, image-provider changes,
+  and unrelated dependency major upgrades are outside this sprint.
+
+## First-run workflow and defaults
+
+1. **Detect:** show Claude Code and Codex cards with installed version and safe
+   status. Detect through the installed runtime's supported surface, not by
+   reading/copying OAuth JSON or Keychain secrets into MythxEngine. Missing or
+   unsupported runtime gives setup guidance. Do not install or log in silently.
+2. **Choose:** preselect a single usable runtime; when both are usable, require
+   an explicit choice. Neither provider wins by name, discovery order, or an
+   assumed price. Remember the user's choice; never replace a valid saved choice
+   merely because another runtime appears.
+3. **Verify & use:** after explicit confirmation, run a small native text,
+   structured-result, and harmless host-tool check. Explain that verification can
+   consume provider usage. The tool check uses an isolated fixture, not the
+   user's saved campaign. Do not run inference on mount, refresh, or reconnect.
+4. **Play or generate:** the chosen runtime supplies unassigned text roles.
+   Model selection initially uses **Provider default**, not the first model in
+   a list, an API model catalog, or a hardcoded cross-provider model slug.
+   Show the effective model once resolved; unsupported explicit choices fail
+   visibly rather than silently substituting another model.
+
+| Setting                          | Default / behavior                                                                                         |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Authentication                   | Runtime-owned existing login; explicit official sign-in when needed                                        |
+| Credentials UI                   | No native CLI-file/Keychain picker; no subscription tokens in settings                                     |
+| GM / player / worldgen           | Inherit the chosen runtime and its default model when unassigned                                           |
+| Existing role overrides          | Preserve; show an impact preview before applying a new default                                             |
+| AI-player automation             | Preserve the user's existing toggle; connecting does not start turns                                       |
+| Reasoning / temperature / tokens | Use runtime-supported defaults; do not forward incompatible API knobs                                      |
+| Provider/model fallback          | Off; an error never silently spends another account or switches providers                                  |
+| Concurrency                      | One active native operation per selected runtime/profile, plus session turn locking; visible bounded queue |
+| Speculative work                 | No background inference, prewarming, or hidden verification                                                |
+| Tools                            | Only host-selected Mythx tools through the shared guarded dispatcher                                       |
+| Memory and persistence           | Mythx context and SQLite are authoritative, not an ambient CLI conversation                                |
+| Images                           | Keep existing image configuration separate; missing pixelgen cannot block text-only play/worldgen          |
+| Disconnect                       | Remove Mythx selection/access only; do not silently log out the user's CLI                                 |
+
+Native status must distinguish **not installed**, **signed out**, **unsupported**,
+**checking**, **ready**, and **failed**. Keep installation/auth/protocol/inference
+results separate with timestamps and safe diagnostic codes. Display Ready only
+after the relevant operation has passed verification; recheck configuration
+changes without silently issuing a paid model call.
+
+## Architecture boundaries
+
+### Runtime versus model API
+
+Claude CLI and Codex app-server execute their own agent loops. Add a host-owned
+turn interface, with separate text/structured-output operations where appropriate.
+Do not disguise an internally tool-executing native agent as an AI SDK model and
+then run the same tools a second time in the host's model loop.
+
+Use the unmodified Claude runtime and official Codex app-server with provider-owned
+authentication. Do not port Protoagent's raw token adapter or emulate a Claude
+Code client identity in direct API requests. Native runners own request formatting
+and credential refresh; Mythx owns game instructions, tool permissions and state.
+
+Auth-profile reuse is conditional on verified isolation. If normal login cannot
+be separated safely from ambient configuration, explain the need for a dedicated
+profile and a fresh official sign-in. Never copy credentials or rewrite the
+user's normal provider profile. Respect managed policy; a policy conflict is a
+blocked capability, not a reason to bypass it.
+
+### Local authorization and tools
+
+Native control routes need a local trust boundary before activation: actual
+loopback binding, Host/Origin validation, request authorization and CSRF or a
+launcher-issued capability. Merely running on localhost is insufficient. Neither
+browser input nor model arguments may choose an executable, cwd, environment,
+profile path or arbitrary tool registry.
+
+All native tool calls use the same host execution order as the API path:
+
+`host session override → Zod → gate → preTool → handler → postTool`
+
+Extract/reuse that dispatcher from `apps/web/src/lib/tool-adapter.ts` without
+changing its existing semantics. Do not route native calls through the generic
+`/api/tools/execute` handler, which does not preserve that boundary. Claude's
+per-run MCP bridge and Codex's dynamic tools must expose only the host allowlist.
+
+Isolation tests must cover ambient MCP servers, project instructions, hooks,
+plugins, skills and native shell/filesystem/browser/network tools. A read-only
+sandbox, empty environment list, approval allowlist, or ignored tool notification
+is not sufficient evidence. Unknown capabilities or versions fail closed.
+
+### Cancellation and recovery
+
+Propagate disconnect, explicit cancellation and deadlines from the route through
+native transport and dispatch. Preserve existing host step/tool budgets initially;
+choose explicit per-operation deadlines during S1 based on current behavior and
+fixtures rather than silently applying a short print timeout to a whole worldgen.
+
+Streamed narration is provisional. Commit a GameFrame only after valid completion,
+but do not pretend cancelling a turn rolls back tools already committed to SQLite.
+Record request progress and tool results; deduplicate repeated transport call IDs.
+Never automatically replay a mutating turn after failure. A repeated request must
+recover its recorded status rather than apply the same mechanics twice. Recovery
+must accurately show already-applied state before accepting another player action.
+
+## Ordered backlog
+
+| Order  | Ticket                                                        | Deliverable / principal code areas                                                                                                       | Depends on                      | Effort |
+| ------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------ |
+| S1     | [#645](https://github.com/protoLabsAI/mythxengine/issues/645) | Native contracts, local authorization, probes, shared guarded dispatch; agents runtime/config, web tool adapter/server, desktop launcher | Review #642                     | L      |
+| S2     | [#646](https://github.com/protoLabsAI/mythxengine/issues/646) | Claude CLI adapter, per-run MCP bridge, text/structured output, verified isolation and teardown                                          | S1                              | L      |
+| S3     | [#647](https://github.com/protoLabsAI/mythxengine/issues/647) | Codex RPC lifecycle, managed login, dynamic tools, structured output and teardown                                                        | S1                              | L      |
+| S4     | [#648](https://github.com/protoLabsAI/mythxengine/issues/648) | Provider cards, first-run verification, model/role defaults, reconnect flow; settings/context/config                                     | S1; activate after S2/S3        | M      |
+| S5     | [#649](https://github.com/protoLabsAI/mythxengine/issues/649) | Native GM turn integration, streaming/tool-result/persistence parity and safe cancellation; frame executor/route/storage                 | S1 + S2/S3                      | L      |
+| S6     | [#650](https://github.com/protoLabsAI/mythxengine/issues/650) | Both player paths and shared LangGraph worldgen model seam; retain schemas/fallbacks/checkpoints                                         | S1 + S2/S3                      | M–L    |
+| Errors | [#643](https://github.com/protoLabsAI/mythxengine/issues/643) | Safe actionable provider failures, including ambiguous 429; no quota diagnosis from status alone                                         | Contract in S1; integrate S4–S6 | M      |
+| S7     | [#651](https://github.com/protoLabsAI/mythxengine/issues/651) | Local/desktop acceptance matrix, operator live tests, docs and release gates                                                             | All above                       | M      |
+
+S2 and S3 are independent after S1. S4 can develop against fixtures while the
+runners are built. Start S5 with the first verified runner, then run the same
+acceptance suite against the second; that sequencing does not descope either one.
+No dates or people are assigned by this plan. Review the L-sized items after the
+first capability probes before making a calendar commitment.
+
+### Existing work and conflicting directions
+
+- [#639](https://github.com/protoLabsAI/mythxengine/pull/639): merged dependency
+  baseline. No further broad package refresh belongs in this sprint.
+- [#642](https://github.com/protoLabsAI/mythxengine/pull/642): green draft with
+  internal finite-command transport/text collectors, not a runnable provider.
+  Review it first; Codex still needs a persistent RPC client and both providers
+  still need isolation/host integration.
+- [#644](https://github.com/protoLabsAI/mythxengine/pull/644): green draft fixing
+  Auto-detect in the old OAuth preset. Preserve the current dev fix while the
+  native replacement is built; this is not the final onboarding design.
+- [#554](https://github.com/protoLabsAI/mythxengine/issues/554): its older
+  gateway-only direction is superseded by the confirmed native-first sprint.
+  Keep the intent to retire raw subscription-token routing, but preserve working
+  direct API choices under Advanced. S4 owns that replacement; remove the old
+  adapter after native parity, with explicit reconnect guidance for affected
+  selections and no silent token migration or permissive legacy schema branch.
+- [#643](https://github.com/protoLabsAI/mythxengine/issues/643): the observed
+  `429 rate_limit_error` with only `Error` and no reset headers is not proof of
+  quota exhaustion. Protoagent documents the same failure for request-format
+  rejection. Treat the cause as ambiguous until supported by diagnostics; do not
+  add automatic retries or account switching to work around it.
+- [#640](https://github.com/protoLabsAI/mythxengine/issues/640): Beads is currently
+  unavailable. Use this GitHub milestone/checklist as the temporary tracker; do
+  not initialize or migrate an unrelated database just to unblock planning.
+
+## Acceptance and definition of done
+
+For **each** native provider, record sanitized evidence of:
+
+1. Fresh setup, existing supported login, signed-out, neither-installed and
+   both-installed flows. No account mutation or inference during passive detection.
+2. Explicit verification through the same runtime used by gameplay, including
+   text, structured output and a harmless session-scoped tool.
+3. Two consecutive GM turns with at least one real game tool, valid narration,
+   correct saved state, and a reload that shows the same frame/state.
+4. Both AI-player code paths returning valid decisions, including malformed-output
+   fallback; a complete minimal world generated through the existing LangGraph.
+5. Cancellation, process failure and lost connection before and after a mutating
+   tool; no orphaned process, incomplete frame presented as success, or duplicated
+   mechanical action when the same request is retried.
+6. Auth expiry, unavailable model, unsupported version, ambiguous 429, genuine
+   quota metadata, offline transport and hostile tool requests producing the
+   correct safe status without exposing prompts, tokens or provider error dumps.
+7. Node 22 localhost and actual Bun/Tauri GUI launch with a restricted PATH;
+   tested executable discovery, supported-platform behavior and cleanup. POSIX
+   fixtures cannot satisfy Windows acceptance.
+
+Implementation gates: frozen dependency install; library and production builds;
+workspace typechecks/tests/lint; changed-file formatting; blocking production
+audit; native fixture suite under Node 22 and Bun. Use fixtures at the provider
+boundary in CI, not real accounts. Live provider tests require explicit operator
+action and a disclosed usage budget. Check both providers' programmatic account
+terms; never promise subscription-included or unlimited usage.
+
+All implementation PRs include tests and docs. Human review covers onboarding,
+error copy and the first-run flow. Independent review covers native isolation,
+auth ownership and tool/state boundaries. Green CI alone does not lift these
+gates. Document exact tested CLI versions and effective models at acceptance;
+leave native activation unavailable where capabilities remain unverified.
+
+## Source notes
+
+The following are evidence, not assumptions that all current flags compose safely:
+
+- Codex documents a bidirectional app-server and managed ChatGPT login/refresh.
+  Use that supported ownership boundary; verify dynamic-tool and capability
+  schemas against the installed version during S3.
+  [Codex app-server](https://learn.chatgpt.com/docs/app-server)
+- Claude documents print streaming/structured output and notes that bare mode
+  skips subscription OAuth/keychain login. Subscription-compatible isolation is
+  therefore a concrete S2 probe, not an assumed bare-mode configuration.
+  [Claude programmatic use](https://code.claude.com/docs/en/headless)
+- Anthropic distinguishes user sign-in through its unmodified binary from
+  third-party handling of subscription credentials. Keep login and auth inside
+  the runtime and recheck the applicable terms during activation.
+  [Claude authentication terms](https://code.claude.com/docs/en/legal-and-compliance)
+- Protoagent's local `graph/middleware/claude_code_identity.py` documents a live
+  request-shape A/B result matching the ambiguous 429. That informs diagnostics,
+  not a decision to port identity emulation into MythxEngine.
