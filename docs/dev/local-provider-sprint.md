@@ -136,7 +136,7 @@ must accurately show already-applied state before accepting another player actio
 
 | Order  | Ticket                                                        | Deliverable / principal code areas                                                                                                       | Depends on                      | Effort |
 | ------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------ |
-| S1     | [#645](https://github.com/protoLabsAI/mythxengine/issues/645) | Native contracts, local authorization, probes, shared guarded dispatch; agents runtime/config, web tool adapter/server, desktop launcher | Review #642                     | L      |
+| S1     | [#645](https://github.com/protoLabsAI/mythxengine/issues/645) | Native contracts, local authorization, probes, shared guarded dispatch; agents runtime/config, web tool adapter/server, desktop launcher | #642 merged                     | L      |
 | S2     | [#646](https://github.com/protoLabsAI/mythxengine/issues/646) | Claude CLI adapter, per-run MCP bridge, text/structured output, verified isolation and teardown                                          | S1                              | L      |
 | S3     | [#647](https://github.com/protoLabsAI/mythxengine/issues/647) | Codex RPC lifecycle, managed login, dynamic tools, structured output and teardown                                                        | S1                              | L      |
 | S4     | [#648](https://github.com/protoLabsAI/mythxengine/issues/648) | Provider cards, first-run verification, model/role defaults, reconnect flow; settings/context/config                                     | S1; activate after S2/S3        | M      |
@@ -153,7 +153,8 @@ the reviewable units below; do not implement an L-sized parent as one PR.
 
 ### PR-sized delivery plan
 
-The first delivery batch is **#642 + #653 + #654 + this plan (#652)**. It makes
+The first delivery batch is merged: **#642**, dispatcher **#672** (closes **#653**),
+selection policy **#674** (closes **#654**), and this plan (**#652**). It makes
 the internal foundation reviewable without advertising working native gameplay.
 All other rows are explicitly deferred from this batch to dependency-ordered
 follow-on delivery, not removed from the sprint. Isolation and local authorization
@@ -204,9 +205,10 @@ Those are assigned to S1c, S5b and S6b respectively, not hidden inside a launche
 
 - [#639](https://github.com/protoLabsAI/mythxengine/pull/639): merged dependency
   baseline. No further broad package refresh belongs in this sprint.
-- [#642](https://github.com/protoLabsAI/mythxengine/pull/642): green draft with
+- [#642](https://github.com/protoLabsAI/mythxengine/pull/642): merged after independent
+  steelman/adversarial reviews and green CI, with
   internal finite-command transport/text collectors, not a runnable provider.
-  Review it first; Codex still needs a persistent RPC client and both providers
+  Codex still needs a persistent RPC client and both providers
   still need isolation/host integration.
 - [#644](https://github.com/protoLabsAI/mythxengine/pull/644): green draft fixing
   Auto-detect in the old OAuth preset. Preserve the current dev fix while the

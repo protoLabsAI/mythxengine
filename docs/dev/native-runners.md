@@ -3,7 +3,8 @@
 ## Status and scope
 
 The dependency foundation is merged in [#639](https://github.com/protoLabsAI/mythxengine/pull/639).
-This next slice adds **internal transport and protocol primitives only** under
+The reviewed foundation merged in [#642](https://github.com/protoLabsAI/mythxengine/pull/642)
+adds **internal transport and protocol primitives only** under
 `packages/agents/src/native`. It does not switch any GM, AI-player, or generation
 call site, launch a provider, inspect credentials, or add a public package export.
 Existing API-backed paths remain unchanged. Integration work is tracked in
@@ -11,20 +12,25 @@ Existing API-backed paths remain unchanged. Integration work is tracked in
 
 ## Delivery plan and acceptance
 
-| Slice                             | Acceptance                                                                                                                                                                                  | Status                                        |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Print transport and text events   | Explicit child environment, literal arguments, bounded JSONL/stdout/stderr, abort/deadline/tree cleanup; validated Claude/Codex text and completion; Node 22 tests and Bun subprocess smoke | Implemented; local gates pass, review pending |
-| Native startup and authentication | Operator-only local desktop/localhost opt-in; provider-owned login/refresh; verified capability isolation with hostile ambient config fixtures; no credential copying                       | Not implemented                               |
-| Codex RPC lifecycle               | Initialize/initialized, correlated requests, thread/turn startup, turn interruption and teardown; fail closed on unsupported requests; bounded bidirectional transport                      | Not implemented                               |
-| GM tools                          | Session-scoped allowlist using the shared session override → Zod → gate → pre-hook → handler → post-hook path; tool budget; streaming/recovery/persistence equivalence                      | Not implemented                               |
-| Players and generation            | Existing decision schemas/fallbacks and canonical LangGraph graph preserved; role-specific model selection, cancellation and error tests                                                    | Not implemented                               |
-| Enablement                        | Setup docs, explicit live-account smoke, security review and required CI before activation                                                                                                  | Human/security gated                          |
+| Slice                             | Acceptance                                                                                                                                                                                  | Status                                       |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Print transport and text events   | Explicit child environment, literal arguments, bounded JSONL/stdout/stderr, abort/deadline/tree cleanup; validated Claude/Codex text and completion; Node 22 tests and Bun subprocess smoke | Merged #642; independent reviews and CI pass |
+| Native startup and authentication | Operator-only local desktop/localhost opt-in; provider-owned login/refresh; verified capability isolation with hostile ambient config fixtures; no credential copying                       | Not implemented                              |
+| Codex RPC lifecycle               | Initialize/initialized, correlated requests, thread/turn startup, turn interruption and teardown; fail closed on unsupported requests; bounded bidirectional transport                      | Not implemented                              |
+| GM tools                          | Session-scoped allowlist using the shared session override → Zod → gate → pre-hook → handler → post-hook path; tool budget; streaming/recovery/persistence equivalence                      | Not implemented                              |
+| Players and generation            | Existing decision schemas/fallbacks and canonical LangGraph graph preserved; role-specific model selection, cancellation and error tests                                                    | Not implemented                              |
+| Enablement                        | Setup docs, explicit live-account smoke, security review and required CI before activation                                                                                                  | Human/security gated                         |
 
 Each implementation PR needs tests and updated status here. Gates are the
 repository's library/production builds, workspace typechecks/tests/lint,
 changed-file formatting, and production dependency audit. This private package
 does not require a public-package changeset. No UI or docs navigation generator
 is involved; the developer index and runtime-refresh document link here.
+
+The shared dispatcher ([#672](https://github.com/protoLabsAI/mythxengine/pull/672))
+and pure selection policy ([#674](https://github.com/protoLabsAI/mythxengine/pull/674))
+are also merged. They do not complete the native GM-tool integration row above.
+The [sprint plan](./local-provider-sprint.md) tracks the remaining work.
 
 ## Implemented contracts
 
@@ -117,8 +123,9 @@ Local verification passed on Node 22.19.0: 70 new boundary tests; all 55 combine
 workspace build/typecheck/test/lint tasks; production builds; changed-file
 formatting; zero known production dependency vulnerabilities. Bun 1.3.11 passed
 the Unicode, abort, deadline, stderr-limit, async-rejection, and inherited-pipe
-cleanup smoke. Independent review and
-actual runtime isolation remain gates, not claims established by these tests.
+cleanup smoke. Independent steelman and subsequent adversarial reviews passed
+for these primitives; actual runtime isolation and live acceptance remain
+separate gates, not claims established by these tests.
 
 The test fixtures are synthetic and never contact a provider. A protocol schema
 or fixture passing is not proof of account entitlement or runtime isolation.
