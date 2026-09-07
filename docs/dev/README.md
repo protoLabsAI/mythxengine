@@ -12,6 +12,7 @@ CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
 - **[Runtime Dependency Refresh](./runtime-refresh.md)** - AI stack, generated types, and dependency policy
 - **[Native Runner Plan](./native-runners.md)** - Claude/Codex transport foundation and integration security gates
 - **[Guarded Shared Tool Dispatch](./guarded-tool-dispatch.md)** - Transport-neutral execution order and host trust boundaries
+- **[Codex RPC Lifecycle](./codex-rpc.md)** - Bounded persistent transport, correlation, and turn teardown
 
 ### GlyphKit Design System
 
