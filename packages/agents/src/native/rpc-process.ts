@@ -166,7 +166,11 @@ export class JsonlRpcProcess {
       this.child.stdout.destroy();
       this.child.stderr.destroy();
     }, 200);
-    this.onFailure(error);
+    try {
+      void Promise.resolve(this.onFailure(error)).catch(() => {});
+    } catch {
+      // Best-effort observation must not make subprocess cleanup throw.
+    }
   }
 
   private flush(): void {

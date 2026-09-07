@@ -14,6 +14,12 @@ const base = {
 };
 const init = { clientInfo: { name: "mythx-fixture", version: "0" }, capabilities: null };
 const clients: CodexRpcClient[] = [];
+function rejectingCallableThenable() {
+  return Object.assign(() => {}, {
+    then: (_resolve: (value: unknown) => void, reject: (error: unknown) => void) =>
+      reject(new Error("FAKE_SECRET")),
+  });
+}
 function client(mode = "normal", options: Partial<CodexRpcOptions> = {}) {
   const result = new CodexRpcClient({ ...base, args: [fixture, mode], ...options });
   clients.push(result);
@@ -190,6 +196,36 @@ describe.skipIf(process.platform === "win32")("persistent Codex RPC", () => {
     );
   });
 
+  it.each([false, true])(
+    "contains failure-observer exceptions and rejections (async=%s)",
+    async (asyncObserver) => {
+      const peer = client();
+      peer.listen(
+        () => {},
+        () => {
+          if (asyncObserver) return Promise.reject(new Error("FAKE_SECRET"));
+          throw new Error("FAKE_SECRET");
+        }
+      );
+      await peer.initialize(init);
+      await expect(peer.request("fixture/bad-response", { type: "malformed" })).rejects.toThrow(
+        "protocol"
+      );
+      await expect(peer.closed).resolves.toBeUndefined();
+    }
+  );
+
+  it("rejects callable thenables from notification observers without unhandled rejection", async () => {
+    const peer = client();
+    peer.listen(
+      () => rejectingCallableThenable(),
+      () => {}
+    );
+    await peer.initialize(init);
+    await expect(peer.request("thread/start", {})).rejects.toThrow("configuration");
+    await peer.closed;
+  });
+
   it.each([
     ["malformed", "protocol"],
     ["truncated", "incomplete"],
@@ -328,6 +364,26 @@ describe.skipIf(process.platform === "win32")("Codex thread and turn lifecycle",
     await expect(next.interrupt()).resolves.toEqual({ status: "interrupted" });
   });
 
+  it("repeated interrupt waits for the original acknowledgement even when terminal arrives first", async () => {
+    const peer = client("interrupt-terminal-first");
+    const session = new CodexRpcSession(peer);
+    await peer.initialize(init);
+    await session.startThread({});
+    const handle = await session.startTurn({ input: [] });
+    const first = handle.interrupt();
+    await expect(handle.completed).resolves.toEqual({ status: "interrupted" });
+    const second = handle.interrupt();
+    expect(second).toBe(first);
+    let acknowledged = false;
+    void first.then(() => {
+      acknowledged = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(acknowledged).toBe(false);
+    await expect(second).resolves.toEqual({ status: "interrupted" });
+    expect(acknowledged).toBe(true);
+  });
+
   it.each(["abort", "timeout"])(
     "requires terminal evidence after start acknowledgement (%s)",
     async (mode) => {
@@ -364,5 +420,16 @@ describe.skipIf(process.platform === "win32")("Codex thread and turn lifecycle",
         }
       )
     ).rejects.toThrow("configuration");
+  });
+
+  it("rejects callable thenables from turn consumers without unhandled rejection", async () => {
+    const peer = client();
+    const session = new CodexRpcSession(peer);
+    await peer.initialize(init);
+    await session.startThread({});
+    await expect(
+      session.startTurn({ input: [] }, { onNotification: () => rejectingCallableThenable() })
+    ).rejects.toThrow("configuration");
+    await peer.closed;
   });
 });

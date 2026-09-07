@@ -200,8 +200,9 @@ export class CodexRpcClient {
         if (
           returned !== undefined &&
           returned !== null &&
-          typeof returned === "object" &&
-          "then" in returned
+          (typeof returned === "object" || typeof returned === "function") &&
+          "then" in returned &&
+          typeof returned.then === "function"
         ) {
           void Promise.resolve(returned).catch(() => {});
           throw new NativeRuntimeError("configuration");
@@ -290,6 +291,10 @@ export class CodexRpcClient {
       clearTimeout(timer);
       controller.abort();
     }
-    this.failureListener?.(error);
+    try {
+      void Promise.resolve(this.failureListener?.(error)).catch(() => {});
+    } catch {
+      // Failure observers cannot replace the safe failure or interrupt cleanup.
+    }
   }
 }

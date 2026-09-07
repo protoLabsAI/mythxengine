@@ -139,6 +139,7 @@ export class CodexRpcSession {
         turnId: current.id,
         completed,
         interrupt: () => {
+          if (current.interrupt) return current.interrupt;
           if (current.terminal) return current.completed;
           current.interrupt ??= this.client
             .request("turn/interrupt", { threadId: this.threadId, turnId: current.id })
@@ -237,8 +238,9 @@ export class CodexRpcSession {
     if (
       returned !== null &&
       returned !== undefined &&
-      typeof returned === "object" &&
-      "then" in returned
+      (typeof returned === "object" || typeof returned === "function") &&
+      "then" in returned &&
+      typeof returned.then === "function"
     ) {
       void Promise.resolve(returned).catch(() => {});
       throw new NativeRuntimeError("configuration");

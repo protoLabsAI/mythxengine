@@ -60,7 +60,10 @@ for its acknowledgement **and** a terminal event; natural completion can win
 the race and is reported accurately. A failed/interrupted terminal is data, not
 successful gameplay. Final narration/structured validation remains the runner
 adapter's responsibility; `completed` does not validate game output. Consumers
-are synchronous and provisional; callback failure poisons the session.
+are synchronous and provisional; callback failure poisons the session. Repeated
+interrupt calls share the original acknowledgement/completion promise, even when
+the terminal event arrives before the acknowledgement. Failure-observer errors
+are contained so they cannot replace the original safe error or interrupt cleanup.
 
 Teardown sends TERM then KILL after 200 ms and destroys inherited descriptors.
 On parent exit it kills remaining process-group descendants before waiting for

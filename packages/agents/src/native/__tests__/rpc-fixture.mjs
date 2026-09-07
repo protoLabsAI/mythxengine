@@ -74,7 +74,7 @@ if (mode === "unread") {
           },
         },
       };
-      if (mode === "hold") {
+      if (mode === "hold" || mode === "interrupt-terminal-first") {
         batch([response, events[0]]);
         continue;
       }
@@ -101,6 +101,17 @@ if (mode === "unread") {
       if (mode === "duplicate-terminal") events.push(done);
       batch(mode === "early-first" ? [...events, response] : [response, ...events]);
     } else if (request.method === "turn/interrupt") {
+      if (mode === "interrupt-terminal-first") {
+        emit({
+          method: "turn/completed",
+          params: {
+            threadId: "thread",
+            turn: { id: request.params.turnId, status: "interrupted", error: null },
+          },
+        });
+        setTimeout(() => reply({}), 200);
+        continue;
+      }
       reply({});
       setTimeout(
         () =>
