@@ -156,10 +156,15 @@ the reviewable units below; do not implement an L-sized parent as one PR.
 The first delivery batch is merged: **#642**, dispatcher **#672** (closes **#653**),
 selection policy **#674** (closes **#654**), and this plan (**#652**). It makes
 the internal foundation reviewable without advertising working native gameplay.
-All other rows are explicitly deferred from this batch to dependency-ordered
-follow-on delivery, not removed from the sprint. Isolation and local authorization
-must pass before activation. The existing Auto-detect UI fix (#644) remains draft
-for human UX/copy review; it is not native-provider support.
+That historical batch does not include the current second-batch work. S1d
+(#673) now has an internal operation port and runtime/profile scheduler with
+fixture coverage; its consumer wiring remains #665/#667/#669/#662. This is not
+working native gameplay, and it does not imply that the RPC lifecycle is merged.
+Other rows remain dependency-ordered follow-on delivery, not removed from the
+sprint. Isolation and local authorization must pass before activation. The
+existing Auto-detect UI fix (#644) is ready for review at the user's request and
+QA-approved; human UX/copy review remains outstanding. It is not native-provider
+support.
 
 | Slice    | Issue                                                         | Scope / acceptance focus                                                                                      | Depends on                        | Human gate                |
 | -------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------- |
@@ -210,9 +215,10 @@ Those are assigned to S1c, S5b and S6b respectively, not hidden inside a launche
   internal finite-command transport/text collectors, not a runnable provider.
   Codex still needs a persistent RPC client and both providers
   still need isolation/host integration.
-- [#644](https://github.com/protoLabsAI/mythxengine/pull/644): green draft fixing
-  Auto-detect in the old OAuth preset. Preserve the current dev fix while the
-  native replacement is built; this is not the final onboarding design.
+- [#644](https://github.com/protoLabsAI/mythxengine/pull/644): ready for review at
+  the user's request, with QA approval and human UX/copy review still outstanding.
+  It fixes Auto-detect in the old OAuth preset. Preserve the current dev fix while
+  the native replacement is built; this is not the final onboarding design.
 - [#554](https://github.com/protoLabsAI/mythxengine/issues/554): its older
   gateway-only direction is superseded by the confirmed native-first sprint.
   Keep the intent to retire raw subscription-token routing, but preserve working
