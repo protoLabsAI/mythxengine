@@ -30,6 +30,7 @@ Key features:
 ### Package Documentation
 
 - **[@mythxengine/mythx-theme](../../packages/mythx-theme/README.md)** - Theme package README
+- **[Native Selection Policy](./native-selection.md)** - Strict selections, deterministic defaults, and operation-scoped verification
 
 ## Quick Links
 
