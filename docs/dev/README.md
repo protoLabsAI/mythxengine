@@ -2,6 +2,9 @@
 
 Documentation for developers working on the MythxEngine TTRPG platform.
 
+Active plan: **[Local-first Provider Sprint](./local-provider-sprint.md)** — Claude
+CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
+
 ## Contents
 
 ### Runtime Maintenance
