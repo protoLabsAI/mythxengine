@@ -7,6 +7,7 @@ Documentation for developers working on the MythxEngine TTRPG platform.
 ### Runtime Maintenance
 
 - **[Runtime Dependency Refresh](./runtime-refresh.md)** - AI stack, generated types, and dependency policy
+- **[Native Runner Plan](./native-runners.md)** - Claude/Codex transport foundation and integration security gates
 
 ### GlyphKit Design System
 

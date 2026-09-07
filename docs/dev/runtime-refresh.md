@@ -71,6 +71,7 @@ warnings, and Next's Edge-runtime warning for JOSE compression APIs.
 
 Native Claude/Codex execution and authentication, AI SDK 7, Next.js 16, Zod 4,
 and a wholesale UI-toolchain major upgrade remain outside this refresh.
+The next workstream is tracked in the [native-runner delivery plan](native-runners.md).
 
 References: [LangGraph release notes](https://docs.langchain.com/oss/javascript/releases/langgraph-v1)
 and [AI SDK 7 migration guide](https://ai-sdk.dev/docs/migration-guides/migration-guide-7-0).
