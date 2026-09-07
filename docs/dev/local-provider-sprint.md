@@ -160,34 +160,40 @@ follow-on delivery, not removed from the sprint. Isolation and local authorizati
 must pass before activation. The existing Auto-detect UI fix (#644) remains draft
 for human UX/copy review; it is not native-provider support.
 
-| Slice    | Issue                                                         | Scope / acceptance focus                                                                              | Depends on                        | Human gate              |
-| -------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------- |
-| S1a      | [#653](https://github.com/protoLabsAI/mythxengine/issues/653) | Extract shared guarded dispatcher; characterize API lifecycle and errors                              | Independent                       | No                      |
-| S1b      | [#654](https://github.com/protoLabsAI/mythxengine/issues/654) | Strict native selections, deterministic defaults, operation-scoped verification; no I/O               | Independent                       | No                      |
-| S1c      | [#655](https://github.com/protoLabsAI/mythxengine/issues/655) | Actual loopback bind, Host/Origin checks, request capability and desktop bootstrap                    | S1b                               | Setup flow              |
-| S2a      | [#656](https://github.com/protoLabsAI/mythxengine/issues/656) | Claude hostile ambient-config isolation proof and version manifest, including allowed MCP coexistence | S1b                               | Operator evidence       |
-| S2b      | [#657](https://github.com/protoLabsAI/mythxengine/issues/657) | Claude text/structured launcher, successful terminal + exit, cancellation                             | S2a, #642                         | No                      |
-| S2c      | [#658](https://github.com/protoLabsAI/mythxengine/issues/658) | Scoped authenticated per-run MCP bridge, allowlist, budgets, cleanup                                  | S1a, S2b                          | No                      |
-| S3a      | [#659](https://github.com/protoLabsAI/mythxengine/issues/659) | Persistent Codex RPC lifecycle, bounded queues, correlation, interrupt                                | S1b, #642                         | No                      |
-| S3b      | [#660](https://github.com/protoLabsAI/mythxengine/issues/660) | Codex isolation proof, supported versions and runtime-managed auth/probe lifecycle                    | S3a                               | Operator evidence       |
-| S3c      | [#661](https://github.com/protoLabsAI/mythxengine/issues/661) | Guarded dynamic tools and structured native turns                                                     | S1a, S3b                          | No                      |
-| S4a      | [#662](https://github.com/protoLabsAI/mythxengine/issues/662) | Cards/status/explicit verification; fixture-first, inactive without verified runner                   | S1b, S1c                          | UI/copy                 |
-| S4b      | [#663](https://github.com/protoLabsAI/mythxengine/issues/663) | Role defaults, impact preview, reconnect and raw OAuth retirement after parity                        | S4a, both runners and role parity | UI/copy                 |
-| S5a      | [#664](https://github.com/protoLabsAI/mythxengine/issues/664) | Extract host GM-turn port with API prompt/history/recovery/persistence characterization               | S1a                               | No                      |
-| S5b      | [#665](https://github.com/protoLabsAI/mythxengine/issues/665) | Request ledger, session/runtime locks, tool deduplication and cancel/crash recovery                   | S5a                               | Recovery/queue copy     |
-| S5c      | [#666](https://github.com/protoLabsAI/mythxengine/issues/666) | Native GM streaming/tool-result/frame parity; final acceptance both providers                         | S5b, S2c/S3c                      | Operator evidence in S7 |
-| S6a      | [#667](https://github.com/protoLabsAI/mythxengine/issues/667) | Both player paths, native text/structured decisions and existing fallbacks                            | S1b, verified runner              | Operator evidence in S7 |
-| S6b      | [#668](https://github.com/protoLabsAI/mythxengine/issues/668) | Canonical LangGraph text-operation seam with API/XML/checkpoint characterization                      | S1b                               | No                      |
-| S6c      | [#669](https://github.com/protoLabsAI/mythxengine/issues/669) | Native worldgen wiring, cancellation and resume; images remain separate                               | S6b, verified runner              | Operator evidence in S7 |
-| Errors A | [#670](https://github.com/protoLabsAI/mythxengine/issues/670) | Safe failure classifier and nested SDK/native fixtures; ambiguous 429 stays uncertain                 | S1b                               | No                      |
-| Errors B | [#671](https://github.com/protoLabsAI/mythxengine/issues/671) | Apply safe errors across routes, roles and onboarding                                                 | Errors A, role/UI integration     | Error copy              |
-| S7       | [#651](https://github.com/protoLabsAI/mythxengine/issues/651) | Actual desktop/operator acceptance matrix and release gate                                            | All enabled paths                 | UI + live operator      |
+| Slice    | Issue                                                         | Scope / acceptance focus                                                                                      | Depends on                        | Human gate                |
+| -------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------- |
+| S1a      | [#653](https://github.com/protoLabsAI/mythxengine/issues/653) | Extract shared guarded dispatcher; characterize API lifecycle and errors                                      | Independent                       | No                        |
+| S1b      | [#654](https://github.com/protoLabsAI/mythxengine/issues/654) | Strict native selections, deterministic defaults, operation-scoped verification; no I/O                       | Independent                       | No                        |
+| S1c      | [#655](https://github.com/protoLabsAI/mythxengine/issues/655) | Actual loopback bind, Host/Origin checks, request capability and desktop bootstrap                            | S1b                               | Setup flow                |
+| S1d      | [#673](https://github.com/protoLabsAI/mythxengine/issues/673) | Shared native operation port and bounded runtime/profile scheduler for every inference entry point            | S1b                               | Queue copy at integration |
+| S2a      | [#656](https://github.com/protoLabsAI/mythxengine/issues/656) | Claude hostile ambient-config isolation proof and version manifest, including allowed MCP coexistence         | S1b                               | Operator evidence         |
+| S2b      | [#657](https://github.com/protoLabsAI/mythxengine/issues/657) | Claude text/structured launcher, successful terminal + exit, cancellation                                     | S2a, #642                         | No                        |
+| S2c      | [#658](https://github.com/protoLabsAI/mythxengine/issues/658) | Scoped authenticated per-run MCP bridge, allowlist, budgets, cleanup                                          | S1a, S2b                          | No                        |
+| S3a      | [#659](https://github.com/protoLabsAI/mythxengine/issues/659) | Persistent Codex RPC lifecycle, bounded queues, correlation, interrupt                                        | S1b, #642                         | No                        |
+| S3b      | [#660](https://github.com/protoLabsAI/mythxengine/issues/660) | Codex isolation proof, supported versions and runtime-managed auth/probe lifecycle                            | S3a                               | Operator evidence         |
+| S3c      | [#661](https://github.com/protoLabsAI/mythxengine/issues/661) | Guarded dynamic tools and structured native turns                                                             | S1a, S3b                          | No                        |
+| S4a      | [#662](https://github.com/protoLabsAI/mythxengine/issues/662) | Cards/status/explicit verification; fixture-first, inactive without verified runner                           | S1b, S1c, S1d                     | UI/copy                   |
+| S4b      | [#663](https://github.com/protoLabsAI/mythxengine/issues/663) | Role defaults, impact preview, reconnect and raw OAuth retirement after parity                                | S4a, both runners and role parity | UI/copy                   |
+| S5a      | [#664](https://github.com/protoLabsAI/mythxengine/issues/664) | Extract host GM-turn port with API prompt/history/recovery/persistence characterization                       | S1a                               | No                        |
+| S5b      | [#665](https://github.com/protoLabsAI/mythxengine/issues/665) | Request ledger, session locks, shared runtime queue integration, tool deduplication and cancel/crash recovery | S5a, S1d                          | Recovery/queue copy       |
+| S5c      | [#666](https://github.com/protoLabsAI/mythxengine/issues/666) | Native GM streaming/tool-result/frame parity; final acceptance both providers                                 | S5b, S2c/S3c                      | Operator evidence in S7   |
+| S6a      | [#667](https://github.com/protoLabsAI/mythxengine/issues/667) | Both player paths, native text/structured decisions and existing fallbacks                                    | S1b, S1d, verified runner         | Operator evidence in S7   |
+| S6b      | [#668](https://github.com/protoLabsAI/mythxengine/issues/668) | Canonical LangGraph text-operation seam with API/XML/checkpoint characterization                              | S1b                               | No                        |
+| S6c      | [#669](https://github.com/protoLabsAI/mythxengine/issues/669) | Native worldgen wiring, cancellation and resume; images remain separate                                       | S6b, S1d, verified runner         | Operator evidence in S7   |
+| Errors A | [#670](https://github.com/protoLabsAI/mythxengine/issues/670) | Safe failure classifier and nested SDK/native fixtures; ambiguous 429 stays uncertain                         | S1b                               | No                        |
+| Errors B | [#671](https://github.com/protoLabsAI/mythxengine/issues/671) | Apply safe errors across routes, roles and onboarding                                                         | Errors A, role/UI integration     | Error copy                |
+| S7       | [#651](https://github.com/protoLabsAI/mythxengine/issues/651) | Actual desktop/operator acceptance matrix and release gate                                                    | All enabled paths                 | UI + live operator        |
 
 Each row is one PR target with focused tests, developer documentation/index updates,
 the common implementation gates below, and no incidental dependency refresh.
 Protocol/isolation changes also run Node 22 and Bun fixtures. Human-gated PRs remain
 draft until that judgment is recorded. S7 may record blocked capabilities; green
 fixture CI is never substituted for a live acceptance result.
+
+All inference entry points, including explicit verification, share S1d's bounded
+runtime/profile scheduler. Per-role queues would violate the single-operation
+default. S5b separately owns session/request persistence; neither a scheduler nor
+cancellation implies rollback or mutating-call idempotency.
 
 Review confirmed three implementation constraints: `server.listen(port)` currently
 binds broadly despite the localhost display; the frame route lacks request identity
