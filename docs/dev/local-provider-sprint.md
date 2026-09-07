@@ -156,10 +156,12 @@ the reviewable units below; do not implement an L-sized parent as one PR.
 The first delivery batch is merged: **#642**, dispatcher **#672** (closes **#653**),
 selection policy **#674** (closes **#654**), and this plan (**#652**). It makes
 the internal foundation reviewable without advertising working native gameplay.
-That historical batch does not include the current second-batch work. S1d
-(#673) now has an internal operation port and runtime/profile scheduler with
-fixture coverage; its consumer wiring remains #665/#667/#669/#662. This is not
-working native gameplay, and it does not imply that the RPC lifecycle is merged.
+The second batch adds S1d's internal operation port and runtime/profile scheduler
+(#673, merged in #676) and S3a's internal persistent Codex RPC lifecycle
+(#659, implemented in #677). Both have fixture coverage, not live provider
+acceptance. Scheduler consumer wiring remains #665/#667/#669/#662; Codex
+auth/isolation and guarded game-tool integration remain #660/#661. This is not
+working native gameplay, and native activation remains off.
 Other rows remain dependency-ordered follow-on delivery, not removed from the
 sprint. Isolation and local authorization must pass before activation. The
 existing Auto-detect UI fix (#644) is ready for review at the user's request and
@@ -213,8 +215,8 @@ Those are assigned to S1c, S5b and S6b respectively, not hidden inside a launche
 - [#642](https://github.com/protoLabsAI/mythxengine/pull/642): merged after independent
   steelman/adversarial reviews and green CI, with
   internal finite-command transport/text collectors, not a runnable provider.
-  Codex still needs a persistent RPC client and both providers
-  still need isolation/host integration.
+  Codex now has an [internal persistent RPC lifecycle](./codex-rpc.md) in #677;
+  both providers still need isolation/host integration and real acceptance.
 - [#644](https://github.com/protoLabsAI/mythxengine/pull/644): ready for review at
   the user's request, with QA approval and human UX/copy review still outstanding.
   It fixes Auto-detect in the old OAuth preset. Preserve the current dev fix while
