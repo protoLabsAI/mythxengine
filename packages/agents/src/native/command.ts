@@ -11,6 +11,7 @@ export interface JsonlCommandOptions {
   /** Explicit environment. The parent environment is NOT inherited. */
   env: Readonly<Record<string, string>>;
   input: string;
+  /** Synchronous only. Returning a thenable is rejected, not awaited. */
   onRecord: (record: unknown) => void;
   signal?: AbortSignal;
   timeoutMs?: number;
@@ -102,7 +103,18 @@ export async function runJsonlCommand(options: JsonlCommandOptions): Promise<voi
       try {
         for (const record of decoder.push(chunk)) {
           if (failure) break;
-          options.onRecord(record);
+          const returned: unknown = options.onRecord(record);
+          if (
+            returned !== null &&
+            (typeof returned === "object" || typeof returned === "function") &&
+            "then" in returned &&
+            typeof returned.then === "function"
+          ) {
+            // TypeScript permits async functions where void callbacks are expected.
+            // Consume rejection without retaining/leaking its potentially secret cause.
+            void Promise.resolve(returned).catch(() => {});
+            throw new NativeRuntimeError("configuration");
+          }
         }
       } catch (error) {
         fail(error instanceof NativeRuntimeError ? error : new NativeRuntimeError("protocol"));
@@ -114,13 +126,14 @@ export async function runJsonlCommand(options: JsonlCommandOptions): Promise<voi
     child.stdin.on("error", () => fail(new NativeRuntimeError("process")));
     child.stdout.on("error", () => fail(new NativeRuntimeError("process")));
     child.stderr.on("error", () => fail(new NativeRuntimeError("process")));
+    // `close` waits for stdio; an orphan inheriting these pipes can otherwise keep
+    // a successful parent open until the deadline. Tear down its group at exit.
+    child.on("exit", () => killGroup("SIGKILL"));
     child.on("close", (code, signal) => {
       closed = true;
       clearTimeout(timeout);
       clearTimeout(killTimer);
       options.signal?.removeEventListener("abort", abort);
-      // Also remove descendants that outlived an otherwise successful print command.
-      killGroup("SIGKILL");
       try {
         if (failure) throw failure;
         if (code !== 0 || signal) throw new NativeRuntimeError("process");

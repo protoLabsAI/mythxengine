@@ -30,9 +30,9 @@ if (mode === "echo") {
   process.on("SIGTERM", () => {});
   emit({ ready: true });
   setInterval(() => {}, 1000);
-} else if (mode === "descendant") {
+} else if (mode === "descendant" || mode === "descendant-pipes") {
   const descendant = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
-    stdio: "ignore",
+    stdio: mode === "descendant-pipes" ? ["ignore", "inherit", "inherit"] : "ignore",
   });
   descendant.unref();
   emit({ descendant: descendant.pid });

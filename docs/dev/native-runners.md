@@ -38,9 +38,16 @@ Stderr is counted and discarded, not surfaced in user errors. POSIX process-grou
 cleanup escalates TERM to KILL after 200 ms. Windows is deliberately rejected
 until equivalent tree cleanup is implemented. The synchronous record callback
 must remain small and nonblocking; asynchronous tools need the later RPC layer.
+The process group is also killed when the parent exits, before waiting for stdio
+closure, so a descendant inheriting its pipes cannot delay a successful command.
+Returning a promise/thenable fails as configuration misuse and stops record
+delivery; its rejection is consumed without exposing the consumer's error.
 
 `JsonlDecoder` handles fragmented UTF-8 and CRLF, rejects malformed JSON/UTF-8,
-and requires the final newline. Never repair a truncated provider result.
+and requires the final newline. A malformed/oversized line permanently ends the
+decoder; callers cannot catch an error and resume it. Its bounded buffer grows
+geometrically so byte-by-byte input does not repeatedly copy the entire prefix.
+Never repair a truncated provider result.
 
 `ClaudeTextTurn` accepts root-assistant text deltas only. Full assistant messages
 are ignored because they duplicate streaming text; thinking, tool input, and
@@ -106,10 +113,11 @@ pnpm --filter @mythxengine/agents test src/native
 bun packages/agents/src/native/__tests__/bun-smoke.ts
 ```
 
-Local verification passed on Node 22.19.0: 63 new boundary tests; all 52 combined
+Local verification passed on Node 22.19.0: 70 new boundary tests; all 55 combined
 workspace build/typecheck/test/lint tasks; production builds; changed-file
 formatting; zero known production dependency vulnerabilities. Bun 1.3.11 passed
-the Unicode, abort, deadline, and stderr-limit smoke. Independent review and
+the Unicode, abort, deadline, stderr-limit, async-rejection, and inherited-pipe
+cleanup smoke. Independent review and
 actual runtime isolation remain gates, not claims established by these tests.
 
 The test fixtures are synthetic and never contact a provider. A protocol schema

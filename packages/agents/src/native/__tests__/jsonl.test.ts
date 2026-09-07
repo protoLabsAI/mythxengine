@@ -45,6 +45,27 @@ describe("native JSONL framing", () => {
     expect(() => decoder.push(Buffer.from("3"))).toThrow("output_limit");
   });
 
+  it.each(["invalid\n", '"\xff"\n', "12345"])(
+    "poisons the decoder after malformed or oversized input",
+    (input) => {
+      const decoder = new JsonlDecoder(4);
+      expect(() => decoder.push(Buffer.from(input, "latin1"))).toThrow();
+      expect(() => decoder.push(Buffer.from("{}\n"))).toThrow("protocol");
+      expect(() => decoder.end()).toThrow("protocol");
+    }
+  );
+
+  it("accepts a long record fragmented into individual bytes", () => {
+    const decoder = new JsonlDecoder(65536);
+    const text = "x".repeat(65534);
+    for (const byte of Buffer.from(JSON.stringify(text))) {
+      expect(decoder.push(Uint8Array.of(byte))).toEqual([]);
+    }
+    expect(decoder.push(Buffer.from("\n"))).toEqual([text]);
+    decoder.end();
+    expect(() => decoder.end()).toThrow("protocol");
+  });
+
   it.each([0, -1, NaN, Infinity, 1.5])("rejects an invalid line limit: %s", (limit) => {
     expect(() => new JsonlDecoder(limit)).toThrow("configuration");
   });

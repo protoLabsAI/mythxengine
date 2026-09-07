@@ -47,4 +47,17 @@ await assert.rejects(
   }),
   { code: "output_limit" }
 );
-console.log("Native transport Bun smoke passed: Unicode, abort, deadline, stderr limit");
+await assert.rejects(
+  runJsonlCommand({
+    ...base,
+    args: [fixture, "two-records"],
+    onRecord: async () => {
+      throw new Error("FAKE_SECRET");
+    },
+  }),
+  { code: "configuration" }
+);
+await runJsonlCommand({ ...base, args: [fixture, "descendant-pipes"], onRecord: () => {} });
+console.log(
+  "Native transport Bun smoke passed: Unicode, abort, deadline, stderr limit, async rejection, inherited-pipe cleanup"
+);

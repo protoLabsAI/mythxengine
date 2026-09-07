@@ -109,6 +109,22 @@ describe.skipIf(process.platform === "win32")("bounded native print command", ()
     ).rejects.toThrow("Native runtime failed: protocol");
   });
 
+  it.each([false, true])(
+    "rejects async callbacks without unhandled rejection (throws: %s)",
+    async (throws) => {
+      let delivered = 0;
+      await expect(
+        command("two-records", {
+          onRecord: async () => {
+            delivered++;
+            if (throws) throw new Error("FAKE_SECRET");
+          },
+        })
+      ).rejects.toThrow("Native runtime failed: configuration");
+      expect(delivered).toBe(1);
+    }
+  );
+
   it.each([
     { executable: "node" },
     { cwd: "." },
@@ -122,33 +138,36 @@ describe.skipIf(process.platform === "win32")("bounded native print command", ()
     await expect(command("echo", options)).rejects.toThrow("configuration");
   });
 
-  it("removes descendants even when their parent exits successfully", async () => {
-    let pid: number | undefined;
-    await command("descendant", {
-      onRecord: (record) => {
-        if (
-          typeof record === "object" &&
-          record !== null &&
-          "descendant" in record &&
-          typeof record.descendant === "number"
-        )
-          pid = record.descendant;
-      },
-    });
-    expect(pid).toBeTypeOf("number");
-    // Reaping can lag delivery of SIGKILL. Bound the wait; never target an arbitrary PID.
-    await expect
-      .poll(
-        () => {
-          try {
-            process.kill(pid!, 0);
-            return false;
-          } catch {
-            return true;
-          }
+  it.each(["descendant", "descendant-pipes"])(
+    "removes %s even when their parent exits successfully",
+    async (mode) => {
+      let pid: number | undefined;
+      await command(mode, {
+        onRecord: (record) => {
+          if (
+            typeof record === "object" &&
+            record !== null &&
+            "descendant" in record &&
+            typeof record.descendant === "number"
+          )
+            pid = record.descendant;
         },
-        { timeout: 2000 }
-      )
-      .toBe(true);
-  });
+      });
+      expect(pid).toBeTypeOf("number");
+      // Reaping can lag delivery of SIGKILL. Bound the wait; never target an arbitrary PID.
+      await expect
+        .poll(
+          () => {
+            try {
+              process.kill(pid!, 0);
+              return false;
+            } catch {
+              return true;
+            }
+          },
+          { timeout: 2000 }
+        )
+        .toBe(true);
+    }
+  );
 });
