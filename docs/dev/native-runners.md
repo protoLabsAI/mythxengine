@@ -12,14 +12,14 @@ Existing API-backed paths remain unchanged. Integration work is tracked in
 
 ## Delivery plan and acceptance
 
-| Slice                             | Acceptance                                                                                                                                                                                  | Status                                       |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Print transport and text events   | Explicit child environment, literal arguments, bounded JSONL/stdout/stderr, abort/deadline/tree cleanup; validated Claude/Codex text and completion; Node 22 tests and Bun subprocess smoke | Merged #642; independent reviews and CI pass |
-| Native startup and authentication | Operator-only local desktop/localhost opt-in; provider-owned login/refresh; verified capability isolation with hostile ambient config fixtures; no credential copying                       | Not implemented                              |
-| Codex RPC lifecycle               | Initialize/initialized, correlated requests, thread/turn startup, turn interruption and teardown; fail closed on unsupported requests; bounded bidirectional transport                      | Not implemented                              |
-| GM tools                          | Session-scoped allowlist using the shared session override → Zod → gate → pre-hook → handler → post-hook path; tool budget; streaming/recovery/persistence equivalence                      | Not implemented                              |
-| Players and generation            | Existing decision schemas/fallbacks and canonical LangGraph graph preserved; role-specific model selection, cancellation and error tests                                                    | Not implemented                              |
-| Enablement                        | Setup docs, explicit live-account smoke, security review and required CI before activation                                                                                                  | Human/security gated                         |
+| Slice                             | Acceptance                                                                                                                                                                                  | Status                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Print transport and text events   | Explicit child environment, literal arguments, bounded JSONL/stdout/stderr, abort/deadline/tree cleanup; validated Claude/Codex text and completion; Node 22 tests and Bun subprocess smoke | Merged #642; independent reviews and CI pass            |
+| Native startup and authentication | Operator-only local desktop/localhost opt-in; provider-owned login/refresh; verified capability isolation with hostile ambient config fixtures; no credential copying                       | Not implemented                                         |
+| Codex RPC lifecycle               | Initialize/initialized, correlated requests, thread/turn startup, turn interruption and teardown; fail closed on unsupported requests; bounded bidirectional transport                      | Internal lifecycle implemented (#677); activation gated |
+| GM tools                          | Session-scoped allowlist using the shared session override → Zod → gate → pre-hook → handler → post-hook path; tool budget; streaming/recovery/persistence equivalence                      | Not implemented                                         |
+| Players and generation            | Existing decision schemas/fallbacks and canonical LangGraph graph preserved; role-specific model selection, cancellation and error tests                                                    | Not implemented                                         |
+| Enablement                        | Setup docs, explicit live-account smoke, security review and required CI before activation                                                                                                  | Human/security gated                                    |
 
 Each implementation PR needs tests and updated status here. Gates are the
 repository's library/production builds, workspace typechecks/tests/lint,
@@ -31,6 +31,11 @@ The shared dispatcher ([#672](https://github.com/protoLabsAI/mythxengine/pull/67
 and pure selection policy ([#674](https://github.com/protoLabsAI/mythxengine/pull/674))
 are also merged. They do not complete the native GM-tool integration row above.
 The [sprint plan](./local-provider-sprint.md) tracks the remaining work.
+The [Codex RPC lifecycle](./codex-rpc.md) now implements the internal persistent
+transport/session layer; managed auth, verified isolation, and game-tool wiring
+remain separate activation gates.
+The [operation port and scheduler](./native-operations.md) supply internal
+cross-role admission and cleanup ownership; application consumers remain unwired.
 
 ## Implemented contracts
 
@@ -43,7 +48,8 @@ combined stdout/stderr cap is 4 MiB (maximum 16 MiB), and JSONL line cap is 1 Mi
 Stderr is counted and discarded, not surfaced in user errors. POSIX process-group
 cleanup escalates TERM to KILL after 200 ms. Windows is deliberately rejected
 until equivalent tree cleanup is implemented. The synchronous record callback
-must remain small and nonblocking; asynchronous tools need the later RPC layer.
+must remain small and nonblocking; asynchronous host requests use the separate
+RPC layer, not this finite print transport.
 The process group is also killed when the parent exits, before waiting for stdio
 closure, so a descendant inheriting its pipes cannot delay a successful command.
 Returning a promise/thenable fails as configuration misuse and stops record
@@ -67,8 +73,9 @@ separate schema-aware adapter; this collector does not implement it.
 Only agent-message deltas stream; item completion supplies authoritative text.
 It requires successful turn completion and complete text items. It ignores
 reasoning/tool output and unrelated turns. Server requests fail closed rather
-than being treated as narration or implicitly approved. The future RPC driver
-must abort/tear down on collector failure and route RPC responses separately.
+than being treated as narration or implicitly approved. The RPC layer routes
+responses and server requests separately; a future text/game adapter must wire
+the collector and abort/tear down on collector failure.
 Ignoring tool-result notifications is text filtering, **not prevention of native
 tool execution**. Final text joins completed agent messages, including commentary;
 role adapters must decide how to project that into game narration/structured data.
