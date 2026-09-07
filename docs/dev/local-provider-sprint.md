@@ -1,6 +1,6 @@
 # Sprint: local-first native providers
 
-Status: planned, not implemented. Local desktop and localhost dev scope confirmed
+Status: foundation delivery in progress; native providers are not enabled. Local desktop and localhost dev scope confirmed
 by KJ. Tracking: [milestone](https://github.com/protoLabsAI/mythxengine/milestone/1)
 and [parent #641](https://github.com/protoLabsAI/mythxengine/issues/641).
 
@@ -132,7 +132,7 @@ Never automatically replay a mutating turn after failure. A repeated request mus
 recover its recorded status rather than apply the same mechanics twice. Recovery
 must accurately show already-applied state before accepting another player action.
 
-## Ordered backlog
+## Workstreams (tracking parents, not individual PRs)
 
 | Order  | Ticket                                                        | Deliverable / principal code areas                                                                                                       | Depends on                      | Effort |
 | ------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------ |
@@ -148,8 +148,51 @@ must accurately show already-applied state before accepting another player actio
 S2 and S3 are independent after S1. S4 can develop against fixtures while the
 runners are built. Start S5 with the first verified runner, then run the same
 acceptance suite against the second; that sequencing does not descope either one.
-No dates or people are assigned by this plan. Review the L-sized items after the
-first capability probes before making a calendar commitment.
+No dates or people are assigned by this plan. The parents above are split into
+the reviewable units below; do not implement an L-sized parent as one PR.
+
+### PR-sized delivery plan
+
+The first delivery batch is **#642 + #653 + #654 + this plan (#652)**. It makes
+the internal foundation reviewable without advertising working native gameplay.
+All other rows are explicitly deferred from this batch to dependency-ordered
+follow-on delivery, not removed from the sprint. Isolation and local authorization
+must pass before activation. The existing Auto-detect UI fix (#644) remains draft
+for human UX/copy review; it is not native-provider support.
+
+| Slice    | Issue                                                         | Scope / acceptance focus                                                                              | Depends on                        | Human gate              |
+| -------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------- |
+| S1a      | [#653](https://github.com/protoLabsAI/mythxengine/issues/653) | Extract shared guarded dispatcher; characterize API lifecycle and errors                              | Independent                       | No                      |
+| S1b      | [#654](https://github.com/protoLabsAI/mythxengine/issues/654) | Strict native selections, deterministic defaults, operation-scoped verification; no I/O               | Independent                       | No                      |
+| S1c      | [#655](https://github.com/protoLabsAI/mythxengine/issues/655) | Actual loopback bind, Host/Origin checks, request capability and desktop bootstrap                    | S1b                               | Setup flow              |
+| S2a      | [#656](https://github.com/protoLabsAI/mythxengine/issues/656) | Claude hostile ambient-config isolation proof and version manifest, including allowed MCP coexistence | S1b                               | Operator evidence       |
+| S2b      | [#657](https://github.com/protoLabsAI/mythxengine/issues/657) | Claude text/structured launcher, successful terminal + exit, cancellation                             | S2a, #642                         | No                      |
+| S2c      | [#658](https://github.com/protoLabsAI/mythxengine/issues/658) | Scoped authenticated per-run MCP bridge, allowlist, budgets, cleanup                                  | S1a, S2b                          | No                      |
+| S3a      | [#659](https://github.com/protoLabsAI/mythxengine/issues/659) | Persistent Codex RPC lifecycle, bounded queues, correlation, interrupt                                | S1b, #642                         | No                      |
+| S3b      | [#660](https://github.com/protoLabsAI/mythxengine/issues/660) | Codex isolation proof, supported versions and runtime-managed auth/probe lifecycle                    | S3a                               | Operator evidence       |
+| S3c      | [#661](https://github.com/protoLabsAI/mythxengine/issues/661) | Guarded dynamic tools and structured native turns                                                     | S1a, S3b                          | No                      |
+| S4a      | [#662](https://github.com/protoLabsAI/mythxengine/issues/662) | Cards/status/explicit verification; fixture-first, inactive without verified runner                   | S1b, S1c                          | UI/copy                 |
+| S4b      | [#663](https://github.com/protoLabsAI/mythxengine/issues/663) | Role defaults, impact preview, reconnect and raw OAuth retirement after parity                        | S4a, both runners and role parity | UI/copy                 |
+| S5a      | [#664](https://github.com/protoLabsAI/mythxengine/issues/664) | Extract host GM-turn port with API prompt/history/recovery/persistence characterization               | S1a                               | No                      |
+| S5b      | [#665](https://github.com/protoLabsAI/mythxengine/issues/665) | Request ledger, session/runtime locks, tool deduplication and cancel/crash recovery                   | S5a                               | Recovery/queue copy     |
+| S5c      | [#666](https://github.com/protoLabsAI/mythxengine/issues/666) | Native GM streaming/tool-result/frame parity; final acceptance both providers                         | S5b, S2c/S3c                      | Operator evidence in S7 |
+| S6a      | [#667](https://github.com/protoLabsAI/mythxengine/issues/667) | Both player paths, native text/structured decisions and existing fallbacks                            | S1b, verified runner              | Operator evidence in S7 |
+| S6b      | [#668](https://github.com/protoLabsAI/mythxengine/issues/668) | Canonical LangGraph text-operation seam with API/XML/checkpoint characterization                      | S1b                               | No                      |
+| S6c      | [#669](https://github.com/protoLabsAI/mythxengine/issues/669) | Native worldgen wiring, cancellation and resume; images remain separate                               | S6b, verified runner              | Operator evidence in S7 |
+| Errors A | [#670](https://github.com/protoLabsAI/mythxengine/issues/670) | Safe failure classifier and nested SDK/native fixtures; ambiguous 429 stays uncertain                 | S1b                               | No                      |
+| Errors B | [#671](https://github.com/protoLabsAI/mythxengine/issues/671) | Apply safe errors across routes, roles and onboarding                                                 | Errors A, role/UI integration     | Error copy              |
+| S7       | [#651](https://github.com/protoLabsAI/mythxengine/issues/651) | Actual desktop/operator acceptance matrix and release gate                                            | All enabled paths                 | UI + live operator      |
+
+Each row is one PR target with focused tests, developer documentation/index updates,
+the common implementation gates below, and no incidental dependency refresh.
+Protocol/isolation changes also run Node 22 and Bun fixtures. Human-gated PRs remain
+draft until that judgment is recorded. S7 may record blocked capabilities; green
+fixture CI is never substituted for a live acceptance result.
+
+Review confirmed three implementation constraints: `server.listen(port)` currently
+binds broadly despite the localhost display; the frame route lacks request identity
+and abort propagation; and worldgen's factory returns an API-specific `BaseChatModel`.
+Those are assigned to S1c, S5b and S6b respectively, not hidden inside a launcher PR.
 
 ### Existing work and conflicting directions
 
