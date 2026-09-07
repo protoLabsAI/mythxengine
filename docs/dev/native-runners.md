@@ -14,7 +14,7 @@ Existing API-backed paths remain unchanged. Integration work is tracked in
 | Slice                             | Acceptance                                                                                                                                                                                  | Status                                        |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | Print transport and text events   | Explicit child environment, literal arguments, bounded JSONL/stdout/stderr, abort/deadline/tree cleanup; validated Claude/Codex text and completion; Node 22 tests and Bun subprocess smoke | Implemented; local gates pass, review pending |
-| Native startup and authentication | Operator-only local/self-hosted opt-in; provider-owned login/refresh; verified capability isolation with hostile ambient config fixtures; no credential copying                             | Not implemented                               |
+| Native startup and authentication | Operator-only local desktop/localhost opt-in; provider-owned login/refresh; verified capability isolation with hostile ambient config fixtures; no credential copying                       | Not implemented                               |
 | Codex RPC lifecycle               | Initialize/initialized, correlated requests, thread/turn startup, turn interruption and teardown; fail closed on unsupported requests; bounded bidirectional transport                      | Not implemented                               |
 | GM tools                          | Session-scoped allowlist using the shared session override → Zod → gate → pre-hook → handler → post-hook path; tool budget; streaming/recovery/persistence equivalence                      | Not implemented                               |
 | Players and generation            | Existing decision schemas/fallbacks and canonical LangGraph graph preserved; role-specific model selection, cancellation and error tests                                                    | Not implemented                               |
@@ -88,7 +88,7 @@ provider completion checks both succeed.
 - If reusing an existing login cannot be separated safely from ambient settings,
   require an operator-created dedicated native profile and fresh official login;
   do not silently copy credentials or modify the user's normal profile.
-- Local/self-hosted opt-in is not authentication. Verify route access control,
+- Local desktop/localhost opt-in is not authentication. Verify route access control,
   concurrency/tool budgets, client-disconnect cancellation and isolation before
   exposing a native runner to browser requests.
 - No real model/account invocation was part of this slice. Subscription billing
