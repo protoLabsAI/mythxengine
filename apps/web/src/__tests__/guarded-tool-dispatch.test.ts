@@ -91,6 +91,10 @@ describe.each<[string, Execute]>([
     expect(definition.preTool).toHaveBeenCalledWith(parsed, ctx);
     expect(definition.handler).toHaveBeenCalledWith(parsed, ctx);
     expect(definition.postTool).toHaveBeenCalledWith(parsed, handlerResult, ctx);
+    expect(vi.mocked(definition.gate)?.mock.calls[0]?.[1]).toBe(ctx);
+    expect(vi.mocked(definition.preTool)?.mock.calls[0]?.[1]).toBe(ctx);
+    expect(vi.mocked(definition.handler).mock.calls[0]?.[1]).toBe(ctx);
+    expect(vi.mocked(definition.postTool)?.mock.calls[0]?.[2]).toBe(ctx);
   });
 
   it("fills an omitted session and honors schema defaults", async () => {
