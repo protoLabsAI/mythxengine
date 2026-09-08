@@ -8,7 +8,13 @@ export function isNativePath(target: string): boolean {
       if (decoded === path) break;
       path = decoded;
     } catch {
-      break;
+      // A malformed UTF-8 suffix must not hide a valid ASCII native prefix.
+      // This is conservative namespace reservation, not URL acceptance.
+      const decoded = path.replace(/%([0-9a-f]{2})/gi, (_match, byte: string) =>
+        String.fromCharCode(Number.parseInt(byte, 16))
+      );
+      if (decoded === path) break;
+      path = decoded;
     }
   }
   path = path.replace(/\\/g, "/");

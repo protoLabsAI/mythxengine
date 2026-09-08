@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createServer, request, type OutgoingHttpHeaders } from "node:http";
+import { createServer, request, type IncomingMessage, type OutgoingHttpHeaders } from "node:http";
 import { once } from "node:events";
 import { connect, type Socket } from "node:net";
 import {
@@ -15,12 +15,17 @@ import {
 export async function runGuardFixture(): Promise<void> {
   const capability = createNativeCapability();
   let guard: ReturnType<typeof createNativeRequestGuard>;
+  let disconnectClient: Socket | undefined;
+  let onDisconnectFailure: ((req: IncomingMessage, error: unknown) => void) | undefined;
   const server = createServer(async (req, res) => {
     try {
-      const body = await guard.readJson(req, { maxBytes: 64, timeoutMs: 50 });
+      const pending = guard.readJson(req, { maxBytes: 64, timeoutMs: 50 });
+      if (req.url === "/api/native/disconnect") req.once("data", () => disconnectClient?.destroy());
+      const body = await pending;
       res.writeHead(200, { "Cache-Control": "no-store", "Content-Type": "application/json" });
       res.end(JSON.stringify(body));
     } catch (error) {
+      if (req.url === "/api/native/disconnect") onDisconnectFailure?.(req, error);
       sendNativeFailure(
         res,
         error instanceof NativeRequestError ? error : new NativeRequestError("native_bad_request")
@@ -177,6 +182,32 @@ export async function runGuardFixture(): Promise<void> {
     assert.equal((await send({ body: "x".repeat(65) })).status, 413);
     assert.equal(await sendPartial(65), 413);
     assert.equal(await sendPartial(), 408);
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Disconnect fixture deadline")), 2_000);
+      onDisconnectFailure = (req, error) => {
+        clearTimeout(timer);
+        try {
+          assert(error instanceof NativeRequestError);
+          assert.equal(error.code, "native_bad_request");
+          assert.equal(req.listenerCount("data"), 0);
+          assert.equal(req.listenerCount("end"), 0);
+          assert.equal(req.listenerCount("aborted"), 0);
+          resolve();
+        } catch (failure) {
+          reject(failure);
+        }
+      };
+      disconnectClient = connect(port, "127.0.0.1", () => {
+        disconnectClient!.write(
+          `POST /api/native/disconnect HTTP/1.1\r\nHost: ${headers.Host}\r\nOrigin: ${binding.nativeOrigin}\r\nContent-Type: application/json\r\nx-mythx-native-capability: ${capability}\r\nTransfer-Encoding: chunked\r\n\r\n1\r\n{\r\n`
+        );
+      });
+      disconnectClient.once("error", (error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+    });
+    assert.equal((await send()).status, 200);
     assert.equal((await send({ body: "not json" })).status, 400);
     assert.equal((await send({ body: Buffer.from([0xff]) })).status, 400);
     assert.equal((await send({ path: "/api/%6eative/status" })).status, 400);

@@ -24,7 +24,7 @@ export function resolveServerBinding(env: { HOSTNAME?: string; PORT?: string }):
     hostname,
     listenHost: hostname === "localhost" ? "127.0.0.1" : hostname,
     port,
-    nativeOrigin: local ? `http://${authority}:${port}` : null,
+    nativeOrigin: local ? new URL(`http://${authority}:${port}`).origin : null,
   });
 }
 

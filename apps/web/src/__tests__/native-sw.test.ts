@@ -28,7 +28,12 @@ describe("native service-worker policy", () => {
       };
       const first = runtimeCaching[0];
       expect(first.handler.constructor.name).toBe("NetworkOnly");
-      for (const path of ["/api/native", "/api/native/status.js", "/api/%6eative/status.html"]) {
+      for (const path of [
+        "/api/native",
+        "/api/native/status.js",
+        "/api/%6eative/status.html",
+        "/api/%6eative/%ff.js",
+      ]) {
         expect(first.matcher({ url: new URL(path, "http://localhost:3000") })).toBe(true);
       }
       expect(first.matcher({ url: new URL("http://localhost:3000/app.js") })).toBe(false);

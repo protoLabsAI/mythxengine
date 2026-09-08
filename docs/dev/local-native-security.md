@@ -22,7 +22,8 @@ the capability explicitly; there is no environment, cookie, URL or public
 bootstrap fallback. The current wrappers deliberately do not provision one.
 
 An admitted request requires actual loopback socket endpoints, the exact bound
-Host **and port**, exact HTTP Origin, a constant-time-checked 256-bit capability
+Host **and port** (browser-canonical omission for HTTP port 80), exact HTTP Origin,
+a constant-time-checked 256-bit capability
 in `x-mythx-native-capability`, POST, and JSON. Missing/null/foreign Origin and
 duplicate security headers fail closed. Proxy headers cannot establish local
 identity. If `Sec-Fetch-Site` is present it must be `same-origin`. Capability
@@ -57,7 +58,8 @@ Tests use a disposable loopback HTTP fixture with synthetic capabilities, never
 Next startup, existing app data, CLI credentials or inference. They cover forged
 Host/Origin, missing/duplicate headers, stale capabilities, cookie/proxy bypass,
 bounded chunked bodies/timeouts, malformed JSON, upgrades, wrapper wiring,
-direct-Next fallback and the actual service-worker route configuration.
+client disconnect/cleanup, default-port serialization, direct-Next fallback and
+the actual service-worker route configuration (including malformed encoded aliases).
 
 ```bash
 pnpm --filter @mythxengine/web test src/server/native/__tests__/request-guard.test.ts src/__tests__/native-sw.test.ts

@@ -23,6 +23,10 @@ describe("local native boundary", () => {
       "http://[::1]:3571"
     );
     expect(resolveServerBinding({ HOSTNAME: "0.0.0.0" }).nativeOrigin).toBeNull();
+    for (const HOSTNAME of ["localhost", "127.0.0.1", "::1"]) {
+      const binding = resolveServerBinding({ HOSTNAME, PORT: "80" });
+      expect(binding.nativeOrigin).toBe(`http://${HOSTNAME === "::1" ? "[::1]" : HOSTNAME}`);
+    }
     expect(resolveServerBinding({ HOSTNAME: "local.alias" }).nativeOrigin).toBeNull();
     for (const PORT of ["0", "-1", "65536", "3junk", " 3000", "03", "1.5"]) {
       expect(() => resolveServerBinding({ PORT })).toThrow("Invalid server port");
@@ -34,6 +38,8 @@ describe("local native boundary", () => {
     "/api/native/status?x=1",
     "/API/NATIVE/x",
     "/api/%6eative/x",
+    "/api/%6eative/%ff.js",
+    "/api/%256eative/%zz.html",
     "/api%2fnative/x",
     "/api/%256eative/x",
     "//api//native/x",
@@ -60,6 +66,35 @@ describe("local native boundary", () => {
     expect(() => createNativeRequestGuard(resolveServerBinding({}), "short")).toThrow();
   });
   it("exercises authorization, body bounds and revocation over real HTTP", runGuardFixture);
+  it.each(["localhost", "127.0.0.1", "::1"])(
+    "accepts browser-canonical default-port authority for %s",
+    (HOSTNAME) => {
+      const binding = resolveServerBinding({ HOSTNAME, PORT: "80" });
+      const capability = createNativeCapability();
+      const guard = createNativeRequestGuard(binding, capability);
+      const socket = new Socket();
+      Object.defineProperties(socket, {
+        localAddress: { value: HOSTNAME === "::1" ? "::1" : "127.0.0.1" },
+        remoteAddress: { value: HOSTNAME === "::1" ? "::1" : "127.0.0.1" },
+      });
+      const req = new IncomingMessage(socket);
+      req.method = "POST";
+      req.url = "/api/native/status";
+      const browserUrl = new URL(`http://${HOSTNAME === "::1" ? "[::1]" : HOSTNAME}:80`);
+      req.rawHeaders = [
+        "Host",
+        browserUrl.host,
+        "Origin",
+        browserUrl.origin,
+        "Content-Type",
+        "application/json",
+        "x-mythx-native-capability",
+        capability,
+      ];
+      expect(() => guard.authorize(req)).not.toThrow();
+      socket.destroy();
+    }
+  );
   it("requires loopback socket identity and unique Host, and rechecks revocation after body arrival", async () => {
     const binding = resolveServerBinding({});
     const capability = createNativeCapability();
