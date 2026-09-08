@@ -153,7 +153,16 @@ bun apps/web/src/server/native/__tests__/control-smoke.ts
 ```
 
 The packaging scripts run the synthetic child suite using their exact bundled
-Bun executable. Local Bun results do not certify that shipping version or a
+Bun **1.3.11** executable; the shared check rejects other versions. This is an
+exact tested shipping pin, not a claimed minimum-compatible semver range.
+The prior 1.2.13 pin buffered Rust-owned anonymous-pipe stdin until EOF: a
+dependency-free Rust child probe wrote a line while retaining stdin, but Bun's
+`data` callback ran only after the writer closed (explicit `resume()` did not
+change that). The same probe delivered immediately on 1.3.11. Node-spawned
+stdio smokes alone did not expose this transport difference. Retaining the
+private lifetime pipe therefore requires the aligned pin; existing actual
+Rust-owned readiness and acknowledged stalled-preparation tests guard it.
+Local Bun results do not certify an untested shipping version or a
 signed app bundle. Required full workspace/build/typecheck/lint/format/audit gates
 still apply.
 
