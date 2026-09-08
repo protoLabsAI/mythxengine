@@ -32,8 +32,10 @@ afterEach(async () => {
 describe.skipIf(process.platform === "win32")("persistent Codex RPC", () => {
   it("requires exactly one handshake, waits for initialized write, and strips private init fields", async () => {
     const peer = client();
+    expect(() => peer.assertReady()).toThrow("configuration");
     await expect(peer.request("fixture/echo", {})).rejects.toThrow("configuration");
     const result = await peer.initialize(init);
+    expect(() => peer.assertReady()).not.toThrow();
     expect(result).toEqual({ userAgent: "fixture", platformFamily: "unix", platformOs: "fixture" });
     await expect(peer.initialize(init)).rejects.toThrow("configuration");
     await expect(peer.request("initialize", {})).rejects.toThrow("configuration");
