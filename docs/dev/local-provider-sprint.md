@@ -162,6 +162,15 @@ The second batch adds S1d's internal operation port and runtime/profile schedule
 acceptance. Scheduler consumer wiring remains #665/#667/#669/#662; Codex
 auth/isolation and guarded game-tool integration remain #660/#661. This is not
 working native gameplay, and native activation remains off.
+The next local-security batch splits S1c into #679 (shared wrapper guard and
+loopback bind), #680 (owned desktop child and private readiness), and #681
+(scoped browser bootstrap and trusted registry). The latter two retain human
+startup/setup review. Provider groundwork in #683/#684 is deliberately partial:
+Claude synthetic hostile fixtures and Codex preflight projections cannot close
+the real isolation/login proof gates in #656/#660. #682 supplies the pure safe
+failure classifier; user-facing integration stays #671. No live provider use or
+native activation is enabled by these internal slices.
+
 Other rows remain dependency-ordered follow-on delivery, not removed from the
 sprint. Isolation and local authorization must pass before activation. The
 existing Auto-detect UI fix (#644) is ready for review at the user's request and
@@ -203,8 +212,9 @@ runtime/profile scheduler. Per-role queues would violate the single-operation
 default. S5b separately owns session/request persistence; neither a scheduler nor
 cancellation implies rollback or mutating-call idempotency.
 
-Review confirmed three implementation constraints: `server.listen(port)` currently
-binds broadly despite the localhost display; the frame route lacks request identity
+Review confirmed three implementation constraints: the dev listener originally
+bound broadly despite the localhost display (the shared guard slice #679 fixes
+the actual loopback bind); the frame route lacks request identity
 and abort propagation; and worldgen's factory returns an API-specific `BaseChatModel`.
 Those are assigned to S1c, S5b and S6b respectively, not hidden inside a launcher PR.
 

@@ -37,6 +37,7 @@ Key features:
 - **[@mythxengine/mythx-theme](../../packages/mythx-theme/README.md)** - Theme package README
 - **[Native Selection Policy](./native-selection.md)** - Strict selections, deterministic defaults, and operation-scoped verification
 - **[Native Operations and Scheduler](./native-operations.md)** - Shared inference port, bounded profile queues, and cancellation ownership
+- **[Local Native Security](./local-native-security.md)** - Loopback binding, reserved routes, per-launch request authority, and remaining startup gates
 
 ## Quick Links
 

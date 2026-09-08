@@ -32,6 +32,11 @@ import {
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startImageGenHandler } from "./src/server/imagegen/handler";
 import { verifySessionToken } from "./src/lib/session-token";
+import {
+  rejectNativeUpgrade,
+  rejectUnavailableNativeRequest,
+  resolveServerBinding,
+} from "./src/server/native/request-guard";
 
 // Shared SQLite database — single source of truth in
 // src/lib/data-paths.ts so the gameplay-events sink writer (here)
@@ -68,8 +73,10 @@ const ClientMessageSchema = z.object({
 });
 
 const dev = process.env.NODE_ENV !== "production";
-const hostname = process.env.HOSTNAME || "localhost";
-const port = parseInt(process.env.PORT || "3000", 10);
+const { hostname, listenHost, port } = resolveServerBinding({
+  HOSTNAME: process.env.HOSTNAME,
+  PORT: process.env.PORT,
+});
 
 // Service authentication token (should be set in environment)
 const SERVICE_AUTH_TOKEN = process.env.SERVICE_AUTH_TOKEN || "";
@@ -168,6 +175,7 @@ app.prepare().then(async () => {
   });
 
   const server = createServer(async (req, res) => {
+    if (rejectUnavailableNativeRequest(req, res)) return;
     try {
       const parsedUrl = parse(req.url!, true);
       await handle(req, res, parsedUrl);
@@ -183,6 +191,7 @@ app.prepare().then(async () => {
 
   // Handle WebSocket upgrade requests
   server.on("upgrade", (req, socket, head) => {
+    if (rejectNativeUpgrade(req, socket)) return;
     const { pathname } = parse(req.url || "", true);
 
     // Match /ws/service/:serviceId (internal service connections)
@@ -541,7 +550,7 @@ app.prepare().then(async () => {
   process.on("SIGINT", shutdown);
 
   // Start server
-  server.listen(port, () => {
+  server.listen(port, listenHost, () => {
     console.log(`> Ready on http://${hostname}:${port}`);
     console.log(`> WebSocket server listening on ws://${hostname}:${port}`);
     console.log(`> Database: ${DB_PATH}`);
