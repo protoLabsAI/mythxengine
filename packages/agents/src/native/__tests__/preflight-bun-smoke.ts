@@ -24,6 +24,12 @@ for (const mode of [
   "unknown-auth",
   "hold",
   "server-request",
+  "final-config-server-request",
+  "final-config-duplicate-response",
+  "final-config-malformed-response",
+  "final-auth-server-request",
+  "final-auth-duplicate-response",
+  "final-auth-malformed-response",
 ]) {
   const client = new CodexRpcClient({
     executable: process.execPath,
@@ -38,15 +44,17 @@ for (const mode of [
     const pending = readCodexPreflight(client, {
       expected,
       current: () => expected,
-      readAuth: true,
+      readAuth: !mode.startsWith("final-config-"),
       signal: controller.signal,
     });
     if (mode === "hold") {
       const rejection = assert.rejects(pending, { code: "aborted" });
       controller.abort();
       await rejection;
-    } else if (mode === "unknown-auth" || mode === "server-request") {
-      await assert.rejects(pending, { code: mode === "unknown-auth" ? "protocol" : "provider" });
+    } else if (mode === "unknown-auth" || mode === "server-request" || mode.startsWith("final-")) {
+      await assert.rejects(pending, {
+        code: mode.endsWith("server-request") ? "provider" : "protocol",
+      });
     } else {
       const result = await pending;
       assert.equal(result.isolation, "unverified");

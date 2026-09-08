@@ -88,7 +88,7 @@ export interface CodexPreflightOptions {
  * Failure stops the client; the owning scheduler must still await client.closed.
  */
 export async function readCodexPreflight(
-  client: Pick<CodexRpcClient, "request" | "stop">,
+  client: Pick<CodexRpcClient, "request" | "stop" | "assertReady">,
   options: CodexPreflightOptions
 ): Promise<CodexPreflightReport> {
   let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -115,6 +115,7 @@ export async function readCodexPreflight(
       const current = contextSchema.safeParse(currentContext());
       if (!current.success || JSON.stringify(current.data) !== fingerprint)
         throw new NativeRuntimeError("configuration");
+      client.assertReady();
     };
     check();
     signal?.addEventListener("abort", abort, { once: true });

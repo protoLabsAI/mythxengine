@@ -210,6 +210,33 @@ describe.skipIf(process.platform === "win32")("Codex preflight observations", ()
     await client.closed;
   });
 
+  it.each([
+    ["final-config-server-request", false, "provider"],
+    ["final-config-duplicate-response", false, "protocol"],
+    ["final-config-malformed-response", false, "protocol"],
+    ["final-auth-server-request", true, "provider"],
+    ["final-auth-duplicate-response", true, "protocol"],
+    ["final-auth-malformed-response", true, "protocol"],
+  ] as const)(
+    "rejects final success followed by protocol failure in the same stdout chunk (%s)",
+    async (mode, readAuth, code) => {
+      const { read, client } = await setup(mode);
+      await expect(read({ readAuth })).rejects.toMatchObject({
+        code,
+        message: `Native runtime failed: ${code}`,
+      });
+      await client.closed;
+      expect(() => client.assertReady()).toThrow(`Native runtime failed: ${code}`);
+    }
+  );
+
+  it("checks connection health before issuing a preflight request", async () => {
+    const { read, client, request } = await setup();
+    await client.close();
+    await expect(read()).rejects.toMatchObject({ code: "aborted" });
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it("honors pre-abort before any request", async () => {
     const { read, request } = await setup();
     const controller = new AbortController();

@@ -131,6 +131,15 @@ export class CodexRpcClient {
     }
   }
 
+  /**
+   * Check synchronous protocol health after an awaited response. A later record
+   * in the same stdout batch may poison the client before await resumes.
+   */
+  assertReady(): void {
+    if (this.failure || this.state !== "ready")
+      throw this.failure ?? new NativeRuntimeError("configuration");
+  }
+
   request(method: string, params: unknown, options?: RpcRequestOptions): Promise<unknown> {
     if (this.state !== "ready")
       return Promise.reject(this.failure ?? new NativeRuntimeError("configuration"));

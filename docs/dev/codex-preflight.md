@@ -66,6 +66,13 @@ before/after every await and before returning. The adapter cannot discover an
 unreported change or authenticate browser-supplied revisions. Do not share the
 connection with concurrent configuration/login/inference work.
 
+The synchronous RPC `assertReady()` health check also runs at those boundaries.
+A successful final response followed by an unsupported server request, duplicate
+response or malformed envelope in the same stdout chunk must not escape as a
+successful observation. The check preserves the existing notification listener
+and does not add a protocol roundtrip. Later asynchronous failures still belong
+to the host's live revision/lifecycle management; a returned snapshot is not a lease.
+
 Each request has a 5-second deadline; the complete read has a 15-second deadline.
 The existing RPC transport bounds input/output and contains server requests with
 no handlers by default. Use that contract for injected clients; this adapter is
@@ -129,7 +136,7 @@ bun packages/agents/src/native/__tests__/preflight-bun-smoke.ts
 Tests use the existing real JSONL transport with a synthetic Node/Bun child.
 They cover default no-auth behavior, no-refresh opt-in, safe projections,
 unknown/managed policies, unknown auth, stale/changed context, authority snapshots,
-server credential requests, abort and timeout cleanup. The Bun command is a
+server credential requests, same-chunk terminal protocol failures, abort and timeout cleanup. The Bun command is a
 direct host/child smoke, not a full Bun Vitest claim (tracked in #651).
 Required PR gates remain frozen install, production/library builds, workspace
 typecheck/tests/lint, changed-file formatting and blocking production audit.
