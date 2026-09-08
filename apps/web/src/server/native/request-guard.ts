@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
+import { z } from "zod";
 import { isNativePath } from "../../lib/native-path";
 
 export type ServerBinding = Readonly<{
@@ -29,6 +30,7 @@ export function resolveServerBinding(env: { HOSTNAME?: string; PORT?: string }):
 }
 
 export const NATIVE_CAPABILITY_HEADER = "x-mythx-native-capability";
+const PairingInputSchema = z.object({ code: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
 export const NATIVE_NO_STORE = {
   "Cache-Control": "no-store",
   Pragma: "no-cache",
@@ -84,30 +86,22 @@ function loopback(address: string | undefined): boolean {
   return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
 }
 
-/** Future host bootstrap supplies a per-launch capability. No environment or
- * cookie fallback, and no provisioning endpoint. Current wrappers omit it. */
-export function createNativeRequestGuard(binding: ServerBinding, capability?: string) {
-  if (capability !== undefined && !/^[A-Za-z0-9_-]{43}$/.test(capability)) {
-    throw new Error("Invalid native capability");
-  }
-  let secret = capability === undefined ? undefined : Buffer.from(capability);
-
+/** Private shared parser, not a public optional-auth guard. Each exported
+ * authority below supplies its own mandatory, revocable admission check. */
+function createBoundaryReader(binding: ServerBinding, admit: (req: IncomingMessage) => void) {
   function authorize(req: IncomingMessage): void {
-    if (!secret || !binding.nativeOrigin) fail("native_unavailable");
+    admit(req);
+    if (!binding.nativeOrigin) fail("native_unavailable");
     if (!loopback(req.socket.localAddress) || !loopback(req.socket.remoteAddress)) {
       fail("native_unauthorized");
     }
     const host = singleHeader(req, "host");
     const origin = singleHeader(req, "origin");
     const fetchSite = singleHeader(req, "sec-fetch-site");
-    const supplied = singleHeader(req, NATIVE_CAPABILITY_HEADER);
     if (
       host !== binding.nativeOrigin.slice("http://".length) ||
       origin !== binding.nativeOrigin ||
-      (fetchSite !== undefined && fetchSite !== "same-origin") ||
-      !supplied ||
-      !/^[A-Za-z0-9_-]{43}$/.test(supplied) ||
-      !timingSafeEqual(secret, Buffer.from(supplied))
+      (fetchSite !== undefined && fetchSite !== "same-origin")
     ) {
       fail("native_unauthorized");
     }
@@ -131,10 +125,6 @@ export function createNativeRequestGuard(binding: ServerBinding, capability?: st
 
   return {
     authorize,
-    revoke() {
-      secret?.fill(0);
-      secret = undefined;
-    },
     async readJson(req: IncomingMessage, limits: { maxBytes?: number; timeoutMs?: number } = {}) {
       authorize(req);
       const maxBytes = limits.maxBytes ?? 64 * 1024;
@@ -189,6 +179,71 @@ export function createNativeRequestGuard(binding: ServerBinding, capability?: st
       } catch {
         return fail("native_bad_request");
       }
+    },
+  };
+}
+
+/** Host-provisioned per-launch authority. Never environment/cookie/URL auth. */
+export function createNativeRequestGuard(binding: ServerBinding, capability?: string) {
+  if (capability !== undefined && !/^[A-Za-z0-9_-]{43}$/.test(capability)) {
+    throw new Error("Invalid native capability");
+  }
+  let secret = capability === undefined ? undefined : Buffer.from(capability);
+  const reader = createBoundaryReader(binding, (req) => {
+    if (!secret || !binding.nativeOrigin) fail("native_unavailable");
+    const supplied = singleHeader(req, NATIVE_CAPABILITY_HEADER);
+    if (
+      !supplied ||
+      !/^[A-Za-z0-9_-]{43}$/.test(supplied) ||
+      !timingSafeEqual(secret, Buffer.from(supplied))
+    ) {
+      fail("native_unauthorized");
+    }
+  });
+  return {
+    ...reader,
+    revoke() {
+      secret?.fill(0);
+      secret = undefined;
+    },
+  };
+}
+
+/** Separate one-use operator pairing authority; cannot authorize another route.
+ * Socket/Host/Origin/method/media and bounded body checks precede code inspection. */
+export function createNativePairingGuard(
+  binding: ServerBinding,
+  code: string,
+  now: () => number = () => performance.now()
+) {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(code)) throw new Error("Invalid pairing authority");
+  let secret: Buffer | undefined = Buffer.from(code);
+  let deadline: number | undefined;
+  let attempts = 0;
+  const revoke = () => {
+    secret?.fill(0);
+    secret = undefined;
+  };
+  const reader = createBoundaryReader(binding, (req) => {
+    if (!secret || deadline === undefined || now() >= deadline) fail("native_unavailable");
+    if (req.url !== "/api/native/pair") fail("native_bad_request");
+  });
+  return {
+    activate() {
+      if (!secret || deadline !== undefined) fail("native_unavailable");
+      deadline = now() + 5 * 60_000;
+    },
+    revoke,
+    async exchange(req: IncomingMessage): Promise<void> {
+      const input = await reader.readJson(req, { maxBytes: 256, timeoutMs: 1_000 });
+      // No callback or await between the final check and one-use consumption.
+      reader.authorize(req);
+      if (!secret) fail("native_unavailable");
+      attempts++;
+      const parsed = PairingInputSchema.safeParse(input);
+      const valid = parsed.success && timingSafeEqual(secret, Buffer.from(parsed.data.code));
+      if (valid || attempts >= 5) revoke();
+      if (!valid) fail("native_unauthorized");
     },
   };
 }
