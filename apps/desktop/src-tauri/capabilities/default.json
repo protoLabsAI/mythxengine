@@ -4,6 +4,9 @@
   "description": "Default capabilities for MythX Engine",
   "windows": ["main"],
   "permissions": [
+    "allow-license-keychain-read",
+    "allow-license-keychain-write",
+    "allow-license-keychain-clear",
     "core:default",
     "core:window:default",
     "core:window:allow-start-dragging",

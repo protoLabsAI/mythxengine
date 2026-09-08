@@ -42,6 +42,30 @@ export function createNativeControlClient(fetcher: typeof fetch = fetch, timeout
   };
   const failure = () => new Error("Native control unavailable; pair again.");
 
+  async function readBootstrap(invoke: (command: string) => Promise<unknown>): Promise<unknown> {
+    const controller = new AbortController();
+    pending.add(controller);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let rejectAbort!: () => void;
+    const aborted = new Promise<never>((_resolve, reject) => {
+      rejectAbort = () => reject(failure());
+      controller.signal.addEventListener("abort", rejectAbort, { once: true });
+    });
+    try {
+      return await Promise.race([
+        Promise.resolve().then(() => {
+          if (controller.signal.aborted) throw failure();
+          return invoke("native_control_bootstrap");
+        }),
+        aborted,
+      ]);
+    } finally {
+      clearTimeout(timer);
+      pending.delete(controller);
+      controller.signal.removeEventListener("abort", rejectAbort);
+    }
+  }
+
   async function readJson(
     path: "/api/native/status" | "/api/native/pair",
     init: RequestInit
@@ -141,7 +165,7 @@ export function createNativeControlClient(fetcher: typeof fetch = fetch, timeout
       clear();
       const expected = revision;
       try {
-        return await adopt(await invoke("native_control_bootstrap"), expected);
+        return await adopt(await readBootstrap(invoke), expected);
       } catch {
         if (revision === expected) clear();
         throw failure();

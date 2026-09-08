@@ -5,6 +5,9 @@
     "local": true,
     "windows": ["main"],
     "permissions": [
+      "allow-license-keychain-read",
+      "allow-license-keychain-write",
+      "allow-license-keychain-clear",
       "core:default",
       "core:window:default",
       "core:window:allow-start-dragging",
@@ -12,5 +15,26 @@
       "shell:allow-spawn",
       "shell:allow-kill"
     ]
+  },
+  "license-server": {
+    "identifier": "license-server",
+    "description": "Preserve existing license commands for the desktop server without broad remote shell permissions",
+    "remote": { "urls": ["http://127.0.0.1:3571/*"] },
+    "local": false,
+    "windows": ["main"],
+    "permissions": [
+      "allow-license-keychain-read",
+      "allow-license-keychain-write",
+      "allow-license-keychain-clear"
+    ]
+  },
+  "native-control": {
+    "identifier": "native-control",
+    "description": "Only native bootstrap from the owned desktop server in the main webview",
+    "remote": { "urls": ["http://127.0.0.1:3571/*"] },
+    "local": false,
+    "windows": ["main"],
+    "webviews": ["main"],
+    "permissions": ["allow-native-control-bootstrap"]
   }
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-license-keychain-clear"
+description = "Enables the license_keychain_clear command without any pre-configured scope."
+commands.allow = ["license_keychain_clear"]
+
+[[permission]]
+identifier = "deny-license-keychain-clear"
+description = "Denies the license_keychain_clear command without any pre-configured scope."
+commands.deny = ["license_keychain_clear"]

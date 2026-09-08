@@ -1,0 +1,9 @@
+{
+  "identifier": "native-control",
+  "description": "Only native bootstrap from the owned desktop server in the main webview",
+  "local": false,
+  "windows": ["main"],
+  "webviews": ["main"],
+  "remote": { "urls": ["http://127.0.0.1:3571/*"] },
+  "permissions": ["allow-native-control-bootstrap"]
+}

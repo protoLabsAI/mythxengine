@@ -357,6 +357,54 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the license_keychain_clear command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-keychain-clear",
+          "markdownDescription": "Enables the license_keychain_clear command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_keychain_read command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-keychain-read",
+          "markdownDescription": "Enables the license_keychain_read command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the license_keychain_write command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-license-keychain-write",
+          "markdownDescription": "Enables the license_keychain_write command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the native_control_bootstrap command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-native-control-bootstrap",
+          "markdownDescription": "Enables the native_control_bootstrap command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_keychain_clear command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-keychain-clear",
+          "markdownDescription": "Denies the license_keychain_clear command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_keychain_read command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-keychain-read",
+          "markdownDescription": "Denies the license_keychain_read command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the license_keychain_write command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-license-keychain-write",
+          "markdownDescription": "Denies the license_keychain_write command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the native_control_bootstrap command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-native-control-bootstrap",
+          "markdownDescription": "Denies the native_control_bootstrap command without any pre-configured scope."
+        },
+        {
           "description": "Default core plugins set.\n#### This default permission set includes:\n\n- `core:path:default`\n- `core:event:default`\n- `core:window:default`\n- `core:webview:default`\n- `core:app:default`\n- `core:image:default`\n- `core:resources:default`\n- `core:menu:default`\n- `core:tray:default`",
           "type": "string",
           "const": "core:default",

@@ -11,6 +11,9 @@ const runtime = {
   env: { HOME: "/synthetic/home" },
 };
 describe("host-owned native runtime registry", () => {
+  it("rejects invalid launch scope", () => {
+    expect(() => createNativeRuntimeRegistry("invalid launch")).toThrow("Invalid native launch");
+  });
   it("starts empty and cannot advertise native execution", () => {
     expect(createNativeRuntimeRegistry(launch).status()).toEqual({
       launchId: launch,

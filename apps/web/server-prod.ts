@@ -33,12 +33,9 @@ import { getDb, getSessionMeta } from "@mythxengine/storage";
 
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startImageGenHandler } from "./src/server/imagegen/handler";
-import { readDesktopBootstrap, publishDesktopReadiness } from "./src/server/desktop-readiness";
-import {
-  rejectNativeUpgrade,
-  rejectUnavailableNativeRequest,
-  resolveServerBinding,
-} from "./src/server/native/request-guard";
+import { readNativeBootstrap, publishNativeReadiness } from "./src/server/native/bootstrap";
+import { createNativeControlHost } from "./src/server/native/control-host";
+import { rejectNativeUpgrade, resolveServerBinding } from "./src/server/native/request-guard";
 import {
   type ExtendedWebSocket,
   type SessionConnections,
@@ -57,10 +54,11 @@ const ClientMessageSchema = z.object({
 });
 
 const dir = dirname(fileURLToPath(import.meta.url));
-const { hostname, listenHost, port } = resolveServerBinding({
+const binding = resolveServerBinding({
   ...process.env,
   HOSTNAME: process.env.HOSTNAME || "127.0.0.1",
 });
+const { hostname, listenHost, port } = binding;
 const SERVICE_AUTH_TOKEN = process.env.SERVICE_AUTH_TOKEN || "";
 
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
@@ -84,7 +82,8 @@ async function loadStandaloneConfig() {
 }
 
 async function main() {
-  const desktopNonce = await readDesktopBootstrap(process.env.MYTHX_DESKTOP_MODE, process.stdin);
+  const bootstrap = await readNativeBootstrap(process.env.MYTHX_NATIVE_MODE, process.stdin);
+  const nativeControl = createNativeControlHost(binding, bootstrap);
   // Required by Next's standalone runtime — populate before requiring next.
   const nextConfig = await loadStandaloneConfig();
   process.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(nextConfig);
@@ -119,7 +118,7 @@ async function main() {
 
   // HTTP server — delegates to Next's requestHandler.
   const server = createServer(async (req, res) => {
-    if (rejectUnavailableNativeRequest(req, res)) return;
+    if (await nativeControl.handle(req, res)) return;
     try {
       await requestHandler(req, res);
     } catch (err) {
@@ -300,13 +299,24 @@ async function main() {
     });
   });
 
+  if (bootstrap?.signal.aborted) {
+    shutdown();
+    return;
+  }
   server.listen(port, listenHost, () => {
-    publishDesktopReadiness(desktopNonce, server, process.stdout, process.pid);
+    try {
+      nativeControl.activate();
+      publishNativeReadiness(bootstrap, server, process.stdout, process.pid);
+    } catch {
+      shutdown();
+      return;
+    }
     console.log(`▲ Next.js + WS ready on http://${hostname}:${port}`);
   });
 
   // Graceful shutdown
   function shutdown() {
+    nativeControl.revoke();
     console.log("[server] shutting down…");
     stopImageGen();
     closeEventBus().catch(() => {});
@@ -315,6 +325,8 @@ async function main() {
   }
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
+  bootstrap?.signal.addEventListener("abort", shutdown, { once: true });
+  if (bootstrap?.signal.aborted) shutdown();
 }
 
 main().catch((err) => {

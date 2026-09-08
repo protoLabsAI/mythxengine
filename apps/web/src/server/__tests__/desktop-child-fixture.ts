@@ -1,11 +1,13 @@
 // Synthetic server only: no Next, app storage, profiles or provider imports.
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { readDesktopBootstrap, publishDesktopReadiness } from "../desktop-readiness";
+import { readNativeBootstrap, publishNativeReadiness } from "../native/bootstrap";
+import { createNativeControlHost } from "../native/control-host";
+import { resolveServerBinding } from "../native/request-guard";
 
 const [mode, portString] = process.argv.slice(2);
 const port = Number(portString);
-const nonce = await readDesktopBootstrap("1", process.stdin);
+const bootstrap = await readNativeBootstrap("desktop", process.stdin);
 if (mode === "exit") process.exit(0);
 if (mode === "inherit") {
   // Deliberately leave inherited writers alive after this parent exits. The
@@ -21,11 +23,21 @@ if (mode === "inherit") {
   process.stderr.write("x".repeat(300_000));
   setInterval(() => {}, 1000);
 } else {
-  const server = createServer((_req, res) => res.end("synthetic"));
+  const control = createNativeControlHost(
+    resolveServerBinding({ HOSTNAME: "127.0.0.1", PORT: String(port) }),
+    bootstrap
+  );
+  const server = createServer(async (req, res) => {
+    if (!(await control.handle(req, res))) res.end("synthetic");
+  });
+  bootstrap?.signal.addEventListener("abort", () => server.close(() => process.exit(0)), {
+    once: true,
+  });
   server.on("error", () => process.exit(1));
   server.listen(port, "127.0.0.1", () => {
-    publishDesktopReadiness(
-      mode === "forge" ? "f".repeat(64) : nonce,
+    control.activate();
+    publishNativeReadiness(
+      mode === "forge" && bootstrap ? { ...bootstrap, nonce: "f".repeat(64) } : bootstrap,
       server,
       process.stdout,
       process.pid
