@@ -1,0 +1,389 @@
+//! Owned-child startup only. No port-owner lookup, shell utilities or HTTP polling.
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::time::{Duration, Instant};
+
+const MAX_STARTUP_OUTPUT: usize = 256 * 1024;
+const MAX_LINE: usize = 8192;
+const READY_PREFIX: &[u8] = b"MYTHX_DESKTOP_READY_V1 ";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Failure {
+    PortUnavailable,
+    Spawn,
+    Proof,
+    OutputLimit,
+    Deadline,
+    Exited,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Status {
+    Starting,
+    Ready,
+}
+
+/// Advisory early check; the child's real bind and pipe proof close the race.
+pub fn check_port(port: u16) -> Result<(), Failure> {
+    TcpListener::bind(("127.0.0.1", port))
+        .map(drop)
+        .map_err(|_| Failure::PortUnavailable)
+}
+
+enum Output {
+    Stdout(Vec<u8>),
+    Stderr(usize),
+    ReadError,
+}
+
+struct Proof {
+    expected: Vec<u8>,
+    line: Vec<u8>,
+    bytes: usize,
+    ready: bool,
+}
+
+impl Proof {
+    fn new(nonce: &str, pid: u32, port: u16) -> Self {
+        Self {
+            expected: format!("MYTHX_DESKTOP_READY_V1 {nonce} {pid} {port}").into_bytes(),
+            line: Vec::new(),
+            bytes: 0,
+            ready: false,
+        }
+    }
+
+    fn consume(&mut self, output: Output) -> Result<(), Failure> {
+        let size = match &output {
+            Output::Stdout(bytes) => bytes.len(),
+            Output::Stderr(size) => *size,
+            Output::ReadError => return Err(Failure::Proof),
+        };
+        self.bytes = self.bytes.saturating_add(size);
+        if self.bytes > MAX_STARTUP_OUTPUT {
+            return Err(Failure::OutputLimit);
+        }
+        if let Output::Stdout(bytes) = output {
+            for byte in bytes {
+                if byte == b'\n' {
+                    if self.line.starts_with(READY_PREFIX) {
+                        if self.ready || self.line != self.expected {
+                            return Err(Failure::Proof);
+                        }
+                        self.ready = true;
+                    }
+                    self.line.clear();
+                } else {
+                    if self.line.len() == MAX_LINE {
+                        return Err(Failure::OutputLimit);
+                    }
+                    self.line.push(byte);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+pub struct OwnedServer {
+    child: Child,
+    output: Receiver<Output>,
+    proof: Proof,
+    deadline: Instant,
+    ready: bool,
+    failure: Option<Failure>,
+}
+
+impl OwnedServer {
+    pub fn spawn(
+        mut command: Command,
+        nonce: &str,
+        port: u16,
+        timeout: Duration,
+    ) -> Result<Self, Failure> {
+        if nonce.len() != 64
+            || !nonce
+                .bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+        {
+            return Err(Failure::Proof);
+        }
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = command.spawn().map_err(|_| Failure::Spawn)?;
+        let (send, output) = mpsc::sync_channel(8);
+        let stdout = child.stdout.take().ok_or(Failure::Spawn)?;
+        let stderr = child.stderr.take().ok_or(Failure::Spawn)?;
+        for (mut pipe, is_stdout) in [
+            (Box::new(stdout) as Box<dyn Read + Send>, true),
+            (Box::new(stderr) as Box<dyn Read + Send>, false),
+        ] {
+            let send = send.clone();
+            std::thread::spawn(move || {
+                let mut bytes = [0u8; 4096];
+                loop {
+                    let event = match pipe.read(&mut bytes) {
+                        Ok(0) => break,
+                        Ok(n) if is_stdout => Output::Stdout(bytes[..n].to_vec()),
+                        Ok(n) => Output::Stderr(n),
+                        Err(_) => Output::ReadError,
+                    };
+                    let failed = matches!(event, Output::ReadError);
+                    if send.send(event).is_err() || failed {
+                        break;
+                    }
+                }
+            });
+        }
+        let mut owned = Self {
+            proof: Proof::new(nonce, child.id(), port),
+            child,
+            output,
+            deadline: Instant::now() + timeout,
+            ready: false,
+            failure: None,
+        };
+        let mut stdin = owned.child.stdin.take().ok_or(Failure::Spawn)?;
+        stdin
+            .write_all(format!("MYTHX_DESKTOP_START_V1 {nonce}\n").as_bytes())
+            .map_err(|_| Failure::Proof)?;
+        // Closing stdin makes incomplete bootstrap fail promptly in the child.
+        drop(stdin);
+        Ok(owned)
+    }
+
+    /// Call under the same ownership lock immediately before navigation.
+    pub fn poll(&mut self) -> Result<Status, Failure> {
+        if let Some(failure) = self.failure {
+            return Err(failure);
+        }
+        let result = self.poll_inner();
+        if let Err(failure) = result {
+            self.failure = Some(failure);
+        }
+        result
+    }
+
+    fn poll_inner(&mut self) -> Result<Status, Failure> {
+        if self
+            .child
+            .try_wait()
+            .map_err(|_| Failure::Exited)?
+            .is_some()
+        {
+            return Err(Failure::Exited);
+        }
+        if !self.ready && Instant::now() >= self.deadline {
+            return Err(Failure::Deadline);
+        }
+        // Bounded drain prevents chatty children starving lifecycle/deadline checks.
+        for _ in 0..64 {
+            match self.output.try_recv() {
+                Ok(Output::ReadError) => return Err(Failure::Proof),
+                Ok(output) if !self.ready => self.proof.consume(output)?,
+                Ok(_) => {} // Private pipe contents are never forwarded to logs/UI.
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => return Err(Failure::Exited),
+            }
+        }
+        if self
+            .child
+            .try_wait()
+            .map_err(|_| Failure::Exited)?
+            .is_some()
+        {
+            return Err(Failure::Exited);
+        }
+        if self.proof.ready {
+            if !self.ready && Instant::now() >= self.deadline {
+                return Err(Failure::Deadline);
+            }
+            self.ready = true;
+        }
+        Ok(if self.ready {
+            Status::Ready
+        } else {
+            Status::Starting
+        })
+    }
+}
+
+impl Drop for OwnedServer {
+    fn drop(&mut self) {
+        // Child::kill targets only this owned handle. Never infer ownership from a port/PID.
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const NONCE: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    #[test]
+    fn occupied_port_is_preserved() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        assert_eq!(check_port(port), Err(Failure::PortUnavailable));
+        assert!(std::net::TcpStream::connect(("127.0.0.1", port)).is_ok());
+    }
+
+    #[test]
+    fn requires_exact_private_child_launch_and_port() {
+        for record in [
+            format!("MYTHX_DESKTOP_READY_V1 {} 123 3571\n", "f".repeat(64)),
+            format!("MYTHX_DESKTOP_READY_V1 {NONCE} 124 3571\n"),
+            format!("MYTHX_DESKTOP_READY_V1 {NONCE} 123 3572\n"),
+        ] {
+            let mut proof = Proof::new(NONCE, 123, 3571);
+            assert_eq!(
+                proof.consume(Output::Stdout(record.into_bytes())),
+                Err(Failure::Proof)
+            );
+        }
+    }
+
+    #[test]
+    fn fragmented_proof_and_unrelated_logs() {
+        let mut proof = Proof::new(NONCE, 123, 3571);
+        let record = format!("some startup log\nMYTHX_DESKTOP_READY_V1 {NONCE} 123 3571\n");
+        for chunk in record.as_bytes().chunks(7) {
+            proof.consume(Output::Stdout(chunk.to_vec())).unwrap();
+        }
+        assert!(proof.ready);
+    }
+
+    #[test]
+    fn duplicate_and_oversized_records_fail_closed() {
+        let mut proof = Proof::new(NONCE, 123, 3571);
+        let record = format!("MYTHX_DESKTOP_READY_V1 {NONCE} 123 3571\n");
+        proof
+            .consume(Output::Stdout(record.clone().into_bytes()))
+            .unwrap();
+        assert_eq!(
+            proof.consume(Output::Stdout(record.into_bytes())),
+            Err(Failure::Proof)
+        );
+        let mut proof = Proof::new(NONCE, 123, 3571);
+        assert_eq!(
+            proof.consume(Output::Stdout(vec![b'x'; MAX_LINE + 1])),
+            Err(Failure::OutputLimit)
+        );
+    }
+
+    #[test]
+    fn aggregate_both_streams_and_reject_read_error() {
+        let mut proof = Proof::new(NONCE, 123, 3571);
+        proof.consume(Output::Stderr(MAX_STARTUP_OUTPUT)).unwrap();
+        assert_eq!(
+            proof.consume(Output::Stdout(vec![b'\n'])),
+            Err(Failure::OutputLimit)
+        );
+        assert_eq!(
+            Proof::new(NONCE, 123, 3571).consume(Output::ReadError),
+            Err(Failure::Proof)
+        );
+    }
+
+    fn fixture(mode: &str, port: u16, timeout: Duration) -> OwnedServer {
+        // Only these explicit synthetic-test settings are read, never runtime.env.
+        let runtime = std::env::var("MYTHX_TEST_RUNTIME").expect("absolute test runtime required");
+        let fixture =
+            std::env::var("MYTHX_TEST_FIXTURE").expect("bundled synthetic fixture required");
+        assert!(std::path::Path::new(&runtime).is_absolute());
+        let mut command = Command::new(runtime);
+        command.env_clear().env("PATH", "/usr/bin:/bin").args([
+            fixture,
+            mode.to_string(),
+            port.to_string(),
+        ]);
+        OwnedServer::spawn(command, NONCE, port, timeout).unwrap()
+    }
+
+    fn await_status(child: &mut OwnedServer) -> Result<Status, Failure> {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            match child.poll() {
+                Ok(Status::Starting) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(5))
+                }
+                status => return status,
+            }
+        }
+    }
+
+    fn free_port() -> u16 {
+        TcpListener::bind(("127.0.0.1", 0))
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port()
+    }
+
+    #[test]
+    fn real_child_proof_and_owned_cleanup_with_restricted_path() {
+        let port = free_port();
+        let mut child = fixture("ready", port, Duration::from_secs(3));
+        assert_eq!(await_status(&mut child), Ok(Status::Ready));
+        assert!(std::net::TcpStream::connect(("127.0.0.1", port)).is_ok());
+        drop(child);
+        assert!(check_port(port).is_ok());
+    }
+
+    #[test]
+    fn real_bind_race_never_accepts_foreign_listener() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let mut child = fixture("ready", port, Duration::from_secs(3));
+        assert_eq!(await_status(&mut child), Err(Failure::Exited));
+        drop(child);
+        assert!(std::net::TcpStream::connect(("127.0.0.1", port)).is_ok());
+    }
+
+    #[test]
+    fn real_forged_proof_is_rejected_and_child_reaped() {
+        let port = free_port();
+        let mut child = fixture("forge", port, Duration::from_secs(3));
+        assert_eq!(await_status(&mut child), Err(Failure::Proof));
+        assert_eq!(child.poll(), Err(Failure::Proof));
+        drop(child);
+        assert!(check_port(port).is_ok());
+    }
+
+    #[test]
+    fn real_child_death_before_or_after_proof_invalidates_navigation() {
+        for mode in ["exit", "ready-exit"] {
+            let mut child = fixture(mode, free_port(), Duration::from_secs(3));
+            let deadline = Instant::now() + Duration::from_secs(3);
+            while child.child.try_wait().unwrap().is_none() {
+                assert!(Instant::now() < deadline, "synthetic child did not exit");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            assert_eq!(child.poll(), Err(Failure::Exited));
+        }
+    }
+
+    #[test]
+    fn observed_exit_revokes_already_accepted_readiness() {
+        let mut child = fixture("ready", free_port(), Duration::from_secs(3));
+        assert_eq!(await_status(&mut child), Ok(Status::Ready));
+        child.child.kill().unwrap();
+        child.child.wait().unwrap();
+        assert_eq!(child.poll(), Err(Failure::Exited));
+        assert_eq!(child.poll(), Err(Failure::Exited));
+    }
+
+    #[test]
+    fn real_deadline_and_startup_output_are_bounded() {
+        let mut child = fixture("hang", free_port(), Duration::from_millis(100));
+        assert_eq!(await_status(&mut child), Err(Failure::Deadline));
+        drop(child);
+        let mut child = fixture("flood", free_port(), Duration::from_secs(3));
+        assert_eq!(await_status(&mut child), Err(Failure::OutputLimit));
+    }
+}

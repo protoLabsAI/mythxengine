@@ -33,6 +33,7 @@ import { getDb, getSessionMeta } from "@mythxengine/storage";
 
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startImageGenHandler } from "./src/server/imagegen/handler";
+import { readDesktopBootstrap, publishDesktopReadiness } from "./src/server/desktop-readiness";
 import {
   rejectNativeUpgrade,
   rejectUnavailableNativeRequest,
@@ -83,6 +84,7 @@ async function loadStandaloneConfig() {
 }
 
 async function main() {
+  const desktopNonce = await readDesktopBootstrap(process.env.MYTHX_DESKTOP_MODE, process.stdin);
   // Required by Next's standalone runtime — populate before requiring next.
   const nextConfig = await loadStandaloneConfig();
   process.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(nextConfig);
@@ -299,6 +301,7 @@ async function main() {
   });
 
   server.listen(port, listenHost, () => {
+    publishDesktopReadiness(desktopNonce, server, process.stdout, process.pid);
     console.log(`▲ Next.js + WS ready on http://${hostname}:${port}`);
   });
 

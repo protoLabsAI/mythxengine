@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Synthetic owned-child tests only. Never launches Next, Tauri, or a provider.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+desktop_test_bun="${1:?Pass the absolute pinned Bun executable path}"
+case "$desktop_test_bun" in
+  /*) ;;
+  *) echo "Bun fixture runtime must be an absolute path" >&2; exit 1 ;;
+esac
+test -x "$desktop_test_bun"
+desktop_test_node="$(command -v node)"
+desktop_test_dir="$(mktemp -d /tmp/mythx-desktop-tests.XXXXXX)"
+cleanup() {
+  rm -f "$desktop_test_dir/fixture.mjs" "$desktop_test_dir/owned-server-tests"
+  rmdir "$desktop_test_dir"
+}
+trap cleanup EXIT
+"$desktop_test_bun" build apps/web/src/server/__tests__/desktop-child-fixture.ts \
+  --target=node --outfile="$desktop_test_dir/fixture.mjs"
+rustc --edition 2021 --test apps/desktop/src-tauri/src/owned_server.rs \
+  -o "$desktop_test_dir/owned-server-tests"
+for desktop_test_runtime in "$desktop_test_node" "$desktop_test_bun"; do
+  MYTHX_TEST_RUNTIME="$desktop_test_runtime" \
+    MYTHX_TEST_FIXTURE="$desktop_test_dir/fixture.mjs" \
+    "$desktop_test_dir/owned-server-tests"
+done
