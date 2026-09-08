@@ -472,6 +472,43 @@ mod tests {
     }
 
     #[test]
+    fn lifetime_eof_terminates_child_even_when_startup_prepare_never_settles() {
+        let mut child = fixture("prepare-hang", free_port(), Duration::from_secs(5));
+        let mut acknowledgment = Vec::new();
+        let acknowledgment_deadline = Instant::now() + Duration::from_secs(2);
+        while !acknowledgment.ends_with(b"\n") {
+            let mut bytes = [0u8; 64];
+            match child.stderr.read(&mut bytes) {
+                Ok(0) => panic!("synthetic preparation exited before acknowledgment"),
+                Ok(n) => acknowledgment.extend_from_slice(&bytes[..n]),
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(error) => panic!("synthetic acknowledgment failed: {error}"),
+            }
+            assert!(acknowledgment.len() <= 64);
+            assert!(Instant::now() < acknowledgment_deadline);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(acknowledgment, b"SYNTHETIC_PREP_STARTED\n");
+        child.child.stdin.take();
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let status = loop {
+            let status = child.poll();
+            if status.is_err() {
+                break status;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "synthetic preparation retained orphan child"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert_eq!(status, Err(Failure::Exited));
+        assert!(child.child.try_wait().unwrap().is_some());
+        assert!(!child.ready);
+        assert!(child.bootstrap().is_err());
+    }
+
+    #[test]
     fn real_deadline_and_startup_output_are_bounded() {
         let mut child = fixture("hang", free_port(), Duration::from_millis(100));
         assert_eq!(await_status(&mut child), Err(Failure::Deadline));
