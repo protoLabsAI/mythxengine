@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
+import Link from "next/link";
 import { z } from "zod";
 import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { Icon } from "@mythxengine/glyphkit";
 import { getGenreIconId } from "@mythxengine/glyphkit/icons";
 import { cn } from "@/lib/utils";
+import { flags } from "@/lib/flags";
 import { pixelSurface, typo } from "@/lib/styles";
 import {
   WorldFilters,
@@ -39,6 +41,28 @@ export interface WorldSelectionStepProps {
   onSelect: (worldId: string, worldName: string) => void;
   /** Additional CSS classes */
   className?: string;
+}
+
+function ForgeLink({ card = false }: { card?: boolean }) {
+  return (
+    <Link
+      href="/generate"
+      aria-label="Create a world in the Forge"
+      className={cn(
+        "font-pixel rounded-none border-2 border-(--primary) text-center",
+        "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--accent)",
+        card
+          ? "flex min-h-44 flex-col items-center justify-center gap-3 p-6 border-dashed bg-(--primary)/5 text-(--primary) hover:bg-(--primary)/15"
+          : "inline-flex items-center justify-center gap-2 px-5 py-3 bg-(--primary) text-(--primary-foreground) hover:brightness-110"
+      )}
+    >
+      <Icon name="ui-plus" size={card ? "lg" : "sm"} aria-hidden />
+      <span className="text-[length:var(--typo-heading)]">Create a world</span>
+      {card && (
+        <span className={cn(typo.body, "text-(--foreground-secondary)")}>Open the Forge</span>
+      )}
+    </Link>
+  );
 }
 
 /**
@@ -260,16 +284,18 @@ export function WorldSelectionStep({
           world pack" description (already covered by the step
           title in the wizard chrome) so the cards get the
           vertical real-estate. */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <div className="flex-1 min-w-[12rem]">
-          <WorldFilters filters={filters} onFiltersChange={setFilters} />
+      {(loading || error || worlds.length > 0) && (
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex-1 min-w-[12rem]">
+            <WorldFilters filters={filters} onFiltersChange={setFilters} />
+          </div>
+          <p className="font-pixel text-[10px] text-(--foreground-muted) shrink-0 whitespace-nowrap">
+            {loading
+              ? "Loading..."
+              : `${filteredWorlds.length} world${filteredWorlds.length !== 1 ? "s" : ""}`}
+          </p>
         </div>
-        <p className="font-pixel text-[10px] text-(--foreground-muted) shrink-0 whitespace-nowrap">
-          {loading
-            ? "Loading..."
-            : `${filteredWorlds.length} world${filteredWorlds.length !== 1 ? "s" : ""}`}
-        </p>
-      </div>
+      )}
 
       {/* Error state */}
       {error && (
@@ -312,11 +338,27 @@ export function WorldSelectionStep({
               onClick={() => onSelect(world.id, world.name)}
             />
           ))}
+          {flags.worldGen && <ForgeLink card />}
         </div>
       )}
 
-      {/* Empty state */}
-      {!loading && !error && filteredWorlds.length === 0 && (
+      {/* First-world creation is distinct from an empty search result. */}
+      {!loading && !error && worlds.length === 0 && (
+        <div className={cn(pixelSurface, "rounded-none p-8 text-center")}>
+          <h3 className="font-pixel text-[length:var(--typo-heading)] text-(--foreground)">
+            No worlds yet
+          </h3>
+          <p className={cn(typo.body, "mt-3 mb-5 text-(--foreground-secondary)")}>
+            {flags.worldGen
+              ? "Create your first world in the Forge, then begin your adventure."
+              : "No worlds are available to play yet."}
+          </p>
+          {flags.worldGen && <ForgeLink />}
+        </div>
+      )}
+
+      {/* Filtered empty state */}
+      {!loading && !error && worlds.length > 0 && filteredWorlds.length === 0 && (
         <div className={cn(pixelSurface, "rounded-none p-8 text-center")}>
           <Icon name="ui-search" size="lg" className="mx-auto mb-3 text-(--foreground-muted)/50" />
           <p className="font-pixel text-[length:var(--typo-heading)] text-(--foreground-muted)">
@@ -329,6 +371,11 @@ export function WorldSelectionStep({
           >
             Clear filters
           </button>
+          {flags.worldGen && (
+            <div className="mt-5">
+              <ForgeLink />
+            </div>
+          )}
         </div>
       )}
     </div>
