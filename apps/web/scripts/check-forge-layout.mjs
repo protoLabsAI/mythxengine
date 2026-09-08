@@ -107,7 +107,7 @@ try {
       .click();
     await page.getByRole("textbox").fill("A city among the clouds");
     await page.getByRole("button", { name: "Generate World", exact: true }).click();
-    await page.getByRole("alert").waitFor();
+    await page.locator("main:visible").getByRole("alert").waitFor();
     const errorResult = await measure();
     if (errorResult.overflowing || errorResult.outside.length)
       failures.push(`${width}×${height} ${viewport} error state`);
