@@ -42,7 +42,7 @@ if [[ ! -x "$BUN_BIN" ]]; then
   exit 1
 fi
 
-# Verify the exact pinned runtime before packaging either server entry path.
+# Verify the shipping Bun 1.3.11 pin and owned-pipe lifecycle before packaging.
 bash scripts/test-desktop-readiness.sh "$REPO_ROOT/$BUN_BIN"
 
 echo "=== [1/6] Build Next.js standalone server ==="

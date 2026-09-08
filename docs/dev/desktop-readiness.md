@@ -67,8 +67,18 @@ read app data, login profiles, credentials, or `runtime.env`.
 Both `scripts/build-desktop-local.sh` and `.github/workflows/build-desktop.yml`
 bundle `apps/web/server-prod.ts` into `server-ws.js`, inlining the readiness
 helper. Both now run the same synthetic fixture suite against Node and their
-exact pinned Bun executable before packaging. They do not launch Next, Tauri,
+exact pinned Bun 1.3.11 executable before packaging; the shared check rejects a
+different version. The previous 1.2.13 runtime buffered Rust-owned stdin until
+EOF and cannot satisfy the V2 open lifetime-pipe contract. This is an exact
+tested pin, not a general supported-version range. They do not launch Next, Tauri,
 Claude, Codex or another provider as part of this check.
+
+For an existing local checkout, refresh the architecture-matching binary under
+`apps/desktop/src-tauri/binaries/` from the official `oven-sh/bun` GitHub release
+`bun-v1.3.11` (the workflow documents the exact arm64/x64 asset names) before
+running local packaging. A previously downloaded 1.2.13 sidecar is rejected
+before application build or resource staging; updating a global Bun install
+does not replace that sidecar.
 
 ```bash
 pnpm --filter @mythxengine/web exec vitest run src/server/native/__tests__/bootstrap.test.ts
