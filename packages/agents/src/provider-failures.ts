@@ -164,7 +164,10 @@ function exhaustedLimit(value: unknown): boolean {
       typeof reset === "string" &&
       reset.length <= 64 &&
       /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(reset) &&
-      Number.isFinite(Date.parse(reset))
+      Number.isFinite(Date.parse(reset)) &&
+      // Date.parse normalizes impossible dates (for example February 30)
+      // and 24:00 into another day. Only exact calendar evidence qualifies.
+      new Date(reset).toISOString().slice(0, 19) === reset.slice(0, 19)
     ) {
       return true;
     }

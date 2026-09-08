@@ -124,6 +124,21 @@ describe("provider evidence classification", () => {
   ])("does not infer quota from incomplete/malformed metadata (case %#)", (responseHeaders) => {
     expect(classifyProviderFailure(api(429, { responseHeaders })).kind).toBe("unknown");
   });
+  it.each(["2026-02-30T12:34:56Z", "2026-02-29T12:34:56Z", "2026-09-08T24:00:00Z"])(
+    "rejects normalized impossible reset timestamp %s",
+    (reset) => {
+      expect(
+        classifyProviderFailure(
+          api(429, {
+            responseHeaders: {
+              "anthropic-ratelimit-requests-remaining": "0",
+              "anthropic-ratelimit-requests-reset": reset,
+            },
+          })
+        )
+      ).toEqual({ kind: "unknown", diagnostic: "ambiguous-rate-limit" });
+    }
+  );
   it.each([400, 403, 404, 408, 409, 500, 503])(
     "does not infer a cause from generic HTTP %s",
     (status) => {
