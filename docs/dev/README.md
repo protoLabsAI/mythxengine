@@ -10,6 +10,7 @@ CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
 ### Runtime Maintenance
 
 - **[Runtime Dependency Refresh](./runtime-refresh.md)** - AI stack, generated types, and dependency policy
+- **[Safe Provider Failures](./provider-failures.md)** - Evidence-based classification and fixed, non-sensitive diagnostics
 - **[Native Runner Plan](./native-runners.md)** - Claude/Codex transport foundation and integration security gates
 - **[Claude Isolation Fixtures](./claude-isolation.md)** - Synthetic hostile cases, identity-bound observations, and unverified runtime gates
 - **[Guarded Shared Tool Dispatch](./guarded-tool-dispatch.md)** - Transport-neutral execution order and host trust boundaries

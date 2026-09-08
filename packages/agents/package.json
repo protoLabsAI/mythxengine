@@ -6,6 +6,11 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
+    "./provider-failures": {
+      "types": "./dist/provider-failures.d.ts",
+      "import": "./dist/provider-failures.js",
+      "default": "./dist/provider-failures.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",

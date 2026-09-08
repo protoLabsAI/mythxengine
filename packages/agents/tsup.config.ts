@@ -2,6 +2,7 @@ import { defineConfig } from "tsup";
 
 export default defineConfig({
   entry: {
+    "provider-failures": "src/provider-failures.ts",
     index: "src/index.ts",
     "config/index": "src/config/index.ts",
     "subagents/index": "src/subagents/index.ts",
