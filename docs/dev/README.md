@@ -35,6 +35,7 @@ Key features:
 ### Package Documentation
 
 - **[@mythxengine/mythx-theme](../../packages/mythx-theme/README.md)** - Theme package README
+- **[Codex Preflight Observations](./codex-preflight.md)** - Bounded config/auth projections; real isolation and login proof remain gated
 - **[Native Selection Policy](./native-selection.md)** - Strict selections, deterministic defaults, and operation-scoped verification
 - **[Native Operations and Scheduler](./native-operations.md)** - Shared inference port, bounded profile queues, and cancellation ownership
 
