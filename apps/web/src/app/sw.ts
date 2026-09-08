@@ -9,6 +9,7 @@ import {
   ExpirationPlugin,
 } from "serwist";
 import { WorldPacksCacheManager } from "@/lib/cache/world-packs-cache";
+import { isNativePath } from "@/lib/native-path";
 
 declare const self: ServiceWorkerGlobalScope & {
   __SW_MANIFEST: (string | { url: string; revision: string | null })[];
@@ -30,6 +31,11 @@ const serwist = new Serwist({
   skipWaiting: false,
   clientsClaim: true,
   runtimeCaching: [
+    {
+      // Must precede extension-based caches, including native paths ending .js.
+      matcher: ({ url }) => isNativePath(url.pathname),
+      handler: new NetworkOnly(),
+    },
     {
       matcher: /.*\.(js|css)$/,
       handler: new NetworkFirst({

@@ -34,6 +34,11 @@ import { getDb, getSessionMeta } from "@mythxengine/storage";
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startImageGenHandler } from "./src/server/imagegen/handler";
 import {
+  rejectNativeUpgrade,
+  rejectUnavailableNativeRequest,
+  resolveServerBinding,
+} from "./src/server/native/request-guard";
+import {
   type ExtendedWebSocket,
   type SessionConnections,
   type ConnectionRole,
@@ -51,8 +56,10 @@ const ClientMessageSchema = z.object({
 });
 
 const dir = dirname(fileURLToPath(import.meta.url));
-const port = parseInt(process.env.PORT || "3000", 10);
-const hostname = process.env.HOSTNAME || "127.0.0.1";
+const { hostname, listenHost, port } = resolveServerBinding({
+  ...process.env,
+  HOSTNAME: process.env.HOSTNAME || "127.0.0.1",
+});
 const SERVICE_AUTH_TOKEN = process.env.SERVICE_AUTH_TOKEN || "";
 
 const DATA_DIR = process.env.RPG_MCP_DATA_DIR || join(process.cwd(), "data");
@@ -110,6 +117,7 @@ async function main() {
 
   // HTTP server — delegates to Next's requestHandler.
   const server = createServer(async (req, res) => {
+    if (rejectUnavailableNativeRequest(req, res)) return;
     try {
       await requestHandler(req, res);
     } catch (err) {
@@ -138,6 +146,7 @@ async function main() {
   }
 
   server.on("upgrade", (req, socket, head) => {
+    if (rejectNativeUpgrade(req, socket)) return;
     const { pathname } = parse(req.url || "", true);
 
     // Service WS — internal services connecting in
@@ -289,7 +298,7 @@ async function main() {
     });
   });
 
-  server.listen(port, hostname, () => {
+  server.listen(port, listenHost, () => {
     console.log(`▲ Next.js + WS ready on http://${hostname}:${port}`);
   });
 
