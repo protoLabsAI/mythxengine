@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node ../../scripts/ensure-built.mjs && tsx server.ts",
+    "dev:native": "node --import=tsx scripts/dev-native.ts",
     "dev:next": "next dev",
     "build": "cross-env NODE_OPTIONS=\"--max-old-space-size=8000\" next build && node scripts/build-sw.mjs",
     "start": "node --import=tsx server.ts",
