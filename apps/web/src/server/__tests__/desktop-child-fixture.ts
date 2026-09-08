@@ -4,10 +4,18 @@ import { spawn } from "node:child_process";
 import { readNativeBootstrap, publishNativeReadiness } from "../native/bootstrap";
 import { createNativeControlHost } from "../native/control-host";
 import { resolveServerBinding } from "../native/request-guard";
+import { createNativeLifetimeShutdown } from "../native/shutdown";
 
 const [mode, portString] = process.argv.slice(2);
 const port = Number(portString);
 const bootstrap = await readNativeBootstrap("desktop", process.stdin);
+if (mode === "prepare-hang") {
+  createNativeLifetimeShutdown(bootstrap!.signal, () => process.exit(0), 50);
+  // Synthetic work holding the process alive while preparation never resolves.
+  setInterval(() => {}, 1000);
+  process.stderr.write("SYNTHETIC_PREP_STARTED\n");
+  await new Promise<void>(() => {});
+}
 if (mode === "exit") process.exit(0);
 if (mode === "inherit") {
   // Deliberately leave inherited writers alive after this parent exits. The

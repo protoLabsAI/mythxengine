@@ -34,8 +34,15 @@ capability or pairing code. Launchers check exact correlation and child liveness
 a foreign listener cannot supply readiness. Normal startup neither reads this
 pipe nor offers pairing.
 
+Lifetime shutdown ownership is installed immediately after private bootstrap,
+before either wrapper awaits application/configuration preparation. EOF starts
+the five-second force deadline even if preparation never settles and no server
+or cleanup callback exists yet. An already-aborted launch does not prepare,
+bind or publish readiness. Cleanup attaches later and runs at most once if
+shutdown has already begun.
+
 Shutdown revokes guard, pairing and registry before cleanup. Native-mode dev and
-production shutdown have a five-second bound even if non-native cleanup stalls.
+production shutdown have a five-second bound even if preparation or non-native cleanup stalls.
 The desktop closes stdin before owned-child kill/reap. The dev launcher retains
 its private writer, owns its detached POSIX process group, and stops it on terminal
 EOF/error, Ctrl-C, deadline, protocol failure or child exit. It never kills a

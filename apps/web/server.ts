@@ -35,7 +35,7 @@ import { verifySessionToken } from "./src/lib/session-token";
 import { rejectNativeUpgrade, resolveServerBinding } from "./src/server/native/request-guard";
 import { readNativeBootstrap, publishNativeReadiness } from "./src/server/native/bootstrap";
 import { createNativeControlHost } from "./src/server/native/control-host";
-import { createNativeShutdownDeadline } from "./src/server/native/shutdown";
+import { createNativeLifetimeShutdown } from "./src/server/native/shutdown";
 
 // Shared SQLite database — single source of truth in
 // src/lib/data-paths.ts so the gameplay-events sink writer (here)
@@ -125,7 +125,11 @@ function validateServiceToken(req: IncomingMessage): boolean {
 
 async function main() {
   const bootstrap = await readNativeBootstrap(process.env.MYTHX_NATIVE_MODE, process.stdin);
+  const nativeLifetime = bootstrap
+    ? createNativeLifetimeShutdown(bootstrap.signal, () => process.exit(1))
+    : undefined;
   const nativeControl = createNativeControlHost(binding, bootstrap);
+  if (nativeLifetime?.stopped) return;
   await app.prepare();
   // Ensure data directory exists on startup
   mkdirSync(DATA_DIR, { recursive: true });
@@ -519,15 +523,8 @@ async function main() {
   });
 
   // Graceful shutdown
-  const nativeDeadline = bootstrap
-    ? createNativeShutdownDeadline(() => {
-        server.closeAllConnections();
-        process.exit(1);
-      })
-    : undefined;
-  const shutdown = async () => {
+  const shutdownServer = async () => {
     nativeControl.revoke();
-    if (nativeDeadline && !nativeDeadline.begin()) return;
     console.log("[Server] Shutting down...");
 
     clearInterval(pingInterval);
@@ -552,25 +549,21 @@ async function main() {
 
     // Close HTTP server
     server.close(() => {
-      nativeDeadline?.complete();
+      nativeLifetime?.complete();
       console.log("[Server] HTTP server closed");
       process.exit(0);
     });
   };
+  nativeLifetime?.attach(shutdownServer);
+  const shutdown = () => {
+    nativeControl.revoke();
+    if (nativeLifetime) nativeLifetime.stop();
+    else void shutdownServer();
+  };
 
   process.on("SIGTERM", shutdown);
   process.on("SIGINT", shutdown);
-  bootstrap?.signal.addEventListener(
-    "abort",
-    () => {
-      void shutdown();
-    },
-    { once: true }
-  );
-  if (bootstrap?.signal.aborted) {
-    await shutdown();
-    return;
-  }
+  if (nativeLifetime?.stopped) return;
 
   // Start server
   server.listen(port, listenHost, () => {

@@ -35,6 +35,7 @@ import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/serve
 import { startImageGenHandler } from "./src/server/imagegen/handler";
 import { readNativeBootstrap, publishNativeReadiness } from "./src/server/native/bootstrap";
 import { createNativeControlHost } from "./src/server/native/control-host";
+import { createNativeLifetimeShutdown } from "./src/server/native/shutdown";
 import { rejectNativeUpgrade, resolveServerBinding } from "./src/server/native/request-guard";
 import {
   type ExtendedWebSocket,
@@ -83,7 +84,11 @@ async function loadStandaloneConfig() {
 
 async function main() {
   const bootstrap = await readNativeBootstrap(process.env.MYTHX_NATIVE_MODE, process.stdin);
+  const nativeLifetime = bootstrap
+    ? createNativeLifetimeShutdown(bootstrap.signal, () => process.exit(1))
+    : undefined;
   const nativeControl = createNativeControlHost(binding, bootstrap);
+  if (nativeLifetime?.stopped) return;
   // Required by Next's standalone runtime — populate before requiring next.
   const nextConfig = await loadStandaloneConfig();
   process.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(nextConfig);
@@ -299,10 +304,8 @@ async function main() {
     });
   });
 
-  if (bootstrap?.signal.aborted) {
-    shutdown();
-    return;
-  }
+  nativeLifetime?.attach(shutdownServer);
+  if (nativeLifetime?.stopped) return;
   server.listen(port, listenHost, () => {
     try {
       nativeControl.activate();
@@ -317,16 +320,22 @@ async function main() {
   // Graceful shutdown
   function shutdown() {
     nativeControl.revoke();
+    if (nativeLifetime) nativeLifetime.stop();
+    else shutdownServer();
+  }
+  function shutdownServer() {
+    nativeControl.revoke();
     console.log("[server] shutting down…");
     stopImageGen();
     closeEventBus().catch(() => {});
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(1), 5000).unref();
+    server.close(() => {
+      nativeLifetime?.complete();
+      process.exit(0);
+    });
+    if (!nativeLifetime) setTimeout(() => process.exit(1), 5000).unref();
   }
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
-  bootstrap?.signal.addEventListener("abort", shutdown, { once: true });
-  if (bootstrap?.signal.aborted) shutdown();
 }
 
 main().catch((err) => {
