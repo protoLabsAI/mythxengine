@@ -5,6 +5,7 @@
   "scripts": {
     "build": "turbo build",
     "dev": "node scripts/ensure-built.mjs && turbo dev",
+    "dev:native": "pnpm --filter @mythxengine/web dev:native",
     "test": "turbo test",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
