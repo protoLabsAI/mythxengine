@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 vi.mock("next/navigation", () => ({
@@ -120,5 +120,39 @@ describe("GeneratePageClient — AppShell + AppBar migration", () => {
     // Title appears in the body — not in the AppBar (which only carries
     // the breadcrumb on this page).
     expect(screen.getAllByText(/Create a New World/i).length).toBeGreaterThan(0);
+  });
+
+  it("keeps all style choices and quick ideas available in the compact form", async () => {
+    const { default: GeneratePageClient } = await import("../GeneratePageClient");
+    const { SettingsProviders } = await import("../../SettingsProviders");
+    render(
+      <SettingsProviders>
+        <GeneratePageClient />
+      </SettingsProviders>
+    );
+    // GameViewport mounts both mobile and desktop chrome; jsdom has no layout.
+    const main = within(screen.getAllByRole("main")[0]);
+    for (const [label, choice] of [
+      ["Lethality", "brutal"],
+      ["Magic", "rare"],
+      ["Technology", "futuristic"],
+      ["Supernatural", "pervasive"],
+    ]) {
+      const option = within(main.getByRole("group", { name: label })).getByRole("button", {
+        name: choice,
+      });
+      fireEvent.click(option);
+      expect(option).toHaveAttribute("aria-pressed", "true");
+    }
+    const large = main.getByRole("button", { name: "large" });
+    fireEvent.click(large);
+    expect(large).toHaveAttribute("aria-pressed", "true");
+    expect(main.getByText("6 classes, 10 locations, 15 monsters")).toBeVisible();
+    // Animation/layout visibility is covered in check-forge-layout.mjs.
+    expect(main.getByRole("button", { name: "Post-Apocalypse" })).toBeEnabled();
+    expect(main.getByRole("button", { name: "Space Station" })).toBeEnabled();
+    expect(main.getByRole("button", { name: /Generate World/ })).toBeDisabled();
+    fireEvent.change(main.getByRole("textbox"), { target: { value: "A floating city" } });
+    expect(main.getByRole("button", { name: /Generate World/ })).toBeEnabled();
   });
 });
