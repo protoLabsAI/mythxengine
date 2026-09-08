@@ -153,7 +153,7 @@ describe("local native boundary", () => {
       const source = readFileSync(file, "utf8");
       expect(source).toContain('from "./src/server/native/request-guard"');
       expect(source).toMatch(
-        /createServer\(async \(req, res\) => \{\s*if \(rejectUnavailableNativeRequest\(req, res\)\) return;/
+        /createServer\(async \(req, res\) => \{\s*if \(await nativeControl.handle\(req, res\)\) return;/
       );
       expect(source).toMatch(
         /server.on\("upgrade", \(req, socket, head\) => \{\s*if \(rejectNativeUpgrade\(req, socket\)\) return;/

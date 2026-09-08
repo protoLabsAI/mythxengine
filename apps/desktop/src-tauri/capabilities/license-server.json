@@ -1,0 +1,12 @@
+{
+  "identifier": "license-server",
+  "description": "Preserve existing license commands for the desktop server without broad remote shell permissions",
+  "local": false,
+  "windows": ["main"],
+  "remote": { "urls": ["http://127.0.0.1:3571/*"] },
+  "permissions": [
+    "allow-license-keychain-read",
+    "allow-license-keychain-write",
+    "allow-license-keychain-clear"
+  ]
+}

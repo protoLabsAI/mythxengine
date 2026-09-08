@@ -32,11 +32,10 @@ import {
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startImageGenHandler } from "./src/server/imagegen/handler";
 import { verifySessionToken } from "./src/lib/session-token";
-import {
-  rejectNativeUpgrade,
-  rejectUnavailableNativeRequest,
-  resolveServerBinding,
-} from "./src/server/native/request-guard";
+import { rejectNativeUpgrade, resolveServerBinding } from "./src/server/native/request-guard";
+import { readNativeBootstrap, publishNativeReadiness } from "./src/server/native/bootstrap";
+import { createNativeControlHost } from "./src/server/native/control-host";
+import { createNativeShutdownDeadline } from "./src/server/native/shutdown";
 
 // Shared SQLite database — single source of truth in
 // src/lib/data-paths.ts so the gameplay-events sink writer (here)
@@ -73,10 +72,11 @@ const ClientMessageSchema = z.object({
 });
 
 const dev = process.env.NODE_ENV !== "production";
-const { hostname, listenHost, port } = resolveServerBinding({
+const binding = resolveServerBinding({
   HOSTNAME: process.env.HOSTNAME,
   PORT: process.env.PORT,
 });
+const { hostname, listenHost, port } = binding;
 
 // Service authentication token (should be set in environment)
 const SERVICE_AUTH_TOKEN = process.env.SERVICE_AUTH_TOKEN || "";
@@ -123,7 +123,10 @@ function validateServiceToken(req: IncomingMessage): boolean {
   return false;
 }
 
-app.prepare().then(async () => {
+async function main() {
+  const bootstrap = await readNativeBootstrap(process.env.MYTHX_NATIVE_MODE, process.stdin);
+  const nativeControl = createNativeControlHost(binding, bootstrap);
+  await app.prepare();
   // Ensure data directory exists on startup
   mkdirSync(DATA_DIR, { recursive: true });
 
@@ -175,7 +178,7 @@ app.prepare().then(async () => {
   });
 
   const server = createServer(async (req, res) => {
-    if (rejectUnavailableNativeRequest(req, res)) return;
+    if (await nativeControl.handle(req, res)) return;
     try {
       const parsedUrl = parse(req.url!, true);
       await handle(req, res, parsedUrl);
@@ -516,7 +519,15 @@ app.prepare().then(async () => {
   });
 
   // Graceful shutdown
+  const nativeDeadline = bootstrap
+    ? createNativeShutdownDeadline(() => {
+        server.closeAllConnections();
+        process.exit(1);
+      })
+    : undefined;
   const shutdown = async () => {
+    nativeControl.revoke();
+    if (nativeDeadline && !nativeDeadline.begin()) return;
     console.log("[Server] Shutting down...");
 
     clearInterval(pingInterval);
@@ -541,6 +552,7 @@ app.prepare().then(async () => {
 
     // Close HTTP server
     server.close(() => {
+      nativeDeadline?.complete();
       console.log("[Server] HTTP server closed");
       process.exit(0);
     });
@@ -548,11 +560,33 @@ app.prepare().then(async () => {
 
   process.on("SIGTERM", shutdown);
   process.on("SIGINT", shutdown);
+  bootstrap?.signal.addEventListener(
+    "abort",
+    () => {
+      void shutdown();
+    },
+    { once: true }
+  );
+  if (bootstrap?.signal.aborted) {
+    await shutdown();
+    return;
+  }
 
   // Start server
   server.listen(port, listenHost, () => {
+    try {
+      nativeControl.activate();
+      publishNativeReadiness(bootstrap, server, process.stdout, process.pid);
+    } catch {
+      void shutdown();
+      return;
+    }
     console.log(`> Ready on http://${hostname}:${port}`);
     console.log(`> WebSocket server listening on ws://${hostname}:${port}`);
     console.log(`> Database: ${DB_PATH}`);
   });
+}
+void main().catch(() => {
+  console.error("[server] startup unavailable");
+  process.exit(1);
 });

@@ -76,6 +76,7 @@ describe("memory-only native control client", () => {
           resolve = done;
         })
     );
+    await Promise.resolve();
     client.clear();
     resolve(bootstrap);
     await expect(pending).rejects.toThrow("unavailable");
@@ -96,6 +97,14 @@ describe("memory-only native control client", () => {
     await expect(client.pair("p".repeat(43))).rejects.toThrow("unavailable");
   });
 
+  it("bounds hung IPC and locally cancels pending IPC on clear", async () => {
+    const client = createNativeControlClient(vi.fn<typeof fetch>(), 10);
+    await expect(client.desktop(() => new Promise(() => {}))).rejects.toThrow("unavailable");
+    const pending = client.desktop(() => new Promise(() => {}));
+    client.clear();
+    await expect(pending).rejects.toThrow("unavailable");
+  });
+
   it.each(["pair", "status"] as const)(
     "clear aborts pending %s and forbids late adoption",
     async (operation) => {
@@ -107,8 +116,7 @@ describe("memory-only native control client", () => {
       const client = createNativeControlClient(fetcher);
       const request =
         operation === "pair" ? client.pair("p".repeat(43)) : client.desktop(async () => bootstrap);
-      await Promise.resolve();
-      await Promise.resolve();
+      for (let n = 0; n < 10; n++) await Promise.resolve();
       client.clear();
       await expect(request).rejects.toThrow("unavailable");
       expect(signal?.aborted).toBe(true);

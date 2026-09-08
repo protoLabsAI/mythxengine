@@ -16,6 +16,7 @@ CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
 - **[Guarded Shared Tool Dispatch](./guarded-tool-dispatch.md)** - Transport-neutral execution order and host trust boundaries
 - **[Codex RPC Lifecycle](./codex-rpc.md)** - Bounded persistent transport, correlation, and turn teardown
 - **[Desktop Owned-Child Startup](./desktop-readiness.md)** - Private launch identity, collision handling, and readiness lifecycle
+- **[Scoped Native Bootstrap](./native-bootstrap.md)** - Desktop IPC, explicit dev pairing, memory-only authority, and trusted registry
 
 ### GlyphKit Design System
 

@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { PassThrough } from "node:stream";
+import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
-import { NATIVE_START_PREFIX, readNativeBootstrap } from "../bootstrap";
+import { NATIVE_START_PREFIX, publishNativeReadiness, readNativeBootstrap } from "../bootstrap";
 
 const authority = {
   mode: "desktop",
@@ -85,5 +86,53 @@ describe("private native bootstrap lifetime", () => {
     const input = new PassThrough();
     await expect(readNativeBootstrap("desktop", input, 10)).rejects.toThrow("unavailable");
     input.destroy();
+  });
+
+  it("publishes only nonce/PID/port for an actual live loopback listener", async () => {
+    const input = new PassThrough();
+    const pending = readNativeBootstrap("desktop", input);
+    input.write(frame(authority));
+    const bootstrap = await pending;
+    const output = new PassThrough();
+    const server = createServer();
+    expect(() => publishNativeReadiness(bootstrap, server, output, process.pid)).toThrow(
+      "unavailable"
+    );
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      publishNativeReadiness(bootstrap, server, output, process.pid);
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("Synthetic bind failed");
+      expect(output.read().toString()).toBe(
+        `MYTHX_NATIVE_READY_V2 ${authority.nonce} ${process.pid} ${address.port}\n`
+      );
+      input.emit("error", new Error("private synthetic failure"));
+      expect(() => publishNativeReadiness(bootstrap, server, output, process.pid)).toThrow(
+        "unavailable"
+      );
+    } finally {
+      input.destroy();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("does not publish proof on non-loopback or ordinary startup", async () => {
+    const input = new PassThrough();
+    const pending = readNativeBootstrap("desktop", input);
+    input.write(frame(authority));
+    const bootstrap = await pending;
+    const output = new PassThrough();
+    const server = createServer();
+    await new Promise<void>((resolve) => server.listen(0, "0.0.0.0", resolve));
+    try {
+      expect(() => publishNativeReadiness(bootstrap, server, output, process.pid)).toThrow(
+        "unavailable"
+      );
+      publishNativeReadiness(undefined, server, output, process.pid);
+      expect(output.read()).toBeNull();
+    } finally {
+      input.destroy();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

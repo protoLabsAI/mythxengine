@@ -205,7 +205,7 @@ jobs:
           JSON
 
           # Bundle the custom server-prod.ts into server-ws.js. The
-          # private desktop-readiness helper must stay inlined in this entry.
+          # private native/bootstrap helper must stay inlined in this entry.
           # auto-generated standalone server.js doesn't include
           # WebSocket support — without this, /ws/game/<sessionId>
           # never connects and the action-round event flow stalls.

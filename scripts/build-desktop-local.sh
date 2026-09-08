@@ -87,7 +87,7 @@ cat > "$STAGE/llm-config.json" <<'JSON'
 JSON
 
 echo "=== [3/6] Bundle server-ws.js with Bun ==="
-# Includes the private desktop-readiness helper; do not externalize that module.
+# Includes the private native/bootstrap helper; do not externalize that module.
 "$BUN_BIN" build "$WEB/server-prod.ts" \
   --outfile "$NESTED/server-ws.js" \
   --target=bun \

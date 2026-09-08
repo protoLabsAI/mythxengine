@@ -5,21 +5,25 @@ listens on `127.0.0.1`; an explicit `HOSTNAME` still supports hosted non-native
 APIs. Only exact `localhost`, `127.0.0.1`, and `::1` bindings can support the native
 guard. Ports must be decimal integers from 1 through 65535.
 
-This is the first slice of [#655](https://github.com/protoLabsAI/mythxengine/issues/655),
-tracked by [#679](https://github.com/protoLabsAI/mythxengine/issues/679).
-**Native operations remain unavailable.** Both `server.ts` and the desktop
-`server-prod.ts` wrapper reserve `/api/native` before Next routing and reject
-native WebSocket upgrades. Direct Next startup has an always-unavailable route.
-No native runtime, login, model request or capability provisioning is enabled.
+The guard originated in [#679](https://github.com/protoLabsAI/mythxengine/issues/679),
+the first slice of [#655](https://github.com/protoLabsAI/mythxengine/issues/655).
+[#681](./native-bootstrap.md) now integrates private launch provisioning and
+explicit dev pairing. **Native model execution remains disabled.** Both wrappers
+reserve `/api/native` before Next routing; only an admitted owned launch exposes
+guarded status and (in explicit dev mode) one-use pairing. Ordinary startup and
+direct Next remain unavailable. Native WebSocket upgrades are rejected.
+No native runtime discovery, login or model request is enabled.
 Existing API connections and gameplay WebSockets keep their existing policy;
 they do not authorize native execution.
 
 ## Guard contract for host integration
 
 `src/server/native/request-guard.ts` provides an in-memory per-launch capability
-factory and an authorization/body-reader seam. Future host bootstrap must supply
-the capability explicitly; there is no environment, cookie, URL or public
-bootstrap fallback. The current wrappers deliberately do not provision one.
+factory and an authorization/body-reader seam. The private V2 host bootstrap
+supplies the capability explicitly; there is no environment, cookie, URL or
+public automatic bootstrap fallback. Its purpose-separated one-time dev code
+cannot authorize normal native operations. Pairing has a separate exact-route
+guard sharing the private boundary/body parser, not an optional-auth bypass.
 
 An admitted request requires actual loopback socket endpoints, the exact bound
 Host **and port** (browser-canonical omission for HTTP port 80), exact HTTP Origin,
@@ -42,13 +46,16 @@ The shared path matcher conservatively reserves normalized/encoded aliases.
 Only canonical origin-form paths can pass authorization. A network-only native
 service-worker rule precedes asset/HTML caches, including paths ending `.js`.
 The guard does not store capabilities in browser storage, logs or campaign data.
+Pairing enforces the same socket/Host/Origin/media boundary before inspecting a
+strict Zod body, capped at 256 bytes/one second; it is single-use, five-minute
+TTL and five failed-code attempts. Status requires the distinct capability and
+strict empty JSON body. Both responses are `no-store`.
 
 ## Remaining gates
 
-- [#680](https://github.com/protoLabsAI/mythxengine/issues/680): owned desktop child,
-  fail-closed port collisions, authenticated private readiness; human startup UX review.
-- [#681](https://github.com/protoLabsAI/mythxengine/issues/681): narrow webview IPC,
-  browser pairing, per-launch capability delivery/revocation and trusted registry.
+- [#680](./desktop-readiness.md) and [#681](./native-bootstrap.md): integrated
+  owned-child startup, scoped IPC, explicit pairing, lifetime revocation and
+  inert trusted registry remain human-gated drafts until setup/startup review.
 - Provider-specific real isolation proofs and budgeted explicit verification
   before activation. Synthetic transport/guard tests are not those proofs.
 
@@ -68,5 +75,5 @@ bun apps/web/src/server/native/__tests__/guard-smoke.ts
 ```
 
 Full workspace build/typecheck/test/lint, changed-file formatting and production
-dependency audit remain required. Do not run the existing desktop launcher as
-a test: its owned-child replacement has not landed yet.
+dependency audit remain required. Automated checks use synthetic children only;
+actual built desktop/setup acceptance remains an explicit human gate.

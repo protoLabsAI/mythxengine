@@ -23,3 +23,5 @@ for desktop_test_runtime in "$desktop_test_node" "$desktop_test_bun"; do
     TAURI_CONFIG='{"bundle":{"externalBin":[],"resources":[]}}' \
     cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml owned_server::tests
 done
+TAURI_CONFIG='{"bundle":{"externalBin":[],"resources":[]}}' \
+  cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml native_control::tests
