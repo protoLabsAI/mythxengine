@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";
 import { AppShell, AppBar } from "@/components/layouts";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { GenerateInput } from "@/components/generate/generate-input";
 import { SuggestionBadges } from "@/components/generate/suggestion-badges";
 import { GenerationProgress } from "@/components/generate/generation-progress";
@@ -33,27 +32,9 @@ const SUGGESTIONS = [
  * Retro game-style world generation screen.
  * Wrapped in AppShell + AppBar for the universal 4:3 chrome (#296).
  *
- * Layout:
- * ```
- * ┌──────────────────────────────────────────┐
- * │  WORLD FORGE                             │
- * ├──────────────────────────────────────────┤
- * │                                          │
- * │  DESCRIBE YOUR WORLD:                    │
- * │  ┌─────────────────────────────────────┐ │
- * │  │ A dark fantasy realm where...      │ │
- * │  │                                     │ │
- * │  └─────────────────────────────────────┘ │
- * │                                          │
- * │  QUICK IDEAS:                            │
- * │  [Cyberpunk] [Medieval] [Space Opera]   │
- * │                                          │
- * │  FORGING PROGRESS:                       │
- * │  ████████░░░░░░░░░░░░  45%              │
- * │  Generating monsters...                  │
- * │                                          │
- * └──────────────────────────────────────────┘
- * ```
+ * Desktop: description/quick ideas beside size/style so the complete form
+ * fits inside the game frame. Narrow containers stack; generation progress
+ * replaces the form and can scroll when it needs more room.
  */
 type Tier = "small" | "medium" | "large";
 type WorldSettings = {
@@ -207,197 +188,192 @@ export default function GeneratePageClient() {
         ]}
       />
       <ConfigSetupGate requires="llm">
-        {/* Main workspace — single-column form fills the remaining frame.
-          The page is a wizard so there are no per-state actions in the
-          AppBar; the body holds its own forge button. */}
-        <main className="flex-1 min-h-0 overflow-hidden">
-          <ScrollArea
-            variant="pixel"
-            className="h-full p-6 flex flex-col items-center justify-center"
-          >
-            <div className="w-full max-w-xl">
-              {/* Title + Input — hidden during generation */}
-              {!isGenerating && (
-                <>
-                  <div className="text-center mb-8">
-                    <h1 className="font-pixel text-[length:var(--typo-title)] text-[var(--accent)] mb-2">
-                      Create a New World
-                    </h1>
-                    <p className={cn(typo.bodyPixel, "text-[var(--foreground-muted)]")}>
-                      Describe your world and the AI will generate everything you need to play
-                    </p>
-                  </div>
-
-                  <PixelWindow title="WORLD DESCRIPTION" variant="ornate" className="mb-4">
-                    <GenerateInput
-                      onSubmit={handleGenerate}
-                      disabled={!!isGenerating}
-                      placeholder="A dark fantasy kingdom where undead roam the countryside..."
-                    />
-                  </PixelWindow>
-
-                  {/* World Size */}
-                  <PixelWindow title="WORLD SIZE" variant="simple" className="mb-4">
-                    <div className="flex gap-2">
-                      {(["small", "medium", "large"] as const).map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => setTier(t)}
-                          className={cn(
-                            "flex-1 px-3 py-2 font-pixel text-[9px] uppercase border rounded-none transition-colors",
-                            tier === t
-                              ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
-                              : "border-[var(--foreground-muted)]/30 text-[var(--foreground-muted)] hover:border-[var(--foreground-muted)]/50"
-                          )}
-                        >
-                          {t}
-                        </button>
-                      ))}
-                    </div>
-                    <p
-                      className={cn(
-                        typo.bodyPixel,
-                        "text-[var(--foreground-muted)] mt-2 text-center text-[9px]"
-                      )}
-                    >
-                      {tier === "small" && "6 classes, 4 locations, 6 monsters"}
-                      {tier === "medium" && "6 classes, 6 locations, 10 monsters"}
-                      {tier === "large" && "6 classes, 10 locations, 15 monsters"}
-                    </p>
-                  </PixelWindow>
-
-                  {/* World Style */}
-                  <PixelWindow title="WORLD STYLE" variant="simple" className="mb-6">
-                    <div className="space-y-3">
-                      <SettingRow
-                        label="Lethality"
-                        value={settings.lethality}
-                        options={["low", "medium", "high", "brutal"]}
-                        onChange={(v) =>
-                          setSettings((s) => ({ ...s, lethality: v as WorldSettings["lethality"] }))
-                        }
-                      />
-                      <SettingRow
-                        label="Magic"
-                        value={settings.magicLevel}
-                        options={["none", "rare", "common", "high"]}
-                        onChange={(v) =>
-                          setSettings((s) => ({
-                            ...s,
-                            magicLevel: v as WorldSettings["magicLevel"],
-                          }))
-                        }
-                      />
-                      <SettingRow
-                        label="Technology"
-                        value={settings.technologyLevel}
-                        options={[
-                          "primitive",
-                          "medieval",
-                          "renaissance",
-                          "industrial",
-                          "modern",
-                          "futuristic",
-                        ]}
-                        onChange={(v) =>
-                          setSettings((s) => ({
-                            ...s,
-                            technologyLevel: v as WorldSettings["technologyLevel"],
-                          }))
-                        }
-                      />
-                      <SettingRow
-                        label="Supernatural"
-                        value={settings.supernaturalPresence}
-                        options={["subtle", "common", "pervasive"]}
-                        onChange={(v) =>
-                          setSettings((s) => ({
-                            ...s,
-                            supernaturalPresence: v as WorldSettings["supernaturalPresence"],
-                          }))
-                        }
-                      />
-                    </div>
-                  </PixelWindow>
-                </>
-              )}
-
-              {/* Error Display */}
-              {error && !packId && (
-                <PixelWindow variant="simple" className="mb-6 border-[var(--destructive)]">
-                  <div className="text-center">
-                    <Icon
-                      name="ui-alert-triangle"
-                      size="md"
-                      className="mx-auto mb-2 text-[var(--destructive)]"
-                    />
-                    <div className="font-pixel text-[length:var(--typo-body)] text-[var(--destructive)] mb-2">
-                      Error
-                    </div>
-                    <div className={cn(typo.bodyPixel, "text-[var(--foreground-muted)] mb-3")}>
-                      {error}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setError(null)}
-                      className={cn(
-                        "px-4 py-2 bg-[var(--destructive)] hover:bg-[var(--destructive)]/80 text-[var(--destructive-foreground)]",
-                        typo.bodyPixel
-                      )}
-                    >
-                      Try Again
-                    </button>
-                  </div>
-                </PixelWindow>
-              )}
-
-              {/* Connection Status */}
-              {packId && connectionState === "connecting" && (
-                <div
-                  className={cn("mb-4 text-center text-[var(--foreground-muted)]", typo.bodyPixel)}
-                >
-                  Connecting to progress updates...
-                </div>
-              )}
-              {packId && connectionState === "error" && (
-                <div className={cn("mb-4 text-center text-[var(--warning)]", typo.bodyPixel)}>
-                  Connection error - attempting to reconnect...
-                </div>
-              )}
-              {packId &&
-                connectionState === "disconnected" &&
-                progress.phase !== "complete" &&
-                progress.phase !== "error" && (
-                  <div className={cn("mb-4 text-center text-[var(--warning)]", typo.bodyPixel)}>
-                    Reconnecting...
-                  </div>
-                )}
-
-              {/* Suggestions or Progress */}
-              {!packId && status.phase === "idle" && !error ? (
-                <PixelWindow title="QUICK IDEAS" variant="simple">
-                  <p
-                    className={cn(
-                      typo.bodyPixel,
-                      "text-[var(--foreground-muted)] mb-4 text-center"
-                    )}
-                  >
-                    Try one of these:
+        {/* Fit the desktop frame with two independent columns. Narrow windows
+          retain normal scrolling rather than clipping or shrinking controls. */}
+        <main className="@container/forge flex-1 min-h-0 overflow-auto p-3">
+          <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col justify-center gap-3">
+            {/* Title + Input — hidden during generation */}
+            {!isGenerating && (
+              <>
+                <div className="text-center">
+                  <h1 className="font-pixel text-[length:var(--typo-title)] text-[var(--accent)] mb-1">
+                    Create a New World
+                  </h1>
+                  <p className={cn(typo.bodyPixel, "text-[var(--foreground-muted)]")}>
+                    Describe a world, choose its size and style, then forge it.
                   </p>
-                  <SuggestionBadges
-                    suggestions={SUGGESTIONS}
-                    onSelect={handleSuggestionClick}
-                    disabled={!!isGenerating}
-                  />
-                </PixelWindow>
-              ) : packId ? (
-                <PixelWindow title="FORGING PROGRESS" variant="default">
-                  <GenerationProgress status={status} />
-                </PixelWindow>
-              ) : null}
-            </div>
-          </ScrollArea>
+                </div>
+
+                <div className="grid min-w-0 gap-3 @min-[720px]/forge:grid-cols-2">
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <PixelWindow title="WORLD DESCRIPTION" variant="ornate">
+                      <GenerateInput
+                        onSubmit={handleGenerate}
+                        disabled={!!isGenerating}
+                        placeholder="A dark fantasy kingdom where undead roam the countryside..."
+                      />
+                    </PixelWindow>
+
+                    {!packId && status.phase === "idle" && !error && (
+                      <PixelWindow title="QUICK IDEAS" variant="simple">
+                        <SuggestionBadges
+                          suggestions={SUGGESTIONS}
+                          onSelect={handleSuggestionClick}
+                          disabled={!!isGenerating}
+                        />
+                      </PixelWindow>
+                    )}
+
+                    {error && !packId && (
+                      <PixelWindow variant="simple" className="border-[var(--destructive)]">
+                        <div role="alert" className="space-y-2 break-words">
+                          <div className="flex items-center gap-2 text-[var(--destructive)]">
+                            <Icon name="ui-alert-triangle" size="md" />
+                            <span className={typo.bodyPixel}>Could not start generation</span>
+                          </div>
+                          <p className={cn(typo.bodyPixel, "text-[var(--foreground-muted)]")}>
+                            {error}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setError(null)}
+                            className={cn(
+                              "px-4 py-2 bg-[var(--destructive)] text-[var(--destructive-foreground)]",
+                              typo.bodyPixel
+                            )}
+                          >
+                            Try Again
+                          </button>
+                        </div>
+                      </PixelWindow>
+                    )}
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-2">
+                    {/* World Size */}
+                    <PixelWindow title="WORLD SIZE" variant="simple">
+                      <div className="flex gap-2">
+                        {(["small", "medium", "large"] as const).map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            aria-pressed={tier === t}
+                            onClick={() => setTier(t)}
+                            className={cn(
+                              "flex-1 px-3 py-2 font-pixel text-[9px] uppercase border rounded-none transition-colors",
+                              tier === t
+                                ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+                                : "border-[var(--foreground-muted)]/30 text-[var(--foreground-muted)] hover:border-[var(--foreground-muted)]/50"
+                            )}
+                          >
+                            {t}
+                          </button>
+                        ))}
+                      </div>
+                      <p
+                        className={cn(
+                          typo.bodyPixel,
+                          "text-[var(--foreground-muted)] mt-2 text-center text-[9px]"
+                        )}
+                      >
+                        {tier === "small" && "6 classes, 4 locations, 6 monsters"}
+                        {tier === "medium" && "6 classes, 6 locations, 10 monsters"}
+                        {tier === "large" && "6 classes, 10 locations, 15 monsters"}
+                      </p>
+                    </PixelWindow>
+
+                    {/* World Style */}
+                    <PixelWindow title="WORLD STYLE" variant="simple">
+                      <div className="space-y-2">
+                        <SettingRow
+                          label="Lethality"
+                          value={settings.lethality}
+                          options={["low", "medium", "high", "brutal"]}
+                          onChange={(v) =>
+                            setSettings((s) => ({
+                              ...s,
+                              lethality: v as WorldSettings["lethality"],
+                            }))
+                          }
+                        />
+                        <SettingRow
+                          label="Magic"
+                          value={settings.magicLevel}
+                          options={["none", "rare", "common", "high"]}
+                          onChange={(v) =>
+                            setSettings((s) => ({
+                              ...s,
+                              magicLevel: v as WorldSettings["magicLevel"],
+                            }))
+                          }
+                        />
+                        <SettingRow
+                          label="Technology"
+                          value={settings.technologyLevel}
+                          options={[
+                            "primitive",
+                            "medieval",
+                            "renaissance",
+                            "industrial",
+                            "modern",
+                            "futuristic",
+                          ]}
+                          onChange={(v) =>
+                            setSettings((s) => ({
+                              ...s,
+                              technologyLevel: v as WorldSettings["technologyLevel"],
+                            }))
+                          }
+                        />
+                        <SettingRow
+                          label="Supernatural"
+                          value={settings.supernaturalPresence}
+                          options={["subtle", "common", "pervasive"]}
+                          onChange={(v) =>
+                            setSettings((s) => ({
+                              ...s,
+                              supernaturalPresence: v as WorldSettings["supernaturalPresence"],
+                            }))
+                          }
+                        />
+                      </div>
+                    </PixelWindow>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Connection Status */}
+            {packId && connectionState === "connecting" && (
+              <div
+                className={cn("mb-4 text-center text-[var(--foreground-muted)]", typo.bodyPixel)}
+              >
+                Connecting to progress updates...
+              </div>
+            )}
+            {packId && connectionState === "error" && (
+              <div className={cn("mb-4 text-center text-[var(--warning)]", typo.bodyPixel)}>
+                Connection error - attempting to reconnect...
+              </div>
+            )}
+            {packId &&
+              connectionState === "disconnected" &&
+              progress.phase !== "complete" &&
+              progress.phase !== "error" && (
+                <div className={cn("mb-4 text-center text-[var(--warning)]", typo.bodyPixel)}>
+                  Reconnecting...
+                </div>
+              )}
+
+            {packId && (
+              <PixelWindow
+                title="FORGING PROGRESS"
+                variant="default"
+                className="mx-auto w-full max-w-xl"
+              >
+                <GenerationProgress status={status} />
+              </PixelWindow>
+            )}
+          </div>
         </main>
       </ConfigSetupGate>
     </AppShell>
@@ -416,7 +392,7 @@ function SettingRow({
   onChange: (value: string) => void;
 }) {
   return (
-    <div>
+    <div role="group" aria-label={label}>
       <span className="font-pixel text-[9px] text-[var(--foreground-muted)] uppercase tracking-wider block mb-1">
         {label}
       </span>
@@ -425,6 +401,7 @@ function SettingRow({
           <button
             key={opt}
             type="button"
+            aria-pressed={value === opt}
             onClick={() => onChange(value === opt ? "" : opt)}
             className={cn(
               "px-2 py-1 font-pixel text-[8px] uppercase border rounded-none transition-colors",
