@@ -2344,6 +2344,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "keyring",
+ "libc",
  "serde",
  "serde_json",
  "tar",

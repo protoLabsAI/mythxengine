@@ -30,14 +30,19 @@ stdin or publish desktop readiness unless explicitly in desktop mode.
    is advisory: a later port race makes the real child bind fail, so no proof is
    published and no server navigation occurs.
 4. The launcher bounds child startup to 60 seconds from spawn, aggregate startup
-   stdout/stderr to 256 KiB, each stdout line to 8 KiB, and the reader queue to
-   eight 4-KiB chunks. Fragmented records work; malformed/duplicate proofs,
+   stdout/stderr to 256 KiB and each stdout line to 8 KiB. Direct nonblocking
+   reads use one 4-KiB buffer and at most 64 reads per stream per poll, with no
+   reader threads or queue. Fragmented records work; malformed/duplicate proofs,
    premature pipe termination, child exit, read failure, or exhausted bounds
    fail closed. Failure is latched. Neither stream is forwarded into logs/UI.
 5. The ownership lock covers the final child exit check and navigation. Observed
    child death invalidates readiness; monitoring continues after navigation and
    returns to the local error screen if the server stops. Failure, normal quit,
    and state disposal kill/reap only the spawned child, never a port-selected PID.
+   Owned read descriptors close even when a descendant inherits the write ends;
+   no detached reader remains and no descendant PID is killed. This is Unix
+   plumbing for the shipping macOS target; unsupported platforms fail startup
+   instead of falling back to blocking readers.
 
 This is not a claim of isolation from a malicious process with the same OS user,
 nor an atomic guarantee between OS process exit and a later browser network
@@ -63,12 +68,18 @@ pnpm --filter @mythxengine/web exec vitest run src/server/__tests__/desktop-read
 bash scripts/test-desktop-readiness.sh /absolute/path/to/bun
 ```
 
-The script compiles a dependency-free Rust lifecycle test binary and bundles a
-tiny HTTP fixture. Child fixtures inherit only a restricted `/usr/bin:/bin` PATH;
+The script runs the desktop Cargo lifecycle tests with a bundled tiny HTTP
+fixture. It requires Node, Bun, Cargo/Rust and the platform's Tauri build
+prerequisites (present in the macOS packaging job); Cargo fetches only locked
+dependencies if they are not cached. Child fixtures inherit only a restricted `/usr/bin:/bin` PATH;
 Node/Bun are invoked by absolute path. Cases cover successful identity and owned
 cleanup, preserved foreign listener/late bind race, forged nonce/PID/port,
 fragmentation, duplicate proof, early exit, exit after proof, deadline, and output
-bounds. No global port is used by tests.
+bounds. An inherited-pipe descendant fixture remains alive briefly after its
+parent exits; dropping the owned server stays prompt, and the test observes the
+descendant's own bounded self-exit without killing it. No global port is used by
+tests. `libc`, already in Cargo.lock, is now explicit for platform nonblocking
+flags; no hand-written platform constants or FFI are used.
 
 For source-only Rust checks when packaged resources are absent:
 
@@ -77,7 +88,9 @@ cd apps/desktop/src-tauri
 TAURI_CONFIG='{"bundle":{"externalBin":[],"resources":[]}}' cargo check --locked --offline
 ```
 
-This checks launcher source without inventing release resources. It does **not**
+Cargo checks can regenerate tracked Tauri schema files; those build-only changes
+are not part of this implementation. This checks launcher source without
+inventing release resources. It does **not**
 verify a signed app bundle, shipping Bun version, or visible startup/error UX.
 Human review should check normal load, port collision, child timeout/death, and
 close/reopen wording in a built app before marking the PR ready.

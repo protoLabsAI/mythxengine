@@ -1,8 +1,7 @@
 //! Owned-child startup only. No port-owner lookup, shell utilities or HTTP polling.
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::process::{Child, ChildStderr, ChildStdout, Command, Stdio};
 use std::time::{Duration, Instant};
 
 const MAX_STARTUP_OUTPUT: usize = 256 * 1024;
@@ -89,11 +88,34 @@ impl Proof {
 
 pub struct OwnedServer {
     child: Child,
-    output: Receiver<Output>,
+    stdout: ChildStdout,
+    stderr: ChildStderr,
     proof: Proof,
     deadline: Instant,
     ready: bool,
     failure: Option<Failure>,
+}
+
+#[cfg(unix)]
+fn nonblocking(pipe: &impl std::os::fd::AsRawFd) -> std::io::Result<()> {
+    let fd = pipe.as_raw_fd();
+    // SAFETY: fd is borrowed from a live owned pipe. fcntl does not take
+    // ownership; platform constants and ABI come from libc, not hand-rolled FFI.
+    let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+    if flags < 0 || unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn nonblocking<T>(_pipe: &T) -> std::io::Result<()> {
+    // macOS is the shipping desktop target. Do not silently fall back to
+    // detached blocking readers on a platform without this implementation.
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "Owned pipes require Unix",
+    ))
 }
 
 impl OwnedServer {
@@ -115,38 +137,20 @@ impl OwnedServer {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         let mut child = command.spawn().map_err(|_| Failure::Spawn)?;
-        let (send, output) = mpsc::sync_channel(8);
-        let stdout = child.stdout.take().ok_or(Failure::Spawn)?;
-        let stderr = child.stderr.take().ok_or(Failure::Spawn)?;
-        for (mut pipe, is_stdout) in [
-            (Box::new(stdout) as Box<dyn Read + Send>, true),
-            (Box::new(stderr) as Box<dyn Read + Send>, false),
-        ] {
-            let send = send.clone();
-            std::thread::spawn(move || {
-                let mut bytes = [0u8; 4096];
-                loop {
-                    let event = match pipe.read(&mut bytes) {
-                        Ok(0) => break,
-                        Ok(n) if is_stdout => Output::Stdout(bytes[..n].to_vec()),
-                        Ok(n) => Output::Stderr(n),
-                        Err(_) => Output::ReadError,
-                    };
-                    let failed = matches!(event, Output::ReadError);
-                    if send.send(event).is_err() || failed {
-                        break;
-                    }
-                }
-            });
-        }
+        // Piped handles are guaranteed by the command configuration above.
+        let stdout = child.stdout.take().expect("configured piped stdout");
+        let stderr = child.stderr.take().expect("configured piped stderr");
         let mut owned = Self {
             proof: Proof::new(nonce, child.id(), port),
             child,
-            output,
+            stdout,
+            stderr,
             deadline: Instant::now() + timeout,
             ready: false,
             failure: None,
         };
+        nonblocking(&owned.stdout).map_err(|_| Failure::Spawn)?;
+        nonblocking(&owned.stderr).map_err(|_| Failure::Spawn)?;
         let mut stdin = owned.child.stdin.take().ok_or(Failure::Spawn)?;
         stdin
             .write_all(format!("MYTHX_DESKTOP_START_V1 {nonce}\n").as_bytes())
@@ -180,14 +184,41 @@ impl OwnedServer {
         if !self.ready && Instant::now() >= self.deadline {
             return Err(Failure::Deadline);
         }
-        // Bounded drain prevents chatty children starving lifecycle/deadline checks.
+        // Direct nonblocking reads: no reader threads can outlive their owner if
+        // a descendant inherits the write ends. Each stream gets bounded work.
+        let mut bytes = [0u8; 4096];
         for _ in 0..64 {
-            match self.output.try_recv() {
-                Ok(Output::ReadError) => return Err(Failure::Proof),
-                Ok(output) if !self.ready => self.proof.consume(output)?,
-                Ok(_) => {} // Private pipe contents are never forwarded to logs/UI.
-                Err(TryRecvError::Empty) => break,
-                Err(TryRecvError::Disconnected) => return Err(Failure::Exited),
+            let mut received = false;
+            for stdout in [true, false] {
+                let read = if stdout {
+                    self.stdout.read(&mut bytes)
+                } else {
+                    self.stderr.read(&mut bytes)
+                };
+                match read {
+                    Ok(0) => return Err(Failure::Exited),
+                    Ok(n) => {
+                        received = true;
+                        if !self.ready {
+                            self.proof.consume(if stdout {
+                                Output::Stdout(bytes[..n].to_vec())
+                            } else {
+                                Output::Stderr(n)
+                            })?;
+                        }
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(_) => {
+                        return self
+                            .proof
+                            .consume(Output::ReadError)
+                            .map(|_| Status::Starting)
+                    }
+                }
+            }
+            if !received {
+                break;
             }
         }
         if self
@@ -385,5 +416,44 @@ mod tests {
         drop(child);
         let mut child = fixture("flood", free_port(), Duration::from_secs(3));
         assert_eq!(await_status(&mut child), Err(Failure::OutputLimit));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn inherited_descendant_pipes_do_not_retain_readers_or_block_cleanup() {
+        use std::os::fd::AsFd;
+        let mut child = fixture("inherit", free_port(), Duration::from_secs(3));
+        // The test alone retains a duplicate observer to confirm the synthetic
+        // descendant's bounded self-cleanup. Production retains no duplicates.
+        let mut observer = std::fs::File::from(child.stdout.as_fd().try_clone_to_owned().unwrap());
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while child.child.try_wait().unwrap().is_none() {
+            assert!(Instant::now() < deadline, "synthetic parent did not exit");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let mut bytes = [0u8; 1];
+        // Parent is reaped but an inherited writer still exists.
+        assert_eq!(
+            observer.read(&mut bytes).unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+        assert_eq!(child.poll(), Err(Failure::Exited));
+        let start = Instant::now();
+        drop(child);
+        assert!(start.elapsed() < Duration::from_millis(250));
+        // No PID lookup/kill. The fixture's own descendant always self-exits.
+        loop {
+            match observer.read(&mut bytes) {
+                Ok(0) => break,
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    assert!(
+                        Instant::now() < deadline,
+                        "synthetic descendant did not clean up"
+                    );
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                other => panic!("unexpected fixture pipe result: {other:?}"),
+            }
+        }
     }
 }

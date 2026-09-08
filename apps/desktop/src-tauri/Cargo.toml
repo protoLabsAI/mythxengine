@@ -26,6 +26,8 @@ tar = "0.4"
 flate2 = "1"
 # Per-install telemetry fingerprint.
 uuid = { version = "1", features = ["v4"] }
+# Nonblocking owned pipes on the shipping Unix/macOS desktop target.
+libc = "0.2"
 
 [profile.release]
 strip = true
