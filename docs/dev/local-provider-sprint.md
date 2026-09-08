@@ -162,14 +162,17 @@ The second batch adds S1d's internal operation port and runtime/profile schedule
 acceptance. Scheduler consumer wiring remains #665/#667/#669/#662; Codex
 auth/isolation and guarded game-tool integration remain #660/#661. This is not
 working native gameplay, and native activation remains off.
-The next local-security batch splits S1c into #679 (shared wrapper guard and
-loopback bind), #680 (owned desktop child and private readiness), and #681
-(scoped browser bootstrap and trusted registry). The latter two retain human
-startup/setup review. Provider groundwork in #683/#684 is deliberately partial:
-Claude synthetic hostile fixtures and Codex preflight projections cannot close
-the real isolation/login proof gates in #656/#660. #682 supplies the pure safe
-failure classifier; user-facing integration stays #671. No live provider use or
-native activation is enabled by these internal slices.
+The local-security batch splits S1c into #679 (shared wrapper guard and loopback
+bind, merged in #685), #680 (owned desktop child and private readiness, draft
+#686), and #681 (scoped browser bootstrap, explicit dev pairing and trusted
+registry, integrated draft dependent on #686). The latter two retain human
+startup/setup review. Provider groundwork merged in #683/#684 is deliberately
+partial: Claude synthetic hostile fixtures and Codex preflight projections
+cannot close the real isolation/login proof gates in #656/#660. The pure safe
+failure classifier merged in #682 closes #670; user-facing integration stays
+#671. The setup preview connects local control status only, with native execution
+disabled and no discovered runtimes. No live provider use or native activation
+is enabled by these internal slices.
 
 Other rows remain dependency-ordered follow-on delivery, not removed from the
 sprint. Isolation and local authorization must pass before activation. The
