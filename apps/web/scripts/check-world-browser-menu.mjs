@@ -51,6 +51,8 @@ try {
       return route.continue();
     });
     const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    page.setDefaultNavigationTimeout(30000);
     await page.goto(origin);
     const menu = page.locator('[role="menu"]:visible');
     const worldBrowser = menu.getByRole("button", { name: "WORLD BROWSER" });
@@ -69,11 +71,17 @@ try {
       await page.screenshot({ path: `${process.env.MENU_SCREENSHOT_DIR}/world-menu-${width}.png` });
     await worldBrowser.click();
     await page.waitForURL(`${origin}/worlds`);
+    console.log(`${width}: library opened`);
     await page.getByRole("button", { name: "New Empty", exact: true }).click();
     await page.locator('[role="dialog"]:visible').waitFor();
-    await page.keyboard.press("Escape");
+    await page
+      .locator('[role="dialog"]:visible')
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+    console.log(`${width}: creation dialog opened and dismissed`);
     await page.locator('a[href="/world/fixture"]:visible').click();
     await page.waitForURL(`${origin}/world/fixture`);
+    console.log(`${width}: world opened`);
     await page
       .locator("main:visible")
       .getByTitle("Read-only mode. Click to enable editing.", { exact: true })
