@@ -335,7 +335,9 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
   // `sessionId` on the context: the AI SDK tool adapter overrides every
   // tool input's sessionId with it (kills fabricated placeholder ids),
   // and the onSessionStart hook requires it.
-  const ctx = { ...createSqliteToolContext(), sessionId };
+  // Frame memory replays prose, not loaded skill bodies. Start each turn with
+  // no satisfied prerequisites; load_skill's postTool admits same-turn retries.
+  const ctx = { ...createSqliteToolContext(), sessionId, loadedSkills: new Set<string>() };
   let session = await ctx.sessions.get(sessionId);
   if (!session) {
     throw new Error(`Session not found: ${sessionId}`);
@@ -648,6 +650,9 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     // stream above is already fully consumed (see dispatch.ts for the
     // same pattern).
     const steps = await result.steps;
+    const finishReason = await result.finishReason;
+    const toolsUsed = steps.flatMap((step) => step.toolCalls.map((call) => call.toolName));
+    const outcome = finishReason === "tool-calls" && steps.length >= STEP_CAP ? "capped" : "ok";
 
     // The turn's narration is the meaningful prose of the WHOLE turn:
     // every step's text, trimmed, joined with blank lines. (AI SDK's
@@ -836,7 +841,21 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       status: "ok",
     });
 
-    trainingTurn?.finish({ outcome: "ok", finishReason: "stop", stepCap: STEP_CAP });
+    // Narration recovery does not change why the tool loop stopped. Preserve
+    // actual provider termination and cap exhaustion for downstream consumers.
+    trainingTurn?.finish({
+      outcome,
+      finishReason,
+      stepCount: steps.length,
+      stepCap: STEP_CAP,
+      toolsUsed,
+    });
+    turnSpan?.span.setAttributes({
+      "chat.steps": steps.length,
+      "chat.finish_reason": finishReason,
+      "chat.tools_used": toolsUsed.join(",") || "(none)",
+      "chat.turn_outcome": outcome,
+    });
     if (turnSpan) endChatTurnSpan(turnSpan.span, "ok");
     return frame;
   } catch (err) {

@@ -75,6 +75,7 @@ import { leadsTools } from "./leads/index.js";
 import { relationshipsTools } from "./relationships/index.js";
 import { generationTools } from "./generation/index.js";
 import { stressTools } from "./stress/index.js";
+import { inventoryTools } from "./inventory/index.js";
 import { sceneFramingTools } from "./scene-framing/index.js";
 import { locationTools } from "./location/index.js";
 import { researchTools } from "./lookup/index.js";
@@ -106,6 +107,7 @@ export const allSharedTools = [
   ...relationshipsTools,
   ...generationTools,
   ...stressTools,
+  ...inventoryTools,
   ...sceneFramingTools,
   ...locationTools,
   ...researchTools,
