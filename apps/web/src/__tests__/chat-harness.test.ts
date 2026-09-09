@@ -114,6 +114,27 @@ afterEach(() => {
   rmSync(directory, { recursive: true, force: true });
 });
 
+/** A chat response whose SSE body is exactly `body` — no framing added. */
+function rawStream(body: string): Response {
+  return new Response(body, { headers: { "content-type": "text/event-stream" } });
+}
+
+/** An SSE body delivered in explicit pieces, so chunk boundaries can fall
+ *  wherever a test wants them — including through the middle of a JSON
+ *  payload, which is the normal case over a real socket. */
+function chunkedStream(pieces: string[]): Response {
+  const encoder = new TextEncoder();
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const piece of pieces) controller.enqueue(encoder.encode(piece));
+        controller.close();
+      },
+    }),
+    { headers: { "content-type": "text/event-stream" } }
+  );
+}
+
 describe("chat harness offline command outcomes", () => {
   it("preserves successful complete script evidence", async () => {
     const path = scenario(["Cross the bridge.", "Look around."]);
@@ -273,6 +294,125 @@ describe("chat harness offline command outcomes", () => {
     );
     expect(process.exitCode).toBe(1);
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining("1/2 turns"));
+  });
+
+  // ─── Stream integrity (#708) ──────────────────────────────────────
+
+  it("accepts a stream whose chunk boundaries fall inside a JSON payload", async () => {
+    const event = JSON.stringify({ type: "text-delta", delta: "The bridge holds." });
+    const body = `data: ${event}\n\ndata: [DONE]\n\n`;
+    // Split mid-payload, the way a socket would.
+    const cut = Math.floor(body.length / 2);
+    chatReplies.push(chunkedStream([body.slice(0, cut), body.slice(cut)]));
+
+    const path = scenario(["Act."]);
+    const out = output();
+    await complete(harness.runScript(["session", "pc", path, "--out-dir", out]));
+
+    expect(process.exitCode).toBeUndefined();
+    const summary = artifact(out, "session.session");
+    expect(summary.errorCount).toBe(0);
+    expect(summary.records[0].assistantText).toBe("The bridge holds.");
+    expect(summary.records[0].streamTerminated).toBe(true);
+  });
+
+  it("fails a stream that ends without its terminal marker", async () => {
+    const event = JSON.stringify({ type: "text-delta", delta: "The bridge holds." });
+    chatReplies.push(rawStream(`data: ${event}\n\n`));
+
+    const path = scenario(["Act."]);
+    const out = output();
+    await complete(harness.runScript(["session", "pc", path, "--out-dir", out]));
+
+    expect(process.exitCode).toBe(1);
+    const summary = artifact(out, "session.session");
+    // The prose that did arrive is kept — the run failed, the evidence did not vanish.
+    expect(summary.records[0].assistantText).toBe("The bridge holds.");
+    expect(summary.records[0].streamTerminated).toBe(false);
+    expect(summary.records[0].errors).toContainEqual(expect.stringContaining("[DONE]"));
+  });
+
+  it("fails a stream that stops mid-line, quoting the fragment", async () => {
+    const partial = '{"type":"text-delta","delta":"The bridge ho';
+    chatReplies.push(rawStream(`data: ${partial}`));
+
+    const path = scenario(["Act."]);
+    const out = output();
+    await complete(harness.runScript(["session", "pc", path, "--out-dir", out]));
+
+    expect(process.exitCode).toBe(1);
+    const errors = artifact(out, "session.session").records[0].errors as string[];
+    expect(errors).toContainEqual(expect.stringContaining("ended mid-line"));
+    expect(errors.join(" ")).toContain("The bridge ho");
+  });
+
+  it("fails a stream carrying malformed JSON instead of dropping it", async () => {
+    const good = JSON.stringify({ type: "text-delta", delta: "Prose." });
+    chatReplies.push(rawStream(`data: {"type":"text-delta",\ndata: ${good}\n\ndata: [DONE]\n\n`));
+
+    const path = scenario(["Act."]);
+    const out = output();
+    await complete(harness.runScript(["session", "pc", path, "--out-dir", out]));
+
+    expect(process.exitCode).toBe(1);
+    const record = artifact(out, "session.session").records[0];
+    expect(record.errors).toContainEqual(expect.stringContaining("malformed stream event"));
+    // The salvageable half of the stream is still recorded.
+    expect(record.assistantText).toBe("Prose.");
+  });
+
+  it("keeps a tool called in an early round when a later round returns clean prose", async () => {
+    // Round one calls an interactive tool; the harness auto-responds and
+    // the model finishes with prose. Reading only the last assistant
+    // message lost the tool call entirely.
+    chatReplies.push(
+      [
+        {
+          type: "tool-input-available",
+          toolCallId: "call-1",
+          toolName: "requestConfirmation",
+          input: { prompt: "Which way?" },
+        },
+      ],
+      prose
+    );
+
+    const path = scenario(["Act."]);
+    const out = output();
+    await complete(harness.runScript(["session", "pc", path, "--out-dir", out]));
+
+    const record = artifact(out, "session.session").records[0];
+    expect(record.toolCalls.map((call: { name: string }) => call.name)).toContain(
+      "requestConfirmation"
+    );
+    expect(record.assistantText).toBe("The bridge holds.");
+  });
+
+  it("records a telemetry failure without failing an otherwise complete turn", async () => {
+    for (const [key, value] of [
+      ["LANGFUSE_BASE_URL", "http://harness.invalid"],
+      ["LANGFUSE_PUBLIC_KEY", "public"],
+      ["LANGFUSE_SECRET_KEY", "secret"],
+    ]) {
+      vi.stubEnv(key, value);
+    }
+    vi.resetModules();
+    harness = await import("../../../../scripts/chat-harness");
+    override = (url) => {
+      if (url.pathname.startsWith("/api/public/traces")) throw new Error("Langfuse unreachable");
+      return undefined;
+    };
+
+    const path = scenario(["Act."]);
+    const out = output();
+    await complete(harness.runScript(["session", "pc", path, "--out-dir", out]));
+
+    // The gameplay turn completed. Enrichment did not. Those are different facts.
+    expect(process.exitCode).toBeUndefined();
+    const summary = artifact(out, "session.session");
+    expect(summary).toMatchObject({ turnCount: 1, errorCount: 0 });
+    expect(summary.records[0].traceError).toContain("Langfuse unreachable");
+    expect(summary.records[0].assistantText).toBe("The bridge holds.");
   });
 
   it.each([
