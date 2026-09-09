@@ -94,10 +94,10 @@ function makeCtx(session: SessionState) {
   const sessions = new Map<string, SessionState>([[session.metadata.id, session]]);
 
   const sessionManager: ISessionManager = {
-    get: vi.fn(async (id: string) => sessions.get(id) ?? null),
-    getOrCreate: vi.fn(async (id: string) => sessions.get(id)!),
+    get: vi.fn(async (id: string) => structuredClone(sessions.get(id) ?? null)),
+    getOrCreate: vi.fn(async (id: string) => structuredClone(sessions.get(id)!)),
     save: vi.fn(async (state: SessionState) => {
-      sessions.set(state.metadata.id, state);
+      sessions.set(state.metadata.id, structuredClone(state));
     }),
     delete: vi.fn(async (id: string) => {
       sessions.delete(id);
@@ -133,12 +133,21 @@ function tierFor(margin: number) {
 }
 
 describe("runFramePush", () => {
+  it("rejects a stale displayed frame before spending stress or advancing RNG", async () => {
+    const { ctx, sessions } = makeCtx(makeSession(makeFrame()));
+    const before = structuredClone(sessions.get("s1"));
+    await expect(runFramePush("s1", "an-older-frame", ctx)).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(sessions.get("s1")).toEqual(before);
+  });
+
   it("upgrades the persisted resolution and records the push cost", async () => {
     const frame = makeFrame();
     const session = makeSession(frame);
     const { ctx, sessions } = makeCtx(session);
 
-    const updated = await runFramePush("s1", ctx);
+    const updated = await runFramePush("s1", "frame-3-abc", ctx);
 
     const res = updated.resolution!;
     expect(res.pushed).toBeDefined();
@@ -165,7 +174,7 @@ describe("runFramePush", () => {
     const session = makeSession(frame);
     const { ctx } = makeCtx(session);
 
-    const updated = await runFramePush("s1", ctx);
+    const updated = await runFramePush("s1", "frame-3-abc", ctx);
 
     expect(updated.resolution!.tier).toBe("success");
     expect(updated.resolution!.gmMoves).toEqual([]);
@@ -176,7 +185,7 @@ describe("runFramePush", () => {
     const session = makeSession(frame, 8); // 8 + 2 > 9 → trauma certain
     const { ctx } = makeCtx(session);
 
-    const updated = await runFramePush("s1", ctx);
+    const updated = await runFramePush("s1", "frame-3-abc", ctx);
 
     expect(updated.resolution!.pushed!.traumaGained).toBe("Pushed Too Far");
     expect(updated.party[0].trauma?.length).toBe(1);
@@ -187,8 +196,8 @@ describe("runFramePush", () => {
     const session = makeSession(frame);
     const { ctx } = makeCtx(session);
 
-    await runFramePush("s1", ctx);
-    await expect(runFramePush("s1", ctx)).rejects.toMatchObject({
+    await runFramePush("s1", "frame-3-abc", ctx);
+    await expect(runFramePush("s1", "frame-3-abc", ctx)).rejects.toMatchObject({
       name: "FramePushError",
       status: 409,
     });
@@ -202,12 +211,12 @@ describe("runFramePush", () => {
     ]) {
       const session = makeSession(makeFrame(over as Partial<GameFrame["resolution"]>));
       const { ctx } = makeCtx(session);
-      await expect(runFramePush("s1", ctx)).rejects.toBeInstanceOf(FramePushError);
+      await expect(runFramePush("s1", "frame-3-abc", ctx)).rejects.toBeInstanceOf(FramePushError);
     }
   });
 
   it("404s on unknown session", async () => {
     const { ctx } = makeCtx(makeSession(makeFrame()));
-    await expect(runFramePush("nope", ctx)).rejects.toMatchObject({ status: 404 });
+    await expect(runFramePush("nope", "frame-3-abc", ctx)).rejects.toMatchObject({ status: 404 });
   });
 });

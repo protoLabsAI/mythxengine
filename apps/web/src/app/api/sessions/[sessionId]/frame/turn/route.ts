@@ -2,7 +2,7 @@
  * POST /api/sessions/:sessionId/frame/turn
  *
  * Runs one GM turn (player intent in, next GameFrame out) — the
- * interactive half of the frame loop. Body: { text: string }.
+ * interactive half of the frame loop. Body: { text, expectedTurn }.
  * 404 unknown session, 503 when no LLM credential is configured.
  */
 
@@ -10,10 +10,15 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { runFrameTurn } from "@/server/frames/executor";
+import { getSessionManager } from "@/lib/sqlite-tool-context";
+import { assertFrameTurn, FrameRequestError, withFrameMutation } from "@/server/frames/admission";
 
-const BodySchema = z.object({
-  text: z.string().min(1, "text is required"),
-});
+const BodySchema = z
+  .object({
+    text: z.string().trim().min(1, "text is required"),
+    expectedTurn: z.number().int().nonnegative(),
+  })
+  .strict();
 
 export async function POST(
   request: Request,
@@ -30,9 +35,15 @@ export async function POST(
   }
 
   try {
-    const frame = await runFrameTurn(sessionId, parsed.data);
+    const frame = await withFrameMutation(sessionId, async () => {
+      assertFrameTurn(await getSessionManager().get(sessionId), parsed.data.expectedTurn);
+      return runFrameTurn(sessionId, { text: parsed.data.text });
+    });
     return NextResponse.json({ frame });
   } catch (err) {
+    if (err instanceof FrameRequestError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
+    }
     const message = err instanceof Error ? err.message : String(err);
     if (message.startsWith("Session not found")) {
       return NextResponse.json({ error: message }, { status: 404 });

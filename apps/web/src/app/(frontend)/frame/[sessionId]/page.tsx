@@ -148,7 +148,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         const r = await fetch(`/api/sessions/${sessionId}/frame/turn`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text, expectedTurn: frame?.turn ?? 0 }),
         });
         const d = (await r.json()) as { frame?: GameFrame; error?: string };
         if (!r.ok || !d.frame) throw new Error(d.error ?? `HTTP ${r.status}`);
@@ -174,7 +174,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         setBusy(false);
       }
     },
-    [sessionId, busy]
+    [sessionId, busy, frame?.turn]
   );
 
   // Auto-run the opening turn: a fresh session projects turn 0 with no
@@ -244,7 +244,11 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     setPushBusy(true);
     setError(null);
     try {
-      const r = await fetch(`/api/sessions/${sessionId}/frame/push`, { method: "POST" });
+      const r = await fetch(`/api/sessions/${sessionId}/frame/push`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ frameId: frame.id }),
+      });
       const d = (await r.json()) as { frame?: GameFrame; error?: string };
       if (!r.ok || !d.frame) throw new Error(d.error ?? `HTTP ${r.status}`);
       const next = d.frame;
