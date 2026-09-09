@@ -5,6 +5,7 @@ import { SourcebookPage } from "../SourcebookPage";
 import { EntityLink } from "../EntityLink";
 import type { ManifestLookup } from "../useWorldManifest";
 import type { EntityType } from "@/lib/world-entities";
+import type { WorldSituation } from "@mythxengine/worlds";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -43,18 +44,13 @@ interface SituationData {
   gmGuidance?: {
     themes?: string[];
     toneNotes?: string;
-    anticipatedApproaches?: string[];
+    anticipatedApproaches?: WorldSituation["gmGuidance"]["anticipatedApproaches"];
     foreshadowing?: string[];
     arcConnections?: string[];
   };
-  /** Lead/situation ids this situation hands off to. */
-  outgoingLeads?: string[];
-  /** Lead/scene ids that surface this situation to the players. */
-  entryPoints?: string[];
-  /** Optional countdown clock — segments + label. Shape stays flexible
-   *  to tolerate shippped variants ({ size, ticks, label } in some
-   *  packs). */
-  clock?: { size?: number; ticks?: number; label?: string } | string;
+  outgoingLeads?: WorldSituation["outgoingLeads"];
+  entryPoints?: WorldSituation["entryPoints"];
+  clock?: WorldSituation["clock"];
   arcId?: string;
   tags?: string[];
   /** Numeric layer index (used by `layer_cake` arcs to order
@@ -98,7 +94,7 @@ export function SituationPage({ entity, lookup, onNavigate }: SituationPageProps
   const outcomes = data.outcomes ?? {};
   const gm = data.gmGuidance ?? {};
   const outgoingLeads = Array.isArray(data.outgoingLeads) ? data.outgoingLeads : [];
-  const entryPoints = Array.isArray(data.entryPoints) ? data.entryPoints : [];
+  const entryPoints = data.entryPoints;
   const tags = Array.isArray(data.tags) ? data.tags : [];
   const layer = data.layer;
   const clock = data.clock;
@@ -384,13 +380,13 @@ export function SituationPage({ entity, lookup, onNavigate }: SituationPageProps
       )}
 
       {/* Entry points — leads/scenes that surface this situation */}
-      {entryPoints.length > 0 && (
+      {entryPoints && (
         <div className="mt-4">
           <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
             Entry Points
           </p>
           <div className="flex flex-wrap gap-1.5">
-            {entryPoints.map((id, idx) => (
+            {entryPoints.incomingLeadIds.map((id, idx) => (
               <span
                 key={idx}
                 className="px-2 py-0.5 text-[8px] font-pixel border border-(--info)/40 text-(--info) bg-(--info)/5"
@@ -399,6 +395,18 @@ export function SituationPage({ entity, lookup, onNavigate }: SituationPageProps
               </span>
             ))}
           </div>
+          {entryPoints.directDiscovery.map((discovery, idx) => (
+            <div key={idx} className="mt-2 text-[length:var(--typo-body)]">
+              <p>
+                <strong>{discovery.method}:</strong> {discovery.description}
+              </p>
+              {discovery.locationId && <p>Location: {renderRef(discovery.locationId)}</p>}
+              {discovery.npcId && <p>NPC: {renderRef(discovery.npcId)}</p>}
+            </div>
+          ))}
+          <p className="mt-2 text-[length:var(--typo-secondary)] text-(--foreground-muted)">
+            Target: {entryPoints.minimumLeadsTarget} incoming leads
+          </p>
         </div>
       )}
 
@@ -408,47 +416,65 @@ export function SituationPage({ entity, lookup, onNavigate }: SituationPageProps
           <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
             Outgoing Leads
           </p>
-          <div className="flex flex-wrap gap-1.5">
-            {outgoingLeads.map((id, idx) => (
-              <span
-                key={idx}
-                className="px-2 py-0.5 text-[8px] font-pixel border border-(--accent)/40 text-(--accent) bg-(--accent)/5"
+          <ul className="space-y-3">
+            {outgoingLeads.map((lead) => (
+              <li
+                key={lead.id}
+                className="border-l-2 border-(--accent)/40 pl-3 text-[length:var(--typo-body)]"
               >
-                {renderRef(id)}
-              </span>
+                <p>{lead.information}</p>
+                <p className="mt-1">Leads to: {renderRef(lead.targetSituationId)}</p>
+                <p className="mt-1 text-(--foreground-muted)">
+                  {lead.discovery.method} · {lead.prominence}
+                </p>
+                <p>{lead.discovery.description}</p>
+                {lead.discovery.sourceId && <p>Source: {renderRef(lead.discovery.sourceId)}</p>}
+                {lead.discovery.test && (
+                  <p>
+                    Discovery test: {lead.discovery.test.ability} {lead.discovery.test.skill} ·
+                    Difficulty {lead.discovery.test.difficulty}
+                  </p>
+                )}
+                {lead.gmNotes && <p className="mt-1 italic">{lead.gmNotes}</p>}
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
 
-      {/* Countdown clock — split into two type-narrowed branches so
-          tsc can prove `clock` is non-undefined inside each. An empty
-          `{}` no longer renders a header-with-no-body. */}
-      {typeof clock === "string" && clock.trim().length > 0 && (
+      {/* Canonical situation clock and its escalation stages. */}
+      {clock && (
         <div className="mt-4">
           <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
             Clock
           </p>
-          <p className="text-[length:var(--typo-body)] text-(--foreground)">{clock}</p>
+          <h3 className="font-pixel text-[length:var(--typo-heading)] text-(--accent)">
+            {clock.name}
+          </h3>
+          <p className="text-[length:var(--typo-body)]">Doom: {clock.doom}</p>
+          <p className="text-[length:var(--typo-body)]">Pause condition: {clock.pauseCondition}</p>
+          <p className="mt-1 text-[length:var(--typo-secondary)] text-(--foreground-muted)">
+            {clock.paused
+              ? "Paused"
+              : clock.currentStage === null
+                ? "Not started"
+                : `Stage ${clock.currentStage + 1} of ${clock.stages.length}`}
+          </p>
+          <ol className="mt-2 space-y-2">
+            {clock.stages.map((stage, idx) => (
+              <li key={stage.id} className="text-[length:var(--typo-body)]">
+                <p>
+                  <strong>
+                    {idx + 1}. {stage.name}
+                  </strong>{" "}
+                  — {stage.description}
+                </p>
+                <p className="text-(--foreground-muted)">{stage.consequences.narrative}</p>
+              </li>
+            ))}
+          </ol>
         </div>
       )}
-      {typeof clock === "object" &&
-        clock !== null &&
-        (clock.label || clock.size != null || clock.ticks != null) && (
-          <div className="mt-4">
-            <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
-              Clock
-            </p>
-            <div className="flex items-baseline gap-3 text-[length:var(--typo-body)]">
-              {clock.label && <span className="font-pixel text-(--accent)">{clock.label}</span>}
-              {(clock.size != null || clock.ticks != null) && (
-                <span className="font-pixel text-[10px] text-(--foreground-muted)">
-                  {clock.size != null ? `${clock.ticks ?? 0} / ${clock.size}` : `${clock.ticks}`}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
 
       {/* Tags */}
       {tags.length > 0 && (
@@ -500,7 +526,10 @@ export function SituationPage({ entity, lookup, onNavigate }: SituationPageProps
               <ul className="space-y-0.5">
                 {gm.anticipatedApproaches.map((a, idx) => (
                   <li key={idx} className="text-[length:var(--typo-body)]">
-                    → {a}
+                    <p>
+                      <strong>{a.approach}</strong>
+                    </p>
+                    <p>{a.response}</p>
                   </li>
                 ))}
               </ul>
