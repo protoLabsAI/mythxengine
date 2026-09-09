@@ -23,10 +23,12 @@ export function CombatBand({
   combat,
   targetId,
   onTarget,
+  disabled = false,
 }: {
   combat: FrameCombat;
   targetId?: string | null;
   onTarget?: (enemyId: string) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -57,7 +59,8 @@ export function CombatBand({
             <button
               key={e.id}
               onClick={() => onTarget?.(e.id)}
-              disabled={down}
+              disabled={down || disabled}
+              aria-pressed={targeted}
               className={`flex flex-1 items-center gap-2 border-pixel p-2 text-left transition-none ${
                 targeted
                   ? "border-[var(--error)] bg-[var(--surface-elevated)]"

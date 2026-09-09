@@ -12,10 +12,12 @@ export function RestBand({
   rest,
   selectedId,
   onSelect,
+  disabled = false,
 }: {
   rest: FrameRest;
   selectedId?: string | null;
   onSelect?: (optionId: string) => void;
+  disabled?: boolean;
 }) {
   return (
     <Frame variant="default" title={`Safe Haven — ${rest.haven}`}>
@@ -23,6 +25,7 @@ export function RestBand({
         {rest.options.map((o) => (
           <button
             key={o.id}
+            disabled={disabled}
             onClick={() => onSelect?.(o.id)}
             className={`flex items-center justify-between gap-3 border-pixel px-2 py-1.5 text-left transition-none ${
               selectedId === o.id

@@ -51,7 +51,7 @@ import { DialogueBand } from "./bands/DialogueBand";
 import { RestBand } from "./bands/RestBand";
 import { ShopBand } from "./bands/ShopBand";
 import { OutcomeCard } from "./OutcomeCard";
-import { ParserInput, type ParserSubmission } from "./ParserInput";
+import { ParserInput, type ParserSubmit } from "./ParserInput";
 import { PartyPanel } from "./PartyPanel";
 import { WorldPanel } from "./WorldPanel";
 
@@ -80,7 +80,7 @@ export interface FrameSurfaceProps {
   onSelectDialogueResponse?: (responseId: string) => void;
   onSelectShopItem?: (itemId: string) => void;
   onSelectRestOption?: (optionId: string) => void;
-  onSubmit?: (submission: ParserSubmission) => void;
+  onSubmit?: ParserSubmit;
   /** Disables input while a turn is resolving. */
   busy?: boolean;
   /**
@@ -191,7 +191,7 @@ export function FrameSurface({
   const tw = useTypewriter(frame.narration, 4, !instantNarration);
 
   React.useEffect(() => {
-    if (!turnNav) return;
+    if (!turnNav || busy) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const el = document.activeElement;
       if (
@@ -210,7 +210,7 @@ export function FrameSurface({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [turnNav]);
+  }, [turnNav, busy]);
 
   // Streaming replaces the typewriter only once VISIBLE prose arrives —
   // whitespace-only deltas must not swap the panel to a bare cursor.
@@ -265,7 +265,7 @@ export function FrameSurface({
       <button
         type="button"
         aria-label="Previous turn"
-        disabled={!turnNav.canPrev}
+        disabled={busy || !turnNav.canPrev}
         onClick={turnNav.onPrev}
         className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-1.5 py-1 text-[var(--primary)] disabled:opacity-30"
       >
@@ -277,7 +277,7 @@ export function FrameSurface({
       <button
         type="button"
         aria-label="Next turn"
-        disabled={!turnNav.canNext}
+        disabled={busy || !turnNav.canNext}
         onClick={turnNav.onNext}
         className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-1.5 py-1 text-[var(--primary)] disabled:opacity-30"
       >
@@ -309,6 +309,7 @@ export function FrameSurface({
                 combat={frame.combat}
                 targetId={targetEnemyId}
                 onTarget={handleTargetEnemy}
+                disabled={busy || readOnly}
               />
             </div>
           )}
@@ -370,6 +371,7 @@ export function FrameSurface({
                   dialogue={frame.dialogue}
                   selectedId={selectedChoiceId}
                   onRespond={handleDialogueResponse}
+                  disabled={busy || readOnly}
                 />
               )}
               {showBands && frame.sceneType === "shop" && frame.shop && (
@@ -377,6 +379,7 @@ export function FrameSurface({
                   shop={frame.shop}
                   selectedId={selectedChoiceId}
                   onSelect={handleShopItem}
+                  disabled={busy || readOnly}
                 />
               )}
               {showBands && frame.sceneType === "rest" && frame.rest && (
@@ -384,6 +387,7 @@ export function FrameSurface({
                   rest={frame.rest}
                   selectedId={selectedChoiceId}
                   onSelect={handleRestOption}
+                  disabled={busy || readOnly}
                 />
               )}
 
@@ -415,6 +419,7 @@ export function FrameSurface({
         </div>
       ) : (
         <ParserInput
+          key={frame.id}
           actions={actions}
           allowFreeText={frame.allowFreeText}
           onSubmit={onSubmit}

@@ -16,6 +16,11 @@ export interface ParserSubmission {
   text: string;
 }
 
+/** False means the action was rejected or failed; keep the player's draft. */
+export type ParserSubmit = (
+  submission: ParserSubmission
+) => void | boolean | Promise<void | boolean>;
+
 export function ParserInput({
   actions,
   allowFreeText,
@@ -25,17 +30,31 @@ export function ParserInput({
 }: {
   actions: SuggestedAction[];
   allowFreeText: boolean;
-  onSubmit?: (submission: ParserSubmission) => void;
+  onSubmit?: ParserSubmit;
   disabled?: boolean;
   placeholder?: string;
 }) {
   const [text, setText] = React.useState("");
+  const [submitting, setSubmitting] = React.useState(false);
+  const submittingRef = React.useRef(false);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const unavailable = disabled || submitting;
 
-  const submit = (action: SuggestedAction | null, value: string) => {
+  const submit = async (action: SuggestedAction | null, value: string) => {
     const trimmed = value.trim();
-    if (!trimmed && !action) return;
-    onSubmit?.({ action, text: trimmed });
-    setText("");
+    if (disabled || submittingRef.current || action?.disabled || (!trimmed && !action) || !onSubmit)
+      return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const accepted = await onSubmit({ action, text: trimmed });
+      if (accepted !== false) setText("");
+    } catch {
+      // The page reports the request error. Retain the input for a retry.
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -47,8 +66,14 @@ export function ParserInput({
               key={a.id}
               variant="secondary"
               size="sm"
-              disabled={disabled || a.disabled}
-              onClick={() => setText(a.label.toLowerCase())}
+              disabled={unavailable || a.disabled}
+              onClick={() => {
+                if (!allowFreeText) void submit(a, a.label);
+                else {
+                  setText(a.label);
+                  inputRef.current?.focus();
+                }
+              }}
               title={a.hint}
             >
               {a.label}
@@ -61,28 +86,32 @@ export function ParserInput({
         <div className="flex items-center gap-2 font-mono">
           <span className="font-pixel text-[12px] text-[var(--primary)]">&gt;</span>
           <Input
+            ref={inputRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.preventDefault();
                 const match = actions.find(
                   (a) => a.label.toLowerCase() === text.trim().toLowerCase()
                 );
-                submit(match ?? null, text);
+                void submit(match ?? null, text);
               }
             }}
             placeholder={placeholder}
-            disabled={disabled}
+            disabled={unavailable}
+            aria-label="Your action"
             className="flex-1"
           />
           <Button
             variant="pixel"
-            disabled={disabled}
+            disabled={unavailable || !text.trim()}
+            aria-label="Submit action"
             onClick={() => {
               const match = actions.find(
                 (a) => a.label.toLowerCase() === text.trim().toLowerCase()
               );
-              submit(match ?? null, text);
+              void submit(match ?? null, text);
             }}
           >
             ⏎

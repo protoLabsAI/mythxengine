@@ -15,6 +15,7 @@
  */
 
 import { PixelSegmentBar } from "@mythxengine/glyphkit/motion";
+import { Dialog } from "@mythxengine/glyphkit";
 import type { CharacterSnapshot, FrameResolution } from "@mythxengine/types";
 import { DEFAULT_OUTCOME_THRESHOLDS } from "@mythxengine/types";
 
@@ -67,85 +68,86 @@ export function PushOverlay({
   const improves = best !== resolution.tier;
 
   return (
-    <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-4">
-      <div
-        role="dialog"
-        aria-label="Push yourself?"
-        className={`w-full max-w-[420px] border-pixel bg-[var(--surface)] p-4 ${
-          traumaCertain ? "border-[var(--error)]" : "border-[var(--accent)]"
+    <Dialog
+      open
+      trapFocus
+      motion="none"
+      closeOnEscape={false}
+      closeOnOverlayClick={false}
+      aria-label="Push yourself?"
+      className={`max-w-[420px] overflow-y-auto border-pixel bg-[var(--surface)] p-4 ${
+        traumaCertain ? "border-[var(--error)]" : "border-[var(--accent)]"
+      }`}
+    >
+      <h2
+        className={`mb-3 text-center font-pixel text-[12px] tracking-widest ${
+          traumaCertain ? "text-[var(--error)]" : "text-[var(--accent)]"
         }`}
       >
-        <h2
-          className={`mb-3 text-center font-pixel text-[12px] tracking-widest ${
-            traumaCertain ? "text-[var(--error)]" : "text-[var(--accent)]"
-          }`}
-        >
-          ◆ PUSH YOURSELF? ◆
-        </h2>
+        ◆ PUSH YOURSELF? ◆
+      </h2>
 
-        {/* The stress purchase, on the same bar the party panel uses.
+      {/* The stress purchase, on the same bar the party panel uses.
             The two segments about to burn flash via the preview row. */}
-        <div className="mb-3 flex items-center gap-2">
-          <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
-            {actor.name} · ST {stress.current}/{stress.max}
-          </span>
-          <span className="text-[var(--error)]">
-            <PixelSegmentBar
-              value={stress.current}
-              max={stress.max}
-              gap={2}
-              className="[&>div]:!h-2 [&>div]:!w-2"
-            />
-          </span>
-          <span className="animate-pulse font-pixel text-[8px] text-[var(--error)]">
-            +{PUSH_COST}
-          </span>
-        </div>
+      <div className="mb-3 flex items-center gap-2">
+        <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+          {actor.name} · ST {stress.current}/{stress.max}
+        </span>
+        <span className="text-[var(--error)]">
+          <PixelSegmentBar
+            value={stress.current}
+            max={stress.max}
+            gap={2}
+            className="[&>div]:!h-2 [&>div]:!w-2"
+          />
+        </span>
+        <span className="animate-pulse font-pixel text-[8px] text-[var(--error)]">
+          +{PUSH_COST}
+        </span>
+      </div>
 
-        {/* The odds, precomputed — the decision is an odds-reading moment. */}
-        <div className="mb-3 border-pixel border-[var(--foreground-muted)] bg-[var(--background)] p-2 text-[11px] leading-relaxed text-[var(--foreground)]">
-          <div>MARGIN {margin >= 0 ? `+${margin}` : margin} · PUSH ADDS +1d6</div>
-          {improves ? (
-            <div className="text-[var(--success)]">
-              {bestCount} IN 6 → {TIER_LABEL[best]}
-            </div>
-          ) : (
-            <div className="text-[var(--warning)]">
-              BEST CASE: STILL {TIER_LABEL[best]} — the dice can&apos;t reach a better tier from
-              here
-            </div>
-          )}
-        </div>
-
-        {traumaCertain && (
-          <div className="mb-3 border-pixel border-[var(--error)] bg-[var(--error)]/10 p-2 font-pixel text-[9px] uppercase leading-relaxed tracking-wider text-[var(--error)]">
-            ⚠ This push WILL break {actor.name} — trauma is certain
+      {/* The odds, precomputed — the decision is an odds-reading moment. */}
+      <div className="mb-3 border-pixel border-[var(--foreground-muted)] bg-[var(--background)] p-2 text-[11px] leading-relaxed text-[var(--foreground)]">
+        <div>MARGIN {margin >= 0 ? `+${margin}` : margin} · PUSH ADDS +1d6</div>
+        {improves ? (
+          <div className="text-[var(--success)]">
+            {bestCount} IN 6 → {TIER_LABEL[best]}
+          </div>
+        ) : (
+          <div className="text-[var(--warning)]">
+            BEST CASE: STILL {TIER_LABEL[best]} — the dice can&apos;t reach a better tier from here
           </div>
         )}
-
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onPush}
-            className={`flex-1 border-pixel p-2 font-pixel text-[9px] uppercase tracking-widest disabled:opacity-40 ${
-              traumaCertain
-                ? "border-[var(--error)] bg-[var(--error)] text-black"
-                : "border-[var(--accent)] bg-[var(--primary)] text-[var(--primary-foreground)]"
-            }`}
-          >
-            PUSH ({PUSH_COST} STRESS)
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onAccept}
-            className="flex-1 border-pixel border-[var(--foreground-muted)] bg-[var(--surface)] p-2 font-pixel text-[9px] uppercase tracking-widest text-[var(--foreground)] disabled:opacity-40"
-          >
-            ACCEPT THE {TIER_LABEL[resolution.tier]}
-          </button>
-        </div>
       </div>
-    </div>
+
+      {traumaCertain && (
+        <div className="mb-3 border-pixel border-[var(--error)] bg-[var(--error)]/10 p-2 font-pixel text-[9px] uppercase leading-relaxed tracking-wider text-[var(--error)]">
+          ⚠ This push WILL break {actor.name} — trauma is certain
+        </div>
+      )}
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onPush}
+          className={`flex-1 border-pixel p-2 font-pixel text-[9px] uppercase tracking-widest disabled:opacity-40 ${
+            traumaCertain
+              ? "border-[var(--error)] bg-[var(--error)] text-black"
+              : "border-[var(--accent)] bg-[var(--primary)] text-[var(--primary-foreground)]"
+          }`}
+        >
+          PUSH ({PUSH_COST} STRESS)
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onAccept}
+          className="flex-1 border-pixel border-[var(--foreground-muted)] bg-[var(--surface)] p-2 font-pixel text-[9px] uppercase tracking-widest text-[var(--foreground)] disabled:opacity-40"
+        >
+          ACCEPT THE {TIER_LABEL[resolution.tier]}
+        </button>
+      </div>
+    </Dialog>
   );
 }

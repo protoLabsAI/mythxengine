@@ -8,6 +8,7 @@
 import React from "react";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom/vitest";
 import type { CharacterSnapshot, FrameResolution } from "@mythxengine/types";
 import { PushOverlay } from "../PushOverlay";
 
@@ -38,6 +39,24 @@ function actor(stress: number): CharacterSnapshot {
 afterEach(cleanup);
 
 describe("PushOverlay", () => {
+  it("contains keyboard focus until the outcome decision is made", () => {
+    render(
+      <>
+        <button>Behind the decision</button>
+        <PushOverlay resolution={resolution} actor={actor(0)} onPush={vi.fn()} onAccept={vi.fn()} />
+      </>
+    );
+    const dialog = screen.getByRole("dialog", { name: "Push yourself?" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    const push = screen.getByRole("button", { name: /PUSH \(2 STRESS\)/ });
+    const accept = screen.getByRole("button", { name: /ACCEPT THE FAILURE/ });
+    expect(push).toHaveFocus();
+    accept.focus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(push).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(accept).toHaveFocus();
+  });
   it("shows the margin math with the best reachable tier and its odds", () => {
     render(
       <PushOverlay resolution={resolution} actor={actor(0)} onPush={vi.fn()} onAccept={vi.fn()} />
