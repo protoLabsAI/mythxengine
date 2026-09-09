@@ -23,14 +23,18 @@ import {
 } from "../adapters/mcp-adapter.js";
 import { startCombatTool } from "../combat/start-combat.js";
 import { takeRestTool } from "../rest/take-rest.js";
+import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
 // Mock implementations
 const mockSessionManager: ISessionManager = {
   get: vi.fn(),
   getOrCreate: vi.fn(),
+  create: vi.fn(),
   save: vi.fn(),
+  mutate: vi.fn(),
   delete: vi.fn(),
   list: vi.fn(),
+  invalidate: vi.fn(),
 };
 
 const mockWorldPackManager: IWorldPackManager = {
@@ -227,15 +231,7 @@ describe("gate enforcement over MCP with real tools (take_rest mid-combat)", () 
 
   function createInMemoryContext(session: SessionState): ToolContext {
     const sessions = new Map<string, SessionState>([[session.metadata.id, session]]);
-    const sessionManager: ISessionManager = {
-      get: async (id) => sessions.get(id) ?? null,
-      getOrCreate: async (id) => sessions.get(id)!,
-      save: async (state) => {
-        sessions.set(state.metadata.id, state);
-      },
-      delete: async () => {},
-      list: async () => Array.from(sessions.keys()),
-    };
+    const sessionManager = createSessionManagerDouble(sessions);
     return {
       sessions: sessionManager,
       worldPacks: mockWorldPackManager,

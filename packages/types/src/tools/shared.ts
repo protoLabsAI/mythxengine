@@ -14,19 +14,100 @@ import type { GameEvent } from "../game/index.js";
 // ============================================================================
 
 /**
- * Session storage interface - abstracts file-based vs database persistence
+ * Raised when `save()` is handed a snapshot that is no longer current —
+ * something else committed to the same session after it was read. The
+ * write is refused rather than applied, because applying it would drop
+ * the committed change (a lost update).
+ *
+ * Callers that can simply redo their work should use `mutate()`, which
+ * re-reads and retries. Callers that cannot should surface a conflict.
+ */
+export class StaleSessionError extends Error {
+  readonly code = "SESSION_STALE" as const;
+  constructor(readonly sessionId: string) {
+    super(
+      `Session '${sessionId}' changed since it was read. Re-read the session and re-apply the change.`
+    );
+    this.name = "StaleSessionError";
+  }
+}
+
+/**
+ * Raised when a write targets a session that is not there — deleted while
+ * the caller held it, or never created. Either way the write is refused
+ * rather than turned into an insert: a deleted game quietly reappearing
+ * is worse than a save that fails, and a new game is `create()`'s job.
+ */
+export class SessionDeletedError extends Error {
+  readonly code = "SESSION_DELETED" as const;
+  constructor(readonly sessionId: string) {
+    super(`Session '${sessionId}' no longer exists. Use create() to start a new one.`);
+    this.name = "SessionDeletedError";
+  }
+}
+
+/** Raised when `create()` is called for a session id that already exists. */
+export class SessionAlreadyExistsError extends Error {
+  readonly code = "SESSION_EXISTS" as const;
+  constructor(readonly sessionId: string) {
+    super(`Session '${sessionId}' already exists.`);
+    this.name = "SessionAlreadyExistsError";
+  }
+}
+
+/**
+ * Session storage interface - abstracts file-based vs database persistence.
+ *
+ * Every session is stored with a revision that advances on each committed
+ * write. Reads observe the authoritative revision, and writes name the
+ * revision they were derived from, so a snapshot that has gone stale is
+ * refused instead of silently overwriting whatever landed in between.
+ *
+ * The database is shared across processes (web app + MCP server), so
+ * "nothing else is writing right now" is never a safe assumption.
  */
 export interface ISessionManager {
-  /** Get a session by ID, returns null if not found */
+  /** Get a session by ID, returns null if not found or deleted */
   get(sessionId: string): Promise<SessionState | null>;
   /** Get or create a session */
   getOrCreate(sessionId: string, name?: string): Promise<SessionState>;
-  /** Save session state */
+  /**
+   * Create a session that does not exist yet.
+   *
+   * @throws {SessionAlreadyExistsError} if the id is taken. Creation is
+   * separate from `save()` so that "make a new game" can never be
+   * satisfied by overwriting somebody's existing one.
+   */
+  create(state: SessionState): Promise<void>;
+  /**
+   * Persist a revision of a session this manager has already read.
+   *
+   * @throws {StaleSessionError} if another writer committed first.
+   * @throws {SessionDeletedError} if the session has since been deleted.
+   */
   save(state: SessionState): Promise<void>;
+  /**
+   * Atomically apply `change` to the current state — the compare-and-set
+   * seam. Re-reads and re-applies when a concurrent write intervenes, so
+   * `change` must be safe to run more than once and must not depend on
+   * state captured before the call.
+   *
+   * Returns the committed state, or null if the session does not exist.
+   */
+  mutate(
+    sessionId: string,
+    change: (state: SessionState) => SessionState | void | Promise<SessionState | void>
+  ): Promise<SessionState | null>;
   /** Delete a session */
   delete(sessionId: string): Promise<void>;
   /** List all session IDs */
   list(): Promise<string[]>;
+  /**
+   * Drop any cached snapshot of `sessionId` (all sessions when omitted),
+   * forcing the next read to consult storage. Required after a write that
+   * bypassed this manager — a cascading SQL delete, for instance.
+   */
+  invalidate(sessionId?: string): void;
 }
 
 /**

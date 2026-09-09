@@ -825,15 +825,23 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
         null,
     });
 
-    if (fresh) {
-      const freshWorld = (fresh.worldState ?? {}) as Record<string, unknown>;
-      const priorHistory = Array.isArray(freshWorld.frameHistory)
-        ? (freshWorld.frameHistory as GameFrame[])
+    // The frame is appended under compare-and-set. Minutes can pass
+    // between reading the session and getting here — the model call and
+    // every tool it made sit in between — so the snapshot this turn
+    // started from is the last thing that should decide what gets
+    // written. mutate() re-reads and re-appends if anything landed
+    // meanwhile, which keeps a concurrent writer's beat in the history
+    // instead of overwriting it.
+    await ctx.sessions.mutate(sessionId, (current) => {
+      const currentWorld = (current.worldState ?? {}) as Record<string, unknown>;
+      const priorHistory = Array.isArray(currentWorld.frameHistory)
+        ? (currentWorld.frameHistory as GameFrame[])
         : [];
-      const frameHistory = [...priorHistory, frame].slice(-FRAME_HISTORY_CAP);
-      fresh.worldState = { ...freshWorld, frameTurn: turn, lastFrame: frame, frameHistory };
-      await ctx.sessions.save(fresh);
-    }
+      const frameHistory = [...priorHistory.filter((f) => f.id !== frame.id), frame].slice(
+        -FRAME_HISTORY_CAP
+      );
+      current.worldState = { ...currentWorld, frameTurn: turn, lastFrame: frame, frameHistory };
+    });
 
     publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
       turnToken,

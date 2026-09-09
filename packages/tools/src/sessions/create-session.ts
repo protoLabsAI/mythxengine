@@ -3,7 +3,11 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, createEmptySession } from "@mythxengine/types";
+import {
+  defineSharedTool,
+  createEmptySession,
+  SessionAlreadyExistsError,
+} from "@mythxengine/types";
 
 export const CreateSessionInputSchema = z.object({
   sessionId: z.string().describe("Unique session ID"),
@@ -27,12 +31,6 @@ export const createSessionTool = defineSharedTool({
   description: "Create a new game session, optionally associated with a world pack.",
   inputSchema: CreateSessionInputSchema,
   handler: async (input, ctx): Promise<CreateSessionOutput> => {
-    // Check if session already exists
-    const existing = await ctx.sessions.get(input.sessionId);
-    if (existing) {
-      throw new Error(`Session already exists: ${input.sessionId}`);
-    }
-
     // Verify world pack exists
     const pack = await ctx.worldPacks.get(input.worldPackId);
     if (!pack) {
@@ -49,7 +47,17 @@ export const createSessionTool = defineSharedTool({
       session.rng.cursor = 0;
     }
 
-    await ctx.sessions.save(session);
+    // create(), not save(): the primary key is what makes this exclusive.
+    // Reading first and then writing leaves a window where two callers
+    // both see "no such session" and the second one overwrites the first.
+    try {
+      await ctx.sessions.create(session);
+    } catch (err) {
+      if (err instanceof SessionAlreadyExistsError) {
+        throw new Error(`Session already exists: ${input.sessionId}`);
+      }
+      throw err;
+    }
 
     return {
       sessionId: session.metadata.id,

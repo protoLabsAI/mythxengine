@@ -11,7 +11,6 @@
 import { describe, it, expect, vi } from "vitest";
 import type {
   ToolContext,
-  ISessionManager,
   IWorldPackManager,
   IEventBus,
   SessionState,
@@ -20,6 +19,7 @@ import type {
 import { DEFAULT_OUTCOME_THRESHOLDS } from "@mythxengine/types";
 import { getDefaultRulesContext, determineOutcome } from "@mythxengine/engine";
 import { pushRollTool, PushRollInputSchema } from "../stress/push-roll.js";
+import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
 function makeSession(id: string, opts: Partial<SessionState> = {}): SessionState {
   return {
@@ -55,17 +55,7 @@ function makeSession(id: string, opts: Partial<SessionState> = {}): SessionState
 function makeCtx(session: SessionState) {
   const sessions = new Map<string, SessionState>([[session.metadata.id, session]]);
 
-  const sessionManager: ISessionManager = {
-    get: vi.fn(async (id: string) => sessions.get(id) ?? null),
-    getOrCreate: vi.fn(async (id: string) => sessions.get(id)!),
-    save: vi.fn(async (state: SessionState) => {
-      sessions.set(state.metadata.id, state);
-    }),
-    delete: vi.fn(async (id: string) => {
-      sessions.delete(id);
-    }),
-    list: vi.fn(async () => Array.from(sessions.keys())),
-  };
+  const sessionManager = createSessionManagerDouble(sessions);
 
   const worldPackManager: IWorldPackManager = {
     get: vi.fn(async () => null),
