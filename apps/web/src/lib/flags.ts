@@ -4,9 +4,8 @@
  * `worldGen` defaults ON — set to "false" to disable.
  * `chat`, `multiplayer`, `dev` default OFF — set to "true" to enable.
  *
- * `dev` gates the developer-facing surface: world browsing, world detail,
- * image generation. The user-test build leaves this off so users only see
- * the solo play flow.
+ * `dev` gates developer-facing image generation. The world browser and
+ * world detail/editor are first-class destinations, available without it.
  *
  * Usage in .env.local:
  *   NEXT_PUBLIC_FEATURE_WORLD_GEN=false
