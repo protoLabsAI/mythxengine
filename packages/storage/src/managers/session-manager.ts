@@ -25,11 +25,9 @@ import {
   SessionDeletedError,
   StaleSessionError,
 } from "@mythxengine/types";
+import { mutateWithRetry } from "./session-cas.js";
 import { atomicWriteJSON } from "../utils/atomic-write.js";
 import { ensureDir } from "../utils/ensure-dir.js";
-
-/** How many times `mutate()` re-reads and re-applies before giving up. */
-const MUTATE_ATTEMPTS = 5;
 
 /** Size and mtime of the state file a snapshot was read from. */
 type Revision = string;
@@ -132,21 +130,7 @@ export class FileSessionManager implements ISessionManager {
     sessionId: string,
     change: (state: SessionState) => SessionState | void | Promise<SessionState | void>
   ): Promise<SessionState | null> {
-    for (let attempt = 0; attempt < MUTATE_ATTEMPTS; attempt++) {
-      this.cache.delete(sessionId);
-      const current = await this.get(sessionId);
-      if (!current) return null;
-
-      const next = (await change(current)) ?? current;
-      try {
-        await this.save(next);
-        return next;
-      } catch (err) {
-        if (err instanceof StaleSessionError) continue;
-        throw err;
-      }
-    }
-    throw new StaleSessionError(sessionId);
+    return mutateWithRetry(this, sessionId, change);
   }
 
   async delete(sessionId: string): Promise<void> {

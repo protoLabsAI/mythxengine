@@ -32,9 +32,7 @@ import {
   SessionDeletedError,
   StaleSessionError,
 } from "@mythxengine/types";
-
-/** How many times `mutate()` re-reads and re-applies before giving up. */
-const MUTATE_ATTEMPTS = 5;
+import { mutateWithRetry } from "./session-cas.js";
 
 interface CacheEntry {
   /** The live snapshot handed to callers. */
@@ -185,23 +183,7 @@ export class SqliteSessionManager implements ISessionManager {
     sessionId: string,
     change: (state: SessionState) => SessionState | void | Promise<SessionState | void>
   ): Promise<SessionState | null> {
-    for (let attempt = 0; attempt < MUTATE_ATTEMPTS; attempt++) {
-      // Always start from storage: a retry exists precisely because the
-      // snapshot we had was superseded.
-      this.cache.delete(sessionId);
-      const current = await this.get(sessionId);
-      if (!current) return null;
-
-      const next = (await change(current)) ?? current;
-      try {
-        await this.save(next);
-        return next;
-      } catch (err) {
-        if (err instanceof StaleSessionError) continue;
-        throw err;
-      }
-    }
-    throw new StaleSessionError(sessionId);
+    return mutateWithRetry(this, sessionId, change);
   }
 
   async delete(sessionId: string): Promise<void> {
