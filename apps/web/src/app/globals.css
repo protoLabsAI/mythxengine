@@ -1017,12 +1017,3 @@ body {
   padding: 8px;
   font-family: "Press Start 2P", monospace, system-ui;
 }
-
-.wco-fallback-header {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 48px;
-  z-index: 1000;
-}
