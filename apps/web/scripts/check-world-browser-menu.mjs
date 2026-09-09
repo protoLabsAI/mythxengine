@@ -74,8 +74,14 @@ try {
     await page.keyboard.press("Escape");
     await page.locator('a[href="/world/fixture"]:visible').click();
     await page.waitForURL(`${origin}/world/fixture`);
-    await page.getByRole("button", { name: "Read-only mode. Click to enable editing." }).click();
-    await page.getByRole("button", { name: "Edit mode. Click to lock." }).waitFor();
+    await page
+      .locator("main:visible")
+      .getByTitle("Read-only mode. Click to enable editing.", { exact: true })
+      .click();
+    await page
+      .locator("main:visible")
+      .getByTitle("Edit mode. Click to lock.", { exact: true })
+      .waitFor();
     await page.goto(origin);
     await menu.getByRole("button", { name: "FORGE", exact: true }).click();
     await page.waitForURL(`${origin}/generate`);
