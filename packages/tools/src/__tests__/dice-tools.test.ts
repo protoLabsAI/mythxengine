@@ -13,6 +13,7 @@ import type {
 } from "@mythxengine/types";
 import { rollDiceTool, rollTestTool, rollCustomTestTool } from "../dice/index.js";
 import { getDefaultRulesContext, resetDefaultRulesCache } from "@mythxengine/engine";
+import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
 // Create a proper mock character with full type
 function createMockCharacter(id: string, name: string): Character {
@@ -86,24 +87,13 @@ function createMockContext(): {
 } {
   const sessions = new Map<string, SessionState>();
 
-  const sessionManager: ISessionManager = {
-    get: vi.fn(async (id: string) => sessions.get(id) ?? null),
-    getOrCreate: vi.fn(async (id: string, name?: string) => {
-      if (!sessions.has(id)) {
-        const session = createMockSession(id);
-        if (name) session.metadata.name = name;
-        sessions.set(id, session);
-      }
-      return sessions.get(id)!;
-    }),
-    save: vi.fn(async (state: SessionState) => {
-      sessions.set(state.metadata.id, state);
-    }),
-    delete: vi.fn(async (id: string) => {
-      sessions.delete(id);
-    }),
-    list: vi.fn(async () => Array.from(sessions.keys())),
-  };
+  const sessionManager = createSessionManagerDouble(sessions, {
+    createSession: (id, name) => {
+      const session = createMockSession(id);
+      if (name) session.metadata.name = name;
+      return session;
+    },
+  });
 
   const worldPackManager: IWorldPackManager = {
     get: vi.fn(async () => null),

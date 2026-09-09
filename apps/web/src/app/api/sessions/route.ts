@@ -1,17 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { formatRelativeTime } from "@/lib/date-utils";
-import {
-  getDb,
-  listSessionsMeta,
-  getSessionState,
-  getWorldMeta,
-  sessionExists,
-  SqliteSessionManager,
-} from "@mythxengine/storage";
-import { createEmptySession } from "@mythxengine/types";
+import { getDb, listSessionsMeta, getSessionState, getWorldMeta } from "@mythxengine/storage";
+import { createEmptySession, SessionAlreadyExistsError } from "@mythxengine/types";
 
 import { DB_PATH } from "@/lib/data-paths";
+import { getSessionManager } from "@/lib/sqlite-tool-context";
 
 /**
  * Generate a unique 6-character alphanumeric join code.
@@ -194,15 +188,7 @@ export async function POST(request: Request) {
     }
 
     const { sessionId, name, worldPackId } = parseResult.data;
-    const db = getDb(DB_PATH);
 
-    // Check if session already exists
-    if (sessionExists(db, sessionId)) {
-      return NextResponse.json({ error: "Session already exists" }, { status: 409 });
-    }
-
-    // Create the session via SqliteSessionManager
-    const manager = new SqliteSessionManager(db);
     const session = createEmptySession(sessionId, name);
     session.worldPackId = worldPackId;
 
@@ -213,7 +199,18 @@ export async function POST(request: Request) {
       joinCode,
     };
 
-    await manager.save(session);
+    // The shared manager, so the process-wide cache learns about the new
+    // session, and create() rather than an existence check plus a write:
+    // the primary key rejects the second of two concurrent creators,
+    // where the check-then-write let it overwrite the first.
+    try {
+      await getSessionManager().create(session);
+    } catch (err) {
+      if (err instanceof SessionAlreadyExistsError) {
+        return NextResponse.json({ error: "Session already exists" }, { status: 409 });
+      }
+      throw err;
+    }
 
     return NextResponse.json({
       sessionId,

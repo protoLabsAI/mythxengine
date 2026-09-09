@@ -12,13 +12,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import type {
-  ToolContext,
-  ISessionManager,
-  IWorldPackManager,
-  IEventBus,
-  SessionState,
-} from "@mythxengine/types";
+import type { ToolContext, IWorldPackManager, IEventBus, SessionState } from "@mythxengine/types";
 import { getDefaultRulesContext } from "@mythxengine/engine";
 import { resolveRawSituations } from "../situations/index.js";
 import { getAvailableLeadsTool } from "../leads/get-available-leads.js";
@@ -32,6 +26,7 @@ import {
   importLeadsAsCluesTool,
   ImportLeadsAsCluesInputSchema,
 } from "../portable-clues/import-leads-as-clues.js";
+import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
 const PACK_ID = "world:test-pack";
 
@@ -130,17 +125,7 @@ function makeSession(id: string, opts: Partial<SessionState> = {}): SessionState
 function makeCtx(session: SessionState, pack: unknown = makePack()) {
   const sessions = new Map<string, SessionState>([[session.metadata.id, session]]);
 
-  const sessionManager: ISessionManager = {
-    get: vi.fn(async (id: string) => sessions.get(id) ?? null),
-    getOrCreate: vi.fn(async (id: string) => sessions.get(id)!),
-    save: vi.fn(async (state: SessionState) => {
-      sessions.set(state.metadata.id, state);
-    }),
-    delete: vi.fn(async (id: string) => {
-      sessions.delete(id);
-    }),
-    list: vi.fn(async () => Array.from(sessions.keys())),
-  };
+  const sessionManager = createSessionManagerDouble(sessions);
 
   const worldPackManager: IWorldPackManager = {
     get: vi.fn(async (packId: string) => (packId === PACK_ID ? pack : null)),

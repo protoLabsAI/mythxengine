@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSharedDb, getWorldPackManager } from "@/lib/sqlite-tool-context";
+import { getSharedDb, getWorldPackManager, getSessionManager } from "@/lib/sqlite-tool-context";
 import { listSessionsMeta } from "@mythxengine/storage";
 
 type RouteParams = { params: Promise<{ worldId: string }> };
@@ -51,7 +51,7 @@ export async function DELETE(request: Request, { params }: RouteParams) {
     type Outcome =
       | { kind: "not_found" }
       | { kind: "blocked"; sessionCount: number; preview: { id: string; name: string }[] }
-      | { kind: "deleted"; sessionsDeleted: number };
+      | { kind: "deleted"; sessionsDeleted: number; deletedSessionIds: string[] };
 
     const decide = db.transaction((): Outcome => {
       const exists = db.prepare("SELECT 1 FROM world_packs WHERE id = ?").get(worldId);
@@ -73,12 +73,21 @@ export async function DELETE(request: Request, { params }: RouteParams) {
       }
 
       let sessionsDeleted = 0;
+      let deletedSessionIds: string[] = [];
       if (cascade && sessionCount > 0) {
+        // Collect the ids before deleting them: cached session managers
+        // elsewhere in this process are holding snapshots of these rows
+        // and have to be told, or they will keep serving deleted games.
+        deletedSessionIds = (
+          db.prepare("SELECT id FROM sessions WHERE world_pack_id = ?").all(worldId) as Array<{
+            id: string;
+          }>
+        ).map((r) => r.id);
         const result = db.prepare("DELETE FROM sessions WHERE world_pack_id = ?").run(worldId);
         sessionsDeleted = Number(result.changes);
       }
       db.prepare("DELETE FROM world_packs WHERE id = ?").run(worldId);
-      return { kind: "deleted", sessionsDeleted };
+      return { kind: "deleted", sessionsDeleted, deletedSessionIds };
     });
 
     const outcome = decide();
@@ -98,14 +107,16 @@ export async function DELETE(request: Request, { params }: RouteParams) {
       );
     }
 
-    // Clear the manager's in-memory cache for this pack. Done outside
-    // the transaction because cache ops aren't transactional and a
-    // throw here shouldn't roll back the persisted delete.
+    // Clear the managers' in-memory caches. Done outside the transaction
+    // because cache ops aren't transactional and a throw here shouldn't
+    // roll back the persisted delete.
     try {
       await packManager.delete(worldId);
     } catch {
       // Manager.delete is idempotent — the row is already gone.
     }
+    const sessionManager = getSessionManager();
+    for (const id of outcome.deletedSessionIds) sessionManager.invalidate(id);
 
     return NextResponse.json({
       ok: true,

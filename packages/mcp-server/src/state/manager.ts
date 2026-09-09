@@ -78,8 +78,21 @@ export class SessionManager implements ISessionManager {
     return this.delegate.getOrCreate(sessionId, name);
   }
 
+  async create(state: SessionState): Promise<void> {
+    validateSessionId(state.metadata.id);
+    return this.delegate.create(state);
+  }
+
   async save(state: SessionState): Promise<void> {
     return this.delegate.save(state);
+  }
+
+  async mutate(
+    sessionId: string,
+    change: (state: SessionState) => SessionState | void | Promise<SessionState | void>
+  ): Promise<SessionState | null> {
+    validateSessionId(sessionId);
+    return this.delegate.mutate(sessionId, change);
   }
 
   async delete(sessionId: string): Promise<void> {
@@ -88,6 +101,10 @@ export class SessionManager implements ISessionManager {
 
   async list(): Promise<string[]> {
     return this.delegate.list();
+  }
+
+  invalidate(sessionId?: string): void {
+    this.delegate.invalidate(sessionId);
   }
 
   clearCache(): void {

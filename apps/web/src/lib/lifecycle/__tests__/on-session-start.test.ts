@@ -75,13 +75,24 @@ function createCtx(opts: { session?: SessionState | null; worldPack?: unknown | 
       if (!sessions.has(id)) sessions.set(id, createSession(id));
       return sessions.get(id)!;
     }),
+    create: vi.fn(async (s: SessionState) => {
+      sessions.set(s.metadata.id, s);
+    }),
     save: vi.fn(async (s: SessionState) => {
       sessions.set(s.metadata.id, s);
+    }),
+    mutate: vi.fn(async (id: string, change) => {
+      const current = sessions.get(id) ?? null;
+      if (!current) return null;
+      const next = (await change(current)) ?? current;
+      sessions.set(id, next);
+      return next;
     }),
     delete: vi.fn(async (id: string) => {
       sessions.delete(id);
     }),
     list: vi.fn(async () => Array.from(sessions.keys())),
+    invalidate: vi.fn(),
   };
 
   const worldPackManager: IWorldPackManager = {

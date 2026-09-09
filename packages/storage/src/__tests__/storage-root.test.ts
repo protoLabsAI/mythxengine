@@ -33,7 +33,7 @@ describe("createStorageRoot", () => {
 
     // Session round-trip
     const session = createTestSession({ metadata: { id: "e2e-session" } });
-    await storage.sessions.save(session);
+    await storage.sessions.create(session);
     const loaded = await storage.sessions.get("e2e-session");
     expect(loaded).not.toBeNull();
     expect(loaded!.metadata.id).toBe("e2e-session");

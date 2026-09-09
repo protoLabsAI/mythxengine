@@ -298,6 +298,41 @@ describe("DELETE /api/worlds/[worldId]", () => {
     expect(remainingSessions).toEqual([]);
   });
 
+  it("stops the shared session manager serving a cascaded session (#707)", async () => {
+    seedWorld("alpha", "Alpha");
+
+    // Seeded through the manager so the state is a real session, then read
+    // back so its cache is holding this game when the cascade removes the
+    // row behind its back. Before revisions, that snapshot outlived the
+    // delete and a later save recreated the game.
+    const { getSessionManager } = await import("@/lib/sqlite-tool-context");
+    const { createEmptySession } = await import("@mythxengine/types");
+    const manager = getSessionManager();
+    const seeded = createEmptySession("sess-cached", "Cached session");
+    seeded.worldPackId = "alpha";
+    await manager.create(seeded);
+
+    const held = await manager.get("sess-cached");
+    expect(held).not.toBeNull();
+
+    const { DELETE } = await import("../[worldId]/route");
+    const res = await DELETE(
+      makeRequest("http://t/api/worlds/alpha?cascade=true", { method: "DELETE" }),
+      makeParams({ worldId: "alpha" })
+    );
+    expect(res.status).toBe(200);
+
+    // The snapshot must stop being served...
+    expect(await manager.get("sess-cached")).toBeNull();
+    expect(await manager.list()).not.toContain("sess-cached");
+
+    // ...and must not be writable back into existence. This is the half
+    // that matters: a cascade that removes a game has to make it stay
+    // removed, even for code still holding the session it read.
+    await expect(manager.save(held!)).rejects.toMatchObject({ code: "SESSION_DELETED" });
+    expect(db.prepare("SELECT id FROM sessions WHERE id = ?").get("sess-cached")).toBeUndefined();
+  });
+
   it("reports an accurate sessionsDeleted count when >1000 sessions cascade", async () => {
     // The previous implementation pulled `listSessionsMeta(..., {limit: 1000})`
     // and reported `.length` — capped at 1000 even when there were more.

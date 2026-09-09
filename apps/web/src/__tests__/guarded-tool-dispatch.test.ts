@@ -10,9 +10,12 @@ function context(sessionId?: string): ToolContext {
     sessions: {
       get: vi.fn().mockResolvedValue(null),
       getOrCreate: vi.fn().mockRejectedValue(new Error("not used")),
+      create: vi.fn().mockResolvedValue(undefined),
       save: vi.fn().mockResolvedValue(undefined),
+      mutate: vi.fn().mockResolvedValue(null),
       delete: vi.fn().mockResolvedValue(undefined),
       list: vi.fn().mockResolvedValue([]),
+      invalidate: vi.fn(),
     },
     worldPacks: {
       get: vi.fn().mockResolvedValue(null),

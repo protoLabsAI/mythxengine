@@ -96,13 +96,24 @@ function makeCtx(session: SessionState) {
   const sessionManager: ISessionManager = {
     get: vi.fn(async (id: string) => structuredClone(sessions.get(id) ?? null)),
     getOrCreate: vi.fn(async (id: string) => structuredClone(sessions.get(id)!)),
+    create: vi.fn(async (state: SessionState) => {
+      sessions.set(state.metadata.id, structuredClone(state));
+    }),
     save: vi.fn(async (state: SessionState) => {
       sessions.set(state.metadata.id, structuredClone(state));
+    }),
+    mutate: vi.fn(async (id: string, change) => {
+      const current = structuredClone(sessions.get(id) ?? null);
+      if (!current) return null;
+      const next = (await change(current)) ?? current;
+      sessions.set(id, structuredClone(next));
+      return next;
     }),
     delete: vi.fn(async (id: string) => {
       sessions.delete(id);
     }),
     list: vi.fn(async () => Array.from(sessions.keys())),
+    invalidate: vi.fn(),
   };
 
   const worldPackManager: IWorldPackManager = {

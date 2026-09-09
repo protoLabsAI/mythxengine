@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, beforeEach } from "vitest";
 import type { ISessionManager } from "@mythxengine/types";
+import { SessionAlreadyExistsError, SessionDeletedError } from "@mythxengine/types";
 import { createTestSession, createComplexSession } from "../fixtures.js";
 
 export interface SessionManagerFactory {
@@ -55,7 +56,7 @@ export function sessionManagerContractTests(factory: SessionManagerFactory): voi
   describe("save() + get()", () => {
     it("persists state verifiable via get()", async () => {
       const session = createTestSession({ metadata: { id: "save-test" } });
-      await manager.save(session);
+      await manager.create(session);
       const loaded = await manager.get("save-test");
       expect(loaded).not.toBeNull();
       expect(loaded!.metadata.id).toBe("save-test");
@@ -65,7 +66,7 @@ export function sessionManagerContractTests(factory: SessionManagerFactory): voi
       const session = createTestSession({
         metadata: { id: "timestamp-test", updatedAt: "2020-01-01T00:00:00.000Z" },
       });
-      await manager.save(session);
+      await manager.create(session);
       const loaded = await manager.get("timestamp-test");
       expect(loaded).not.toBeNull();
       // updatedAt should be more recent than the original
@@ -76,7 +77,7 @@ export function sessionManagerContractTests(factory: SessionManagerFactory): voi
 
     it("preserves all fields (characters, combat, time, etc.)", async () => {
       const session = createComplexSession("full-roundtrip");
-      await manager.save(session);
+      await manager.create(session);
       const loaded = await manager.get("full-roundtrip");
       expect(loaded).not.toBeNull();
 
@@ -92,28 +93,110 @@ export function sessionManagerContractTests(factory: SessionManagerFactory): voi
       expect(loaded!.activeClocks).toEqual(session.activeClocks);
     });
 
-    it("overwrites existing session", async () => {
+    it("replaces the state of a session it has read", async () => {
       const v1 = createTestSession({
         metadata: { id: "overwrite-test" },
         flags: ["flag-v1"],
       });
-      await manager.save(v1);
+      await manager.create(v1);
 
-      const v2 = createTestSession({
-        metadata: { id: "overwrite-test" },
-        flags: ["flag-v2"],
-      });
-      await manager.save(v2);
+      const read = await manager.get("overwrite-test");
+      await manager.save({ ...read!, flags: ["flag-v2"] });
 
       const loaded = await manager.get("overwrite-test");
       expect(loaded!.flags).toEqual(["flag-v2"]);
     });
   });
 
+  describe("create()", () => {
+    it("rejects an id that already exists", async () => {
+      await manager.create(createTestSession({ metadata: { id: "taken" } }));
+      await expect(
+        manager.create(createTestSession({ metadata: { id: "taken" }, flags: ["second"] }))
+      ).rejects.toBeInstanceOf(SessionAlreadyExistsError);
+    });
+
+    it("leaves the existing session untouched when it rejects", async () => {
+      await manager.create(createTestSession({ metadata: { id: "keeper" }, flags: ["original"] }));
+      await manager
+        .create(createTestSession({ metadata: { id: "keeper" }, flags: ["intruder"] }))
+        .catch(() => {});
+      const loaded = await manager.get("keeper");
+      expect(loaded!.flags).toEqual(["original"]);
+    });
+  });
+
+  describe("save() refuses to create or resurrect", () => {
+    it("rejects a session this manager has never read", async () => {
+      await expect(
+        manager.save(createTestSession({ metadata: { id: "never-read" } }))
+      ).rejects.toBeInstanceOf(SessionDeletedError);
+      expect(await manager.get("never-read")).toBeNull();
+    });
+
+    it("does not bring back a session deleted after it was read", async () => {
+      const session = createTestSession({ metadata: { id: "gone" } });
+      await manager.create(session);
+      const held = await manager.get("gone");
+      await manager.delete("gone");
+
+      await expect(manager.save({ ...held!, flags: ["revived"] })).rejects.toBeInstanceOf(
+        SessionDeletedError
+      );
+      expect(await manager.get("gone")).toBeNull();
+      expect(await manager.list()).not.toContain("gone");
+    });
+  });
+
+  describe("mutate()", () => {
+    it("applies the change and returns the committed state", async () => {
+      await manager.create(createTestSession({ metadata: { id: "mutate-me" }, flags: [] }));
+
+      const committed = await manager.mutate("mutate-me", (state) => {
+        state.flags = [...state.flags, "added"];
+      });
+
+      expect(committed!.flags).toEqual(["added"]);
+      expect((await manager.get("mutate-me"))!.flags).toEqual(["added"]);
+    });
+
+    it("accepts a replacement value as well as an in-place edit", async () => {
+      await manager.create(createTestSession({ metadata: { id: "replace-me" }, flags: [] }));
+
+      const committed = await manager.mutate("replace-me", (state) => ({
+        ...state,
+        flags: ["replaced"],
+      }));
+
+      expect(committed!.flags).toEqual(["replaced"]);
+      expect((await manager.get("replace-me"))!.flags).toEqual(["replaced"]);
+    });
+
+    it("returns null for a session that does not exist", async () => {
+      expect(
+        await manager.mutate("no-such-session", (state) => {
+          state.flags = ["never"];
+        })
+      ).toBeNull();
+    });
+
+    it("sees writes it did not make, rather than overwriting them", async () => {
+      await manager.create(createTestSession({ metadata: { id: "converge" }, flags: [] }));
+
+      // Land a write between the read and the change, the way another
+      // writer would. mutate() must build on it, not replace it.
+      const committed = await manager.mutate("converge", async (state) => {
+        state.flags = [...state.flags, "mine"];
+      });
+
+      expect(committed!.flags).toContain("mine");
+    });
+  });
+
   describe("delete()", () => {
     it("removes session, get() returns null after", async () => {
       const session = createTestSession({ metadata: { id: "delete-me" } });
-      await manager.save(session);
+      await manager.create(session);
       await manager.delete("delete-me");
       const result = await manager.get("delete-me");
       expect(result).toBeNull();
@@ -126,8 +209,8 @@ export function sessionManagerContractTests(factory: SessionManagerFactory): voi
 
   describe("list()", () => {
     it("returns all session IDs", async () => {
-      await manager.save(createTestSession({ metadata: { id: "list-a" } }));
-      await manager.save(createTestSession({ metadata: { id: "list-b" } }));
+      await manager.create(createTestSession({ metadata: { id: "list-a" } }));
+      await manager.create(createTestSession({ metadata: { id: "list-b" } }));
       const ids = await manager.list();
       expect(ids).toContain("list-a");
       expect(ids).toContain("list-b");
@@ -139,8 +222,8 @@ export function sessionManagerContractTests(factory: SessionManagerFactory): voi
     });
 
     it("does not include deleted sessions", async () => {
-      await manager.save(createTestSession({ metadata: { id: "keep" } }));
-      await manager.save(createTestSession({ metadata: { id: "remove" } }));
+      await manager.create(createTestSession({ metadata: { id: "keep" } }));
+      await manager.create(createTestSession({ metadata: { id: "remove" } }));
       await manager.delete("remove");
       const ids = await manager.list();
       expect(ids).toContain("keep");
@@ -151,7 +234,7 @@ export function sessionManagerContractTests(factory: SessionManagerFactory): voi
   describe("round-trip integrity", () => {
     it("complex state with characters, clocks survives save/load", async () => {
       const session = createComplexSession("roundtrip-complex");
-      await manager.save(session);
+      await manager.create(session);
       const loaded = await manager.get("roundtrip-complex");
       expect(loaded).not.toBeNull();
 

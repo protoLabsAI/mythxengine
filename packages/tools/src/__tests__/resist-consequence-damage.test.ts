@@ -15,18 +15,13 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import type {
-  ToolContext,
-  ISessionManager,
-  IWorldPackManager,
-  IEventBus,
-  SessionState,
-} from "@mythxengine/types";
+import type { ToolContext, IWorldPackManager, IEventBus, SessionState } from "@mythxengine/types";
 import { getDefaultRulesContext } from "@mythxengine/engine";
 import {
   resistConsequenceTool,
   ResistConsequenceInputSchema,
 } from "../stress/resist-consequence.js";
+import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
 function makeSession(id: string, conMod: number, hp = 7): SessionState {
   return {
@@ -62,17 +57,7 @@ function makeSession(id: string, conMod: number, hp = 7): SessionState {
 function makeCtx(session: SessionState) {
   const sessions = new Map<string, SessionState>([[session.metadata.id, session]]);
 
-  const sessionManager: ISessionManager = {
-    get: vi.fn(async (id: string) => sessions.get(id) ?? null),
-    getOrCreate: vi.fn(async (id: string) => sessions.get(id)!),
-    save: vi.fn(async (state: SessionState) => {
-      sessions.set(state.metadata.id, state);
-    }),
-    delete: vi.fn(async (id: string) => {
-      sessions.delete(id);
-    }),
-    list: vi.fn(async () => Array.from(sessions.keys())),
-  };
+  const sessionManager = createSessionManagerDouble(sessions);
 
   const worldPackManager: IWorldPackManager = {
     get: vi.fn(async () => null),

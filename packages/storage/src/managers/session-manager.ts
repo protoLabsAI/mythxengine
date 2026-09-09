@@ -4,17 +4,43 @@
  * Directory layout:
  *   sessions/<session-id>/state.json
  *   sessions/index.json (manifest for fast listing)
+ *
+ * Concurrency: like the SQLite manager (see sqlite-session-manager.ts and
+ * #707), reads revalidate and writes are conditional, so a snapshot that
+ * has gone stale is refused rather than written over the change that beat
+ * it. The revision token here is the state file's size and modification
+ * time rather than a stored counter, which is coarser: two writes landing
+ * within the same filesystem timestamp tick at exactly the same length are
+ * indistinguishable. That is adequate for the single-process use this
+ * backend has, and it is why the shared database — not this — is what the
+ * web app and MCP server run against.
  */
 
-import { readFile, readdir, rm } from "fs/promises";
+import { readFile, readdir, rm, stat } from "fs/promises";
 import { join } from "path";
 import type { SessionState, ISessionManager } from "@mythxengine/types";
-import { createEmptySession } from "@mythxengine/types";
+import {
+  createEmptySession,
+  SessionAlreadyExistsError,
+  SessionDeletedError,
+  StaleSessionError,
+} from "@mythxengine/types";
 import { atomicWriteJSON } from "../utils/atomic-write.js";
 import { ensureDir } from "../utils/ensure-dir.js";
 
+/** How many times `mutate()` re-reads and re-applies before giving up. */
+const MUTATE_ATTEMPTS = 5;
+
+/** Size and mtime of the state file a snapshot was read from. */
+type Revision = string;
+
+interface CacheEntry {
+  state: SessionState;
+  revision: Revision;
+}
+
 export class FileSessionManager implements ISessionManager {
-  private cache = new Map<string, SessionState>();
+  private cache = new Map<string, CacheEntry>();
   private sessionsDir: string;
 
   constructor(rootDir: string) {
@@ -29,15 +55,36 @@ export class FileSessionManager implements ISessionManager {
     return join(this.sessionDir(sessionId), "state.json");
   }
 
+  /** Current revision token, or null when the session is not on disk. */
+  private async revisionOf(sessionId: string): Promise<Revision | null> {
+    try {
+      const info = await stat(this.statePath(sessionId));
+      return `${info.size}:${info.mtimeMs}`;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+  }
+
   async get(sessionId: string): Promise<SessionState | null> {
     const cached = this.cache.get(sessionId);
-    if (cached) return cached;
+    if (cached) {
+      const revision = await this.revisionOf(sessionId);
+      if (revision === null) {
+        this.cache.delete(sessionId);
+        return null;
+      }
+      if (revision === cached.revision) return cached.state;
+      this.cache.delete(sessionId);
+    }
 
     try {
       const content = await readFile(this.statePath(sessionId), "utf-8");
-      const session = JSON.parse(content) as SessionState;
-      this.cache.set(sessionId, session);
-      return session;
+      const revision = await this.revisionOf(sessionId);
+      if (revision === null) return null;
+      const state = JSON.parse(content) as SessionState;
+      this.cache.set(sessionId, { state, revision });
+      return state;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw error;
@@ -49,22 +96,57 @@ export class FileSessionManager implements ISessionManager {
     if (existing) return existing;
 
     const session = createEmptySession(sessionId, name ?? sessionId);
-    await this.save(session);
-    return session;
+    await this.create(session);
+    return this.cache.get(sessionId)?.state ?? session;
+  }
+
+  async create(state: SessionState): Promise<void> {
+    const id = state.metadata.id;
+    if ((await this.revisionOf(id)) !== null) throw new SessionAlreadyExistsError(id);
+    await this.write(state);
   }
 
   async save(state: SessionState): Promise<void> {
-    const updated: SessionState = {
-      ...state,
-      metadata: {
-        ...state.metadata,
-        updatedAt: new Date().toISOString(),
-      },
-    };
+    const id = state.metadata.id;
+    const cached = this.cache.get(id);
+    const current = await this.revisionOf(id);
 
-    await ensureDir(this.sessionDir(state.metadata.id));
-    await atomicWriteJSON(this.statePath(state.metadata.id), updated);
-    this.cache.set(state.metadata.id, updated);
+    if (cached === undefined) {
+      // No revision to write against — creating is `create()`'s job, and
+      // a snapshot from elsewhere must not overwrite unseen state.
+      throw current === null ? new SessionDeletedError(id) : new StaleSessionError(id);
+    }
+    if (current === null) {
+      this.cache.delete(id);
+      throw new SessionDeletedError(id);
+    }
+    if (current !== cached.revision) {
+      this.cache.delete(id);
+      throw new StaleSessionError(id);
+    }
+
+    await this.write(state);
+  }
+
+  async mutate(
+    sessionId: string,
+    change: (state: SessionState) => SessionState | void | Promise<SessionState | void>
+  ): Promise<SessionState | null> {
+    for (let attempt = 0; attempt < MUTATE_ATTEMPTS; attempt++) {
+      this.cache.delete(sessionId);
+      const current = await this.get(sessionId);
+      if (!current) return null;
+
+      const next = (await change(current)) ?? current;
+      try {
+        await this.save(next);
+        return next;
+      } catch (err) {
+        if (err instanceof StaleSessionError) continue;
+        throw err;
+      }
+    }
+    throw new StaleSessionError(sessionId);
   }
 
   async delete(sessionId: string): Promise<void> {
@@ -98,7 +180,28 @@ export class FileSessionManager implements ISessionManager {
     }
   }
 
+  invalidate(sessionId?: string): void {
+    if (sessionId === undefined) this.cache.clear();
+    else this.cache.delete(sessionId);
+  }
+
   clearCache(): void {
     this.cache.clear();
+  }
+
+  /** Stamp, persist, and take the resulting file as the new revision. */
+  private async write(state: SessionState): Promise<void> {
+    const id = state.metadata.id;
+    const stamped: SessionState = {
+      ...state,
+      metadata: { ...state.metadata, updatedAt: new Date().toISOString() },
+    };
+
+    await ensureDir(this.sessionDir(id));
+    await atomicWriteJSON(this.statePath(id), stamped);
+
+    const revision = await this.revisionOf(id);
+    if (revision === null) throw new SessionDeletedError(id);
+    this.cache.set(id, { state: stamped, revision });
   }
 }

@@ -132,7 +132,7 @@ beforeEach(async () => {
     background: "Fixture scout",
     psychology: createEmptyPsychology(),
   };
-  await getSessionManager().save(session);
+  await getSessionManager().create(session);
 });
 afterAll(() => {
   closeSqliteConnections();

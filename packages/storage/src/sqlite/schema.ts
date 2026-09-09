@@ -14,6 +14,10 @@ CREATE TABLE IF NOT EXISTS sessions (
   name TEXT NOT NULL,
   world_pack_id TEXT,
   state TEXT NOT NULL,
+  -- Advances on every committed write. Writers name the revision their
+  -- snapshot came from, so a stale save is refused rather than applied
+  -- over whatever landed first. See #707.
+  revision INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -158,6 +162,10 @@ const MIGRATIONS: ReadonlyArray<{ description: string; sql: string }> = [
   {
     description: "world_packs.compiled_version (audit #19 — optimistic concurrency)",
     sql: "ALTER TABLE world_packs ADD COLUMN compiled_version INTEGER NOT NULL DEFAULT 0",
+  },
+  {
+    description: "sessions.revision (#707 — optimistic concurrency across writers)",
+    sql: "ALTER TABLE sessions ADD COLUMN revision INTEGER NOT NULL DEFAULT 0",
   },
 ];
 
