@@ -56,6 +56,28 @@
     "build-storybook": {
       "dependsOn": ["^build"],
       "outputs": ["storybook-static/**"]
+    },
+    "@mythxengine/web#test": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "src/**",
+        "package.json",
+        "vitest.config.*",
+        "tsconfig.json",
+        "$TURBO_ROOT$/scripts/chat-harness.ts"
+      ],
+      "outputs": []
+    },
+    "@mythxengine/web#typecheck": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "src/**",
+        "package.json",
+        "tsconfig.json",
+        "tsconfig.*.json",
+        "$TURBO_ROOT$/scripts/chat-harness.ts"
+      ],
+      "outputs": []
     }
   }
 }
