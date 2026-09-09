@@ -238,6 +238,14 @@ interface UIMessage {
   parts: UIPart[];
 }
 
+/**
+ * Keep stream evidence readable in a run report without discarding the
+ * part that identifies the problem. Failures quote what they saw.
+ */
+function truncateEvidence(text: string, limit = 200): string {
+  return text.length <= limit ? text : `${text.slice(0, limit)}… (${text.length} chars)`;
+}
+
 interface AISDKChunk {
   type: string;
   text?: string;
@@ -429,6 +437,10 @@ interface TurnRecord {
    *  you need them, look in `gameplay_events` filtered by sessionId. */
   correlation: CorrelationIds;
   trace?: TraceSummary | null;
+  /** Why optional telemetry enrichment failed. Never a gameplay outcome. */
+  traceError?: string;
+  /** False when any round of this turn ended without its terminal marker. */
+  streamTerminated: boolean;
 }
 
 /** Compact summary derived from a TurnRecord, for stdout printing. */
@@ -594,15 +606,23 @@ class ChatSession {
     const errors: string[] = [];
     const autoResponded: AutoRespondRecord[] = [];
     let lastCorrelation: CorrelationIds = {};
+    // Every round of a turn has to complete, not just the last one.
+    let streamTerminated = true;
 
     // Drive the conversation forward, auto-responding to interactive tools
     // until either the assistant lands on a "natural" stop or strategy is
     // `skip`. Cap at 5 auto-respond loops per turn.
     for (let iter = 0; iter < 5; iter++) {
-      const { events, errors: turnErrors, correlation } = await this.streamOnce(opts);
+      const { events, errors: turnErrors, correlation, terminated } = await this.streamOnce(opts);
       totalEventCount += events;
       errors.push(...turnErrors);
       lastCorrelation = correlation;
+      if (!terminated) streamTerminated = false;
+
+      // An incomplete round leaves the message array in an unknown
+      // state. Auto-responding on top of it would build the next
+      // request out of evidence we know is partial.
+      if (!terminated) break;
 
       if (strategy === "skip") break;
 
@@ -646,32 +666,45 @@ class ChatSession {
 
     await this.save();
 
-    // Pull stats out of the latest assistant message
-    const last = this.messages[this.messages.length - 1];
-    const assistantText =
-      last && last.role === "assistant"
-        ? last.parts
-            .filter((p): p is TextPart => p.type === "text")
-            .map((p) => p.text)
-            .join("")
-            .trim()
-        : "";
-    const toolCalls: ToolCallRecord[] =
-      last && last.role === "assistant"
-        ? last.parts
-            .filter((p): p is ToolPart => p.type.startsWith("tool-"))
-            .map((p) => ({
-              name: p.type.slice(5),
-              input: p.input,
-              output: p.state === "output-available" ? p.output : undefined,
-              error:
-                p.state === "output-error" ? (p.errorText ?? "<unknown tool error>") : undefined,
-            }))
-        : [];
+    // Every assistant message this turn produced, in order — not just
+    // the final one. A turn that auto-responds to interactive tools
+    // makes several round-trips, and reading only the last one hid
+    // whatever the earlier rounds did: a forbidden tool called in round
+    // one disappeared behind clean prose in round three, so assertions
+    // that were supposed to catch it passed.
+    const roundMessages = this.messages
+      .slice(before)
+      .filter((m): m is UIMessage => m.role === "assistant");
 
-    // Langfuse trace fetch (let the OTel batch flush first)
+    const assistantText = roundMessages
+      .flatMap((m) => m.parts.filter((p): p is TextPart => p.type === "text"))
+      .map((p) => p.text)
+      .join("")
+      .trim();
+
+    const toolCalls: ToolCallRecord[] = roundMessages
+      .flatMap((m) => m.parts.filter((p): p is ToolPart => p.type.startsWith("tool-")))
+      .map((p) => ({
+        name: p.type.slice(5),
+        input: p.input,
+        output: p.state === "output-available" ? p.output : undefined,
+        error: p.state === "output-error" ? (p.errorText ?? "<unknown tool error>") : undefined,
+      }));
+
+    // Langfuse trace fetch (let the OTel batch flush first). The turn is
+    // already saved by this point: telemetry enrichment is optional and
+    // its failure is recorded as its own field, never as a turn error.
+    // A missing trace must not make a completed turn look failed, and a
+    // failed turn must not look fine because the trace arrived.
     await new Promise((r) => setTimeout(r, 1500));
-    const trace = await fetchTrace(this.sessionId);
+    let trace: TraceSummary | null = null;
+    let traceError: string | undefined;
+    try {
+      trace = await fetchTrace(this.sessionId);
+    } catch (err) {
+      traceError = err instanceof Error ? err.message : String(err);
+      console.warn(`[harness] trace enrichment failed (turn still recorded): ${traceError}`);
+    }
 
     const record: TurnRecord = {
       turnNumber,
@@ -688,6 +721,8 @@ class ChatSession {
       modelOverride: opts.modelOverride,
       correlation: lastCorrelation,
       trace,
+      ...(traceError ? { traceError } : {}),
+      streamTerminated,
     };
 
     if (this.opts.outDir) {
@@ -726,9 +761,13 @@ class ChatSession {
    * count, stream errors, and the correlation IDs the chat route
    * echoed in response headers.
    */
-  private async streamOnce(opts: {
-    modelOverride?: string;
-  }): Promise<{ events: number; errors: string[]; correlation: CorrelationIds }> {
+  private async streamOnce(opts: { modelOverride?: string }): Promise<{
+    events: number;
+    errors: string[];
+    correlation: CorrelationIds;
+    /** Whether this round-trip reached the stream's terminal marker. */
+    terminated: boolean;
+  }> {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Cookie: this.cookie!,
@@ -801,6 +840,12 @@ class ChatSession {
     const toolPartsByCallId = new Map<string, ToolPart>();
     const errors: string[] = [];
     let events = 0;
+    // The AI SDK's SSE transform emits `data: [DONE]` from its flush(),
+    // so the marker is present exactly when the stream closed normally.
+    // A dropped connection or a server crash mid-turn leaves it absent,
+    // which is the difference between "the GM said little" and "we never
+    // heard the end of the turn" — indistinguishable before this.
+    let terminated = false;
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -813,14 +858,31 @@ class ChatSession {
       while ((idx = buffer.indexOf("\n")) !== -1) {
         const line = buffer.slice(0, idx).trim();
         buffer = buffer.slice(idx + 1);
-        if (!line.startsWith("data:")) continue;
+        if (line === "") continue;
+        if (!line.startsWith("data:")) {
+          // SSE allows comments and other fields; the chat stream sends
+          // none, so anything else means we are not reading what we
+          // think we are reading.
+          errors.push(`[harness] unexpected stream line: ${truncateEvidence(line)}`);
+          continue;
+        }
         const payload = line.slice(5).trim();
-        if (payload === "[DONE]" || payload === "") continue;
+        if (payload === "[DONE]") {
+          terminated = true;
+          continue;
+        }
+        if (payload === "") continue;
 
         let event: AISDKChunk;
         try {
           event = JSON.parse(payload) as AISDKChunk;
-        } catch {
+        } catch (err) {
+          // Dropping these silently is how a truncated or corrupted
+          // response scored as a clean turn.
+          errors.push(
+            `[harness] malformed stream event (${err instanceof Error ? err.message : String(err)}): ` +
+              truncateEvidence(payload)
+          );
           continue;
         }
         events++;
@@ -883,7 +945,19 @@ class ChatSession {
       if (done) break;
     }
 
-    return { events, errors, correlation };
+    // Anything left in the buffer is a line the server never finished
+    // sending. It cannot be parsed and it cannot be ignored.
+    const trailing = buffer.trim();
+    if (trailing !== "") {
+      errors.push(`[harness] stream ended mid-line: ${truncateEvidence(trailing)}`);
+    }
+    if (!terminated) {
+      errors.push(
+        "[harness] stream ended without its terminal [DONE] marker — the response was truncated"
+      );
+    }
+
+    return { events, errors, correlation, terminated };
   }
 }
 
