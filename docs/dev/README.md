@@ -16,6 +16,7 @@ CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
 - **[Claude Isolation Fixtures](./claude-isolation.md)** - Synthetic hostile cases, identity-bound observations, and unverified runtime gates
 - **[Guarded Shared Tool Dispatch](./guarded-tool-dispatch.md)** - Transport-neutral execution order and host trust boundaries
 - **[Frame Turn Contract](./frame-turn-contract.md)** - Real executor fixtures, skill prerequisites, and truthful termination metadata
+- **[Frame Scenario Goldens](./frame-scenario-goldens.md)** - Multi-turn production-loop transcripts: frame, state, history, events
 - **[Codex RPC Lifecycle](./codex-rpc.md)** - Bounded persistent transport, correlation, and turn teardown
 
 ### GlyphKit Design System
