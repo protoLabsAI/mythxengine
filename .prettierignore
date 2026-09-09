@@ -6,3 +6,7 @@ storybook-static/
 data/
 *.patch
 pnpm-lock.yaml
+
+# Recorded test transcripts — written by vitest, compared byte for byte.
+# Reformatting them would fail the comparison they exist to make.
+__goldens__/

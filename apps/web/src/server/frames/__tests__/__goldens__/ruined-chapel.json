@@ -1,0 +1,736 @@
+[
+  {
+    "turn": 1,
+    "intent": "Look around the ruined chapel",
+    "frame": {
+      "id": "frame-1",
+      "sessionId": "<session>",
+      "turn": 1,
+      "sceneType": "exploration",
+      "location": null,
+      "image": {
+        "url": null,
+        "status": "none"
+      },
+      "narration": "Rain finds the holes in the roof. Something moves behind the altar.",
+      "party": [
+        {
+          "id": "hero",
+          "name": "Marlowe",
+          "hp": 7,
+          "maxHp": 7,
+          "conditions": [],
+          "isPlayer": false
+        }
+      ],
+      "clocks": [],
+      "time": {
+        "day": 1,
+        "hour": 6,
+        "minute": 0,
+        "formatted": "Day 1, 06:00"
+      },
+      "actions": [],
+      "allowFreeText": true,
+      "hints": [],
+      "playerInput": "Look around the ruined chapel"
+    },
+    "state": {
+      "metadata": {
+        "id": "<session>",
+        "name": "Scenario fixture",
+        "createdAt": "<createdAt>",
+        "updatedAt": "<updatedAt>"
+      },
+      "rng": {
+        "seed": "<seed>",
+        "cursor": 0
+      },
+      "seq": 0,
+      "characters": {
+        "hero": {
+          "id": "hero",
+          "name": "Marlowe",
+          "archetypeId": "scout",
+          "abilities": {
+            "STR": 0,
+            "AGI": 0,
+            "WIT": 0,
+            "CON": 0
+          },
+          "hp": {
+            "current": 7,
+            "max": 7
+          },
+          "skills": [],
+          "specialAbilities": [],
+          "equipment": {
+            "weapons": [],
+            "armor": null,
+            "gear": []
+          },
+          "inventory": {
+            "mode": "itemized",
+            "items": [],
+            "equipped": {
+              "mainHand": null,
+              "offHand": null,
+              "head": null,
+              "body": null,
+              "hands": null,
+              "feet": null,
+              "accessory1": null,
+              "accessory2": null
+            },
+            "gold": 10,
+            "maxSlots": 20
+          },
+          "conditions": [],
+          "flags": [],
+          "personality": [],
+          "background": "Fixture scout",
+          "psychology": {
+            "fears": [],
+            "goals": [],
+            "ambitions": [],
+            "bonds": [],
+            "flaws": []
+          }
+        }
+      },
+      "npcs": {},
+      "enemies": {},
+      "combat": null,
+      "notes": [],
+      "flags": [],
+      "worldState": {
+        "frameTurn": 1,
+        "lastFrame": "frame-1",
+        "frameHistory": "1 frame(s)"
+      },
+      "gameTime": {
+        "day": 1,
+        "hour": 6,
+        "minute": 0
+      },
+      "deadlines": [],
+      "currentLocationId": null
+    },
+    "history": [
+      "1 exploration: Rain finds the holes in the roof. Something moves behind the altar."
+    ],
+    "events": [
+      {
+        "channel": "session:<session>:chat",
+        "type": "FRAME_TURN_STARTED",
+        "payload": {
+          "turnToken": "<turnToken>",
+          "turn": 1
+        }
+      },
+      {
+        "channel": "session:<session>:state",
+        "type": "CHAT_TURN_STARTED",
+        "payload": {
+          "turnId": "<turnId>",
+          "systemPromptHash": "sha256:20c854531fe30efc",
+          "transport": "frame",
+          "role": "orchestrator",
+          "messageCount": 1
+        }
+      },
+      {
+        "channel": "session:<session>:chat",
+        "type": "FRAME_NARRATION_DELTA",
+        "payload": {
+          "turnToken": "<turnToken>",
+          "delta": "Rain finds the holes in the roof. Something moves behind the altar."
+        }
+      },
+      {
+        "channel": "session:<session>:chat",
+        "type": "FRAME_TURN_FINISHED",
+        "payload": {
+          "turnToken": "<turnToken>",
+          "turn": 1,
+          "status": "ok"
+        }
+      },
+      {
+        "channel": "session:<session>:state",
+        "type": "CHAT_TURN_FINISHED",
+        "payload": {
+          "turnId": "<turnId>",
+          "transport": "frame",
+          "outcome": "ok",
+          "finishReason": "stop",
+          "stepCount": 1,
+          "stepCap": 12,
+          "toolsUsed": []
+        }
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "intent": "Attack the thing behind the altar",
+    "frame": {
+      "id": "frame-2",
+      "sessionId": "<session>",
+      "turn": 2,
+      "sceneType": "exploration",
+      "location": null,
+      "image": {
+        "url": null,
+        "status": "none"
+      },
+      "narration": "It catches you across the ribs before you drive it back.",
+      "party": [
+        {
+          "id": "hero",
+          "name": "Marlowe",
+          "hp": 5,
+          "maxHp": 7,
+          "conditions": [],
+          "isPlayer": false
+        }
+      ],
+      "clocks": [],
+      "time": {
+        "day": 1,
+        "hour": 6,
+        "minute": 0,
+        "formatted": "Day 1, 06:00"
+      },
+      "actions": [],
+      "allowFreeText": true,
+      "hints": [],
+      "playerInput": "Attack the thing behind the altar"
+    },
+    "state": {
+      "metadata": {
+        "id": "<session>",
+        "name": "Scenario fixture",
+        "createdAt": "<createdAt>",
+        "updatedAt": "<updatedAt>"
+      },
+      "rng": {
+        "seed": "<seed>",
+        "cursor": 0
+      },
+      "seq": 0,
+      "characters": {
+        "hero": {
+          "id": "hero",
+          "name": "Marlowe",
+          "archetypeId": "scout",
+          "abilities": {
+            "STR": 0,
+            "AGI": 0,
+            "WIT": 0,
+            "CON": 0
+          },
+          "hp": {
+            "current": 5,
+            "max": 7
+          },
+          "skills": [],
+          "specialAbilities": [],
+          "equipment": {
+            "weapons": [],
+            "armor": null,
+            "gear": []
+          },
+          "inventory": {
+            "mode": "itemized",
+            "items": [],
+            "equipped": {
+              "mainHand": null,
+              "offHand": null,
+              "head": null,
+              "body": null,
+              "hands": null,
+              "feet": null,
+              "accessory1": null,
+              "accessory2": null
+            },
+            "gold": 10,
+            "maxSlots": 20
+          },
+          "conditions": [],
+          "flags": [],
+          "personality": [],
+          "background": "Fixture scout",
+          "psychology": {
+            "fears": [],
+            "goals": [],
+            "ambitions": [],
+            "bonds": [],
+            "flaws": []
+          }
+        }
+      },
+      "npcs": {},
+      "enemies": {},
+      "combat": null,
+      "notes": [],
+      "flags": [],
+      "worldState": {
+        "frameTurn": 2,
+        "lastFrame": "frame-2",
+        "frameHistory": "2 frame(s)"
+      },
+      "gameTime": {
+        "day": 1,
+        "hour": 6,
+        "minute": 0
+      },
+      "deadlines": [],
+      "currentLocationId": null
+    },
+    "history": [
+      "1 exploration: Rain finds the holes in the roof. Something moves behind the altar.",
+      "2 exploration: It catches you across the ribs before you drive it back."
+    ],
+    "events": [
+      {
+        "channel": "session:<session>:chat",
+        "type": "FRAME_TURN_STARTED",
+        "payload": {
+          "turnToken": "<turnToken>",
+          "turn": 2
+        }
+      },
+      {
+        "channel": "session:<session>:state",
+        "type": "CHAT_TURN_STARTED",
+        "payload": {
+          "turnId": "<turnId>",
+          "systemPromptHash": "sha256:20c854531fe30efc",
+          "transport": "frame",
+          "role": "orchestrator",
+          "messageCount": 3
+        }
+      },
+      {
+        "channel": "session:<session>:character",
+        "type": "CHARACTER_UPDATED",
+        "payload": {
+          "characterId": "hero",
+          "characterName": "Marlowe",
+          "changes": {
+            "hpDelta": -2,
+            "reason": null
+          },
+          "character": {
+            "id": "hero",
+            "name": "Marlowe",
+            "hp": 5,
+            "maxHp": 7,
+            "conditions": [],
+            "isPlayer": false
+          }
+        }
+      },
+      {
+        "channel": "session:<session>:chat",
+        "type": "FRAME_NARRATION_DELTA",
+        "payload": {
+          "turnToken": "<turnToken>",
+          "delta": "It catches you across the ribs before you drive it back."
+        }
+      },
+      {
+        "channel": "session:<session>:chat",
+        "type": "FRAME_TURN_FINISHED",
+        "payload": {
+          "turnToken": "<turnToken>",
+          "turn": 2,
+          "status": "ok"
+        }
+      },
+      {
+        "channel": "session:<session>:state",
+        "type": "CHAT_TURN_FINISHED",
+        "payload": {
+          "turnId": "<turnId>",
+          "transport": "frame",
+          "outcome": "ok",
+          "finishReason": "stop",
+          "stepCount": 4,
+          "stepCap": 12,
+          "toolsUsed": [
+            "damage_character",
+            "load_skill",
+            "damage_character"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "turn": 3,
+    "intent": "Search the altar",
+    "frame": {
+      "id": "frame-3",
+      "sessionId": "<session>",
+      "turn": 3,
+      "sceneType": "exploration",
+      "location": null,
+      "image": {
+        "url": null,
+        "status": "none"
+      },
+      "narration": "Five coins, tarnished, beneath the altar stone.",
+      "party": [
+        {
+          "id": "hero",
+          "name": "Marlowe",
+          "hp": 5,
+          "maxHp": 7,
+          "conditions": [],
+          "isPlayer": false
+        }
+      ],
+      "clocks": [],
+      "time": {
+        "day": 1,
+        "hour": 6,
+        "minute": 0,
+        "formatted": "Day 1, 06:00"
+      },
+      "actions": [],
+      "allowFreeText": true,
+      "hints": [],
+      "playerInput": "Search the altar"
+    },
+    "state": {
+      "metadata": {
+        "id": "<session>",
+        "name": "Scenario fixture",
+        "createdAt": "<createdAt>",
+        "updatedAt": "<updatedAt>"
+      },
+      "rng": {
+        "seed": "<seed>",
+        "cursor": 0
+      },
+      "seq": 0,
+      "characters": {
+        "hero": {
+          "id": "hero",
+          "name": "Marlowe",
+          "archetypeId": "scout",
+          "abilities": {
+            "STR": 0,
+            "AGI": 0,
+            "WIT": 0,
+            "CON": 0
+          },
+          "hp": {
+            "current": 5,
+            "max": 7
+          },
+          "skills": [],
+          "specialAbilities": [],
+          "equipment": {
+            "weapons": [],
+            "armor": null,
+            "gear": []
+          },
+          "inventory": {
+            "mode": "itemized",
+            "items": [],
+            "equipped": {
+              "mainHand": null,
+              "offHand": null,
+              "head": null,
+              "body": null,
+              "hands": null,
+              "feet": null,
+              "accessory1": null,
+              "accessory2": null
+            },
+            "gold": 15,
+            "maxSlots": 20
+          },
+          "conditions": [],
+          "flags": [],
+          "personality": [],
+          "background": "Fixture scout",
+          "psychology": {
+            "fears": [],
+            "goals": [],
+            "ambitions": [],
+            "bonds": [],
+            "flaws": []
+          }
+        }
+      },
+      "npcs": {},
+      "enemies": {},
+      "combat": null,
+      "notes": [],
+      "flags": [],
+      "worldState": {
+        "frameTurn": 3,
+        "lastFrame": "frame-3",
+        "frameHistory": "3 frame(s)"
+      },
+      "gameTime": {
+        "day": 1,
+        "hour": 6,
+        "minute": 0
+      },
+      "deadlines": [],
+      "currentLocationId": null
+    },
+    "history": [
+      "1 exploration: Rain finds the holes in the roof. Something moves behind the altar.",
+      "2 exploration: It catches you across the ribs before you drive it back.",
+      "3 exploration: Five coins, tarnished, beneath the altar stone."
+    ],
+    "events": [
+      {
+        "channel": "session:<session>:chat",
+        "type": "FRAME_TURN_STARTED",
+        "payload": {
+          "turnToken": "<turnToken>",
+          "turn": 3
+        }
+      },
+      {
+        "channel": "session:<session>:state",
+        "type": "CHAT_TURN_STARTED",
+        "payload": {
+          "turnId": "<turnId>",
+          "systemPromptHash": "sha256:20c854531fe30efc",
+          "transport": "frame",
+          "role": "orchestrator",
+          "messageCount": 5
+        }
+      },
+      {
+        "channel": "session:<session>:inventory",
+        "type": "GOLD_CHANGED",
+        "payload": {
+          "characterId": "hero",
+          "characterName": "Marlowe",
+          "previousGold": 10,
+          "change": 5,
+          "currentGold": 15
+        }
+      },
+      {
+        "channel": "session:<session>:chat",
+        "type": "FRAME_NARRATION_DELTA",
+        "payload": {
+          "turnToken": "<turnToken>",
+          "delta": "Five coins, tarnished, beneath the altar stone."
+        }
+      },
+      {
+        "channel": "session:<session>:chat",
+        "type": "FRAME_TURN_FINISHED",
+        "payload": {
+          "turnToken": "<turnToken>",
+          "turn": 3,
+          "status": "ok"
+        }
+      },
+      {
+        "channel": "session:<session>:state",
+        "type": "CHAT_TURN_FINISHED",
+        "payload": {
+          "turnId": "<turnId>",
+          "transport": "frame",
+          "outcome": "ok",
+          "finishReason": "stop",
+          "stepCount": 3,
+          "stepCap": 12,
+          "toolsUsed": [
+            "load_skill",
+            "modify_gold"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "turn": 4,
+    "intent": "Pocket another handful",
+    "frame": {
+      "id": "frame-4",
+      "sessionId": "<session>",
+      "turn": 4,
+      "sceneType": "exploration",
+      "location": null,
+      "image": {
+        "url": null,
+        "status": "none"
+      },
+      "narration": "Your fingers find only grit. The altar has given what it will.",
+      "party": [
+        {
+          "id": "hero",
+          "name": "Marlowe",
+          "hp": 5,
+          "maxHp": 7,
+          "conditions": [],
+          "isPlayer": false
+        }
+      ],
+      "clocks": [],
+      "time": {
+        "day": 1,
+        "hour": 6,
+        "minute": 0,
+        "formatted": "Day 1, 06:00"
+      },
+      "actions": [],
+      "allowFreeText": true,
+      "hints": [],
+      "playerInput": "Pocket another handful"
+    },
+    "state": {
+      "metadata": {
+        "id": "<session>",
+        "name": "Scenario fixture",
+        "createdAt": "<createdAt>",
+        "updatedAt": "<updatedAt>"
+      },
+      "rng": {
+        "seed": "<seed>",
+        "cursor": 0
+      },
+      "seq": 0,
+      "characters": {
+        "hero": {
+          "id": "hero",
+          "name": "Marlowe",
+          "archetypeId": "scout",
+          "abilities": {
+            "STR": 0,
+            "AGI": 0,
+            "WIT": 0,
+            "CON": 0
+          },
+          "hp": {
+            "current": 5,
+            "max": 7
+          },
+          "skills": [],
+          "specialAbilities": [],
+          "equipment": {
+            "weapons": [],
+            "armor": null,
+            "gear": []
+          },
+          "inventory": {
+            "mode": "itemized",
+            "items": [],
+            "equipped": {
+              "mainHand": null,
+              "offHand": null,
+              "head": null,
+              "body": null,
+              "hands": null,
+              "feet": null,
+              "accessory1": null,
+              "accessory2": null
+            },
+            "gold": 15,
+            "maxSlots": 20
+          },
+          "conditions": [],
+          "flags": [],
+          "personality": [],
+          "background": "Fixture scout",
+          "psychology": {
+            "fears": [],
+            "goals": [],
+            "ambitions": [],
+            "bonds": [],
+            "flaws": []
+          }
+        }
+      },
+      "npcs": {},
+      "enemies": {},
+      "combat": null,
+      "notes": [],
+      "flags": [],
+      "worldState": {
+        "frameTurn": 4,
+        "lastFrame": "frame-4",
+        "frameHistory": "4 frame(s)"
+      },
+      "gameTime": {
+        "day": 1,
+        "hour": 6,
+        "minute": 0
+      },
+      "deadlines": [],
+      "currentLocationId": null
+    },
+    "history": [
+      "1 exploration: Rain finds the holes in the roof. Something moves behind the altar.",
+      "2 exploration: It catches you across the ribs before you drive it back.",
+      "3 exploration: Five coins, tarnished, beneath the altar stone.",
+      "4 exploration: Your fingers find only grit. The altar has given what it will."
+    ],
+    "events": [
+      {
+        "channel": "session:<session>:chat",
+        "type": "FRAME_TURN_STARTED",
+        "payload": {
+          "turnToken": "<turnToken>",
+          "turn": 4
+        }
+      },
+      {
+        "channel": "session:<session>:state",
+        "type": "CHAT_TURN_STARTED",
+        "payload": {
+          "turnId": "<turnId>",
+          "systemPromptHash": "sha256:20c854531fe30efc",
+          "transport": "frame",
+          "role": "orchestrator",
+          "messageCount": 7
+        }
+      },
+      {
+        "channel": "session:<session>:chat",
+        "type": "FRAME_NARRATION_DELTA",
+        "payload": {
+          "turnToken": "<turnToken>",
+          "delta": "Your fingers find only grit. The altar has given what it will."
+        }
+      },
+      {
+        "channel": "session:<session>:chat",
+        "type": "FRAME_TURN_FINISHED",
+        "payload": {
+          "turnToken": "<turnToken>",
+          "turn": 4,
+          "status": "ok"
+        }
+      },
+      {
+        "channel": "session:<session>:state",
+        "type": "CHAT_TURN_FINISHED",
+        "payload": {
+          "turnId": "<turnId>",
+          "transport": "frame",
+          "outcome": "ok",
+          "finishReason": "stop",
+          "stepCount": 2,
+          "stepCap": 12,
+          "toolsUsed": [
+            "modify_gold"
+          ]
+        }
+      }
+    ]
+  }
+]
