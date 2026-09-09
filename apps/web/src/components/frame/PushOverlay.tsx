@@ -75,7 +75,7 @@ export function PushOverlay({
       closeOnEscape={false}
       closeOnOverlayClick={false}
       aria-label="Push yourself?"
-      className={`max-w-[420px] overflow-y-auto border-pixel bg-[var(--surface)] p-4 ${
+      className={`z-[1000] w-[calc(100vw-2rem)] max-w-[420px] max-h-[calc(100vh-2rem)] overflow-y-auto border-pixel bg-[var(--surface)] p-4 ${
         traumaCertain ? "border-[var(--error)]" : "border-[var(--accent)]"
       }`}
     >

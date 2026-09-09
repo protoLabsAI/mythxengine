@@ -49,10 +49,16 @@ export default function FramePlayPage() {
   if (!sessionId) return null;
 
   return (
-    <EventBusProvider sessionId={sessionId}>
+    <EventBusProvider key={sessionId} sessionId={sessionId}>
       <FramePlayView sessionId={sessionId} />
     </EventBusProvider>
   );
+}
+
+function mergeFrames(older: GameFrame[], newer: GameFrame[]): GameFrame[] {
+  return [...new Map([...older, ...newer].map((f) => [f.id, f])).values()]
+    .sort((a, b) => a.turn - b.turn)
+    .slice(-100);
 }
 
 function FramePlayView({ sessionId }: { sessionId: string }) {
@@ -79,25 +85,44 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const streamedRef = React.useRef("");
   const turnTokenRef = React.useRef<string | null>(null);
   const busyRef = React.useRef(false);
-  busyRef.current = busy;
+  const lifetimeRef = React.useRef<AbortController | null>(null);
+  // Shared synchronous admission: React state alone cannot exclude two events
+  // dispatched before a render, or a turn racing an outcome push.
+  const requestRef = React.useRef<AbortController | null>(null);
+  const pushDecisionRef = React.useRef(false);
 
   React.useEffect(() => {
     if (!sessionId) return;
-    fetch(`/api/sessions/${sessionId}/frame`)
+    const lifetime = new AbortController();
+    lifetimeRef.current = lifetime;
+    fetch(`/api/sessions/${sessionId}/frame`, { signal: lifetime.signal })
       .then(async (r) => {
         if (!r.ok) throw new Error((await r.json()).error ?? `HTTP ${r.status}`);
         return r.json();
       })
-      .then((d) => setFrame(d.frame))
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+      .then((d) => {
+        if (!lifetime.signal.aborted) setFrame(d.frame);
+      })
+      .catch((e) => {
+        if (!lifetime.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+      });
     // Hydrate prior turns — best-effort: nav simply starts empty if it fails.
-    fetch(`/api/sessions/${sessionId}/frame/history`)
+    fetch(`/api/sessions/${sessionId}/frame/history`, { signal: lifetime.signal })
       .then(async (r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json() as Promise<{ frames: GameFrame[] }>;
       })
-      .then((d) => setHistory(d.frames))
-      .catch((e) => console.warn("[frame] history fetch failed:", e));
+      .then((d) => {
+        // A slow initial read must not replace turns played since it started.
+        if (!lifetime.signal.aborted) setHistory((h) => mergeFrames(d.frames, h));
+      })
+      .catch((e) => {
+        if (!lifetime.signal.aborted) console.warn("[frame] history fetch failed:", e);
+      });
+    return () => {
+      lifetime.abort();
+      requestRef.current?.abort();
+    };
   }, [sessionId]);
 
   // Frame stream events ride the session chat channel — the same WS
@@ -138,7 +163,18 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
 
   const submitTurn = React.useCallback(
     async (text: string, opts?: { echo?: boolean }) => {
-      if (!sessionId || busy) return;
+      const lifetime = lifetimeRef.current;
+      if (
+        !frame ||
+        !lifetime ||
+        lifetime.signal.aborted ||
+        requestRef.current ||
+        pushDecisionRef.current
+      )
+        return false;
+      const request = new AbortController();
+      requestRef.current = request;
+      busyRef.current = true;
       setBusy(true);
       setError(null);
       // Echo what the player actually typed/chose; synthetic prompts
@@ -149,8 +185,10 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text, expectedTurn: frame?.turn ?? 0 }),
+          signal: request.signal,
         });
         const d = (await r.json()) as { frame?: GameFrame; error?: string };
+        if (lifetime.signal.aborted || request.signal.aborted) return false;
         if (!r.ok || !d.frame) throw new Error(d.error ?? `HTTP ${r.status}`);
         const next = d.frame;
         // Skip the typewriter when the player already read the prose live.
@@ -158,23 +196,30 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         setFrame(next);
         // Mirror the executor's history append (cap 100) and snap back
         // to live — a new beat always lands on the present.
-        setHistory((h) => [...h, next].slice(-100));
+        setHistory((h) => mergeFrames(h, [frame, next]));
         setViewIndex(null);
         setTargetEnemyId(null);
         setChoiceId(null);
+        return true;
       } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
+        if (!lifetime.signal.aborted && !request.signal.aborted)
+          setError(e instanceof Error ? e.message : String(e));
+        return false;
       } finally {
+        if (requestRef.current === request) requestRef.current = null;
+        busyRef.current = false;
         // Cleared on swap AND on error — the echo only lives while its
         // turn is in flight.
-        setPendingPlayerLine(null);
-        turnTokenRef.current = null;
-        streamedRef.current = "";
-        setStreamingText("");
-        setBusy(false);
+        if (!lifetime.signal.aborted) {
+          setPendingPlayerLine(null);
+          turnTokenRef.current = null;
+          streamedRef.current = "";
+          setStreamingText("");
+          setBusy(false);
+        }
       }
     },
-    [sessionId, busy, frame?.turn]
+    [sessionId, frame]
   );
 
   // Auto-run the opening turn: a fresh session projects turn 0 with no
@@ -194,9 +239,15 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const onSubmit = React.useCallback(
     (s: ParserSubmission) => {
       const target = targetEnemyId && frame?.combat?.enemies.find((e) => e.id === targetEnemyId);
-      void submitTurn(target ? `${s.text} (target: ${target.name} [${target.id}])` : s.text);
+      const item = frame?.sceneType === "shop" && frame.shop?.items.find((i) => i.id === choiceId);
+      const text = target
+        ? `${s.text} (target: ${target.name} [${target.id}])`
+        : item
+          ? `${s.text} (item: ${item.name} [${item.id}])`
+          : s.text;
+      return submitTurn(text);
     },
-    [submitTurn, targetEnemyId, frame]
+    [submitTurn, targetEnemyId, choiceId, frame]
   );
 
   const onDialogueResponse = React.useCallback(
@@ -238,9 +289,13 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     typeof frame.resolution.roll.margin === "number" &&
     pushDismissedFor !== frame.id
   );
+  pushDecisionRef.current = showPushOverlay;
 
   const onPush = React.useCallback(async () => {
-    if (!sessionId || !frame || pushBusy) return;
+    const lifetime = lifetimeRef.current;
+    if (!frame || !lifetime || lifetime.signal.aborted || requestRef.current) return;
+    const request = new AbortController();
+    requestRef.current = request;
     setPushBusy(true);
     setError(null);
     try {
@@ -248,21 +303,26 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ frameId: frame.id }),
+        signal: request.signal,
       });
       const d = (await r.json()) as { frame?: GameFrame; error?: string };
+      if (lifetime.signal.aborted || request.signal.aborted) return;
       if (!r.ok || !d.frame) throw new Error(d.error ?? `HTTP ${r.status}`);
       const next = d.frame;
       setInstantNarration(true);
       setFrame(next);
       setHistory((h) => h.map((f) => (f.id === next.id ? next : f)));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      // Don't re-offer a push that failed server-side validation.
-      setPushDismissedFor(frame.id);
+      if (!lifetime.signal.aborted && !request.signal.aborted) {
+        setError(e instanceof Error ? e.message : String(e));
+        // Don't re-offer a push that failed server-side validation.
+        setPushDismissedFor(frame.id);
+      }
     } finally {
-      setPushBusy(false);
+      if (requestRef.current === request) requestRef.current = null;
+      if (!lifetime.signal.aborted) setPushBusy(false);
     }
-  }, [sessionId, frame, pushBusy]);
+  }, [sessionId, frame]);
 
   const onAcceptOutcome = React.useCallback(() => {
     if (frame) setPushDismissedFor(frame.id);
@@ -314,22 +374,25 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     <main className="flex h-screen w-screen items-center justify-center bg-black">
       <div className="relative h-[768px] w-[1024px] max-h-screen max-w-screen">
         {viewedFrame ? (
-          <FrameSurface
-            frame={viewedFrame}
-            busy={viewingPast ? false : busy}
-            streamingText={!viewingPast && busy ? streamingText : undefined}
-            pendingPlayerLine={!viewingPast && busy ? pendingPlayerLine : null}
-            instantNarration={viewingPast ? true : instantNarration}
-            readOnly={viewingPast}
-            turnNav={turnNav}
-            targetEnemyId={viewingPast ? null : targetEnemyId}
-            selectedChoiceId={viewingPast ? null : choiceId}
-            onTargetEnemy={setTargetEnemyId}
-            onSelectDialogueResponse={onDialogueResponse}
-            onSelectShopItem={setChoiceId}
-            onSelectRestOption={onRestOption}
-            onSubmit={onSubmit}
-          />
+          <div className="h-full" inert={showPushOverlay && !viewingPast}>
+            <FrameSurface
+              frame={viewedFrame}
+              busy={viewingPast ? false : busy}
+              controlsDisabled={pushBusy || showPushOverlay}
+              streamingText={!viewingPast && busy ? streamingText : undefined}
+              pendingPlayerLine={!viewingPast && busy ? pendingPlayerLine : null}
+              instantNarration={viewingPast ? true : instantNarration}
+              readOnly={viewingPast}
+              turnNav={turnNav}
+              targetEnemyId={viewingPast ? null : targetEnemyId}
+              selectedChoiceId={viewingPast ? null : choiceId}
+              onTargetEnemy={setTargetEnemyId}
+              onSelectDialogueResponse={onDialogueResponse}
+              onSelectShopItem={setChoiceId}
+              onSelectRestOption={onRestOption}
+              onSubmit={onSubmit}
+            />
+          </div>
         ) : (
           <div className="flex h-full items-center justify-center font-pixel text-[10px] tracking-widest text-[var(--accent)]">
             {error ? `ERROR: ${error}` : "◆ LOADING FRAME ◆"}

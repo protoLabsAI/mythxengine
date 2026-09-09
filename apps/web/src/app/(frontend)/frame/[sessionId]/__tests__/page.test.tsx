@@ -97,16 +97,17 @@ it("includes the selected shop item in the submitted intent", async () => {
         shopName: "Supplies",
         keeperName: "Merchant",
         keeperPortraitUrl: null,
+        flavor: "",
         playerGold: 20,
-        items: [{ id: "rope", name: "Rope", price: 5, rarity: "common" }],
+        items: [{ id: "rope", name: "Rope", price: 5, rarity: "common", blurb: "" }],
       },
       actions: [{ id: "buy", label: "Buy", kind: "custom", disabled: false }],
     }),
     submit
   );
   render(<FramePlayPage />);
-  fireEvent.click(await screen.findByRole("button", { name: "Rope 5g" }));
-  fireEvent.click(screen.getByRole("button", { name: "Buy", exact: true }));
+  fireEvent.click(await screen.findByRole("button", { name: /Rope/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Buy" }));
   fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
   await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
   expect(submit.mock.calls[0][0]).toEqual({ text: "Buy (item: Rope [rope])", expectedTurn: 2 });
@@ -158,6 +159,7 @@ it("keeps the push decision modal and admits only one push", async () => {
   render(<FramePlayPage />);
   const dialog = await screen.findByRole("dialog");
   expect(dialog).toHaveAttribute("aria-modal", "true");
+  expect(screen.queryByText(/THE GM CONSIDERS/)).not.toBeInTheDocument();
   const input = screen.getByRole("textbox", { hidden: true });
   expect(input.closest("[inert]")).not.toBeNull();
   fireEvent.change(input, { target: { value: "Bypass decision" } });

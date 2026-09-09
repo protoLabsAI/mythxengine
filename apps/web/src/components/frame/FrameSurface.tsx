@@ -83,6 +83,8 @@ export interface FrameSurfaceProps {
   onSubmit?: ParserSubmit;
   /** Disables input while a turn is resolving. */
   busy?: boolean;
+  /** An outcome decision blocks controls without implying a running GM turn. */
+  controlsDisabled?: boolean;
   /**
    * Live narration streamed from the in-flight turn. When non-empty it
    * renders in place of the current frame's typewriter narration (the
@@ -181,6 +183,7 @@ export function FrameSurface({
   onSelectRestOption,
   onSubmit,
   busy = false,
+  controlsDisabled = false,
   streamingText,
   pendingPlayerLine,
   instantNarration = false,
@@ -189,9 +192,10 @@ export function FrameSurface({
   className,
 }: FrameSurfaceProps) {
   const tw = useTypewriter(frame.narration, 4, !instantNarration);
+  const disabled = busy || controlsDisabled;
 
   React.useEffect(() => {
-    if (!turnNav || busy) return;
+    if (!turnNav || disabled) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const el = document.activeElement;
       if (
@@ -210,7 +214,7 @@ export function FrameSurface({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [turnNav, busy]);
+  }, [turnNav, disabled]);
 
   // Streaming replaces the typewriter only once VISIBLE prose arrives —
   // whitespace-only deltas must not swap the panel to a bare cursor.
@@ -265,7 +269,7 @@ export function FrameSurface({
       <button
         type="button"
         aria-label="Previous turn"
-        disabled={busy || !turnNav.canPrev}
+        disabled={disabled || !turnNav.canPrev}
         onClick={turnNav.onPrev}
         className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-1.5 py-1 text-[var(--primary)] disabled:opacity-30"
       >
@@ -277,7 +281,7 @@ export function FrameSurface({
       <button
         type="button"
         aria-label="Next turn"
-        disabled={busy || !turnNav.canNext}
+        disabled={disabled || !turnNav.canNext}
         onClick={turnNav.onNext}
         className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-1.5 py-1 text-[var(--primary)] disabled:opacity-30"
       >
@@ -309,7 +313,7 @@ export function FrameSurface({
                 combat={frame.combat}
                 targetId={targetEnemyId}
                 onTarget={handleTargetEnemy}
-                disabled={busy || readOnly}
+                disabled={disabled || readOnly}
               />
             </div>
           )}
@@ -371,7 +375,7 @@ export function FrameSurface({
                   dialogue={frame.dialogue}
                   selectedId={selectedChoiceId}
                   onRespond={handleDialogueResponse}
-                  disabled={busy || readOnly}
+                  disabled={disabled || readOnly}
                 />
               )}
               {showBands && frame.sceneType === "shop" && frame.shop && (
@@ -379,7 +383,7 @@ export function FrameSurface({
                   shop={frame.shop}
                   selectedId={selectedChoiceId}
                   onSelect={handleShopItem}
-                  disabled={busy || readOnly}
+                  disabled={disabled || readOnly}
                 />
               )}
               {showBands && frame.sceneType === "rest" && frame.rest && (
@@ -387,7 +391,7 @@ export function FrameSurface({
                   rest={frame.rest}
                   selectedId={selectedChoiceId}
                   onSelect={handleRestOption}
-                  disabled={busy || readOnly}
+                  disabled={disabled || readOnly}
                 />
               )}
 
@@ -423,7 +427,7 @@ export function FrameSurface({
           actions={actions}
           allowFreeText={frame.allowFreeText}
           onSubmit={onSubmit}
-          disabled={busy}
+          disabled={disabled}
           placeholder={
             frame.sceneType === "combat" && !targetEnemyId
               ? "pick a target, or describe your move…"

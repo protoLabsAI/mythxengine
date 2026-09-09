@@ -9,6 +9,8 @@ CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
 
 ### Runtime Maintenance
 
+- **[Frame Client Controls](./frame-controls.md)** - Reliable action delivery, session lifetime, and modal keyboard handling
+
 - **[Frame Request Admission](./frame-admission.md)** - Reject overlapping and obsolete frame mutations; recovery boundaries
 - **[Session Revisions](./session-revisions.md)** - Optimistic concurrency for shared session storage; stale saves and resurrection
 - **[Runtime Dependency Refresh](./runtime-refresh.md)** - AI stack, generated types, and dependency policy
