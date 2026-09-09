@@ -1,0 +1,266 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { MockLanguageModelV3 } from "ai/test";
+import {
+  CharacterInventorySchema,
+  createEmptyPsychology,
+  createEmptySession,
+  type SessionState,
+} from "@mythxengine/types";
+import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
+import { rmSync } from "node:fs";
+
+const fixture = await vi.hoisted(async () => {
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const directory = mkdtempSync(join(tmpdir(), "mythx-frame-executor-"));
+  return {
+    directory,
+    dbPath: join(directory, "fixture.db"),
+    model: undefined as unknown,
+    publish: vi.fn(),
+    endSpan: vi.fn(),
+    attributes: vi.fn(),
+  };
+});
+
+// Every storage entry point, including projection, uses this owned fixture DB.
+// Keep real SQLite, shared tools, gates, SDK dispatch, and frame projection.
+vi.mock("../../../lib/data-paths", () => ({
+  DATA_DIR: fixture.directory,
+  DB_PATH: fixture.dbPath,
+}));
+vi.mock("../../../lib/ai-provider", () => ({ getModel: () => fixture.model }));
+vi.mock("@mythxengine/agents/system-prompt", () => ({
+  buildSystemPromptParts: async () => ({ staticPart: "Fixture GM", dynamicPart: "" }),
+}));
+vi.mock("@mythxengine/agents", () => ({
+  startChatTurnSpan: () => ({ span: { setAttributes: fixture.attributes } }),
+  endChatTurnSpan: fixture.endSpan,
+}));
+vi.mock("../../gm-turn/prompt-inputs", () => ({ buildGMTurnPromptInputs: async () => ({}) }));
+vi.mock("../scene-art", () => ({ requestSceneArt: vi.fn() }));
+vi.mock("../../eventBus", async (original) => ({
+  ...(await original<typeof import("../../eventBus")>()),
+  getEventBus: () => ({ publish: fixture.publish }),
+}));
+
+const { getSessionManager } = await import("../../../lib/sqlite-tool-context");
+const { runFrameTurn } = await import("../executor");
+
+type StreamPart =
+  Awaited<ReturnType<MockLanguageModelV3["doStream"]>>["stream"] extends ReadableStream<infer Part>
+    ? Part
+    : never;
+type ScriptStep = {
+  text?: string;
+  call?: { name: string; input: Record<string, unknown> };
+  error?: Error;
+  finishReason?: "stop" | "length";
+};
+
+function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
+  let step = 0;
+  const model = new MockLanguageModelV3({
+    doStream: async () => {
+      const next = script[step++];
+      if (!next) throw new Error("Unexpected extra model step");
+      const parts: StreamPart[] = [{ type: "stream-start", warnings: [] }];
+      if (next.error) {
+        parts.push({ type: "error", error: next.error });
+      } else {
+        if (next.text) {
+          parts.push(
+            { type: "text-start", id: "text" },
+            { type: "text-delta", id: "text", delta: next.text },
+            { type: "text-end", id: "text" }
+          );
+        }
+        if (next.call) {
+          parts.push({
+            type: "tool-call",
+            toolCallId: `tool-${step}`,
+            toolName: next.call.name,
+            input: JSON.stringify(next.call.input),
+          });
+        }
+        parts.push({
+          type: "finish",
+          finishReason: {
+            unified: next.call ? "tool-calls" : (next.finishReason ?? "stop"),
+            raw: next.call ? "tool_calls" : (next.finishReason ?? "stop"),
+          },
+          usage: {
+            inputTokens: { total: 5, noCache: 5, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 5, text: 5, reasoning: 0 },
+          },
+        });
+      }
+      return {
+        stream: new ReadableStream<StreamPart>({
+          start(controller) {
+            for (const part of parts) controller.enqueue(part);
+            controller.close();
+          },
+        }),
+      };
+    },
+  });
+  fixture.model = model;
+  return model;
+}
+
+let sessionId: string;
+let counter = 0;
+beforeEach(async () => {
+  vi.clearAllMocks();
+  sessionId = `executor-${++counter}`;
+  const session = createEmptySession(sessionId, "Executor fixture");
+  session.characters.hero = {
+    id: "hero",
+    name: "Marlowe",
+    archetypeId: "scout",
+    abilities: { STR: 0, AGI: 0, WIT: 0, CON: 0 },
+    hp: { current: 7, max: 7 },
+    skills: [],
+    specialAbilities: [],
+    equipment: { weapons: [], armor: null, gear: [] },
+    inventory: CharacterInventorySchema.parse({ mode: "itemized", gold: 10 }),
+    conditions: [],
+    flags: [],
+    personality: [],
+    background: "Fixture scout",
+    psychology: createEmptyPsychology(),
+  };
+  await getSessionManager().save(session);
+});
+afterAll(() => {
+  closeSqliteConnections();
+  rmSync(fixture.directory, { recursive: true, force: true });
+});
+
+function stored(): SessionState {
+  return JSON.parse(getSessionState(getDb(fixture.dbPath), sessionId)!) as SessionState;
+}
+
+function finished() {
+  return fixture.publish.mock.calls
+    .map(([, event]) => event)
+    .filter((event) => event.type === "CHAT_TURN_FINISHED");
+}
+
+describe("runFrameTurn with the real SDK, tools, and persisted projection", () => {
+  it("exposes the inventory reward flow through the production registry", async () => {
+    const reward = { name: "modify_gold", input: { sessionId, characterId: "hero", amount: 5 } };
+    const model = scriptedModel([
+      { call: reward },
+      { call: { name: "load_skill", input: { name: "engine-flows" } } },
+      { call: reward },
+      { text: "You collect five coins." },
+    ]);
+    await runFrameTurn(sessionId, { text: "Collect the reward" });
+    expect(stored().characters.hero.inventory?.gold).toBe(15);
+    expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain(
+      "Load the `engine-flows` skill first"
+    );
+  });
+
+  it("requires a skill before mutation, then saves the complete frame and history", async () => {
+    const damage = {
+      name: "damage_character",
+      input: { sessionId: "wrong", characterId: "hero", amount: 2 },
+    };
+    const model = scriptedModel([
+      { call: damage },
+      { call: { name: "load_skill", input: { name: "combat-runner" } } },
+      { call: damage },
+      { text: "You take two damage from the trap." },
+    ]);
+    const frame = await runFrameTurn(sessionId, { text: "Cross the trap" });
+    expect(stored().characters.hero.hp.current).toBe(5);
+    expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain(
+      "Load the `combat-runner` skill first"
+    );
+    expect(frame).toMatchObject({
+      sessionId,
+      turn: 1,
+      narration: "You take two damage from the trap.",
+      playerInput: "Cross the trap",
+    });
+    expect(stored().worldState).toMatchObject({
+      frameTurn: 1,
+      lastFrame: frame,
+      frameHistory: [frame],
+    });
+    expect(finished()).toHaveLength(1);
+    expect(finished()[0].payload).toMatchObject({
+      outcome: "ok",
+      finishReason: "stop",
+      stepCount: 4,
+      toolsUsed: ["damage_character", "load_skill", "damage_character"],
+    });
+  });
+
+  it("recovers a tool-only capped turn with narration and records the actual cap", async () => {
+    const model = scriptedModel([
+      ...Array.from({ length: 12 }, (_, index) => ({
+        call: { name: "add_note", input: { sessionId, content: `Note ${index}` } },
+      })),
+      { text: "You finish recording the evidence." },
+    ]);
+    const frame = await runFrameTurn(sessionId, { text: "Record the evidence" });
+    expect(frame.narration).toBe("You finish recording the evidence.");
+    expect(stored().notes).toHaveLength(12);
+    expect(model.doStreamCalls).toHaveLength(13);
+    expect(model.doStreamCalls[12].toolChoice).toEqual({ type: "none" });
+    expect(finished()[0].payload).toMatchObject({
+      outcome: "capped",
+      finishReason: "tool-calls",
+      stepCount: 12,
+      toolsUsed: Array(12).fill("add_note"),
+    });
+  });
+
+  it("does not append a frame on model failure, without pretending to roll back tools", async () => {
+    scriptedModel([
+      { call: { name: "add_note", input: { sessionId, content: "Already committed" } } },
+      { error: new Error("Synthetic provider failure") },
+    ]);
+    await expect(runFrameTurn(sessionId, { text: "Make a note" })).rejects.toThrow(
+      "Synthetic provider failure"
+    );
+    expect(stored().notes).toHaveLength(1);
+    expect(stored().worldState).not.toHaveProperty("lastFrame");
+    expect(stored().worldState).not.toHaveProperty("frameHistory");
+    expect(finished()).toHaveLength(1);
+    expect(finished()[0].payload).toMatchObject({ outcome: "error", finishReason: "error" });
+  });
+
+  it("reports a provider length stop without claiming a normal stop", async () => {
+    scriptedModel([{ text: "You reach the", finishReason: "length" }]);
+    await runFrameTurn(sessionId, { text: "Walk onward" });
+    expect(finished()[0].payload).toMatchObject({
+      finishReason: "length",
+      stepCount: 1,
+      toolsUsed: [],
+    });
+  });
+
+  it("replays the previous beat but requires reloading skills absent from frame memory", async () => {
+    scriptedModel([
+      { call: { name: "load_skill", input: { name: "combat-runner" } } },
+      { text: "You inspect the pressure plate." },
+    ]);
+    const first = await runFrameTurn(sessionId, { text: "Inspect the trap" });
+    const secondModel = scriptedModel([
+      { call: { name: "damage_character", input: { sessionId, characterId: "hero", amount: 2 } } },
+      { text: "You hold back." },
+    ]);
+    const second = await runFrameTurn(sessionId, { text: "Cross cautiously" });
+    expect(stored().characters.hero.hp.current).toBe(7);
+    expect(JSON.stringify(secondModel.doStreamCalls[0].prompt)).toContain(first.narration);
+    expect(JSON.stringify(secondModel.doStreamCalls[0].prompt)).toContain("Inspect the trap");
+    expect(second.turn).toBe(2);
+    expect(stored().worldState).toMatchObject({ frameHistory: [first, second] });
+  });
+});
