@@ -1,0 +1,49 @@
+/** Admission for the frame HTTP surface in one server process. */
+import type { SessionState } from "@mythxengine/types";
+
+export class FrameRequestError extends Error {
+  constructor(
+    message: string,
+    public readonly status: 404 | 409,
+    public readonly code: "FRAME_BUSY" | "FRAME_STALE" | "SESSION_NOT_FOUND"
+  ) {
+    super(message);
+    this.name = "FrameRequestError";
+  }
+}
+
+// Next can bundle the turn and push routes separately. Keep ownership on the
+// process global so both routes (and development module reloads) share it.
+// This is deliberately not a cross-process lock or a durable request ledger.
+const host = globalThis as typeof globalThis & {
+  __mythxengineFrameMutations?: Set<string>;
+};
+const activeSessions = (host.__mythxengineFrameMutations ??= new Set<string>());
+
+/** Reject, rather than queue, an action based on a frame being changed. */
+export async function withFrameMutation<T>(sessionId: string, run: () => Promise<T>): Promise<T> {
+  if (activeSessions.has(sessionId)) {
+    throw new FrameRequestError("A frame action is already in progress.", 409, "FRAME_BUSY");
+  }
+  activeSessions.add(sessionId);
+  try {
+    return await run();
+  } finally {
+    activeSessions.delete(sessionId);
+  }
+}
+
+/** Check after admission, before any model call or lifecycle/tool mutation. */
+export function assertFrameTurn(session: SessionState | null, expectedTurn: number): void {
+  if (!session) {
+    throw new FrameRequestError("Session not found", 404, "SESSION_NOT_FOUND");
+  }
+  const world = session.worldState as { frameTurn?: number } | null | undefined;
+  if ((world?.frameTurn ?? 0) !== expectedTurn) {
+    throw new FrameRequestError(
+      "The current frame has changed. Reload before acting.",
+      409,
+      "FRAME_STALE"
+    );
+  }
+}

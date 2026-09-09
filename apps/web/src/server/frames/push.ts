@@ -31,10 +31,12 @@ export class FramePushError extends Error {
  * Apply a push to the session's last played frame.
  *
  * @param sessionId - Session whose lastFrame resolution is pushed
+ * @param expectedFrameId - The frame displayed when the player chose to push
  * @param ctxOverride - Test seam; production uses the sqlite context
  */
 export async function runFramePush(
   sessionId: string,
+  expectedFrameId: string,
   ctxOverride?: ToolContext
 ): Promise<GameFrame> {
   const ctx = ctxOverride ?? { ...createSqliteToolContext(), sessionId };
@@ -50,6 +52,9 @@ export async function runFramePush(
 
   if (!lastFrame || !resolution) {
     throw new FramePushError("No resolution on the current frame to push", 409);
+  }
+  if (lastFrame.id !== expectedFrameId) {
+    throw new FramePushError("The current frame has changed. Reload before pushing.", 409);
   }
   if (resolution.pushed) {
     throw new FramePushError("This roll was already pushed", 409);
