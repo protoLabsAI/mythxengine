@@ -654,12 +654,21 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     const toolsUsed = steps.flatMap((step) => step.toolCalls.map((call) => call.toolName));
     const outcome = finishReason === "tool-calls" && steps.length >= STEP_CAP ? "capped" : "ok";
 
-    // The turn's narration is the meaningful prose of the WHOLE turn:
-    // every step's text, trimmed, joined with blank lines. (AI SDK's
-    // `result.text` is only the LAST step's text — when the model wrote
-    // its prose mid-turn and the final step ended on tool calls, that
-    // would drop the narration entirely.)
+    // The turn's narration is the prose of the steps that ENDED in prose.
+    //
+    // A step that ends in tool calls carries the model talking about the
+    // calls it is about to make — "Let me look up the opening scene
+    // location…". That is working-out, not narration, and joining every
+    // step's text put it on the screen as the GM's own words. It read
+    // worst exactly where it mattered most: the first frame of a new
+    // game, where the opening beat needs the most lookups.
+    //
+    // Steps with no tool calls are still all included, so prose written
+    // mid-turn survives — which is why this cannot just use the SDK's
+    // `result.text` (only the LAST step). If the filter leaves nothing,
+    // the recovery pass below writes the beat explicitly.
     let narration = steps
+      .filter((s) => s.toolCalls.length === 0)
       .map((s) => (s.text ?? "").trim())
       .filter((t) => t.length > 0)
       .join("\n\n");

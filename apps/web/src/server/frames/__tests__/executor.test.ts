@@ -165,6 +165,41 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     );
   });
 
+  it("keeps the model's tool-call preamble out of the narration", async () => {
+    // The model narrates what it is about to look up before it looks it
+    // up. That text used to be joined into the narration and shown as the
+    // GM's own prose — worst on the opening frame of a new game, which
+    // needs the most lookups.
+    scriptedModel([
+      {
+        text: "Let me look up the opening scene location to frame this properly.",
+        call: { name: "load_skill", input: { name: "engine-flows" } },
+      },
+      { text: "Rain finds the holes in the roof." },
+    ]);
+
+    const frame = await runFrameTurn(sessionId, { text: "Look around" });
+
+    expect(frame.narration).toBe("Rain finds the holes in the roof.");
+    expect(frame.narration).not.toContain("Let me look up");
+  });
+
+  it("drops every preamble across a multi-lookup turn, not just the first", async () => {
+    // The opening beat of a new game makes several lookups in a row, each
+    // one preceded by the model saying what it is about to do. All of that
+    // is working-out; only the closing prose is the beat.
+    scriptedModel([
+      { text: "First let me check the location.", call: { name: "load_skill", input: { name: "engine-flows" } } },
+      { text: "Now the character sheet.", call: { name: "modify_gold", input: { characterId: "hero", amount: 0 } } },
+      { text: "Salt wind off the harbor, and the gulls have gone quiet." },
+    ]);
+
+    const frame = await runFrameTurn(sessionId, { text: "Begin" });
+
+    expect(frame.narration).toBe("Salt wind off the harbor, and the gulls have gone quiet.");
+    expect(frame.narration).not.toMatch(/let me|Now the/i);
+  });
+
   it("requires a skill before mutation, then saves the complete frame and history", async () => {
     const damage = {
       name: "damage_character",
