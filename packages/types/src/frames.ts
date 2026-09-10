@@ -296,6 +296,13 @@ export const GameFrameSchema = z.object({
    * Absent on state-only projections (turn 0 HUD frames).
    */
   playerInput: z.string().optional(),
+  /**
+   * The narrative act this beat was committed in. Stamped by the turn
+   * executor on every frame it commits, so frame memory can page beats
+   * without ever folding two acts into one story page. Absent on
+   * state-only projections, which belong to no committed turn.
+   */
+  actNumber: z.number().int().positive().optional(),
   party: z.array(CharacterSnapshotSchema),
   clocks: z.array(ClockSnapshotSchema).default([]),
   time: TimeSnapshotSchema.optional(),

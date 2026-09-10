@@ -25,7 +25,12 @@ export { SqliteWorldPackManager } from "./managers/sqlite-worldpack-manager.js";
 export { ActManager } from "./managers/act-manager.js";
 export type { Act, ActSummary, CloseActOptions, SummaryStatus } from "./managers/act-manager.js";
 export { StoryPageManager } from "./managers/story-page-manager.js";
-export type { StoryPage, StoryPageStatus } from "./managers/story-page-manager.js";
+export type {
+  StoryPage,
+  StoryPageClaim,
+  StoryPageFrameTurns,
+  StoryPageStatus,
+} from "./managers/story-page-manager.js";
 
 // SQLite connection and queries
 export { getDb, createDatabase, closeAll as closeSqliteConnections } from "./sqlite/connection.js";

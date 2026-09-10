@@ -2,11 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptySession } from "@mythxengine/types";
 import { FrameRequestError, withFrameMutation } from "../admission";
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), turn: vi.fn(), push: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  get: vi.fn(),
+  turn: vi.fn(),
+  push: vi.fn(),
+  remember: vi.fn(),
+}));
 vi.mock("@/lib/sqlite-tool-context", () => ({
   getSessionManager: () => ({ get: mocks.get }),
 }));
 vi.mock("@/server/frames/executor", () => ({ runFrameTurn: mocks.turn }));
+vi.mock("@/server/frames/memory", () => ({ scheduleFrameMemory: mocks.remember }));
 vi.mock("@/server/frames/push", () => ({
   runFramePush: mocks.push,
   FramePushError: class extends Error {},
@@ -145,6 +151,34 @@ describe("frame mutation HTTP admission", () => {
     } finally {
       log.mockRestore();
     }
+  });
+
+  it("schedules one frame-memory pass per committed turn, and none otherwise", async () => {
+    // The pass pages what the new frame sealed. It is keyed on the frame
+    // (server/frames/memory.ts), but the route is where "committed" is
+    // known, so the route is what decides whether a pass runs at all.
+    expect((await turn(request(intent), params())).status).toBe(200);
+    expect(mocks.remember).toHaveBeenCalledExactlyOnceWith("s1");
+
+    // A retried request for the same turn is stale by then; so is a
+    // rejected, failed or invalid one. None of them committed a frame.
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      mocks.get.mockImplementation(async (id: string) => ({
+        ...createEmptySession(id, "Test"),
+        worldState: { frameTurn: 4 },
+      }));
+      expect((await turn(request(intent), params())).status).toBe(409);
+      mocks.get.mockResolvedValueOnce(null);
+      expect((await turn(request({ ...intent, expectedTurn: 4 }), params())).status).toBe(404);
+      mocks.turn.mockRejectedValueOnce(new Error("synthetic failure"));
+      expect((await turn(request({ ...intent, expectedTurn: 4 }), params())).status).toBe(500);
+      expect((await turn(request({ text: "   ", expectedTurn: 4 }), params())).status).toBe(400);
+      expect((await push(request({ frameId: "current-frame" }), params())).status).toBe(200);
+    } finally {
+      log.mockRestore();
+    }
+    expect(mocks.remember).toHaveBeenCalledTimes(1);
   });
 
   it("retains ownership across separately loaded module instances", async () => {

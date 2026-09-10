@@ -4,12 +4,17 @@
  * Runs one GM turn (player intent in, next GameFrame out) — the
  * interactive half of the frame loop. Body: { text, expectedTurn }.
  * 404 unknown session, 503 when no LLM credential is configured.
+ *
+ * Once the turn has committed its frame, the route schedules a
+ * frame-memory pass for after the response (server/frames/memory.ts):
+ * windows the new frame sealed become story pages, at most once each.
  */
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { runFrameTurn } from "@/server/frames/executor";
+import { scheduleFrameMemory } from "@/server/frames/memory";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { assertFrameTurn, FrameRequestError, withFrameMutation } from "@/server/frames/admission";
 
@@ -39,6 +44,7 @@ export async function POST(
       assertFrameTurn(await getSessionManager().get(sessionId), parsed.data.expectedTurn);
       return runFrameTurn(sessionId, { text: parsed.data.text });
     });
+    scheduleFrameMemory(sessionId);
     return NextResponse.json({ frame });
   } catch (err) {
     if (err instanceof FrameRequestError) {

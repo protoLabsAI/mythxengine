@@ -1,5 +1,38 @@
-import { describe, it, expect } from "vitest";
-import { parsePageJson } from "../story-page";
+import { describe, it, expect, vi } from "vitest";
+
+const store = vi.hoisted(() => ({
+  session: { combat: undefined as { active: boolean } | undefined },
+  act: { actNumber: 1, messageCount: 16 },
+  pages: [] as Array<Record<string, unknown>>,
+}));
+vi.mock("@/lib/sqlite-tool-context", () => ({
+  getSessionManager: () => ({ get: async () => store.session }),
+  getActManager: () => ({ getActiveAct: async () => store.act }),
+  getStoryPageManager: () => ({ listForSession: async () => store.pages }),
+}));
+
+import { parsePageJson, shouldGenerateStoryPage } from "../story-page";
+
+describe("shouldGenerateStoryPage", () => {
+  const complete = { actNumber: 1, status: "complete", createdAt: new Date().toISOString() };
+
+  it("fires once the act has eight exchanges and no chat page yet", async () => {
+    store.pages = [];
+    expect(await shouldGenerateStoryPage("s1")).toBe(true);
+    store.pages = [complete];
+    expect(await shouldGenerateStoryPage("s1")).toBe(false);
+  });
+
+  it("does not count frame play's pages against the chat cadence", async () => {
+    // The same table holds pages frame memory wrote from committed
+    // frames. They cover beats this act's message count knows nothing
+    // about, so they must not stand in for the chat window's own page.
+    store.pages = [
+      { ...complete, triggerTurnId: "frame-8-aaaaaaaa", frameTurns: { first: 1, last: 8 } },
+    ];
+    expect(await shouldGenerateStoryPage("s1")).toBe(true);
+  });
+});
 
 describe("parsePageJson", () => {
   it("parses raw valid JSON", () => {

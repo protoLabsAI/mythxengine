@@ -121,15 +121,23 @@ CREATE INDEX IF NOT EXISTS idx_gameplay_events_type ON gameplay_events(event_typ
 
 -- Story pages: compressed turn-window summaries within an act.
 -- Phase B of the context-compaction rollout (#70). Each page summarizes
--- ~8 turns of narrative; the runtime injects pages instead of the raw
--- transcript once Phase C (#71) ships.
+-- ~8 turns of narrative; the GM prompt's "Story so far" slab renders
+-- the complete ones.
 --
 -- One row per page; pages are scoped to a session and ordered by
 -- page_number (1-indexed within the session, monotonic across acts).
 -- A page may belong to a closed or active act — page generation can
 -- run without waiting for act-close.
 --
--- See docs/context-compaction-architecture.md §3 for design.
+-- Two writers: chat play pages a window of act messages (the three
+-- frame columns stay NULL); frame play pages a window of committed
+-- frames (#710). For a frame page, trigger_turn_id is the id of the
+-- committed frame that closes the window — its provenance anchor and
+-- the key that makes paging a window idempotent — and
+-- first/last_frame_turn are the inclusive frame turns it summarizes.
+--
+-- See docs/context-compaction-architecture.md §3 for design and
+-- docs/dev/frame-memory.md for the frame half.
 CREATE TABLE IF NOT EXISTS story_pages (
   id TEXT PRIMARY KEY,
   session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -138,7 +146,9 @@ CREATE TABLE IF NOT EXISTS story_pages (
   title TEXT,
   text TEXT NOT NULL DEFAULT '',
   key_events TEXT,                      -- JSON array of strings
-  trigger_turn_id TEXT,                 -- gameplay_events.turn_id that fired generation
+  trigger_turn_id TEXT,                 -- frame pages: id of the frame closing the window
+  first_frame_turn INTEGER,             -- frame pages: first frame turn summarized
+  last_frame_turn INTEGER,              -- frame pages: last frame turn summarized
   status TEXT NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending', 'complete', 'failed')),
   created_at TEXT NOT NULL,
@@ -147,6 +157,9 @@ CREATE TABLE IF NOT EXISTS story_pages (
 );
 CREATE INDEX IF NOT EXISTS idx_story_pages_session ON story_pages(session_id, page_number);
 CREATE INDEX IF NOT EXISTS idx_story_pages_act ON story_pages(session_id, act_number);
+-- One page per window of committed frames, whoever asks and however often.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_story_pages_frame_window
+  ON story_pages(session_id, trigger_turn_id) WHERE trigger_turn_id IS NOT NULL;
 `;
 
 /**
@@ -166,6 +179,14 @@ const MIGRATIONS: ReadonlyArray<{ description: string; sql: string }> = [
   {
     description: "sessions.revision (#707 — optimistic concurrency across writers)",
     sql: "ALTER TABLE sessions ADD COLUMN revision INTEGER NOT NULL DEFAULT 0",
+  },
+  {
+    description: "story_pages.first_frame_turn (#710 — frame-page provenance)",
+    sql: "ALTER TABLE story_pages ADD COLUMN first_frame_turn INTEGER",
+  },
+  {
+    description: "story_pages.last_frame_turn (#710 — frame-page provenance)",
+    sql: "ALTER TABLE story_pages ADD COLUMN last_frame_turn INTEGER",
   },
 ];
 
