@@ -44,7 +44,7 @@
  */
 
 import React from "react";
-import { Frame, useTypewriter } from "@mythxengine/glyphkit";
+import { Frame } from "@mythxengine/glyphkit";
 import type { GameFrame } from "@mythxengine/types";
 import { CombatBand } from "./bands/CombatBand";
 import { DialogueBand } from "./bands/DialogueBand";
@@ -54,6 +54,8 @@ import { OutcomeCard } from "./OutcomeCard";
 import { ParserInput, type ParserSubmit } from "./ParserInput";
 import { PartyPanel } from "./PartyPanel";
 import { WorldPanel } from "./WorldPanel";
+import { useProgressiveReveal } from "./useProgressiveReveal";
+import { ThinkingIndicator } from "./ThinkingIndicator";
 
 /**
  * Turn-history navigation state — page-owned, rendered as compact ◀ ▶
@@ -191,7 +193,19 @@ export function FrameSurface({
   turnNav,
   className,
 }: FrameSurfaceProps) {
-  const tw = useTypewriter(frame.narration, 4, !instantNarration);
+  // Streaming replaces the settled narration only once VISIBLE prose
+  // arrives — whitespace-only deltas must not swap the panel to a bare
+  // cursor.
+  const streaming = (streamingText ?? "").trim().length > 0;
+  // One reveal across both phases of a beat: it starts on the first safe
+  // streamed character and carries straight on into the settled frame,
+  // which holds the same prose. Streamed text is always this turn's new
+  // beat, so it animates even when the settled view would be instant.
+  const tw = useProgressiveReveal(
+    streaming ? (streamingText ?? "") : frame.narration,
+    4,
+    streaming || !instantNarration
+  );
   const disabled = busy || controlsDisabled;
 
   React.useEffect(() => {
@@ -215,10 +229,6 @@ export function FrameSurface({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [turnNav, disabled]);
-
-  // Streaming replaces the typewriter only once VISIBLE prose arrives —
-  // whitespace-only deltas must not swap the panel to a bare cursor.
-  const streaming = (streamingText ?? "").trim().length > 0;
 
   // Past frames render their bands inert — selections are no-ops.
   const handleTargetEnemy = readOnly ? undefined : onTargetEnemy;
@@ -348,7 +358,7 @@ export function FrameSurface({
                 <>
                   {playerEcho}
                   <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)]">
-                    {streamingText}
+                    {tw.visible}
                     <span className="animate-pulse">▌</span>
                   </p>
                 </>
@@ -395,11 +405,7 @@ export function FrameSurface({
                 />
               )}
 
-              {busy && !streaming && (
-                <div className="mt-auto animate-pulse font-pixel text-[9px] tracking-widest text-[var(--accent)]">
-                  ◆ THE GM CONSIDERS YOUR MOVE ◆
-                </div>
-              )}
+              {busy && !streaming && <ThinkingIndicator />}
             </div>
           </Frame>
         </div>

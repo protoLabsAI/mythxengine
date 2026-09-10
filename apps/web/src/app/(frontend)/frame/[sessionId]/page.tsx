@@ -191,8 +191,12 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         if (lifetime.signal.aborted || request.signal.aborted) return false;
         if (!r.ok || !d.frame) throw new Error(d.error ?? `HTTP ${r.status}`);
         const next = d.frame;
-        // Skip the typewriter when the player already read the prose live.
-        setInstantNarration(streamedRef.current.trim().length > 0);
+        // Never instant for a played turn. The executor only releases a
+        // beat once it is known to be prose, which is moments before this
+        // frame lands — so "it streamed" no longer means "the player read
+        // it". FrameSurface's reveal carries on from wherever the stream
+        // had got to rather than snapping the rest in as a block.
+        setInstantNarration(false);
         setFrame(next);
         // Mirror the executor's history append (cap 100) and snap back
         // to live — a new beat always lands on the present.
