@@ -34,7 +34,7 @@ interface BasePreset {
 /**
  * Discriminated union mirroring the Connection schema's per-kind shape.
  * Encoding the invariants (openai-compatible REQUIRES baseUrl,
- * anthropic-oauth REQUIRES oauthSource) in the type stops invalid presets
+ * anthropic-oauth optionally pins oauthSource) in the type stops invalid presets
  * from compiling rather than relying on a runtime test sweep.
  */
 export type ConnectionPreset =
@@ -46,7 +46,7 @@ export type ConnectionPreset =
   | (BasePreset & {
       kind: "anthropic-oauth";
       baseUrl?: string;
-      oauthSource: OAuthSource;
+      oauthSource?: OAuthSource;
     })
   | (BasePreset & {
       kind: "openai-compatible";
@@ -65,11 +65,10 @@ export const CONNECTION_PRESETS: ConnectionPreset[] = [
     defaultName: "Anthropic",
   },
   {
-    id: "anthropic-oauth-claude-cli",
+    id: "anthropic-oauth",
     label: "Claude Code OAuth",
-    hint: "Reuses the Claude CLI session token (no API key needed).",
+    hint: "Auto-detects credentials from the Claude CLI, then macOS Keychain.",
     kind: "anthropic-oauth",
-    oauthSource: "claude-cli",
     defaultName: "Claude Code",
   },
   {
