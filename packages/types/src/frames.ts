@@ -36,6 +36,8 @@ export type SceneType = z.infer<typeof SceneTypeSchema>;
  * Scene art slot. Frames never wait on image generation: a frame ships
  * with `status: "pending"` and the viewport swaps the image in when
  * generation lands (same flow as ImageCard executing→complete).
+ * `pending` is never a resting state — it resolves to `ready` with the
+ * art, or to `none` when no art is coming, which renders no viewport.
  */
 export const FrameImageSchema = z.object({
   url: z.string().nullable(),

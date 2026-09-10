@@ -134,6 +134,11 @@ Image latency is the hard constraint: frames render immediately with
 image), and the viewport swaps in the image when generation lands —
 same pattern as today's `ImageCard` executing→complete flow.
 
+`pending` is never a resting state. When no art is coming — no usable
+image provider, a failed or timed-out generation, an empty result — the
+slot resolves to `none` and the viewport collapses: a pulse that never
+ends reads as a broken game, not a slow one (#716).
+
 ## What we reuse
 
 | Existing piece                                                                  | Role in the frame loop                                                        |

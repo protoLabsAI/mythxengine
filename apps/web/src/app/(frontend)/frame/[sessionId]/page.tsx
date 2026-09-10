@@ -18,6 +18,11 @@
  * it read-only with instant narration — bands are inert and the input
  * is replaced by a "VIEWING TURN N" banner. ◀/▶ (and arrow keys when
  * the input isn't focused) page through; ▶ at the end returns to live.
+ *
+ * Scene art: a frame whose art is still generating ships `pending`
+ * (the CONJURING pulse). FRAME_IMAGE_READY swaps the art in and
+ * FRAME_IMAGE_UNAVAILABLE collapses the viewport, patched by frame id
+ * wherever the frame is held.
  */
 
 import React from "react";
@@ -32,6 +37,7 @@ import {
   frameChatChannel,
   isFrameNarrationDeltaPayload,
   isFrameImageReadyPayload,
+  isFrameImageUnavailablePayload,
   isFrameTurnStartedPayload,
 } from "@/server/frames/stream-events";
 import { flags } from "@/lib/flags";
@@ -59,6 +65,36 @@ function mergeFrames(older: GameFrame[], newer: GameFrame[]): GameFrame[] {
   return [...new Map([...older, ...newer].map((f) => [f.id, f])).values()]
     .sort((a, b) => a.turn - b.turn)
     .slice(-100);
+}
+
+/**
+ * Settle a frame's image slot with the scene-art outcome received for it,
+ * if any. Art always lands: a reload can project a still-generating frame
+ * as `none`, and the art is still worth showing when it arrives. `none`
+ * only settles a slot that is waiting — it must never blank art.
+ */
+function settleArt(frame: GameFrame, outcomes: ReadonlyMap<string, GameFrame["image"]>): GameFrame {
+  const image = outcomes.get(frame.id);
+  if (!image) return frame;
+  if (image.status === "none" && frame.image.status !== "pending") return frame;
+  return { ...frame, image };
+}
+
+/** The scene-art outcome an image event carries; null for any other event. */
+function artOutcomeOf(event: BusEvent): { frameId: string; image: GameFrame["image"] } | null {
+  if (event.type === FrameStreamEventTypes.IMAGE_READY && isFrameImageReadyPayload(event.payload)) {
+    const { frameId, url, caption } = event.payload;
+    return { frameId, image: { url, status: "ready", ...(caption ? { caption } : {}) } };
+  }
+  if (
+    event.type === FrameStreamEventTypes.IMAGE_UNAVAILABLE &&
+    isFrameImageUnavailablePayload(event.payload)
+  ) {
+    // Terminal: no art is coming. The viewport collapses rather than
+    // pulsing CONJURING for art that will never land.
+    return { frameId: event.payload.frameId, image: { url: null, status: "none" } };
+  }
+  return null;
 }
 
 function FramePlayView({ sessionId }: { sessionId: string }) {
@@ -90,6 +126,12 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // dispatched before a render, or a turn racing an outcome push.
   const requestRef = React.useRef<AbortController | null>(null);
   const pushDecisionRef = React.useRef(false);
+  // Scene-art outcomes by frame id. An outcome can reach the page before
+  // the frame it belongs to: generation starts once the frame is stored,
+  // and with no usable image provider it settles in milliseconds — often
+  // ahead of the POST response carrying that frame. Every frame the page
+  // takes in passes through `settleArt`, so an early outcome still lands.
+  const artOutcomesRef = React.useRef(new Map<string, GameFrame["image"]>());
 
   React.useEffect(() => {
     if (!sessionId) return;
@@ -100,8 +142,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         if (!r.ok) throw new Error((await r.json()).error ?? `HTTP ${r.status}`);
         return r.json();
       })
-      .then((d) => {
-        if (!lifetime.signal.aborted) setFrame(d.frame);
+      .then((d: { frame: GameFrame }) => {
+        if (!lifetime.signal.aborted) setFrame(settleArt(d.frame, artOutcomesRef.current));
       })
       .catch((e) => {
         if (!lifetime.signal.aborted) setError(e instanceof Error ? e.message : String(e));
@@ -114,7 +156,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       })
       .then((d) => {
         // A slow initial read must not replace turns played since it started.
-        if (!lifetime.signal.aborted) setHistory((h) => mergeFrames(d.frames, h));
+        if (lifetime.signal.aborted) return;
+        const frames = d.frames.map((f) => settleArt(f, artOutcomesRef.current));
+        setHistory((h) => mergeFrames(frames, h));
       })
       .catch((e) => {
         if (!lifetime.signal.aborted) console.warn("[frame] history fetch failed:", e);
@@ -144,16 +188,17 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       streamedRef.current += event.payload.delta;
       setStreamingText(streamedRef.current);
     }
-    if (event.type === FrameStreamEventTypes.IMAGE_READY) {
-      if (!isFrameImageReadyPayload(event.payload)) return;
-      const { frameId, url, caption } = event.payload;
-      const image = { url, status: "ready" as const, ...(caption ? { caption } : {}) };
+    const art = artOutcomeOf(event);
+    if (art) {
       // Art can land long after its turn — the player may have taken
-      // another turn or paged back into history. Patch by frame id
-      // everywhere the frame is held, and let whichever one is on
-      // screen re-render; never assume it is the live frame.
-      setFrame((f) => (f && f.id === frameId ? { ...f, image } : f));
-      setHistory((hs) => hs.map((h) => (h.id === frameId ? { ...h, image } : h)));
+      // another turn or paged back into history — or before its frame
+      // has arrived at all. Remember the outcome, and patch by frame id
+      // everywhere the frame is held; never assume it is the live frame.
+      const outcomes = artOutcomesRef.current;
+      outcomes.set(art.frameId, art.image);
+      const patch = (f: GameFrame) => (f.id === art.frameId ? settleArt(f, outcomes) : f);
+      setFrame((f) => (f ? patch(f) : f));
+      setHistory((hs) => hs.map(patch));
       return;
     }
     // FRAME_TURN_FINISHED needs no handling — the POST response is the
@@ -190,7 +235,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         const d = (await r.json()) as { frame?: GameFrame; error?: string };
         if (lifetime.signal.aborted || request.signal.aborted) return false;
         if (!r.ok || !d.frame) throw new Error(d.error ?? `HTTP ${r.status}`);
-        const next = d.frame;
+        const next = settleArt(d.frame, artOutcomesRef.current);
         // Never instant for a played turn. The executor only releases a
         // beat once it is known to be prose, which is moments before this
         // frame lands — so "it streamed" no longer means "the player read
@@ -199,8 +244,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         setInstantNarration(false);
         setFrame(next);
         // Mirror the executor's history append (cap 100) and snap back
-        // to live — a new beat always lands on the present.
-        setHistory((h) => mergeFrames(h, [frame, next]));
+        // to live — a new beat always lands on the present. `frame` is the
+        // copy from before the POST; art may have settled it since.
+        setHistory((h) => mergeFrames(h, [settleArt(frame, artOutcomesRef.current), next]));
         setViewIndex(null);
         setTargetEnemyId(null);
         setChoiceId(null);
@@ -312,7 +358,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       const d = (await r.json()) as { frame?: GameFrame; error?: string };
       if (lifetime.signal.aborted || request.signal.aborted) return;
       if (!r.ok || !d.frame) throw new Error(d.error ?? `HTTP ${r.status}`);
-      const next = d.frame;
+      const next = settleArt(d.frame, artOutcomesRef.current);
       setInstantNarration(true);
       setFrame(next);
       setHistory((h) => h.map((f) => (f.id === next.id ? next : f)));

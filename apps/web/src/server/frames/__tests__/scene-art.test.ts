@@ -2,35 +2,96 @@
  * Scene-art request tests.
  *
  * The contract this module owes the play surface: it must never fail a
- * turn, it must flip the slot to `pending` so the viewport shows the
- * CONJURING pulse rather than a hole, and a late image must patch the
- * frame it belongs to rather than whatever is on screen when it lands.
+ * turn; it marks the slot `pending` so the viewport pulses rather than
+ * showing a hole; and every pending slot RESOLVES — `ready` when art
+ * lands, `none` when it can't — in storage and on the event bus alike,
+ * addressed by frame id and never over a slot that has already settled.
+ * A slot nothing resolves pulses CONJURING forever (#716).
+ *
+ * Storage is a real SQLite session store in a temp file this test owns
+ * (revision-checked, like production). The generator is a mock: no
+ * network, no paid generation.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import type { GameFrame } from "@mythxengine/types";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  createEmptySession,
+  type GameFrame,
+  type SessionState,
+  type ToolContext,
+} from "@mythxengine/types";
+import {
+  createDatabase,
+  getSessionState,
+  initializeSchema,
+  SqliteSessionManager,
+  type Database,
+} from "@mythxengine/storage";
 
-const handler = vi.fn();
-const publish = vi.fn();
+const mocks = vi.hoisted(() => ({ handler: vi.fn(), publish: vi.fn() }));
 
 vi.mock("@mythxengine/tools", () => ({
   generateSceneImageTool: {
-    handler: (...args: unknown[]) => handler(...args),
+    handler: (...args: unknown[]) => mocks.handler(...args),
   },
 }));
 
 vi.mock("../../eventBus", () => ({
-  getEventBus: () => ({ publish }),
+  getEventBus: () => ({ publish: mocks.publish }),
   createEvent: (type: string, channel: string, payload: unknown) => ({ type, channel, payload }),
 }));
 
-const { requestSceneArt } = await import("../scene-art");
 const { FrameStreamEventTypes } = await import("../stream-events");
+let requestSceneArt: (typeof import("../scene-art"))["requestSceneArt"];
 
-function makeFrame(overrides: Partial<GameFrame> = {}): GameFrame {
+const SESSION = "s1";
+/** What the tool hands back when pixelgen is unreachable: no image. */
+const NO_IMAGE = { message: "Scene image generation failed — continuing without image." };
+const BOUND_MS = 45_000;
+const RETRY_WINDOW_MS = 5 * 60_000;
+
+let dir: string;
+let dbPath: string;
+let db: Database;
+let sessions: SqliteSessionManager;
+
+beforeEach(async () => {
+  mocks.handler.mockReset();
+  mocks.publish.mockReset();
+  // In-flight claims and the provider cool-down are process state; each
+  // test gets a fresh copy of the module rather than inheriting them.
+  vi.resetModules();
+  ({ requestSceneArt } = await import("../scene-art"));
+
+  dir = mkdtempSync(join(tmpdir(), "mythx-scene-art-"));
+  dbPath = join(dir, "mythx.db");
+  db = openDatabase(dbPath);
+  initializeSchema(db);
+  sessions = new SqliteSessionManager(db);
+  await sessions.create(createEmptySession(SESSION, "Scene art fixture"));
+});
+
+afterEach(async () => {
+  vi.useRealTimers();
+  // A generation still settling would otherwise write to a closed database.
+  await settle();
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function openDatabase(path: string): Database {
+  const connection = createDatabase(path);
+  connection.exec("PRAGMA journal_mode = WAL");
+  return connection;
+}
+
+function makeFrame(id: string, overrides: Partial<GameFrame> = {}): GameFrame {
   return {
-    id: "frame-7-abc",
-    sessionId: "s1",
+    id,
+    sessionId: SESSION,
     turn: 7,
     sceneType: "exploration",
     location: "The Sunken Stair",
@@ -42,250 +103,372 @@ function makeFrame(overrides: Partial<GameFrame> = {}): GameFrame {
     allowFreeText: true,
     hints: [],
     ...overrides,
-  } as GameFrame;
-}
-
-/** Minimal ToolContext double — only `sessions` is exercised. */
-function makeCtx(session: Record<string, unknown> | null) {
-  const saved: Record<string, unknown>[] = [];
-  return {
-    ctx: {
-      sessions: {
-        get: vi.fn().mockResolvedValue(session),
-        save: vi.fn().mockImplementation(async (s: Record<string, unknown>) => {
-          saved.push(s);
-        }),
-      },
-    },
-    saved,
   };
 }
 
-/** Lets the detached generation promise settle. */
-const settle = () => new Promise((r) => setTimeout(r, 0));
+/** The slice of ToolContext this module touches. */
+const ctx = () => ({ sessions }) as unknown as ToolContext;
 
-beforeEach(() => {
-  handler.mockReset();
-  publish.mockReset();
-});
+/** Append a frame the way the executor does: it becomes lastFrame too. */
+async function storeFrame(frame: GameFrame, via: SqliteSessionManager = sessions): Promise<void> {
+  await via.mutate(SESSION, (state) => {
+    const prior = (state.worldState.frameHistory as GameFrame[] | undefined) ?? [];
+    state.worldState = {
+      ...state.worldState,
+      frameTurn: frame.turn,
+      lastFrame: frame,
+      frameHistory: [...prior, frame],
+    };
+  });
+}
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+/** One executor turn: decide the slot, store the frame, then start. */
+async function playTurn(frame: GameFrame, locationId = "loc-stair") {
+  const request = requestSceneArt(ctx(), frame, {
+    sessionId: SESSION,
+    worldPackId: "pack",
+    locationId,
+  });
+  await storeFrame(frame);
+  request?.start();
+  return request;
+}
 
-describe("requestSceneArt — when it declines to act", () => {
-  it("no-ops when the frame already has art", () => {
-    const frame = makeFrame({ image: { url: "/art.png", status: "ready" } });
-    const { ctx } = makeCtx(null);
+/** The session as committed to the database, past every cache. */
+function stored(): { frameTurn?: number; lastFrame?: GameFrame; frameHistory: GameFrame[] } {
+  const raw = getSessionState(db, SESSION);
+  if (!raw) throw new Error("fixture session is gone");
+  const world = (JSON.parse(raw) as SessionState).worldState;
+  return {
+    frameTurn: world.frameTurn as number | undefined,
+    lastFrame: world.lastFrame as GameFrame | undefined,
+    frameHistory: (world.frameHistory as GameFrame[] | undefined) ?? [],
+  };
+}
 
-    requestSceneArt(ctx as never, frame, {
-      sessionId: "s1",
+function storedImage(frameId: string): GameFrame["image"] | undefined {
+  return stored().frameHistory.find((f) => f.id === frameId)?.image;
+}
+
+function published(type: string): unknown[] {
+  return mocks.publish.mock.calls
+    .map(([, event]) => event as { type: string; payload: unknown })
+    .filter((event) => event.type === type)
+    .map((event) => event.payload);
+}
+
+/** Lets the detached generation run to completion (real timers). */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => (resolve = done));
+  return { promise, resolve };
+}
+
+describe("requestSceneArt — deciding the slot", () => {
+  it("leaves a frame that already has art alone", () => {
+    const frame = makeFrame("frame-7", { image: { url: "/art.png", status: "ready" } });
+
+    const request = requestSceneArt(ctx(), frame, {
+      sessionId: SESSION,
       worldPackId: "pack",
       locationId: "loc",
     });
 
-    expect(handler).not.toHaveBeenCalled();
+    expect(request).toBeNull();
     expect(frame.image).toEqual({ url: "/art.png", status: "ready" });
   });
 
-  it("no-ops without a world pack or location to key generation off", () => {
-    const frame = makeFrame();
-    const { ctx } = makeCtx(null);
+  it("leaves the slot empty without a world pack or location to key generation off", () => {
+    const frame = makeFrame("frame-7");
 
-    requestSceneArt(ctx as never, frame, {
-      sessionId: "s1",
+    const noPack = requestSceneArt(ctx(), frame, {
+      sessionId: SESSION,
       worldPackId: null,
       locationId: "loc",
     });
-    requestSceneArt(ctx as never, frame, {
-      sessionId: "s1",
+    const noLocation = requestSceneArt(ctx(), frame, {
+      sessionId: SESSION,
       worldPackId: "pack",
       locationId: null,
     });
 
-    expect(handler).not.toHaveBeenCalled();
-    // Left as "none" — the surface collapses the viewport rather than
-    // pulsing forever for art that was never requested.
+    expect(noPack).toBeNull();
+    expect(noLocation).toBeNull();
+    // "none", not "pending" — nothing would ever resolve a pending slot.
     expect(frame.image.status).toBe("none");
   });
-});
 
-describe("requestSceneArt — the happy path", () => {
-  it("flips the slot to pending immediately and returns without awaiting art", () => {
-    handler.mockImplementation(() => new Promise(() => {})); // never resolves
-    const frame = makeFrame();
-    const { ctx } = makeCtx(null);
+  it("marks the slot pending up front but generates only once started", () => {
+    mocks.handler.mockImplementation(() => new Promise(() => {}));
+    const frame = makeFrame("frame-7");
 
-    requestSceneArt(ctx as never, frame, {
-      sessionId: "s1",
-      worldPackId: "pack",
-      locationId: "loc-hangs",
-    });
-
-    // Synchronously observable — the POST must not wait on generation.
-    expect(frame.image).toEqual({ url: null, status: "pending" });
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(handler.mock.calls[0][0]).toMatchObject({
-      sessionId: "s1",
-      locationId: "loc-hangs",
-      quality: "lightning",
-    });
-  });
-
-  it("patches the stored frame by id and announces the image", async () => {
-    handler.mockResolvedValue({ imageUrl: "/api/media/world/pack/stair.png" });
-    const other = makeFrame({ id: "frame-6-zzz", turn: 6 });
-    const target = makeFrame();
-    const session = {
-      worldState: { lastFrame: target, frameHistory: [other, target] },
-    };
-    const { ctx, saved } = makeCtx(session);
-
-    requestSceneArt(ctx as never, target, {
-      sessionId: "s1",
+    const request = requestSceneArt(ctx(), frame, {
+      sessionId: SESSION,
       worldPackId: "pack",
       locationId: "loc-stair",
     });
-    await settle();
 
-    expect(saved).toHaveLength(1);
-    const world = saved[0].worldState as {
-      lastFrame: GameFrame;
-      frameHistory: GameFrame[];
-    };
-    expect(world.lastFrame.image).toEqual({
-      url: "/api/media/world/pack/stair.png",
-      status: "ready",
-    });
-    // The matching history entry is patched; its neighbour is untouched.
-    expect(world.frameHistory[1].image.status).toBe("ready");
-    expect(world.frameHistory[0].image.status).toBe("none");
-
-    expect(publish).toHaveBeenCalledTimes(1);
-    const event = publish.mock.calls[0][1];
-    expect(event.type).toBe(FrameStreamEventTypes.IMAGE_READY);
-    expect(event.payload).toEqual({
-      frameId: "frame-7-abc",
-      url: "/api/media/world/pack/stair.png",
-    });
-  });
-
-  it("does not queue a second generation while one is in flight for the location", async () => {
-    let release: (v: unknown) => void = () => {};
-    handler.mockImplementation(() => new Promise((r) => (release = r)));
-
-    const first = makeFrame({ id: "frame-1-aaa" });
-    const second = makeFrame({ id: "frame-2-bbb" });
-    const { ctx } = makeCtx(null);
-
-    requestSceneArt(ctx as never, first, {
-      sessionId: "s1",
-      worldPackId: "pack",
-      locationId: "same-loc",
-    });
-    requestSceneArt(ctx as never, second, {
-      sessionId: "s1",
-      worldPackId: "pack",
-      locationId: "same-loc",
-    });
-
-    expect(handler).toHaveBeenCalledTimes(1);
-    // The second frame still pulses rather than showing an empty slot.
-    expect(second.image).toEqual({ url: null, status: "pending" });
-
-    release({ imageUrl: "/art.png" });
-    await settle();
-  });
-});
-
-describe("requestSceneArt — failure never reaches the player as an error", () => {
-  it("swallows a throwing generator, leaving the frame pending", async () => {
-    handler.mockRejectedValue(new Error("pixelgen unreachable"));
-    const frame = makeFrame();
-    const { ctx, saved } = makeCtx({ worldState: { lastFrame: frame, frameHistory: [frame] } });
-
-    expect(() =>
-      requestSceneArt(ctx as never, frame, {
-        sessionId: "s1",
-        worldPackId: "pack",
-        locationId: "loc-fail",
-      })
-    ).not.toThrow();
-    await settle();
-
+    // The frame is stored as pending, so the POST never waits on art...
     expect(frame.image).toEqual({ url: null, status: "pending" });
-    expect(saved).toHaveLength(0);
-    expect(publish).not.toHaveBeenCalled();
-  });
+    // ...and nothing runs until the frame is there to receive the outcome.
+    expect(mocks.handler).not.toHaveBeenCalled();
 
-  it("announces nothing when generation returns no url", async () => {
-    handler.mockResolvedValue({ message: "backend disabled" });
-    const frame = makeFrame();
-    const { ctx, saved } = makeCtx({ worldState: { lastFrame: frame, frameHistory: [frame] } });
-
-    requestSceneArt(ctx as never, frame, {
-      sessionId: "s1",
-      worldPackId: "pack",
-      locationId: "loc-empty",
+    request?.start();
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+    expect(mocks.handler.mock.calls[0][0]).toEqual({
+      sessionId: SESSION,
+      locationId: "loc-stair",
+      quality: "lightning",
     });
-    await settle();
-
-    expect(saved).toHaveLength(0);
-    expect(publish).not.toHaveBeenCalled();
-  });
-
-  it("announces nothing when the frame has aged out of history", async () => {
-    handler.mockResolvedValue({ imageUrl: "/art.png" });
-    const frame = makeFrame();
-    // Session holds only newer frames — the art still lives in world
-    // media, so the next projection picks it up; nothing to broadcast.
-    const { ctx, saved } = makeCtx({
-      worldState: { lastFrame: makeFrame({ id: "frame-99-new" }), frameHistory: [] },
-    });
-
-    requestSceneArt(ctx as never, frame, {
-      sessionId: "s1",
-      worldPackId: "pack",
-      locationId: "loc-aged",
-    });
-    await settle();
-
-    expect(saved).toHaveLength(0);
-    expect(publish).not.toHaveBeenCalled();
   });
 });
 
-describe("requestSceneArt — the in-flight claim is bounded", () => {
-  it("releases a location whose generation never settles, so a later turn retries", async () => {
+describe("requestSceneArt — every pending slot resolves", () => {
+  it("stores art that lands on the frame by id and announces it", async () => {
+    mocks.handler.mockResolvedValue({ imageUrl: "/api/media/world/pack/stair.png" });
+    const earlier = makeFrame("frame-6", { turn: 6 });
+    await storeFrame(earlier);
+    const target = makeFrame("frame-7");
+
+    await playTurn(target);
+    await settle();
+
+    const ready = { url: "/api/media/world/pack/stair.png", status: "ready" };
+    expect(stored().lastFrame?.image).toEqual(ready);
+    expect(storedImage("frame-7")).toEqual(ready);
+    // The neighbouring history entry is untouched.
+    expect(storedImage("frame-6")).toEqual({ url: null, status: "none" });
+    expect(published(FrameStreamEventTypes.IMAGE_READY)).toEqual([
+      { frameId: "frame-7", url: "/api/media/world/pack/stair.png" },
+    ]);
+    expect(published(FrameStreamEventTypes.IMAGE_UNAVAILABLE)).toEqual([]);
+  });
+
+  it("resolves to none when the generator throws, in storage and on the bus", async () => {
+    mocks.handler.mockRejectedValue(new Error("pixelgen unreachable"));
+    const frame = makeFrame("frame-7");
+
+    const request = requestSceneArt(ctx(), frame, {
+      sessionId: SESSION,
+      worldPackId: "pack",
+      locationId: "loc-stair",
+    });
+    await storeFrame(frame);
+    // Nothing here can fail a turn.
+    expect(() => request?.start()).not.toThrow();
+    await settle();
+
+    expect(stored().lastFrame?.image).toEqual({ url: null, status: "none" });
+    expect(storedImage("frame-7")).toEqual({ url: null, status: "none" });
+    expect(published(FrameStreamEventTypes.IMAGE_UNAVAILABLE)).toEqual([{ frameId: "frame-7" }]);
+    expect(published(FrameStreamEventTypes.IMAGE_READY)).toEqual([]);
+  });
+
+  it("resolves to none when generation produces no image", async () => {
+    mocks.handler.mockResolvedValue(NO_IMAGE);
+
+    await playTurn(makeFrame("frame-7"));
+    await settle();
+
+    expect(stored().lastFrame?.image).toEqual({ url: null, status: "none" });
+    expect(storedImage("frame-7")).toEqual({ url: null, status: "none" });
+    expect(published(FrameStreamEventTypes.IMAGE_UNAVAILABLE)).toEqual([{ frameId: "frame-7" }]);
+  });
+
+  it("resolves to none at the bound when generation never settles", async () => {
     vi.useFakeTimers();
-    handler.mockImplementation(() => new Promise(() => {}));
-    const { ctx } = makeCtx(null);
+    mocks.handler.mockImplementation(() => new Promise(() => {}));
 
-    requestSceneArt(ctx as never, makeFrame(), {
-      sessionId: "s1",
-      worldPackId: "pack",
-      locationId: "loc-wedged",
+    await playTurn(makeFrame("frame-7"));
+    await vi.advanceTimersByTimeAsync(BOUND_MS - 1);
+    expect(storedImage("frame-7")?.status).toBe("pending");
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(storedImage("frame-7")).toEqual({ url: null, status: "none" });
+    expect(published(FrameStreamEventTypes.IMAGE_UNAVAILABLE)).toEqual([{ frameId: "frame-7" }]);
+  });
+});
+
+describe("requestSceneArt — when no image provider is usable", () => {
+  it("ships later frames as none at once, then probes again after the retry window", async () => {
+    vi.useFakeTimers();
+    mocks.handler.mockResolvedValue(NO_IMAGE);
+
+    await playTurn(makeFrame("frame-1", { turn: 1 }), "loc-a");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(storedImage("frame-1")?.status).toBe("none");
+
+    // A different location, moments later: no pending pulse, no request
+    // that is only going to fail the same way.
+    const next = makeFrame("frame-2", { turn: 2 });
+    const request = await playTurn(next, "loc-b");
+    expect(request).toBeNull();
+    expect(next.image).toEqual({ url: null, status: "none" });
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+
+    // A provider started mid-session is picked up without a restart.
+    await vi.advanceTimersByTimeAsync(RETRY_WINDOW_MS);
+    mocks.handler.mockResolvedValue({ imageUrl: "/art-c.png" });
+    const later = makeFrame("frame-3", { turn: 3 });
+    await playTurn(later, "loc-c");
+    expect(later.image.status).toBe("pending");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.handler).toHaveBeenCalledTimes(2);
+    expect(storedImage("frame-3")).toEqual({ url: "/art-c.png", status: "ready" });
+  });
+
+  it("clears the window once art lands", async () => {
+    vi.useFakeTimers();
+    mocks.handler.mockResolvedValueOnce(NO_IMAGE);
+    await playTurn(makeFrame("frame-1", { turn: 1 }), "loc-a");
+    await vi.advanceTimersByTimeAsync(RETRY_WINDOW_MS);
+
+    mocks.handler.mockResolvedValue({ imageUrl: "/art-b.png" });
+    await playTurn(makeFrame("frame-2", { turn: 2 }), "loc-b");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(storedImage("frame-2")?.status).toBe("ready");
+
+    // Straight after a success, the next location generates as normal.
+    const next = makeFrame("frame-3", { turn: 3 });
+    expect(await playTurn(next, "loc-c")).not.toBeNull();
+    expect(next.image.status).toBe("pending");
+  });
+});
+
+describe("requestSceneArt — overlapping and late outcomes", () => {
+  it("resolves a later frame that joined the same location's generation, once", async () => {
+    const art = deferred<{ imageUrl: string }>();
+    mocks.handler.mockReturnValue(art.promise);
+
+    await playTurn(makeFrame("frame-1", { turn: 1 }), "same-loc");
+    await playTurn(makeFrame("frame-2", { turn: 2 }), "same-loc");
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+
+    art.resolve({ imageUrl: "/art.png" });
+    await settle();
+
+    // Both frames waited on the one generation, so both get its art — the
+    // second is not left pulsing behind a claim it never heard back from.
+    expect(storedImage("frame-1")).toEqual({ url: "/art.png", status: "ready" });
+    expect(storedImage("frame-2")).toEqual({ url: "/art.png", status: "ready" });
+    expect(stored().lastFrame?.id).toBe("frame-2");
+    expect(stored().lastFrame?.image.status).toBe("ready");
+    expect(published(FrameStreamEventTypes.IMAGE_READY)).toEqual([
+      { frameId: "frame-1", url: "/art.png" },
+      { frameId: "frame-2", url: "/art.png" },
+    ]);
+  });
+
+  it("never overwrites a newer turn, even one that commits while the outcome is stored", async () => {
+    const art = deferred<{ imageUrl: string }>();
+    mocks.handler.mockReturnValue(art.promise);
+    await playTurn(makeFrame("frame-7"));
+
+    // Another writer on the same database — the MCP server is a separate
+    // process — commits the next turn between the outcome's read and its
+    // write. The write that follows is refused as stale; a blind save
+    // would have lost the frame on retry, or the turn on success.
+    const otherDb = openDatabase(dbPath);
+    const otherProcess = new SqliteSessionManager(otherDb);
+    const newer = makeFrame("frame-8", { turn: 8, narration: "The water rises." });
+    const save = sessions.save.bind(sessions);
+    let interfered = false;
+    vi.spyOn(sessions, "save").mockImplementation(async (state) => {
+      if (!interfered) {
+        interfered = true;
+        await storeFrame(newer, otherProcess);
+      }
+      return save(state);
     });
-    expect(handler).toHaveBeenCalledTimes(1);
 
-    // Still claimed before the bound elapses.
-    requestSceneArt(ctx as never, makeFrame(), {
-      sessionId: "s1",
-      worldPackId: "pack",
-      locationId: "loc-wedged",
+    art.resolve({ imageUrl: "/art.png" });
+    await settle();
+    otherDb.close();
+
+    const after = stored();
+    expect(after.frameTurn).toBe(8);
+    expect(after.lastFrame).toEqual(newer);
+    expect(after.frameHistory.map((f) => f.id)).toEqual(["frame-7", "frame-8"]);
+    expect(storedImage("frame-7")).toEqual({ url: "/art.png", status: "ready" });
+    expect(storedImage("frame-8")).toEqual(newer.image);
+    expect(published(FrameStreamEventTypes.IMAGE_READY)).toEqual([
+      { frameId: "frame-7", url: "/art.png" },
+    ]);
+  });
+
+  it("only resolves a slot that is still pending", async () => {
+    const art = deferred<{ imageUrl: string }>();
+    mocks.handler.mockReturnValue(art.promise);
+    await playTurn(makeFrame("frame-7"));
+
+    // The slot settles by another route before this outcome lands.
+    await sessions.mutate(SESSION, (state) => {
+      const settled = (frame: GameFrame): GameFrame => ({
+        ...frame,
+        image: { url: null, status: "none" },
+      });
+      state.worldState.lastFrame = settled(state.worldState.lastFrame as GameFrame);
+      state.worldState.frameHistory = (state.worldState.frameHistory as GameFrame[]).map(settled);
     });
-    expect(handler).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(120_000);
+    art.resolve({ imageUrl: "/late.png" });
+    await settle();
 
-    // Bound elapsed — the next turn in this location tries again rather
-    // than pulsing forever behind a key nothing will ever release.
-    requestSceneArt(ctx as never, makeFrame(), {
-      sessionId: "s1",
+    expect(stored().lastFrame?.image).toEqual({ url: null, status: "none" });
+    expect(storedImage("frame-7")).toEqual({ url: null, status: "none" });
+    expect(published(FrameStreamEventTypes.IMAGE_READY)).toEqual([]);
+  });
+
+  it("drops a generation that outlived its bound instead of overwriting the none", async () => {
+    vi.useFakeTimers();
+    const art = deferred<{ imageUrl: string }>();
+    mocks.handler.mockReturnValue(art.promise);
+
+    await playTurn(makeFrame("frame-7"));
+    await vi.advanceTimersByTimeAsync(BOUND_MS);
+    expect(storedImage("frame-7")).toEqual({ url: null, status: "none" });
+
+    art.resolve({ imageUrl: "/too-late.png" });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(storedImage("frame-7")).toEqual({ url: null, status: "none" });
+    expect(published(FrameStreamEventTypes.IMAGE_READY)).toEqual([]);
+    expect(published(FrameStreamEventTypes.IMAGE_UNAVAILABLE)).toEqual([{ frameId: "frame-7" }]);
+  });
+
+  it("announces nothing for a frame that is no longer stored", async () => {
+    mocks.handler.mockResolvedValue({ imageUrl: "/art.png" });
+    const frame = makeFrame("frame-7");
+    const request = requestSceneArt(ctx(), frame, {
+      sessionId: SESSION,
       worldPackId: "pack",
-      locationId: "loc-wedged",
+      locationId: "loc-stair",
     });
-    expect(handler).toHaveBeenCalledTimes(2);
-    vi.useRealTimers();
+    // Only newer frames are stored — this one aged out of history. Its
+    // art still lives in world media for the next projection to find.
+    await storeFrame(makeFrame("frame-99", { turn: 99 }));
+
+    request?.start();
+    await settle();
+
+    expect(stored().lastFrame?.image).toEqual({ url: null, status: "none" });
+    expect(mocks.publish).not.toHaveBeenCalled();
+  });
+
+  it("announces nothing when the session was deleted mid-generation", async () => {
+    const art = deferred<{ imageUrl: string }>();
+    mocks.handler.mockReturnValue(art.promise);
+    await playTurn(makeFrame("frame-7"));
+
+    await sessions.delete(SESSION);
+    art.resolve({ imageUrl: "/art.png" });
+    await settle();
+
+    expect(getSessionState(db, SESSION)).toBeNull();
+    expect(mocks.publish).not.toHaveBeenCalled();
   });
 });

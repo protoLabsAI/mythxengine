@@ -108,9 +108,14 @@ Pipeline:
    from the world-media manifest (art generated after compile lands only
    there). With neither, the frame ships `status: "pending"` and
    `requestSceneArt` (`apps/web/src/server/frames/scene-art.ts`) generates
-   detached; `FRAME_IMAGE_READY` on the session chat channel patches the
-   frame **by id** when it lands. Narration never waits on art, and a
-   failed generation degrades to a pulsing slot, never an error.
+   detached once the frame is stored. Every pending slot resolves — in the
+   stored frame and on the session chat channel, **by frame id**:
+   `FRAME_IMAGE_READY` swaps the art in; `FRAME_IMAGE_UNAVAILABLE`
+   (unreachable or disabled provider, failed or timed-out generation, no
+   image) settles the slot to `none` and the viewport collapses. After a
+   failure, frames ship `none` outright for five minutes instead of
+   pulsing for art that won't come. Narration never waits on art, and a
+   failed generation is never an error.
 5. **Page** — `/frame/[sessionId]` renders `FrameSurface`
    (`apps/web/src/components/frame/`, layout A "Crawler" — scene art as
    the hero viewport, party/world column, narration beneath, action bar

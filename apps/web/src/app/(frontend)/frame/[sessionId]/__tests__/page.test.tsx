@@ -4,15 +4,30 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import type { GameFrame } from "@mythxengine/types";
+import type { BusEvent } from "@/server/eventBus/types";
+import { FrameStreamEventTypes } from "@/server/frames/stream-events";
 import FramePlayPage from "../page";
 
 const route = vi.hoisted(() => ({ sessionId: "session-a" }));
+const bus = vi.hoisted(() => ({ listeners: new Map<string, (event: BusEvent) => void>() }));
 vi.mock("next/navigation", () => ({ useParams: () => route }));
 vi.mock("@/lib/flags", () => ({ flags: { frameLoop: true } }));
 vi.mock("@/contexts/EventBusContext", () => ({
   EventBusProvider: ({ children }: { children: React.ReactNode }) => children,
-  useEventListener: () => {},
+  useEventListener: (channel: string, handler: (event: BusEvent) => void) => {
+    bus.listeners.set(channel, handler);
+  },
 }));
+
+/** Deliver a server event on the session chat channel, as the WS bridge does. */
+function emit(type: string, payload: unknown) {
+  const channel = `session:${route.sessionId}:chat`;
+  const listener = bus.listeners.get(channel);
+  if (!listener) throw new Error(`nothing is listening on ${channel}`);
+  act(() =>
+    listener({ id: type, type, channel, timestamp: 0, source: { type: "server" }, payload })
+  );
+}
 
 function frame(turn = 2, overrides: Partial<GameFrame> = {}): GameFrame {
   return {
@@ -46,6 +61,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  bus.listeners.clear();
 });
 
 function mockServer(
@@ -224,4 +240,76 @@ it("merges delayed initial history without losing newly played turns", async () 
   await act(async () => history.resolve(response({ frames: [frame(1), frame(2)] })));
   fireEvent.click(screen.getByRole("button", { name: "Previous turn" }));
   expect(screen.getByText("VIEWING TURN 3 — ▶ TO RETURN")).toBeInTheDocument();
+});
+
+it("collapses a pulsing viewport when scene art will not arrive", async () => {
+  mockServer(frame(2, { image: { url: null, status: "pending" } }), () => response({}));
+  render(<FramePlayPage />);
+  expect(await screen.findByText(/CONJURING/)).toBeInTheDocument();
+
+  emit(FrameStreamEventTypes.IMAGE_UNAVAILABLE, { frameId: "frame-2" });
+
+  expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  expect(screen.getByText("TURN 2")).toBeInTheDocument();
+});
+
+it("settles a frame whose art outcome reached the page before the frame did", async () => {
+  const pending = deferred<Response>();
+  mockServer(frame(2), () => pending.promise);
+  render(<FramePlayPage />);
+  const input = await screen.findByRole("textbox");
+  fireEvent.change(input, { target: { value: "Descend the stair" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+
+  // With no usable image provider the outcome is published within
+  // milliseconds of the frame being stored — ahead of the POST response.
+  emit(FrameStreamEventTypes.IMAGE_UNAVAILABLE, { frameId: "frame-3" });
+  await act(async () =>
+    pending.resolve(response({ frame: frame(3, { image: { url: null, status: "pending" } }) }))
+  );
+
+  await waitFor(() => expect(screen.getByText("TURN 3")).toBeInTheDocument());
+  expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+});
+
+it("keeps the outcome for the frame a turn was played from", async () => {
+  const pending = deferred<Response>();
+  mockServer(frame(2, { image: { url: null, status: "pending" } }), () => pending.promise);
+  render(<FramePlayPage />);
+  const input = await screen.findByRole("textbox");
+  fireEvent.change(input, { target: { value: "Press on" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+
+  // Turn 2's art settles while turn 3 is resolving...
+  emit(FrameStreamEventTypes.IMAGE_UNAVAILABLE, { frameId: "frame-2" });
+  await act(async () => pending.resolve(response({ frame: frame(3) })));
+  await waitFor(() => expect(screen.getByText("TURN 3")).toBeInTheDocument());
+
+  // ...and paging back must not resurrect the pulse from the copy the
+  // turn was submitted with.
+  fireEvent.click(screen.getByRole("button", { name: "Previous turn" }));
+  expect(screen.getByText("VIEWING TURN 2 — ▶ TO RETURN")).toBeInTheDocument();
+  expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+});
+
+it("swaps in scene art that lands after its frame", async () => {
+  mockServer(frame(2, { image: { url: null, status: "pending" } }), () => response({}));
+  render(<FramePlayPage />);
+  await screen.findByText(/CONJURING/);
+
+  emit(FrameStreamEventTypes.IMAGE_READY, { frameId: "frame-2", url: "/art.png" });
+
+  expect(screen.getByRole("img")).toHaveAttribute("src", "/art.png");
+  expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+});
+
+it("never blanks art a frame already shows", async () => {
+  mockServer(frame(2, { image: { url: "/art.png", status: "ready" } }), () => response({}));
+  render(<FramePlayPage />);
+  await screen.findByRole("img");
+
+  emit(FrameStreamEventTypes.IMAGE_UNAVAILABLE, { frameId: "frame-2" });
+
+  expect(screen.getByRole("img")).toHaveAttribute("src", "/art.png");
 });
