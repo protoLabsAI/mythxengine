@@ -13,6 +13,7 @@ import { useSessionIdentity } from "@/hooks";
 import { CharacterSelect } from "@/components/multiplayer/CharacterSelect";
 import { AddAICompanion } from "@/components/multiplayer/AddAICompanion";
 import type { BusEvent } from "@/server/eventBus/types";
+import { sessionPlayHref } from "@/lib/flags";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -105,7 +106,7 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
             : prev
         );
       } else if (event.type === "SESSION_STARTED") {
-        router.push(`/solo/${sessionId}`);
+        router.push(sessionPlayHref(sessionId));
       }
     });
     return unsub;
