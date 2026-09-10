@@ -49,9 +49,10 @@ const LOCAL_COMPANION_NAMES = ["Rook", "Jinx", "Dutch", "Vex", "Sparks", "Thorn"
  *
  * "Start Adventure" runs the required setup operations (session, character,
  * companions, host token) and redirects into play only once every one is
- * confirmed. A failure keeps the choices and the partial attempt, so "Try
- * again" finishes it without creating anything twice — see
- * components/solo-wizard/setup.ts and docs/dev/new-game-setup.md.
+ * confirmed, staying locked until the play page replaces it. A failure
+ * keeps the choices and the partial attempt, so "Try again" finishes it
+ * without creating anything twice — see components/solo-wizard/setup.ts
+ * and docs/dev/new-game-setup.md.
  */
 export default function NewSoloClient() {
   const router = useRouter();
@@ -70,7 +71,9 @@ export default function NewSoloClient() {
   // The setup attempt awaiting completion — kept across a failure so a
   // retry replays the same ids instead of creating a second game.
   const attemptRef = useRef<SoloSetupAttempt | null>(null);
-  // Set while a submit is in flight; aborting it cancels that submit.
+  // Set while a submit owns the wizard — in flight, or finished and on its
+  // way into play. Released only when setup fails, so Try again can run.
+  // Aborting it cancels a submit still in flight.
   const submitRef = useRef<AbortController | null>(null);
 
   // Leaving the wizard abandons any unfinished attempt: stop its requests,
@@ -175,6 +178,7 @@ export default function NewSoloClient() {
 
     dispatch({ type: "SUBMIT_START" });
 
+    let attempt: SoloSetupAttempt;
     try {
       // Fill blank names from the name step's suggestions. This waits for
       // a request still in flight but never starts one — every request is
@@ -263,36 +267,42 @@ export default function NewSoloClient() {
 
       // The same plan picks up where the last attempt stopped. A different
       // one is a different game, so the unfinished one is discarded.
-      let attempt = attemptRef.current;
-      if (!attempt || !canResumeSoloSetup(attempt, plan)) {
-        if (attempt) void discardSoloSetup(attempt);
+      const unfinished = attemptRef.current;
+      if (unfinished && canResumeSoloSetup(unfinished, plan)) {
+        attempt = unfinished;
+      } else {
+        if (unfinished) void discardSoloSetup(unfinished);
         attempt = startSoloSetupAttempt(plan);
         attemptRef.current = attempt;
       }
 
       await runSoloSetup(attempt, { signal: submit.signal });
-
-      // Every required operation is confirmed; the game is the player's now.
-      attemptRef.current = null;
-      try {
-        // Optional display cache for the legacy chat surface.
-        sessionStorage.setItem(`session:${attempt.sessionId}:displayName`, plan.player.name);
-      } catch {
-        // Storage unavailable (private mode, quota) — nothing depends on it.
-      }
-
-      dispatch({ type: "SUBMIT_SUCCESS" });
-
-      // Frame loop flag on → the wizard lands on the new play surface.
-      router.push(sessionPlayHref(attempt.sessionId));
     } catch (err) {
+      // Setup stopped short: release the wizard so Try again can run.
+      if (submitRef.current === submit) submitRef.current = null;
       // Unmounted: the cleanup already abandoned the attempt.
       if (submit.signal.aborted) return;
       console.error("[NewSoloClient] Setup failed:", err);
       dispatch({ type: "SUBMIT_ERROR", failure: soloSetupFailureFrom(err, attemptRef.current) });
-    } finally {
-      if (submitRef.current === submit) submitRef.current = null;
+      return;
     }
+
+    // Every required operation is confirmed; the game is the player's now,
+    // so leaving can no longer discard it.
+    attemptRef.current = null;
+    try {
+      // Optional display cache for the legacy chat surface.
+      sessionStorage.setItem(`session:${attempt.sessionId}:displayName`, attempt.plan.player.name);
+    } catch {
+      // Storage unavailable (private mode, quota) — nothing depends on it.
+    }
+
+    // Frame loop flag on → the wizard lands on the new play surface. It
+    // stays locked (guard held, isSubmitting still true) until that page
+    // replaces it: push returns before the page is ready, and a press in
+    // between — a slow double-click, or any click while Next dev compiles
+    // /frame/[id] — would otherwise build a second game.
+    router.push(sessionPlayHref(attempt.sessionId));
   }, [state, router, settledNameSuggestions]);
 
   // Determine if we can proceed

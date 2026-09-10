@@ -52,6 +52,19 @@ The wizard writes the resolved names back into its own fields before
 sending — generated names included — so "Try again" replays the names it
 tried rather than asking for new ones.
 
+## One game per press
+
+"Start Adventure" locks on the first press and unlocks only when setup
+fails, so **Try again** can run. A ref guard covers a second press that
+lands before React re-renders the button as disabled.
+
+Success doesn't unlock it. `router.push` returns before the play page is
+ready, and until then the wizard stays on screen. `/frame/[id]` has no
+loading state, and Next dev compiles it on its first visit. Re-enabling
+the button then would let a slow double-click, or any press while the
+page compiles, build a second complete game. So the wizard stays on
+"Starting..." until the play page replaces it.
+
 ## When an attempt is abandoned
 
 A retry resumes only the **same plan**: same world, names, classes,
@@ -98,6 +111,10 @@ string to quote when reporting a problem.
 - **A session create still in flight when abandoned.** The abort is
   client-side. If the delete reaches the server before the create, the
   delete misses (404) and the create lands afterwards.
+- **A route change into play that hangs.** The wizard stays on
+  "Starting..."; the game is complete and listed under Continue. A route
+  change that _fails_ is not this case: Next falls back to a full page
+  load.
 - **Name suggestions.** They are optional here. Their request volume and
   cancellation belong to
   [#722](https://github.com/protoLabsAI/mythxengine/issues/722).
@@ -109,8 +126,8 @@ string to quote when reporting a problem.
   adoption, abort, discard, and the copy rules.
 - `apps/web/src/app/(frontend)/solo/new/__tests__/NewSoloClient.setup.test.tsx`
   — the wizard end to end against a recording fake of the routes: token,
-  malformed and companion failures, retry, changed choices, unmount, and
-  double submit.
+  malformed and companion failures, retry, changed choices, unmount,
+  double submit, and a press after success while play loads.
 - `apps/web/src/app/api/sessions/__tests__/setup-routes.test.ts` — the
   real route handlers on a temp SQLite database: exclusive creation, and
   whole attempts (including a lost response) landing through them.

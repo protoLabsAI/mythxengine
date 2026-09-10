@@ -2,8 +2,8 @@
  * "Start Adventure" end to end through the wizard: the page must reach
  * play only when every required setup operation is confirmed, surface a
  * failure with the player's choices intact, retry without creating
- * anything twice, and stop — without redirecting — when the player leaves
- * mid-setup.
+ * anything twice, stay locked from success until play replaces it, and
+ * stop — without redirecting — when the player leaves mid-setup.
  *
  * The step bodies are stubbed to plain controls; everything from the
  * submit handler down is real. `fetch` is an in-memory fake of the
@@ -189,6 +189,13 @@ async function reachPartyStep({
 
 async function findFailure(): Promise<HTMLElement> {
   return (await screen.findAllByRole("alert"))[0];
+}
+
+/** Let pending renders, effects and any stray request continuation run. */
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
 }
 
 function stored() {
@@ -441,5 +448,36 @@ describe("NewSoloClient — setup failures", () => {
     expect(server.requestsFor("session")).toHaveLength(1);
     expect(server.requestsFor("character")).toHaveLength(1);
     expect(server.sessions.size).toBe(1);
+  });
+
+  it("stays locked from success until play replaces it, so a late press builds nothing", async () => {
+    const view = await reachPartyStep({ companions: [{ add: "Warden", name: "Brakka" }] });
+
+    fireEvent.click(button(/start adventure/i));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledTimes(1));
+    const sessionId = server.requestsFor("session")[0].body?.sessionId as string;
+    const sentBeforeLatePress = server.requests.length;
+
+    // The mocked router never leaves, so the wizard stays mounted — as it
+    // does while the next page loads (and while Next dev compiles
+    // /frame/[id] on its first visit). A press now must not start a game.
+    await settle();
+    const start = button(/^start/i);
+    fireEvent.click(start);
+    await settle();
+
+    expect(server.requests).toHaveLength(sentBeforeLatePress);
+    expect(server.sessions.size).toBe(1);
+    expect(nav.push).toHaveBeenCalledTimes(1);
+    expect(start).toBeDisabled();
+    expect(start).toHaveTextContent("Starting...");
+    expect(button("Back")).toBeDisabled();
+
+    // Play replacing the wizard doesn't discard the game it just built.
+    view.unmount();
+    await settle();
+    expect(server.requests.filter((r) => r.method === "DELETE")).toHaveLength(0);
+    expect([...server.sessions.keys()]).toEqual([sessionId]);
+    expect(stored()[0].characters).toHaveLength(2);
   });
 });
