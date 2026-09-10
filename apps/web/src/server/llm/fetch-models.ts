@@ -115,7 +115,12 @@ async function fetchAnthropicOAuthModels(
   return { ...result, resolvedBaseUrl: root };
 }
 
-function resolveAnthropicOAuth(source?: OAuthSource): string | null {
+/**
+ * Read the Claude subscription OAuth token (CLI credentials, then macOS
+ * Keychain). Exported so the health probe uses the same lookup this module
+ * does rather than adding another copy of it.
+ */
+export function resolveAnthropicOAuth(source?: OAuthSource): string | null {
   if (!source || source === "claude-cli") {
     try {
       const credPath = join(homedir(), ".claude", ".credentials.json");

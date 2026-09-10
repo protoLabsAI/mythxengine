@@ -46,6 +46,8 @@ describe("detectCapabilities", () => {
 
   describe("vision", () => {
     it.each([
+      "claude-fable-5",
+      "claude-fable-5-1",
       "gpt-4o",
       "gpt-4.1",
       "gpt-5",
@@ -83,6 +85,11 @@ describe("detectCapabilities", () => {
       "gpt-5",
       "claude-opus-4-7",
       "claude-haiku-4-5",
+      // The fable family was missing from the pattern, so these were
+      // reported text-only — while the smart tier, which the GM
+      // orchestrator runs on, was assigned to one of them.
+      "claude-fable-5",
+      "claude-fable-5-1",
       "gemini-2.5-pro",
       "qwen-2.5-72b",
       "deepseek-v3",

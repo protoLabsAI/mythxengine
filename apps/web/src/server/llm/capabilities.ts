@@ -16,18 +16,20 @@ const CAPABILITY_PATTERNS: Array<{ cap: ModelCapability; rx: RegExp }> = [
     cap: "text",
     rx: /gpt|\bo[1-4](?:-|$)|claude|gemini|qwen|qwq|llama|mistral|mixtral|deepseek|grok|command|phi-|kimi|yi-|nova-|hunyuan/i,
   },
-  // vision — current Claude families (3+, 4+, opus/sonnet/haiku name-keyed),
+  // vision — current Claude families (3+, 4+, opus/sonnet/haiku/fable
+  // name-keyed — a new family name must be added here or its models are
+  // silently reported as text-only),
   // gpt-4o / 4.1 / 5, Gemini pro/flash, Qwen-VL, Llama 3.2 11B/90B + Llama-4,
   // Pixtral, LLaVA. Older `4o` shorthand also stays.
   {
     cap: "vision",
-    rx: /gpt-(4o|4\.1|5)|4o|claude-[3-9]|claude-(opus|sonnet|haiku)-[2-9]|gemini-[12]\.\d-(pro|flash)|qwen.*-vl|pixtral|llava|llama-3\.2-(11b|90b)|llama-4|vision/i,
+    rx: /gpt-(4o|4\.1|5)|4o|claude-[3-9]|claude-(opus|sonnet|haiku|fable)-[2-9]|gemini-[12]\.\d-(pro|flash)|qwen.*-vl|pixtral|llava|llama-3\.2-(11b|90b)|llama-4|vision/i,
   },
   // function_calling / tool use — virtually all current frontier chat
   // models support this. Be inclusive but skip pure embedding models.
   {
     cap: "function_calling",
-    rx: /gpt-(4|5)|gpt-4o|gpt-4\.1|claude-[3-9]|claude-(opus|sonnet|haiku)-[2-9]|gemini-[12]\.\d-(pro|flash)|qwen[-\d]|deepseek|mistral|mixtral|llama-3\.[1-9]|llama-4|command-r|grok-[2-9]/i,
+    rx: /gpt-(4|5)|gpt-4o|gpt-4\.1|claude-[3-9]|claude-(opus|sonnet|haiku|fable)-[2-9]|gemini-[12]\.\d-(pro|flash)|qwen[-\d]|deepseek|mistral|mixtral|llama-3\.[1-9]|llama-4|command-r|grok-[2-9]/i,
   },
   // reasoning — OpenAI o-series, DeepSeek R1, Qwen QwQ, model ids that
   // explicitly say `reasoning` or `thinking`.
