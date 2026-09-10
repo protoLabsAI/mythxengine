@@ -8,20 +8,12 @@ import { flags, sessionPlayHref } from "@/lib/flags";
 /**
  * HomeClient — the title screen menu.
  *
- * February's IA (handoffs/024) was `PLAY / WORLDS / GENERATE / ADMIN`,
- * where GENERATE *is* the World Forge. That decayed to
- * `PLAY / RULEBOOK / SETTINGS` with WORLDS behind `flags.dev` and
- * `/generate` dropped from the menu entirely — the Forge stopped being
- * part of the game and became a developer surface.
- *
- * Restored per handoffs/036-feb-vision-restoration.md (WS-A):
- *
  *   CONTINUE   resume the most recent run — rendered disabled rather
  *              than hidden when there are none, so the menu keeps its
  *              shape between visits instead of changing length
  *   NEW GAME   pick a world, make a character, start
- *   FORGE      the world library and generation — a first-class
- *              destination, not a dev tool
+ *   WORLD BROWSER  browse worlds and build/edit their content manually
+ *   FORGE      generate a world (when world generation is enabled)
  *   RULEBOOK   unchanged
  *   SETTINGS   unchanged
  */
@@ -68,11 +60,21 @@ export function HomeClient() {
       transitionStyle: "scanline",
     },
     {
-      id: "forge",
-      label: "FORGE",
+      id: "world-browser",
+      label: "WORLD BROWSER",
       href: "/worlds",
       transitionStyle: "wipe",
     },
+    ...(flags.worldGen
+      ? [
+          {
+            id: "forge",
+            label: "FORGE",
+            href: "/generate",
+            transitionStyle: "wipe" as const,
+          },
+        ]
+      : []),
     {
       id: "rulebook",
       label: "RULEBOOK",
