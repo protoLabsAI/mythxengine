@@ -9,6 +9,12 @@ import { getSessionManager } from "@/lib/sqlite-tool-context";
  * POST request body validation schema
  */
 const CreateCharacterSchema = z.object({
+  /**
+   * Client-chosen id. Makes creation exclusive, like POST /api/sessions:
+   * a retry that re-sends the id gets 409 instead of a duplicate
+   * character. Omitted, the server picks one.
+   */
+  characterId: z.string().uuid().optional(),
   name: z.string().min(1).max(100),
   archetypeId: z.string().min(1),
   isPlayer: z.boolean().default(true),
@@ -98,6 +104,7 @@ export async function POST(
     }
 
     const { name, archetypeId, isPlayer, playstyle } = parseResult.data;
+    const characterId = parseResult.data.characterId ?? crypto.randomUUID();
     const db = getDb(DB_PATH);
 
     // Check if session exists
@@ -110,6 +117,12 @@ export async function POST(
     const session = await manager.get(sessionId);
     if (!session) {
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    }
+
+    // The id names both the character and its player record; either being
+    // taken means this character (or somebody else's) already exists.
+    if (session.characters?.[characterId] || session.players?.[characterId]) {
+      return NextResponse.json({ error: "Character already exists" }, { status: 409 });
     }
 
     // Try to fetch archetype data from the world pack
@@ -157,8 +170,6 @@ export async function POST(
     const abilities = starting?.abilities ?? {};
     const hp = starting?.hp ?? 10;
     const maxHp = starting?.maxHp ?? hp;
-
-    const characterId = crypto.randomUUID();
 
     // Update session state with the new character
     const existingCharacters = session.characters ?? {};
