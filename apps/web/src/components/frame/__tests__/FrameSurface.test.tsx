@@ -63,9 +63,47 @@ describe("FrameSurface", () => {
     expect(screen.queryByText("▌")).toBeNull();
   });
 
-  it("enters the streaming branch once visible prose arrives", () => {
+  it("enters the streaming branch once visible prose arrives, typing it in", () => {
+    vi.useFakeTimers();
     render(<FrameSurface frame={baseFrame} busy streamingText={"You press the attack and"} />);
+
+    // The streamed beat types in rather than landing as a block — the
+    // executor only releases it once it is known to be prose, so without
+    // the reveal it appeared all at once after a silent wait.
+    expect(screen.queryByText(/You press the attack and/)).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(24 * Math.ceil("You press the attack and".length / 4) + 100);
+    });
     expect(screen.getByText(/You press the attack and/, { exact: false })).toBeDefined();
+    // And the old frame's narration is gone, not shown underneath.
+    expect(screen.queryByText(/The fog rolls in off the harbor/)).toBeNull();
+  });
+
+  it("carries the reveal from the stream into the settled frame without retyping", () => {
+    vi.useFakeTimers();
+    const beat = "Steel rings against steel as the smuggler draws.";
+    const { rerender } = render(<FrameSurface frame={baseFrame} busy streamingText={beat} />);
+
+    // Part way through the streamed reveal…
+    act(() => {
+      vi.advanceTimersByTime(24 * 5);
+    });
+    const partial = screen.getByText(/Steel rings/, { exact: false }).textContent ?? "";
+    expect(partial.length).toBeLessThan(beat.length);
+
+    // …the settled frame lands with the same prose. The reveal keeps its
+    // place instead of snapping the rest in or starting over.
+    rerender(<FrameSurface frame={{ ...baseFrame, narration: beat }} />);
+    const afterHandoff = screen.getByText(/Steel rings/, { exact: false }).textContent ?? "";
+    expect(afterHandoff.replace("▌", "").length).toBeGreaterThanOrEqual(
+      partial.replace("▌", "").length
+    );
+    expect(afterHandoff.replace("▌", "").length).toBeLessThan(beat.length);
+
+    act(() => {
+      vi.advanceTimersByTime(24 * Math.ceil(beat.length / 4) + 100);
+    });
+    expect(screen.getByText(beat, { exact: false })).toBeDefined();
   });
 
   it("echoes the pending player line as a dim '>' prompt", () => {
