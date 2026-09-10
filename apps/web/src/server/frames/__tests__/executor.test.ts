@@ -189,8 +189,14 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     // one preceded by the model saying what it is about to do. All of that
     // is working-out; only the closing prose is the beat.
     scriptedModel([
-      { text: "First let me check the location.", call: { name: "load_skill", input: { name: "engine-flows" } } },
-      { text: "Now the character sheet.", call: { name: "modify_gold", input: { characterId: "hero", amount: 0 } } },
+      {
+        text: "First let me check the location.",
+        call: { name: "load_skill", input: { name: "engine-flows" } },
+      },
+      {
+        text: "Now the character sheet.",
+        call: { name: "modify_gold", input: { characterId: "hero", amount: 0 } },
+      },
       { text: "Salt wind off the harbor, and the gulls have gone quiet." },
     ]);
 
