@@ -321,21 +321,37 @@ describe("requestSceneArt — when no image provider is usable", () => {
     expect(storedImage("frame-3")).toEqual({ url: "/art-c.png", status: "ready" });
   });
 
-  it("clears the window once art lands", async () => {
+  it("closes the window as soon as art lands, without waiting it out", async () => {
+    // The clock never moves in this test, so the window can only close
+    // because art landed, not because it ran out.
     vi.useFakeTimers();
-    mocks.handler.mockResolvedValueOnce(NO_IMAGE);
+    const artA = deferred<{ imageUrl?: string; message?: string }>();
+    const artB = deferred<{ imageUrl?: string; message?: string }>();
+    mocks.handler.mockReturnValueOnce(artA.promise).mockReturnValueOnce(artB.promise);
     await playTurn(makeFrame("frame-1", { turn: 1 }), "loc-a");
-    await vi.advanceTimersByTimeAsync(RETRY_WINDOW_MS);
-
-    mocks.handler.mockResolvedValue({ imageUrl: "/art-b.png" });
     await playTurn(makeFrame("frame-2", { turn: 2 }), "loc-b");
-    await vi.advanceTimersByTimeAsync(0);
-    expect(storedImage("frame-2")?.status).toBe("ready");
 
-    // Straight after a success, the next location generates as normal.
-    const next = makeFrame("frame-3", { turn: 3 });
-    expect(await playTurn(next, "loc-c")).not.toBeNull();
+    // One generation fails, and the window opens behind it.
+    artB.resolve(NO_IMAGE);
+    await vi.advanceTimersByTimeAsync(0);
+    const shut = makeFrame("frame-3", { turn: 3 });
+    expect(await playTurn(shut, "loc-c")).toBeNull();
+    expect(shut.image).toEqual({ url: null, status: "none" });
+
+    // The other generation, already in flight, lands: the provider works
+    // after all.
+    artA.resolve({ imageUrl: "/art-a.png" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(storedImage("frame-1")).toEqual({ url: "/art-a.png", status: "ready" });
+
+    // Well inside the five minutes, the next location generates again.
+    mocks.handler.mockResolvedValue({ imageUrl: "/art-d.png" });
+    const next = makeFrame("frame-4", { turn: 4 });
+    expect(await playTurn(next, "loc-d")).not.toBeNull();
     expect(next.image.status).toBe("pending");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(storedImage("frame-4")).toEqual({ url: "/art-d.png", status: "ready" });
+    expect(mocks.handler).toHaveBeenCalledTimes(3);
   });
 });
 

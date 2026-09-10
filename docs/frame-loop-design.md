@@ -137,7 +137,10 @@ same pattern as today's `ImageCard` executing→complete flow.
 `pending` is never a resting state. When no art is coming — no usable
 image provider, a failed or timed-out generation, an empty result — the
 slot resolves to `none` and the viewport collapses: a pulse that never
-ends reads as a broken game, not a slow one (#716).
+ends reads as a broken game, not a slow one (#716). A reload reads a
+stored `pending` slot back as `none` too. Storage can't tell a
+generation that is still running from one a restart cut off, and art
+that lands afterwards still swaps in by frame id.
 
 ## What we reuse
 

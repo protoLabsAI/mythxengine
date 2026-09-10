@@ -69,7 +69,7 @@ function mergeFrames(older: GameFrame[], newer: GameFrame[]): GameFrame[] {
 
 /**
  * Settle a frame's image slot with the scene-art outcome received for it,
- * if any. Art always lands: a reload can project a still-generating frame
+ * if any. Art always lands: a reload reads a still-generating frame back
  * as `none`, and the art is still worth showing when it arrives. `none`
  * only settles a slot that is waiting — it must never blank art.
  */

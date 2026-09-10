@@ -65,7 +65,7 @@ afterEach(() => {
 });
 
 function mockServer(
-  initial: GameFrame,
+  initial: GameFrame | Promise<Response>,
   turn: (body: Record<string, unknown>, init: RequestInit) => Response | Promise<Response>,
   history: Response | Promise<Response> = response({ frames: [] })
 ) {
@@ -75,7 +75,7 @@ function mockServer(
       return Promise.resolve(turn(JSON.parse(String(init.body)), init));
     if (url.endsWith("/frame/push"))
       return Promise.resolve(turn(JSON.parse(String(init.body)), init));
-    return Promise.resolve(response({ frame: initial }));
+    return initial instanceof Promise ? initial : Promise.resolve(response({ frame: initial }));
   });
   vi.stubGlobal("fetch", fetcher);
   return fetcher;
@@ -291,6 +291,36 @@ it("keeps the outcome for the frame a turn was played from", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Previous turn" }));
   expect(screen.getByText("VIEWING TURN 2 — ▶ TO RETURN")).toBeInTheDocument();
   expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+});
+
+// A reload reads a slot still waiting on art back as `none`, and the page
+// is listening before its first reads return — so art that was generating
+// when the player reloaded can land in between.
+
+it("shows art that landed while a reload was still loading the frame", async () => {
+  const load = deferred<Response>();
+  mockServer(load.promise, () => response({}));
+  render(<FramePlayPage />);
+  await screen.findByText(/LOADING FRAME/);
+
+  emit(FrameStreamEventTypes.IMAGE_READY, { frameId: "frame-2", url: "/art.png" });
+  await act(async () => load.resolve(response({ frame: frame(2) })));
+
+  expect(await screen.findByRole("img")).toHaveAttribute("src", "/art.png");
+});
+
+it("shows art that landed while a reload was still loading history", async () => {
+  const history = deferred<Response>();
+  mockServer(frame(3), () => response({}), history.promise);
+  render(<FramePlayPage />);
+  await screen.findByText("TURN 3");
+
+  emit(FrameStreamEventTypes.IMAGE_READY, { frameId: "frame-2", url: "/art-2.png" });
+  await act(async () => history.resolve(response({ frames: [frame(2), frame(3)] })));
+
+  fireEvent.click(screen.getByRole("button", { name: "Previous turn" }));
+  expect(screen.getByText("VIEWING TURN 2 — ▶ TO RETURN")).toBeInTheDocument();
+  expect(screen.getByRole("img")).toHaveAttribute("src", "/art-2.png");
 });
 
 it("swaps in scene art that lands after its frame", async () => {

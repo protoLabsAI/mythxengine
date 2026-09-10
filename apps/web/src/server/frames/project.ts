@@ -221,6 +221,9 @@ export async function projectGameFrame(
       frame.actions = last.actions;
       frame.allowFreeText = last.allowFreeText;
       frame.location = last.location ?? frame.location;
+      // Only stored art with a URL is re-served. Anything else re-resolves
+      // from pack and world media above. That includes a `pending` slot,
+      // which a reload has no way to wait on (see the history route).
       if (last.image.url) frame.image = last.image;
       // Live combat (from current state) outranks stored bands.
       if (!combat) {

@@ -25,7 +25,10 @@
  *   and one that produced no image all resolve to `none`. The surface
  *   renders `pending` as the CONJURING pulse, so a slot nothing resolves
  *   pulses forever — what every player without the developer's LAN image
- *   host used to get on every art-less location (#716).
+ *   host used to get on every art-less location (#716). The one slot
+ *   this module can't reach is one a server stopped mid-generation, so
+ *   a reload never serves a stored `pending` (project.ts and the history
+ *   route read it back as `none`).
  * - **Generation starts only once the frame is stored.** A provider that
  *   isn't there fails in milliseconds. An outcome that lands before the
  *   frame exists has nothing to resolve, and the frame is then stored

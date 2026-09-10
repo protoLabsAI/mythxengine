@@ -114,8 +114,11 @@ Pipeline:
    (unreachable or disabled provider, failed or timed-out generation, no
    image) settles the slot to `none` and the viewport collapses. After a
    failure, frames ship `none` outright for five minutes instead of
-   pulsing for art that won't come. Narration never waits on art, and a
-   failed generation is never an error.
+   pulsing for art that won't come. A reload never serves `pending`,
+   because a restart can cut a generation off: `/frame` and
+   `/frame/history` read it back as `none`, and art that lands later
+   still swaps in by id. Narration never waits on art, and a failed
+   generation is never an error.
 5. **Page** — `/frame/[sessionId]` renders `FrameSurface`
    (`apps/web/src/components/frame/`, layout A "Crawler" — scene art as
    the hero viewport, party/world column, narration beneath, action bar
