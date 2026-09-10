@@ -8,7 +8,13 @@ const { featureFlags, navigate } = vi.hoisted(() => ({
   featureFlags: { worldGen: true, dev: false, chat: false, frameLoop: false },
   navigate: vi.fn(),
 }));
-vi.mock("@/lib/flags", () => ({ flags: featureFlags }));
+// Keep the module's real exports and swap only the flag values. A bare
+// `{ flags }` factory silently drops everything else the module exports,
+// so it broke the moment HomeClient started importing sessionPlayHref.
+vi.mock("@/lib/flags", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/flags")>()),
+  flags: featureFlags,
+}));
 vi.mock("@/hooks/use-pixel-transition", () => ({ usePixelTransition: () => ({ navigate }) }));
 vi.mock("@/components/settings/SettingsOverlay", () => ({ SettingsOverlay: () => null }));
 
