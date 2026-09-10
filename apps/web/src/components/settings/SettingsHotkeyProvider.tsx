@@ -125,8 +125,12 @@ export function SettingsHotkeyProvider({
     setIsOpen(false);
     router.push("/");
   }, [router]);
+  // Yields to any open modal: that Escape belongs to the dialog (to close
+  // it, or to be ignored by a forced choice like PushOverlay). Opening
+  // Settings on the same press would stack the overlay over the page and
+  // eat the next click (#694).
   useHotkey(
-    { key: "Escape", enabled: !disabled && !isOpen && !isHome },
+    { key: "Escape", enabled: !disabled && !isOpen && !isHome, yieldToModals: true },
     React.useCallback(() => openSettings(), [openSettings])
   );
 

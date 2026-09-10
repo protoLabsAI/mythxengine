@@ -1,4 +1,5 @@
 // Local UI smoke: synthetic API responses prevent settings writes or provider usage.
+/* global document -- page.evaluate callbacks run in the browser */
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -79,6 +80,19 @@ try {
       .getByRole("button", { name: "Cancel", exact: true })
       .click();
     console.log(`${width}: creation dialog opened and dismissed`);
+    // #694: Escape dismisses the dialog too, and must not also open
+    // Settings, whose overlay would take the next click (the world link).
+    await page.getByRole("button", { name: "New Empty", exact: true }).click();
+    const createTitle = page.getByRole("heading", { name: "New World", exact: true });
+    await createTitle.waitFor();
+    await page.keyboard.press("Escape");
+    await createTitle.waitFor({ state: "detached" });
+    assert.equal(
+      await page.getByRole("heading", { name: "Settings", exact: true }).count(),
+      0,
+      "Escape from the creation dialog must not open Settings"
+    );
+    console.log(`${width}: creation dialog dismissed with Escape`);
     await page.locator('a[href="/world/fixture"]:visible').click();
     await page.waitForURL(`${origin}/world/fixture`);
     console.log(`${width}: world opened`);
