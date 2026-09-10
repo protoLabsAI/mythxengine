@@ -165,6 +165,31 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     );
   });
 
+  it("never streams a step's text until that step is known to be prose", async () => {
+    // The leak that matters: the model reasons about the lookups it is
+    // about to make, and that reasoning names things players must not
+    // know. Text arrives before the tool calls that classify the step, so
+    // streaming as it arrived always put it on screen first.
+    scriptedModel([
+      {
+        text: "Let me check the hidden doom clock before I decide what the player sees.",
+        call: { name: "load_skill", input: { name: "engine-flows" } },
+      },
+      { text: "The bell in the drowned chapel tolls once, though no one is pulling it." },
+    ]);
+
+    await runFrameTurn(sessionId, { text: "Listen" });
+
+    const streamed = fixture.publish.mock.calls
+      .map(([, event]) => event)
+      .filter((event) => event.type === "FRAME_NARRATION_DELTA")
+      .map((event) => (event.payload as { delta: string }).delta)
+      .join("");
+
+    expect(streamed).not.toMatch(/hidden doom clock|Let me check/i);
+    expect(streamed).toContain("The bell in the drowned chapel tolls once");
+  });
+
   it("keeps the model's tool-call preamble out of the narration", async () => {
     // The model narrates what it is about to look up before it looks it
     // up. That text used to be joined into the narration and shown as the

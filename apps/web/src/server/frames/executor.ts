@@ -559,16 +559,31 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     else flushTimer = setTimeout(flushDelta, DELTA_FLUSH_INTERVAL_MS - elapsed);
   };
 
-  // Narration deltas are APPEND-ONLY: the turn's narration is the prose
-  // of EVERY step joined with blank lines (see narrationOf), so streamed
-  // text is never discarded at step boundaries. The model habitually
-  // emits whitespace-only fragments ("\n\n") around tool calls — those
-  // are suppressed so the page's "streaming" state never turns on for
-  // text the player can't see (the old reset-on-step-start semantics
-  // wiped real prose down to such a fragment, which rendered as a bare
-  // blinking cursor).
+  // Nothing reaches the player until the step it came from is known to
+  // be prose rather than working-out.
+  //
+  // A step that ends in tool calls carries the model reasoning about the
+  // lookups it is about to make, and that reasoning names things players
+  // are not supposed to know — which clock it is checking, which NPC's
+  // disposition, what it is about to reveal. Streaming text as it
+  // arrived put all of it on screen; the text-first, tool-calls-last
+  // ordering means it was always on screen before anything could know it
+  // was preamble.
+  //
+  // So each step's text is buffered and released only at `finish-step`,
+  // and only when the step made no tool calls. During a lookup the
+  // player sees the pending indicator, not the GM's homework. This
+  // matches the persisted narration exactly (see the assembly below),
+  // so what streams is what ends up in the frame.
+  //
+  // The model habitually emits whitespace-only fragments ("\n\n") around
+  // tool calls — those are suppressed so the page's "streaming" state
+  // never turns on for text the player can't see (which rendered as a
+  // bare blinking cursor).
   let visibleStreamed = false;
   let stepBreakPending = false;
+  let stepBuffer = "";
+  let stepUsedTools = false;
 
   const queueNarrationChunk = (chunk: string): void => {
     let text = chunk;
@@ -633,7 +648,14 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     let streamError: unknown;
     for await (const part of result.fullStream) {
       if (part.type === "text-delta") {
-        queueNarrationChunk(part.text);
+        stepBuffer += part.text;
+      } else if (part.type === "tool-call") {
+        // Whatever this step said, it said it on the way to a tool call.
+        stepUsedTools = true;
+      } else if (part.type === "finish-step") {
+        if (!stepUsedTools && stepBuffer.trim()) queueNarrationChunk(stepBuffer);
+        stepBuffer = "";
+        stepUsedTools = false;
       } else if (part.type === "start-step") {
         if (visibleStreamed) stepBreakPending = true;
       } else if (part.type === "error") {
