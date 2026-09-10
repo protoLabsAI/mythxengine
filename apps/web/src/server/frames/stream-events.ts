@@ -34,10 +34,11 @@ export interface FrameTurnStartedPayload {
 export interface FrameNarrationDeltaPayload {
   turnToken: string;
   /**
-   * Text chunk to APPEND. Deltas are append-only: the turn's narration
-   * is the prose of every step joined with blank lines, so the executor
-   * streams step-boundary paragraph breaks instead of ever discarding
-   * text the player already read.
+   * Text chunk to APPEND. Deltas are append-only, and a step's text is
+   * only ever emitted once that step is known to have made no tool
+   * calls — so nothing the player reads is ever retracted, and the
+   * model's reasoning about which clock or NPC it is about to look up
+   * never reaches them in the first place.
    */
   delta: string;
 }
