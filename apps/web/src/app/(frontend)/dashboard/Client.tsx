@@ -14,6 +14,7 @@ import { AppShell, AppBar } from "@/components/layouts";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SessionCardSkeleton, type SessionData, type SessionStatus } from "@/components/play-hub";
+import { sessionPlayHref } from "@/lib/flags";
 
 /**
  * Zod schemas for API response validation
@@ -270,7 +271,7 @@ export function DashboardClient() {
               <div className="flex flex-col" style={{ gap: "var(--spacing-2, 16px)" }}>
                 {recentSession && (
                   <QuickActionButton
-                    href={`/solo/${recentSession.id}`}
+                    href={sessionPlayHref(recentSession.id)}
                     icon="ui-play"
                     label="Continue"
                     description={recentSession.name}
@@ -453,7 +454,7 @@ function SessionListItem({ session }: { session: SessionData }) {
   };
 
   return (
-    <Link href={`/solo/${session.id}`}>
+    <Link href={sessionPlayHref(session.id)}>
       <PixelMotion
         steps={4}
         duration="fast"

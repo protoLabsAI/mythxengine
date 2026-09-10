@@ -27,7 +27,7 @@ import { typo } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";
 import { AppShell, AppBar } from "@/components/layouts";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { flags } from "@/lib/flags";
+import { sessionPlayHref } from "@/lib/flags";
 
 // ─── API Schemas ────────────────────────────────────────────────────────────
 
@@ -75,9 +75,7 @@ function locationLabel(locationId: string | null): string | null {
     .join(" ");
 }
 
-function playHref(id: string): string {
-  return flags.frameLoop ? `/frame/${id}` : `/solo/${id}`;
-}
+const playHref = sessionPlayHref;
 
 // ─── Slot ───────────────────────────────────────────────────────────────────
 

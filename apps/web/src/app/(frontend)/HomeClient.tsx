@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { GameMenu, type MenuOption } from "@/components/menu";
 import { SettingsOverlay } from "@/components/settings/SettingsOverlay";
-import { flags } from "@/lib/flags";
+import { flags, sessionPlayHref } from "@/lib/flags";
 
 /**
  * HomeClient — the title screen menu.
@@ -51,7 +51,7 @@ export function HomeClient() {
     return () => controller.abort();
   }, []);
 
-  const playHref = (id: string) => (flags.frameLoop ? `/frame/${id}` : `/solo/${id}`);
+  const playHref = sessionPlayHref;
 
   const menuOptions: MenuOption[] = [
     {
