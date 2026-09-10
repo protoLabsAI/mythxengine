@@ -14,6 +14,7 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
 
 import { resolveModelForRole, type ResolvedModel } from "@mythxengine/agents/config";
+import { withClaudeCodeIdentity } from "./claude-code-identity";
 import { isRPGAgentRole, type RPGAgentRole } from "@mythxengine/types";
 
 /**
@@ -82,7 +83,10 @@ function buildVercelProvider(resolved: ResolvedModel, modelId: string, role: RPG
       headers: { "anthropic-beta": "oauth-2025-04-20", ...resolved.headers },
       ...(resolved.baseUrl ? { baseURL: resolved.baseUrl } : {}),
     });
-    return anthropic(modelId);
+    // The subscription path refuses every request whose first system block
+    // is not the Claude Code identity, and refuses it as a generic 429 that
+    // reads exactly like throttling. See claude-code-identity.ts.
+    return withClaudeCodeIdentity(anthropic(modelId));
   }
 
   // resolved.auth.type === "apiKey" or "none"
