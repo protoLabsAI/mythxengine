@@ -13,10 +13,12 @@ export function DialogueBand({
   dialogue,
   selectedId,
   onRespond,
+  disabled = false,
 }: {
   dialogue: FrameDialogue;
   selectedId?: string | null;
   onRespond?: (responseId: string) => void;
+  disabled?: boolean;
 }) {
   const tw = useTypewriter(dialogue.text);
   return (
@@ -46,6 +48,7 @@ export function DialogueBand({
           {dialogue.responses.map((r) => (
             <button
               key={r.id}
+              disabled={disabled}
               onClick={(e) => {
                 e.stopPropagation();
                 onRespond?.(r.id);

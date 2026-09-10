@@ -1,0 +1,227 @@
+// @vitest-environment jsdom
+import React from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import type { GameFrame } from "@mythxengine/types";
+import FramePlayPage from "../page";
+
+const route = vi.hoisted(() => ({ sessionId: "session-a" }));
+vi.mock("next/navigation", () => ({ useParams: () => route }));
+vi.mock("@/lib/flags", () => ({ flags: { frameLoop: true } }));
+vi.mock("@/contexts/EventBusContext", () => ({
+  EventBusProvider: ({ children }: { children: React.ReactNode }) => children,
+  useEventListener: () => {},
+}));
+
+function frame(turn = 2, overrides: Partial<GameFrame> = {}): GameFrame {
+  return {
+    id: `frame-${turn}`,
+    sessionId: route.sessionId,
+    turn,
+    sceneType: "exploration",
+    location: "Port Miriam",
+    image: { status: "none", url: null },
+    narration: "Ready.",
+    party: [],
+    clocks: [],
+    actions: [],
+    hints: [],
+    allowFreeText: true,
+    ...overrides,
+  };
+}
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+beforeEach(() => {
+  route.sessionId = "session-a";
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function mockServer(
+  initial: GameFrame,
+  turn: (body: Record<string, unknown>, init: RequestInit) => Response | Promise<Response>,
+  history: Response | Promise<Response> = response({ frames: [] })
+) {
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/frame/history")) return Promise.resolve(history);
+    if (url.endsWith("/frame/turn"))
+      return Promise.resolve(turn(JSON.parse(String(init.body)), init));
+    if (url.endsWith("/frame/push"))
+      return Promise.resolve(turn(JSON.parse(String(init.body)), init));
+    return Promise.resolve(response({ frame: initial }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+}
+
+it("delivers a curated-only action once with its displayed turn", async () => {
+  const pending = deferred<Response>();
+  const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Promise<Response>>(
+    () => pending.promise
+  );
+  mockServer(
+    frame(2, {
+      allowFreeText: false,
+      actions: [{ id: "look", label: "Inspect", kind: "custom", disabled: false }],
+    }),
+    submit
+  );
+  render(<FramePlayPage />);
+  const action = await screen.findByRole("button", { name: "Inspect" });
+  fireEvent.click(action);
+  fireEvent.click(action);
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(submit.mock.calls[0][0]).toEqual({ text: "Inspect", expectedTurn: 2 });
+  await act(async () => pending.resolve(response({ frame: frame(3) })));
+});
+
+it("includes the selected shop item in the submitted intent", async () => {
+  const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Response>(() =>
+    response({ frame: frame(3) })
+  );
+  mockServer(
+    frame(2, {
+      sceneType: "shop",
+      shop: {
+        shopName: "Supplies",
+        keeperName: "Merchant",
+        keeperPortraitUrl: null,
+        flavor: "",
+        playerGold: 20,
+        items: [{ id: "rope", name: "Rope", price: 5, rarity: "common", blurb: "" }],
+      },
+      actions: [{ id: "buy", label: "Buy", kind: "custom", disabled: false }],
+    }),
+    submit
+  );
+  render(<FramePlayPage />);
+  fireEvent.click(await screen.findByRole("button", { name: /Rope/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Buy" }));
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  expect(submit.mock.calls[0][0]).toEqual({ text: "Buy (item: Rope [rope])", expectedTurn: 2 });
+});
+
+it("retains the player's draft after a rejected turn", async () => {
+  mockServer(frame(), () => response({ error: "Try again" }, 503));
+  render(<FramePlayPage />);
+  const input = await screen.findByRole("textbox");
+  fireEvent.change(input, { target: { value: "My careful plan" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await screen.findByText("Try again");
+  expect(input).toHaveValue("My careful plan");
+  expect(input).toBeEnabled();
+});
+
+it("keeps the push decision modal and admits only one push", async () => {
+  const pending = deferred<Response>();
+  const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Promise<Response>>(
+    () => pending.promise
+  );
+  mockServer(
+    frame(2, {
+      party: [
+        {
+          id: "pc",
+          name: "Mara",
+          hp: 10,
+          maxHp: 10,
+          conditions: [],
+          isPlayer: true,
+          stress: { current: 0, max: 9 },
+        },
+      ],
+      resolution: {
+        tier: "failure",
+        summary: "Failed",
+        roll: { natural: 3, total: 3, margin: -3 },
+        position: "risky",
+        effect: "standard",
+        gmMoves: [],
+        clocksTicked: [],
+        pushAvailable: true,
+        actorId: "pc",
+      },
+    }),
+    submit
+  );
+  render(<FramePlayPage />);
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveAttribute("aria-modal", "true");
+  expect(screen.queryByText(/THE GM CONSIDERS/)).not.toBeInTheDocument();
+  const input = screen.getByRole("textbox", { hidden: true });
+  expect(input.closest("[inert]")).not.toBeNull();
+  fireEvent.change(input, { target: { value: "Bypass decision" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(submit).not.toHaveBeenCalled();
+  const push = screen.getByRole("button", { name: /PUSH \(2 STRESS\)/ });
+  fireEvent.click(push);
+  fireEvent.click(push);
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(submit.mock.calls[0][0]).toEqual({ frameId: "frame-2" });
+  await act(async () => pending.resolve(response({ frame: frame(2) })));
+});
+
+it("ignores late load and turn responses from a previous session", async () => {
+  const oldTurn = deferred<Response>();
+  const oldHistory = deferred<Response>();
+  const fetcher = vi.fn((url: string, _init: RequestInit = {}) => {
+    if (url.includes("session-a") && url.endsWith("/turn")) return oldTurn.promise;
+    if (url.includes("session-a") && url.endsWith("/history")) return oldHistory.promise;
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [] }));
+    return Promise.resolve(
+      response({
+        frame: frame(2, {
+          narration: url.includes("session-a") ? "First session" : "Second session",
+        }),
+      })
+    );
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const { rerender } = render(<FramePlayPage />);
+  const input = await screen.findByRole("textbox");
+  fireEvent.change(input, { target: { value: "Old plan" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  route.sessionId = "session-b";
+  rerender(<FramePlayPage />);
+  await screen.findByText("Second session");
+  await act(async () => {
+    oldTurn.resolve(
+      response({ frame: frame(9, { sessionId: "session-a", narration: "Stale response" }) })
+    );
+    oldHistory.resolve(response({ frames: [frame(1, { sessionId: "session-a" })] }));
+  });
+  expect(screen.queryByText("Stale response")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Previous turn" })).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toHaveValue("");
+  const request = fetcher.mock.calls.find(([url]) => url.endsWith("/turn"));
+  expect(request?.[1]?.signal?.aborted).toBe(true);
+});
+
+it("merges delayed initial history without losing newly played turns", async () => {
+  const history = deferred<Response>();
+  let turn = 2;
+  mockServer(frame(), () => response({ frame: frame(++turn) }), history.promise);
+  render(<FramePlayPage />);
+  for (const text of ["First move", "Second move"]) {
+    const input = await screen.findByRole("textbox");
+    await waitFor(() => expect(input).toBeEnabled());
+    fireEvent.change(input, { target: { value: text } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(screen.getByText(`TURN ${turn}`)).toBeInTheDocument());
+  }
+  await act(async () => history.resolve(response({ frames: [frame(1), frame(2)] })));
+  fireEvent.click(screen.getByRole("button", { name: "Previous turn" }));
+  expect(screen.getByText("VIEWING TURN 3 — ▶ TO RETURN")).toBeInTheDocument();
+});

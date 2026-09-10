@@ -5,12 +5,65 @@
  * the player reads the risk BEFORE committing (feel-report §(b)1).
  */
 import React from "react";
-import { render, screen, cleanup } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom/vitest";
 import type { SuggestedAction } from "@mythxengine/types";
 import { ParserInput } from "../ParserInput";
 
 afterEach(cleanup);
+
+describe("ParserInput action delivery", () => {
+  const action: SuggestedAction = {
+    id: "look",
+    label: "Inspect the door",
+    kind: "custom",
+    disabled: false,
+  };
+
+  it("submits curated choices directly when free text is unavailable", async () => {
+    const submit = vi.fn();
+    render(<ParserInput actions={[action]} allowFreeText={false} onSubmit={submit} />);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: action.label })));
+    expect(submit).toHaveBeenCalledExactlyOnceWith({ action, text: action.label });
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("retains failed text, prevents duplicate submissions, and clears only on success", async () => {
+    let settle!: (accepted: boolean) => void;
+    const submit = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          settle = resolve;
+        })
+    );
+    render(<ParserInput actions={[action]} allowFreeText onSubmit={submit} />);
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "A careful move" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(input).toBeDisabled();
+    await act(async () => settle(false));
+    expect(input).toHaveValue("A careful move");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await act(async () => settle(true));
+    expect(input).toHaveValue("");
+  });
+
+  it("focuses a prefilled choice and does not submit a disabled choice by typing its label", async () => {
+    const submit = vi.fn();
+    const disabled = { ...action, id: "locked", label: "Locked door", disabled: true };
+    render(<ParserInput actions={[action, disabled]} allowFreeText onSubmit={submit} />);
+    fireEvent.click(screen.getByRole("button", { name: action.label }));
+    const input = screen.getByRole("textbox");
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue(action.label);
+    fireEvent.change(input, { target: { value: disabled.label } });
+    await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
+    expect(submit).not.toHaveBeenCalled();
+  });
+});
 
 describe("ParserInput — stakes chips", () => {
   it("renders position, effect, and the test line for staked actions", () => {

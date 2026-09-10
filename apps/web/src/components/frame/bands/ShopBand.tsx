@@ -22,10 +22,12 @@ export function ShopBand({
   shop,
   selectedId,
   onSelect,
+  disabled = false,
 }: {
   shop: FrameShop;
   selectedId?: string | null;
   onSelect?: (itemId: string) => void;
+  disabled?: boolean;
 }) {
   return (
     <Frame
@@ -37,6 +39,8 @@ export function ShopBand({
         {shop.items.map((it) => (
           <button
             key={it.id}
+            disabled={disabled}
+            aria-pressed={selectedId === it.id}
             onClick={() => onSelect?.(it.id)}
             className={`border-pixel p-2 text-left transition-none ${
               selectedId === it.id
