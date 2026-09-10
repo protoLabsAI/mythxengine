@@ -1,5 +1,8 @@
 // Read-only browser layout regression: all API traffic is synthetic and no
-// generation/configuration request can reach the development server.
+// generation/configuration request can reach the development server. The
+// intercepted /api/generate/start body is checked too — the pressed controls
+// once disagreed with what was actually submitted (#699).
+/* global document, getComputedStyle -- only used inside page.evaluate callbacks, which run in the browser */
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -44,10 +47,12 @@ try {
       },
       { llm, viewport }
     );
+    let startBody;
     await context.route("**/*", (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();
       if (url.pathname === "/api/generate/start") {
+        startBody = route.request().postDataJSON();
         return route.fulfill({
           status: 503,
           json: { error: "Fixture generation unavailable. Please try again." },
@@ -108,6 +113,15 @@ try {
     await page.getByRole("textbox").fill("A city among the clouds");
     await page.getByRole("button", { name: "Generate World", exact: true }).click();
     await page.locator("main:visible").getByRole("alert").waitFor();
+    assert.deepEqual(
+      startBody,
+      {
+        campaignSeed: "A city among the clouds",
+        tier: "large",
+        settings: { technologyLevel: "futuristic" },
+      },
+      `${width}×${height} ${viewport}: /api/generate/start must carry the selected size and style`
+    );
     const errorResult = await measure();
     if (errorResult.overflowing || errorResult.outside.length)
       failures.push(`${width}×${height} ${viewport} error state`);

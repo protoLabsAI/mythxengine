@@ -432,6 +432,8 @@ The "consumed" count is derived from `world_packs.quota_gate` — each alive pac
 
 **Demo regen lockdown.** `/api/generate/start` hashes the (campaignSeed, tier, settings) tuple at quota-consume time and stores it on `world_packs.start_input_hash`. `/api/generate/run` validates incoming inputs against this hash for unlicensed callers — same inputs allow retries (legitimate failure recovery), different inputs 402. This blocks the "burn one slot, then regenerate forever with new seeds" loophole. Paid users always pass the license check first and aren't input-restricted.
 
+The lockdown only works if the client sends the same tuple to both routes. The World Forge (`apps/web/src/app/(frontend)/generate/GeneratePageClient.tsx`) builds the `/start` body once, at submit, and replays that exact object plus `packId` as the `/run` body — it never re-reads the form in between. When the two bodies were assembled separately (#699), `/start` could send the default size and no style while `/run` sent the player's actual selections, so a demo player who changed either control got a 402 from `/run` — after `/start` had already consumed their one slot.
+
 `image_generation` stays at quota=0: the demo can use generated images during the one free world IF the user has already configured their own image-gen backend (the engine just calls it), but the in-app image-gen UI controls (entity-image edit modal, regenerate buttons) stay paywalled.
 
 **Content cap** — limit on what the demo can do with what's already there.
