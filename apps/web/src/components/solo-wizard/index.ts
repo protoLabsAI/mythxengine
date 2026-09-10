@@ -14,6 +14,7 @@ export {
   type ArchetypeCardProps,
 } from "./ArchetypeSelectionStep";
 export { CharacterNameStep, type CharacterNameStepProps } from "./CharacterNameStep";
+export { useNameSuggestions, type NameSuggestions } from "./useNameSuggestions";
 export { PartyConfigStep, type PartyConfigStepProps } from "./PartyConfigStep";
 export {
   type WizardState,

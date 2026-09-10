@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import { Input } from "@/components/ui/input";
+import type { NameSuggestions } from "./useNameSuggestions";
 
 /**
  * Props for CharacterNameStep component
@@ -19,10 +20,13 @@ export interface CharacterNameStepProps {
   worldName: string | null;
   /** Selected archetype name for context */
   archetypeName: string | null;
-  /** World ID for fetching name suggestions */
-  worldId: string | null;
-  /** Archetype ID for context-aware name suggestions */
-  archetypeId: string | null;
+  /**
+   * Name ideas for the selected world and archetype. The wizard owns the
+   * request (see useNameSuggestions) — this step only renders it.
+   */
+  suggestions: NameSuggestions;
+  /** Re-roll the suggestions */
+  onRefreshSuggestions: () => void;
   /** Additional CSS classes */
   className?: string;
 }
@@ -49,27 +53,6 @@ function validateName(name: string): string | null {
 }
 
 /**
- * Fetch name suggestions from API
- */
-async function fetchNameSuggestions(
-  worldId: string,
-  archetypeId?: string | null
-): Promise<string[]> {
-  try {
-    const params = new URLSearchParams();
-    if (archetypeId) params.set("archetypeId", archetypeId);
-    const response = await fetch(`/api/worlds/${worldId}/name-suggestions?${params}`);
-    if (!response.ok) {
-      return [];
-    }
-    const data = await response.json();
-    return data.suggestions || [];
-  } catch {
-    return [];
-  }
-}
-
-/**
  * CharacterNameStep - Step 3 of the solo wizard
  *
  * Enter a name for your character with context about selected world and archetype.
@@ -81,6 +64,8 @@ async function fetchNameSuggestions(
  *   onNameChange={(name) => dispatch({ type: "SET_NAME", name })}
  *   worldName={state.worldName}
  *   archetypeName={state.archetypeName}
+ *   suggestions={nameSuggestions}
+ *   onRefreshSuggestions={refreshNameSuggestions}
  * />
  * ```
  */
@@ -89,23 +74,12 @@ export function CharacterNameStep({
   onNameChange,
   worldName,
   archetypeName,
-  worldId,
-  archetypeId,
+  suggestions,
+  onRefreshSuggestions,
   className,
 }: CharacterNameStepProps) {
   const [touched, setTouched] = useState(false);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
-
-  // Fetch suggestions from API based on world NPCs
-  useEffect(() => {
-    if (worldId) {
-      setLoadingSuggestions(true);
-      fetchNameSuggestions(worldId, archetypeId)
-        .then((names) => setSuggestions(names.slice(0, 4)))
-        .finally(() => setLoadingSuggestions(false));
-    }
-  }, [worldId]);
+  const loadingSuggestions = suggestions.status === "loading";
 
   const validationError = touched ? validateName(characterName) : null;
   const isValid = !validateName(characterName);
@@ -128,15 +102,6 @@ export function CharacterNameStep({
     },
     [onNameChange]
   );
-
-  const handleRefreshSuggestions = useCallback(() => {
-    if (worldId) {
-      setLoadingSuggestions(true);
-      fetchNameSuggestions(worldId, archetypeId)
-        .then((names) => setSuggestions(names.slice(0, 4)))
-        .finally(() => setLoadingSuggestions(false));
-    }
-  }, [worldId]);
 
   return (
     <div className={cn("space-y-4 max-w-md mx-auto", className)}>
@@ -222,15 +187,15 @@ export function CharacterNameStep({
         )}
       </div>
 
-      {/* Name suggestions - only show if we have suggestions or are loading */}
-      {(suggestions.length > 0 || loadingSuggestions) && (
+      {/* Name suggestions */}
+      {suggestions.status !== "idle" && (
         <div className={cn(pixelSurface, "rounded-none p-4")}>
           <div className="flex items-center justify-between mb-3">
             <span className={cn(typo.bodyPixel, "text-(--foreground-muted)")}>
               Need inspiration?
             </span>
             <PixelButton
-              onClick={handleRefreshSuggestions}
+              onClick={onRefreshSuggestions}
               disabled={loadingSuggestions}
               className={cn(
                 "text-(--foreground-muted) hover:text-(--foreground) bg-transparent border-none p-0",
@@ -242,12 +207,21 @@ export function CharacterNameStep({
             </PixelButton>
           </div>
           <div className="flex flex-wrap gap-2">
-            {loadingSuggestions ? (
+            {suggestions.status === "loading" ? (
               <span className={cn(typo.body, "text-(--foreground-muted)")}>
                 Loading suggestions...
               </span>
+            ) : suggestions.status === "error" ? (
+              <span className={cn(typo.body, "text-(--foreground-muted)")}>
+                Couldn&apos;t load suggestions. Try again, or leave the name blank to use your class
+                name.
+              </span>
+            ) : suggestions.names.length === 0 ? (
+              <span className={cn(typo.body, "text-(--foreground-muted)")}>
+                No suggestions this time. Try again for a fresh batch.
+              </span>
             ) : (
-              suggestions.map((name) => (
+              suggestions.names.map((name) => (
                 <PixelButton
                   key={name}
                   onClick={() => handleSuggestionClick(name)}
