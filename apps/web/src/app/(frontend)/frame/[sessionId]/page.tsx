@@ -5,13 +5,18 @@
  *
  * GET /api/sessions/:id/frame on load (HUD frame), then each player
  * action POSTs /frame/turn and swaps in the returned frame whole.
- * While a turn resolves, the executor streams narration deltas over
- * the existing /ws/game/:id event bus (session chat channel) so the
- * prose renders live instead of a dead "GM considers" pulse; on POST
- * completion the page swaps to the returned frame with the typewriter
- * skipped (the player already read the text). Dialogue responses and
- * rest options submit immediately — choosing IS the action. Combat
- * targets ride along with the parser text.
+ * While a turn resolves, the executor streams narration over the
+ * existing /ws/game/:id event bus (session chat channel). A step's text
+ * is only released once that step is known to be prose rather than the
+ * GM's working-out, so the beat arrives close to the end of the turn;
+ * until then the panel shows the thinking indicator. The beat types in
+ * from the first streamed character and carries straight on into the
+ * returned frame (FrameSurface's useProgressiveReveal), with no snap and
+ * no retype. Scene bands (dialogue, shop, rest, combat targets) appear
+ * once the reveal finishes — read, then choose — and a click on the
+ * narration skips ahead. Dialogue responses and rest options submit
+ * immediately — choosing IS the action. Combat targets ride along with
+ * the parser text.
  *
  * Turn history: GET /frame/history on load hydrates prior turns; the
  * page keeps `viewIndex` (null = live). Viewing a past frame renders
@@ -111,8 +116,10 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
 
   // Live narration streamed from the in-flight turn. `streamingText`
   // mirrors `streamedRef` for rendering; the ref keeps the accumulator
-  // stable inside the event handler. `instantNarration` skips the
-  // typewriter on the frame that lands after a streamed turn.
+  // stable inside the event handler. `instantNarration` shows a frame's
+  // prose at once: used when paging history, after a push (the prose is
+  // unchanged) and on returning to live — never for a freshly played
+  // turn, whose beat always types in.
   const [streamingText, setStreamingText] = React.useState("");
   const [instantNarration, setInstantNarration] = React.useState(false);
   // Echo of the submitted action, shown dim in the terminal panel until
