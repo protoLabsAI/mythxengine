@@ -139,6 +139,11 @@ for the presentation model.
 > formalized); the play surface moved from Terminal to layout A, and the
 > shell and dead engines are being consolidated. Plan of record:
 > [handoffs/036-feb-vision-restoration.md](./handoffs/036-feb-vision-restoration.md).
+>
+> **Current state of the work (2026-09-10):**
+> [handoffs/037-reliability-pass-and-sprint-handoff.md](./handoffs/037-reliability-pass-and-sprint-handoff.md)
+> — what landed, the open human gates, the ordered next-sprint queue, and
+> the traps that cost the most time (read §6 before debugging).
 
 ## MCP Tools (159 tools)
 
