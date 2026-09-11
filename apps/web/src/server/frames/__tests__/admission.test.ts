@@ -12,7 +12,7 @@ vi.mock("@/lib/sqlite-tool-context", () => ({
   getSessionManager: () => ({ get: mocks.get }),
 }));
 vi.mock("@/server/frames/executor", () => ({ runFrameTurn: mocks.turn }));
-vi.mock("@/server/frames/memory", () => ({ scheduleFrameMemory: mocks.remember }));
+vi.mock("@/server/frames/schedule-memory", () => ({ scheduleFrameMemory: mocks.remember }));
 vi.mock("@/server/frames/push", () => ({
   runFramePush: mocks.push,
   FramePushError: class extends Error {},

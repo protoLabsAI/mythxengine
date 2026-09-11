@@ -6,15 +6,16 @@
  * 404 unknown session, 503 when no LLM credential is configured.
  *
  * Once the turn has committed its frame, the route schedules a
- * frame-memory pass for after the response (server/frames/memory.ts):
- * windows the new frame sealed become story pages, at most once each.
+ * frame-memory pass for after the response (server/frames/schedule-memory.ts
+ * → memory.ts): windows the new frame sealed become story pages, at most
+ * once each.
  */
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { runFrameTurn } from "@/server/frames/executor";
-import { scheduleFrameMemory } from "@/server/frames/memory";
+import { scheduleFrameMemory } from "@/server/frames/schedule-memory";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { assertFrameTurn, FrameRequestError, withFrameMutation } from "@/server/frames/admission";
 

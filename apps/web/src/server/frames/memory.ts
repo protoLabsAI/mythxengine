@@ -16,27 +16,31 @@
  *   window  Committed frames group into pages of FRAME_PAGE_SIZE turns,
  *           aligned on the turn number and split at act breaks, so a
  *           page never folds two acts together.
- *   seal    A window is sealed once a later frame has committed. Its
- *           beats can no longer change (a push only ever edits the live
- *           frame), and because FRAME_PAGE_SIZE ≤ FRAME_REPLAY_WINDOW it
- *           seals before its oldest beat leaves the replay.
+ *   seal    A window is sealed once no later frame can join it: a
+ *           stamped frame has committed after it, or any frame past its
+ *           turns. Its beats can no longer change (a push only ever
+ *           edits the live frame), and because FRAME_PAGE_SIZE ≤
+ *           FRAME_REPLAY_WINDOW it seals before its oldest beat leaves
+ *           the replay.
  *   claim   A sealed window owns exactly one story_pages row, keyed by
  *           the id of the frame that closes it. Claiming is a single
  *           transaction (StoryPageManager.claimFramePage), so a window
  *           that is complete, or being paged right now, is never paged
  *           again — whoever asks, however often.
  *   retry   A failed or abandoned claim is taken again, in place, by a
- *           later pass.
+ *           later pass — up to FRAME_PAGE_MAX_ATTEMPTS attempts in all.
+ *           Past that the window is given up and stays failed.
  *
- * Ownership: the frame turn route schedules one pass after every turn
- * that commits a frame (`scheduleFrameMemory`, via next/server's
- * `after()`), detached from the response. A pass reads only persisted
- * state, so a pass that never ran — crash, restart — is caught up by the
- * next one. docs/dev/frame-memory.md has the whole picture, including
- * what enters each GM call.
+ * This module is framework-free: the turn executor imports its replay
+ * window from here, and the executor is the planned host-neutral GM-turn
+ * port (#664). Scheduling a pass after the response — Next's `after()` —
+ * lives in ./schedule-memory.ts, which only the frame turn route
+ * imports. A pass reads only persisted state, so a pass that never
+ * ran — crash, restart — is caught up by the next one.
+ * docs/dev/frame-memory.md has the whole picture, including what enters
+ * each GM call.
  */
 
-import { after } from "next/server";
 import type { StoryPage } from "@mythxengine/storage";
 import type { GameFrame } from "@mythxengine/types";
 import { getSessionManager, getStoryPageManager } from "../../lib/sqlite-tool-context";
@@ -67,7 +71,21 @@ export const FRAME_PAGE_SIZE = 8;
  * FRAME_PAGE_SIZE turns; this is headroom for catching up after an
  * outage without turning one turn into a burst of inference.
  */
-const MAX_SUMMARIES_PER_PASS = 2;
+export const MAX_SUMMARIES_PER_PASS = 2;
+
+/**
+ * Summarizer attempts one window gets, the first included. A window whose
+ * summary fails every time — a refusal, JSON cut off at the output cap —
+ * would otherwise be retried on every committed turn for the rest of the
+ * session. Three covers a transient provider error or one bad reply;
+ * past it the window is given up and stays failed, and its beats reach
+ * the GM only while they are still in the replay. The count lives on the
+ * story_pages row, so it holds across restarts.
+ */
+export const FRAME_PAGE_MAX_ATTEMPTS = 3;
+
+/** How beats are joined in a window's transcript. */
+const BEAT_SEPARATOR = "\n\n";
 
 /** A run of committed frames that becomes one story page. */
 export interface FrameWindow {
@@ -83,7 +101,10 @@ export interface FrameWindow {
 export interface FrameMemoryPass {
   /** Windows this pass turned into complete pages. */
   completed: string[];
-  /** Windows this pass tried and could not page. A later pass retries them. */
+  /**
+   * Windows this pass tried and could not page. A later pass retries
+   * them, until a window has had FRAME_PAGE_MAX_ATTEMPTS attempts.
+   */
   failed: string[];
 }
 
@@ -93,26 +114,40 @@ export interface FrameMemoryPass {
  * Pure — the plan derives from the history alone, so every pass, in any
  * process, agrees on the windows and their keys. Windows are aligned on
  * the turn number rather than on the first frame still held, so dropping
- * the oldest frames off the capped history cannot shift them. A frame
- * with no act stamp cannot be placed in an act and is not paged.
+ * the oldest frames off the capped history cannot shift them.
+ *
+ * A frame with no act stamp (committed before stamping existed, or while
+ * the executor could not read the act) cannot be placed in an act, so it
+ * is left out: memory loses that one beat. It must not decide sealing
+ * either. A stamped frame that
+ * commits after it can still join the window before it, so sealing that
+ * window on the unstamped frame would page it early and then page it
+ * again, under a new key, once the next frame joined. A window is sealed
+ * once nothing later can join it: a stamped frame after its last beat
+ * (which is in a later page or a later act), or any frame past its turns.
  */
 export function sealedFrameWindows(history: readonly GameFrame[]): FrameWindow[] {
+  const pageOf = (turn: number) => Math.floor((turn - 1) / FRAME_PAGE_SIZE);
   const latestTurn = Math.max(0, ...history.map((frame) => frame.turn));
-  const groups = new Map<string, { actNumber: number; frames: GameFrame[] }>();
+  let latestStampedTurn = 0;
+  const groups = new Map<string, { actNumber: number; page: number; frames: GameFrame[] }>();
   for (const frame of [...history].sort((a, b) => a.turn - b.turn)) {
     const { actNumber } = frame;
     if (actNumber === undefined) continue;
-    const key = `${actNumber}:${Math.floor((frame.turn - 1) / FRAME_PAGE_SIZE)}`;
-    const group = groups.get(key) ?? { actNumber, frames: [] };
+    latestStampedTurn = frame.turn;
+    const page = pageOf(frame.turn);
+    const key = `${actNumber}:${page}`;
+    const group = groups.get(key) ?? { actNumber, page, frames: [] };
     group.frames.push(frame);
     groups.set(key, group);
   }
 
   const windows: FrameWindow[] = [];
-  for (const { actNumber, frames } of groups.values()) {
+  for (const { actNumber, page, frames } of groups.values()) {
     const first = frames[0];
     const last = frames[frames.length - 1];
-    if (last.turn >= latestTurn) continue; // the live frame's window is still open
+    const sealed = latestStampedTurn > last.turn || pageOf(latestTurn) > page;
+    if (!sealed) continue; // the live frame, or a frame that may yet join, keeps it open
     windows.push({
       actNumber,
       frames,
@@ -129,10 +164,15 @@ export function sealedFrameWindows(history: readonly GameFrame[]): FrameWindow[]
  * outcome tier of a roll — the numbers behind it are state, and state
  * reaches the GM from the session snapshot. Each beat gets an even share
  * of the transcript budget, so one long beat cannot crowd out the rest.
+ * The separators come out of the budget first: the summarizer cuts its
+ * input at STORY_PAGE_TRANSCRIPT_CHARS, and without them counted that cut
+ * would land in the newest beat.
  */
 export function renderFrameTranscript(window: FrameWindow): string {
-  const share = Math.floor(STORY_PAGE_TRANSCRIPT_CHARS / window.frames.length);
-  return window.frames.map((frame) => clip(renderBeat(frame), share)).join("\n\n");
+  const beats = window.frames.length;
+  const separators = BEAT_SEPARATOR.length * Math.max(0, beats - 1);
+  const share = Math.floor((STORY_PAGE_TRANSCRIPT_CHARS - separators) / beats);
+  return window.frames.map((frame) => clip(renderBeat(frame), share)).join(BEAT_SEPARATOR);
 }
 
 function renderBeat(frame: GameFrame): string {
@@ -153,13 +193,17 @@ function clip(text: string, max: number): string {
 }
 
 /**
- * Page every sealed window that has no complete page yet, up to
- * MAX_SUMMARIES_PER_PASS summarizer calls.
+ * Page every sealed window that has no complete page yet and has not
+ * been given up, up to MAX_SUMMARIES_PER_PASS summarizer calls.
  *
  * Windows never tried go first, oldest first, then retries — so a window
  * whose summary keeps failing cannot hold back the ones sealed after it.
  * The pass stops at the first failure: a failing summarizer is retried
- * once per pass, not hammered.
+ * once per pass, not hammered, and each window at most
+ * FRAME_PAGE_MAX_ATTEMPTS times in all.
+ *
+ * Framework-free: a host runs it after a frame commits, in whatever
+ * background mechanism it has (the Next route: ./schedule-memory.ts).
  */
 export async function compactFrameMemory(sessionId: string): Promise<FrameMemoryPass> {
   const pass: FrameMemoryPass = { completed: [], failed: [] };
@@ -176,8 +220,13 @@ export async function compactFrameMemory(sessionId: string): Promise<FrameMemory
   for (const page of await pages.listForSession(sessionId)) {
     if (page.triggerTurnId) byWindow.set(page.triggerTurnId, page);
   }
+  const givenUp = (page: StoryPage) =>
+    page.status === "failed" && page.attempts >= FRAME_PAGE_MAX_ATTEMPTS;
   const due = windows
-    .filter((window) => byWindow.get(window.closingFrameId)?.status !== "complete")
+    .filter((window) => {
+      const page = byWindow.get(window.closingFrameId);
+      return !page || (page.status !== "complete" && !givenUp(page));
+    })
     // Stable sort: untried windows ahead of retries, oldest first in each.
     .sort(
       (a, b) => Number(byWindow.has(a.closingFrameId)) - Number(byWindow.has(b.closingFrameId))
@@ -192,8 +241,9 @@ export async function compactFrameMemory(sessionId: string): Promise<FrameMemory
       closingFrameId: window.closingFrameId,
       frameTurns: window.turns,
       staleAfterMs: STORY_PAGE_STALE_MS,
+      maxAttempts: FRAME_PAGE_MAX_ATTEMPTS,
     });
-    if (!claim) continue; // complete, or being paged by someone else right now
+    if (!claim) continue; // complete, given up, or being paged by someone else right now
     calls += 1;
 
     const outcome = await pageWindow(sessionId, claim, window);
@@ -213,6 +263,16 @@ async function pageWindow(
   window: FrameWindow
 ): Promise<"complete" | "failed" | "superseded"> {
   const pages = getStoryPageManager();
+  const label = `page ${claim.pageNumber} (turns ${window.turns.first}–${window.turns.last})`;
+  const fail = async (): Promise<"failed"> => {
+    await pages.failPage(claim);
+    if (claim.attempts >= FRAME_PAGE_MAX_ATTEMPTS) {
+      console.warn(
+        `[frame-memory] giving up on ${label} for session ${sessionId} after ${claim.attempts} failed attempts; it stays failed and is not retried`
+      );
+    }
+    return "failed";
+  };
   try {
     const draft = await summarizeStoryPage({
       sessionId,
@@ -221,44 +281,12 @@ async function pageWindow(
       source: "frames",
       transcript: renderFrameTranscript(window),
     });
-    if (!draft) {
-      await pages.failPage(claim);
-      return "failed";
-    }
+    if (!draft) return await fail();
     if (!(await pages.completePage(claim, draft))) return "superseded";
     announceStoryPage(sessionId, claim, draft);
     return "complete";
   } catch (err) {
-    console.error(
-      `[frame-memory] page ${claim.pageNumber} (turns ${window.turns.first}–${window.turns.last}) failed for session ${sessionId}:`,
-      err
-    );
-    await pages.failPage(claim);
-    return "failed";
-  }
-}
-
-/**
- * Run a frame-memory pass after the response has gone out. The frame
- * turn route calls this once a turn has committed its frame; any other
- * path that commits frames must call it the same way. Never throws —
- * memory is best effort, and a committed turn still answers 200.
- */
-export function scheduleFrameMemory(sessionId: string): void {
-  try {
-    after(async () => {
-      try {
-        const pass = await compactFrameMemory(sessionId);
-        if (pass.completed.length > 0 || pass.failed.length > 0) {
-          console.log(
-            `[frame-memory] session=${sessionId} paged=${pass.completed.length} failed=${pass.failed.length}`
-          );
-        }
-      } catch (err) {
-        console.error(`[frame-memory] pass failed for session ${sessionId} (non-fatal):`, err);
-      }
-    });
-  } catch (err) {
-    console.error(`[frame-memory] could not schedule a pass for session ${sessionId}:`, err);
+    console.error(`[frame-memory] ${label} failed for session ${sessionId}:`, err);
+    return await fail();
   }
 }

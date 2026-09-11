@@ -4,7 +4,8 @@
  * The frame half of the page lifecycle (#710) rests on one promise: a
  * window of committed frames is paged once. These tests hold the storage
  * layer to it — duplicate and concurrent claims, retry after failure,
- * recovery from a dead worker, and a superseded worker's late write.
+ * recovery from a dead worker, a superseded worker's late write, and the
+ * attempt cap that stops a window whose summary always fails.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDatabase, type Database } from "../sqlite/connection.js";
@@ -13,6 +14,7 @@ import { StoryPageManager } from "../managers/story-page-manager.js";
 
 const SESSION_ID = "session-pages-001";
 const STALE_MS = 60_000;
+const MAX_ATTEMPTS = 3;
 
 function windowOf(closingFrameId: string, first: number, last: number, actNumber = 1) {
   return {
@@ -21,6 +23,7 @@ function windowOf(closingFrameId: string, first: number, last: number, actNumber
     closingFrameId,
     frameTurns: { first, last },
     staleAfterMs: STALE_MS,
+    maxAttempts: MAX_ATTEMPTS,
   };
 }
 
@@ -52,9 +55,11 @@ describe("StoryPageManager", () => {
         pageNumber: chat.pageNumber + 1,
         actNumber: 1,
         status: "pending",
+        attempts: 1,
         triggerTurnId: "frame-8-aaaaaaaa",
         frameTurns: { first: 1, last: 8 },
       });
+      expect(chat.attempts).toBe(1);
       // Chat pages carry no frame provenance at all.
       expect(chat.triggerTurnId).toBeUndefined();
       expect(chat.frameTurns).toBeUndefined();
@@ -83,7 +88,7 @@ describe("StoryPageManager", () => {
       expect(await pages.failPage(first!)).toBe(true);
 
       const retry = await pages.claimFramePage(windowOf("frame-8-aaaaaaaa", 1, 8));
-      expect(retry).toMatchObject({ id: first!.id, pageNumber: first!.pageNumber });
+      expect(retry).toMatchObject({ id: first!.id, pageNumber: first!.pageNumber, attempts: 2 });
       expect(retry!.status).toBe("pending");
       expect(retry!.completedAt).toBeUndefined();
       expect(await pages.listForSession(SESSION_ID)).toHaveLength(2);
@@ -99,7 +104,7 @@ describe("StoryPageManager", () => {
 
       vi.setSystemTime(new Date("2026-09-10T12:01:00.000Z"));
       const takeover = await pages.claimFramePage(windowOf("frame-8-aaaaaaaa", 1, 8));
-      expect(takeover).toMatchObject({ id: dead!.id, pageNumber: dead!.pageNumber });
+      expect(takeover).toMatchObject({ id: dead!.id, pageNumber: dead!.pageNumber, attempts: 2 });
 
       // The first worker surfaces after all. Its claim is gone, so its
       // result lands nowhere and cannot overwrite the takeover's page.
@@ -107,6 +112,45 @@ describe("StoryPageManager", () => {
       expect(await pages.failPage(dead!)).toBe(false);
       expect(await pages.completePage(takeover!, { text: "Fresh summary." })).toBe(true);
       expect((await pages.getById(dead!.id))?.text).toBe("Fresh summary.");
+    });
+
+    it("gives a window up once it has used its attempts, and it stays failed", async () => {
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        const claim = await pages.claimFramePage(windowOf("frame-8-aaaaaaaa", 1, 8));
+        expect(claim).toMatchObject({ pageNumber: 1, attempts: attempt, status: "pending" });
+        expect(await pages.failPage(claim!)).toBe(true);
+      }
+
+      expect(await pages.claimFramePage(windowOf("frame-8-aaaaaaaa", 1, 8))).toBeNull();
+      expect(await pages.claimFramePage(windowOf("frame-8-aaaaaaaa", 1, 8))).toBeNull();
+      expect(await pages.listForSession(SESSION_ID)).toMatchObject([
+        { pageNumber: 1, status: "failed", attempts: MAX_ATTEMPTS },
+      ]);
+      // A given-up window holds back nothing sealed after it.
+      expect(await pages.claimFramePage(windowOf("frame-16-bbbbbbbb", 9, 16))).toMatchObject({
+        pageNumber: 2,
+        attempts: 1,
+      });
+    });
+
+    it("settles a dead worker's last attempt as failed instead of reclaiming it", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-09-10T12:00:00.000Z"));
+      const lastTry = { ...windowOf("frame-8-aaaaaaaa", 1, 8), maxAttempts: 1 };
+      const dead = await pages.claimFramePage(lastTry);
+      expect(dead).toMatchObject({ attempts: 1, status: "pending" });
+
+      const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        vi.setSystemTime(new Date("2026-09-10T12:01:00.000Z"));
+        expect(await pages.claimFramePage(lastTry)).toBeNull();
+        expect(warnings).toHaveBeenCalledWith(expect.stringContaining("given up"));
+      } finally {
+        warnings.mockRestore();
+      }
+      expect(await pages.getById(dead!.id)).toMatchObject({ status: "failed", attempts: 1 });
+      expect(await pages.completePage(dead!, { text: "Too late." })).toBe(false);
+      expect(await pages.claimFramePage(lastTry)).toBeNull();
     });
 
     it("keeps one row per window at the database level", () => {
@@ -124,7 +168,7 @@ describe("StoryPageManager", () => {
   });
 
   describe("schema upgrade", () => {
-    it("adds frame provenance to a story_pages table created before it existed", async () => {
+    it("adds frame provenance and attempts to a story_pages table created before them", async () => {
       const upgraded = createDatabase(":memory:");
       upgraded.exec(`
         CREATE TABLE story_pages (
@@ -149,12 +193,15 @@ describe("StoryPageManager", () => {
           name: string;
         }>
       ).map((c) => c.name);
-      expect(columns).toEqual(expect.arrayContaining(["first_frame_turn", "last_frame_turn"]));
+      expect(columns).toEqual(
+        expect.arrayContaining(["first_frame_turn", "last_frame_turn", "attempts"])
+      );
 
       const claim = await new StoryPageManager(upgraded).claimFramePage(
         windowOf("frame-8-aaaaaaaa", 1, 8)
       );
       expect(claim?.frameTurns).toEqual({ first: 1, last: 8 });
+      expect(claim?.attempts).toBe(1);
       upgraded.close();
     });
   });

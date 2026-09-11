@@ -14,7 +14,8 @@
  *   2. The generator runs the LLM call → `completePage` fills in
  *      title/text/keyEvents.
  *   3. On generator failure → `failPage` flips status to 'failed' so a
- *      later trigger can retry.
+ *      later trigger can retry. Frame play retries a window in place, up
+ *      to the attempt cap its caller passes; `attempts` counts the tries.
  *
  * `completePage` and `failPage` take the reserved row, not just its id:
  * the row's `createdAt` is its claim token, and a write from a worker
@@ -53,6 +54,13 @@ export interface StoryPage {
   frameTurns?: StoryPageFrameTurns;
   status: StoryPageStatus;
   /**
+   * Summarizer attempts started on this row: 1 when it is reserved, +1
+   * each time a frame page is reclaimed for a retry. `claimFramePage`
+   * stops reclaiming at the caller's cap, so past it a failed window
+   * stays failed.
+   */
+  attempts: number;
+  /**
    * When the current attempt claimed the row. Doubles as the claim token
    * `completePage` / `failPage` check; a frame page's retry restamps it.
    */
@@ -74,6 +82,7 @@ interface StoryPageRow {
   trigger_turn_id: string | null;
   first_frame_turn: number | null;
   last_frame_turn: number | null;
+  attempts: number;
   status: string;
   created_at: string;
   completed_at: string | null;
@@ -105,6 +114,7 @@ function rowToStoryPage(row: StoryPageRow): StoryPage {
         ? { first: row.first_frame_turn, last: row.last_frame_turn }
         : undefined,
     status: row.status as StoryPageStatus,
+    attempts: row.attempts,
     createdAt: row.created_at,
     completedAt: row.completed_at ?? undefined,
   };
@@ -130,8 +140,8 @@ export class StoryPageManager {
       insert: db.prepare(`
         INSERT INTO story_pages
           (id, session_id, page_number, act_number, trigger_turn_id,
-           first_frame_turn, last_frame_turn, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+           first_frame_turn, last_frame_turn, attempts, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'pending', ?)
       `),
       listForSession: db.prepare(`
         SELECT * FROM story_pages
@@ -159,6 +169,7 @@ export class StoryPageManager {
             act_number = ?,
             first_frame_turn = ?,
             last_frame_turn = ?,
+            attempts = attempts + 1,
             created_at = ?,
             completed_at = NULL
         WHERE id = ?
@@ -215,17 +226,22 @@ export class StoryPageManager {
    * A window is identified by the id of the frame that closes it, stored
    * as `trigger_turn_id` (unique per session). In one transaction:
    *
-   * - no row yet → reserve the next page number as `pending`;
+   * - no row yet → reserve the next page number as `pending`, attempt 1;
    * - a `failed` row, or a `pending` row older than `staleAfterMs` (its
-   *   worker died) → reclaim it in place: same id, same page number,
-   *   `pending` again with a fresh `createdAt`;
+   *   worker died), with fewer than `maxAttempts` attempts → reclaim it
+   *   in place: same id, same page number, `pending` again with a fresh
+   *   `createdAt`, one more attempt;
+   * - the same, but out of attempts → null. The window is given up and
+   *   stays `failed`; a dead worker's row on its last attempt is settled
+   *   as `failed` here, since nobody else will;
    * - a `complete` row, or a `pending` row inside `staleAfterMs` → null.
    *   The window is already paged, or someone is paging it now.
    *
    * So a retried request, a duplicate trigger or a second process can
    * never buy a second inference for the same beats while the first is
-   * alive. The caller writes the result back with `completePage` /
-   * `failPage`, passing the returned row as the claim.
+   * alive, and a window whose summary always fails costs `maxAttempts`
+   * calls in all. The caller writes the result back with `completePage`
+   * / `failPage`, passing the returned row as the claim.
    */
   async claimFramePage(opts: {
     sessionId: string;
@@ -233,6 +249,8 @@ export class StoryPageManager {
     closingFrameId: string;
     frameTurns: StoryPageFrameTurns;
     staleAfterMs: number;
+    /** Most summarizer attempts one window gets, counting the first. */
+    maxAttempts: number;
   }): Promise<StoryPage | null> {
     const claim = this.db.transaction((): StoryPageRow | null => {
       const now = Date.now();
@@ -248,6 +266,15 @@ export class StoryPageManager {
           (existing.status === "pending" &&
             now - new Date(existing.created_at).getTime() >= opts.staleAfterMs);
         if (!abandoned) return null;
+        if (existing.attempts >= opts.maxAttempts) {
+          if (existing.status === "pending") {
+            this.stmts.failPage.run(stamp, existing.id, existing.created_at);
+            console.warn(
+              `[StoryPageManager] page ${existing.page_number} for session ${opts.sessionId} lost its worker on attempt ${existing.attempts} of ${opts.maxAttempts}; settled as failed and given up`
+            );
+          }
+          return null;
+        }
         this.stmts.reclaim.run(
           opts.actNumber,
           opts.frameTurns.first,

@@ -268,6 +268,15 @@ function narrationFor(turn: number): string {
   return turn === 1 ? THE_KEY : `Rain works through the roof as beat ${turn} passes.`;
 }
 
+/** A page reply cut off at the summarizer's output cap: no usable JSON. */
+const TRUNCATED =
+  '{"title": "The Drowned Chapel", "text": "Sister Maren trusts you with the chapel key and';
+
+/** Log lines a console spy caught that mention `text`. */
+function logged(spy: { mock: { calls: unknown[][] } }, text: string): unknown[][] {
+  return spy.mock.calls.filter(([line]) => String(line).includes(text));
+}
+
 /** Play one committed turn through the route, then its after() work. */
 async function playTurn(turn: number, opts: { drain?: boolean } = {}): Promise<void> {
   gmLines.push(narrationFor(turn));
@@ -434,7 +443,13 @@ describe("frame memory through the production turn route", () => {
 
     const pages = await storyPages();
     expect(pages).toHaveLength(1);
-    expect(pages[0]).toMatchObject({ id: failedId, pageNumber: 1, status: "complete" });
+    // The third attempt is the last one a window gets, and it still lands.
+    expect(pages[0]).toMatchObject({
+      id: failedId,
+      pageNumber: 1,
+      status: "complete",
+      attempts: 3,
+    });
     expect(summarizer().doGenerateCalls).toHaveLength(3);
     expect(history()).toHaveLength(11);
 
@@ -483,6 +498,177 @@ describe("frame memory through the production turn route", () => {
     expect(summarizer().doGenerateCalls).toHaveLength(1);
     expect(await storyPages()).toMatchObject([{ pageNumber: 1, status: "complete" }]);
   });
+
+  it("pages a window whose first summary fails and whose retry lands", async () => {
+    await playTurns(1, 8);
+    const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      summaries.push(TRUNCATED);
+      await playTurn(9);
+      expect(await storyPages()).toMatchObject([{ pageNumber: 1, status: "failed", attempts: 1 }]);
+
+      summaries.push(THE_PAGE);
+      await playTurn(10);
+      expect(logged(warnings, "giving up")).toHaveLength(0);
+    } finally {
+      warnings.mockRestore();
+    }
+
+    expect(await storyPages()).toMatchObject([
+      { pageNumber: 1, status: "complete", attempts: 2, frameTurns: { first: 1, last: 8 } },
+    ]);
+    await playTurn(11);
+    expect(lastGMPrompt().system).toContain("**Page 1 — The Drowned Chapel** (Act 1, turns 1–8)");
+    expect(summarizer().doGenerateCalls).toHaveLength(2);
+  });
+
+  it("gives up on a window whose summary always fails, and stops paying for it", async () => {
+    const cap = app.memory.FRAME_PAGE_MAX_ATTEMPTS;
+    await playTurns(1, 8);
+    const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const lastTry = 8 + cap;
+    try {
+      // Every reply is cut off at the output cap. Each committed turn's
+      // pass retries the window, until it has had its attempts.
+      for (let turn = 9; turn <= lastTry; turn++) {
+        summaries.push(TRUNCATED);
+        await playTurn(turn);
+      }
+      expect(summarizer().doGenerateCalls).toHaveLength(cap);
+      expect(await storyPages()).toMatchObject([
+        { pageNumber: 1, status: "failed", attempts: cap, frameTurns: { first: 1, last: 8 } },
+      ]);
+      const givingUp = logged(warnings, "giving up");
+      expect(givingUp).toHaveLength(1);
+      expect(givingUp[0][0]).toContain("page 1 (turns 1–8)");
+
+      // Later turns leave it alone — so does a restart, since the count is
+      // on the row and passes read only what is persisted.
+      await playTurn(lastTry + 1);
+      await reload();
+      await playTurn(lastTry + 2);
+      expect(summarizer().doGenerateCalls).toHaveLength(cap);
+      expect(logged(warnings, "giving up")).toHaveLength(1);
+    } finally {
+      warnings.mockRestore();
+    }
+
+    // A given-up window holds back nothing sealed after it.
+    await playTurns(lastTry + 3, 16);
+    summaries.push(page("The Road Out", "The party leaves the chapel.", ["Event: the road"]));
+    await playTurn(17);
+    expect(summarizer().doGenerateCalls).toHaveLength(cap + 1);
+    expect(await storyPages()).toMatchObject([
+      { pageNumber: 1, status: "failed", attempts: cap },
+      { pageNumber: 2, status: "complete", attempts: 1, frameTurns: { first: 9, last: 16 } },
+    ]);
+  });
+
+  it("caps each pass, tries untried windows before retries, and stops at the first failure", async () => {
+    // The passes below are laid out for two summarizer calls each.
+    expect(app.memory.MAX_SUMMARIES_PER_PASS).toBe(2);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const compact = () => app.memory.compactFrameMemory(sessionId);
+    try {
+      // Window A (turns 1–8) fails its first try on turn 9's pass.
+      await playTurns(1, 8);
+      summaries.push(new Error("Synthetic summarizer outage"));
+      await playTurn(9);
+      // Then turns 10–33 commit while no pass runs, sealing B (9–16),
+      // C (17–24) and D (25–32): four windows due, one of them a retry.
+      for (let turn = 10; turn <= 33; turn++) await playTurn(turn, { drain: false });
+      fixture.afterTasks.length = 0;
+      const closing = (turn: number) => history()[turn - 1].id;
+      const [a, b, c, d] = [8, 16, 24, 32].map(closing);
+
+      // B goes ahead of A's retry. It fails, and the pass ends there, with
+      // a call still in its budget and C, D and A all waiting.
+      summaries.push(new Error("Synthetic summarizer outage"));
+      expect(await compact()).toEqual({ completed: [], failed: [b] });
+      expect(summarizer().doGenerateCalls).toHaveLength(2);
+      expect(summarizerPrompt(1)).toContain(narrationFor(9));
+      expect(summarizerPrompt(1)).not.toContain(THE_KEY);
+
+      // The untried C and D go ahead of both retries, and the cap ends the
+      // pass with A and B still due.
+      summaries.push(
+        page("Window C", "Turns seventeen to twenty-four.", ["Event: C"]),
+        page("Window D", "Turns twenty-five to thirty-two.", ["Event: D"])
+      );
+      expect(await compact()).toEqual({ completed: [c, d], failed: [] });
+      expect(summarizer().doGenerateCalls).toHaveLength(4);
+      expect(summarizerPrompt(2)).toContain(narrationFor(17));
+      expect(summarizerPrompt(3)).toContain(narrationFor(25));
+
+      // Then the retries, oldest first.
+      summaries.push(
+        page("Window A", "Turns one to eight.", ["Event: A"]),
+        page("Window B", "Turns nine to sixteen.", ["Event: B"])
+      );
+      expect(await compact()).toEqual({ completed: [a, b], failed: [] });
+      expect(summarizerPrompt(4)).toContain(THE_KEY);
+      expect(summarizerPrompt(5)).toContain(narrationFor(9));
+    } finally {
+      errors.mockRestore();
+    }
+
+    expect(summarizer().doGenerateCalls).toHaveLength(6);
+    expect(await storyPages()).toMatchObject([
+      { pageNumber: 1, title: "Window A", frameTurns: { first: 1, last: 8 }, attempts: 2 },
+      { pageNumber: 2, title: "Window B", frameTurns: { first: 9, last: 16 }, attempts: 2 },
+      { pageNumber: 3, title: "Window C", frameTurns: { first: 17, last: 24 }, attempts: 1 },
+      { pageNumber: 4, title: "Window D", frameTurns: { first: 25, last: 32 }, attempts: 1 },
+    ]);
+    expect((await storyPages()).every((stored) => stored.status === "complete")).toBe(true);
+  });
+
+  it("commits a turn whose act lookup fails, and leaves only that beat out of memory", async () => {
+    await playTurns(1, 2);
+    const acts = app.context.getActManager();
+    const outage = new Error("Synthetic act storage outage");
+    const open = vi.spyOn(acts, "getOrCreateActiveAct").mockRejectedValue(outage);
+    const read = vi.spyOn(acts, "getActiveAct").mockRejectedValue(outage);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      gmLines.push(narrationFor(3));
+      const response = await post("Go on (3)", 2);
+      expect(response.status).toBe(200);
+      const { frame } = (await response.json()) as { frame: GameFrame };
+      expect(frame).toMatchObject({ turn: 3, narration: narrationFor(3) });
+      expect(frame.actNumber).toBeUndefined();
+      expect(logged(errors, "could not open the active act")).toEqual([
+        [expect.stringContaining(sessionId), outage],
+      ]);
+      await drainAfter();
+    } finally {
+      open.mockRestore();
+      read.mockRestore();
+      errors.mockRestore();
+    }
+
+    // Persisted like any other beat, just without an act.
+    expect(history().map((beat) => [beat.turn, beat.actNumber])).toEqual([
+      [1, 1],
+      [2, 1],
+      [3, undefined],
+    ]);
+    // The unstamped beat cannot close turns 1–2 early: turn 4 may still
+    // join that window, and a page is never regenerated.
+    expect(summarizer().doGenerateCalls).toHaveLength(0);
+
+    // Paging carries on as before. The window pages once, without beat 3.
+    summaries.push(THE_PAGE);
+    await playTurns(4, 9);
+    expect(summarizer().doGenerateCalls).toHaveLength(1);
+    expect(summarizerPrompt(0)).toContain(THE_KEY);
+    expect(summarizerPrompt(0)).toContain(narrationFor(4));
+    expect(summarizerPrompt(0)).not.toContain(narrationFor(3));
+    expect(await storyPages()).toMatchObject([
+      { pageNumber: 1, status: "complete", frameTurns: { first: 1, last: 8 } },
+    ]);
+    await playTurn(10);
+    expect(lastGMPrompt().system).toContain("**Page 1 — The Drowned Chapel** (Act 1, turns 1–8)");
+  });
 });
 
 // ── The plan and the transcript ───────────────────────────────────────
@@ -508,6 +694,12 @@ function frameAt(turn: number, actNumber = 1): GameFrame {
 
 function framesThrough(latest: number): GameFrame[] {
   return Array.from({ length: latest }, (_, i) => frameAt(i + 1));
+}
+
+/** A committed frame whose act lookup failed. */
+function unstampedAt(turn: number): GameFrame {
+  const { actNumber: _act, ...frame } = frameAt(turn);
+  return frame;
 }
 
 describe("sealedFrameWindows", () => {
@@ -546,14 +738,47 @@ describe("sealedFrameWindows", () => {
   });
 
   it("leaves out frames that carry no act", () => {
-    const unstamped = (turn: number): GameFrame => {
-      const { actNumber: _act, ...frame } = frameAt(turn);
-      return frame;
-    };
-    const history = [unstamped(1), unstamped(2), frameAt(3), frameAt(9)];
+    const history = [unstampedAt(1), unstampedAt(2), frameAt(3), frameAt(9)];
     expect(app.memory.sealedFrameWindows(history)).toMatchObject([
       { turns: { first: 3, last: 3 }, frames: [{ turn: 3 }] },
     ]);
+  });
+
+  it("never lets an unstamped beat move, re-page or delay a window", () => {
+    const { FRAME_REPLAY_WINDOW, sealedFrameWindows } = app.memory;
+    const LENGTH = 30;
+    // One or two unstamped beats anywhere, with an act break at turn 13.
+    const gapSets = Array.from({ length: LENGTH }, (_, i) => [[i + 1], [i + 1, i + 2]]).flat();
+    for (const gaps of gapSets) {
+      const frames = Array.from({ length: LENGTH }, (_, i) =>
+        gaps.includes(i + 1) ? unstampedAt(i + 1) : frameAt(i + 1, i + 1 < 13 ? 1 : 2)
+      );
+      const paged = new Map<string, number[]>();
+      let sealedBefore: string[] = [];
+      for (let latest = 1; latest <= LENGTH; latest++) {
+        const windows = sealedFrameWindows(frames.slice(0, latest));
+        const ids = windows.map((w) => w.closingFrameId);
+        // Once sealed, a window stays sealed, under the same key, with
+        // the same beats.
+        expect(ids).toEqual(expect.arrayContaining(sealedBefore));
+        for (const w of windows) {
+          const turns = w.frames.map((frame) => frame.turn);
+          expect(paged.get(w.closingFrameId) ?? turns).toEqual(turns);
+          paged.set(w.closingFrameId, turns);
+        }
+        sealedBefore = ids;
+        // Every stamped beat older than the next turn's replay is sealed.
+        const sealedTurns = windows.flatMap((w) => w.frames.map((frame) => frame.turn));
+        for (let turn = 1; turn <= latest - FRAME_REPLAY_WINDOW; turn++) {
+          if (!gaps.includes(turn)) expect(sealedTurns).toContain(turn);
+        }
+        expect(sealedTurns).not.toContain(latest);
+      }
+      // No beat is paged twice, and an unstamped beat is never paged.
+      const everPaged = [...paged.values()].flat();
+      expect(new Set(everPaged).size).toBe(everPaged.length);
+      for (const gap of gaps) expect(everPaged).not.toContain(gap);
+    }
   });
 });
 
@@ -611,5 +836,28 @@ describe("renderFrameTranscript", () => {
     });
     expect(transcript.length).toBeLessThanOrEqual(8000);
     expect(transcript).toContain("GM: Beat 8.");
+  });
+
+  it("counts the separators, so the summarizer's cut never lands in the newest beat", () => {
+    const frames = framesThrough(8).map((frame) => ({
+      ...frame,
+      narration: `${"x".repeat(50_000)} end of beat ${frame.turn}`,
+    }));
+    const transcript = app.memory.renderFrameTranscript({
+      actNumber: 1,
+      frames,
+      closingFrameId: frames[7].id,
+      turns: { first: 1, last: 8 },
+    });
+    // summarizeStoryPage keeps the first 8,000 characters. All of the
+    // transcript fits, so every beat ends on its own clip, not on that cut.
+    expect(transcript.length).toBeLessThanOrEqual(8000);
+    const beats = transcript.split("\n\n");
+    expect(beats).toHaveLength(8);
+    beats.forEach((beat, i) => {
+      expect(beat.startsWith(`[Turn ${i + 1} `)).toBe(true);
+      expect(beat.endsWith("…")).toBe(true);
+    });
+    expect(new Set(beats.map((beat) => beat.length)).size).toBe(1);
   });
 });

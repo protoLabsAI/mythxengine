@@ -54,8 +54,13 @@ is labelled so the GM can scan it: `Decision:`, `Lead:`, `NPC:`,
 
 ## The seam
 
-`apps/web/src/server/frames/memory.ts` owns the frame half. Summarizing,
-storing and reading pages are shared with chat play.
+`apps/web/src/server/frames/memory.ts` owns the frame half. It has no
+Next import: the window plan, the transcript and the pass itself
+(`compactFrameMemory`) run on any host. The one Next-specific piece,
+running a pass after the response with `after()`, is
+`apps/web/src/server/frames/schedule-memory.ts`, and only the frame turn
+route imports it. Summarizing, storing and reading pages are shared with
+chat play.
 
 **Window.** Committed frames group into pages of `FRAME_PAGE_SIZE` (8)
 turns, aligned on the turn number — turns 1–8, 9–16, … — and split
@@ -63,10 +68,20 @@ where the act changes, so a page never folds two acts together. Each
 committed frame carries the `actNumber` it was played in; the executor
 opens act 1 on first play, the way the chat client does on mount.
 
-**Seal.** A window is sealed once a later frame has committed. From then
-on its beats cannot change (a push only ever edits the live frame).
-Because `FRAME_PAGE_SIZE ≤ FRAME_REPLAY_WINDOW`, every window seals
-before its oldest beat leaves the replay:
+Opening the act is best effort, like every other act read on the GM-turn
+path. If act storage fails, the turn still runs and commits, the error
+is logged, and the frame goes unstamped. An unstamped frame belongs to
+no window, so memory loses that one beat and nothing else.
+
+**Seal.** A window is sealed once no later frame can join it: a stamped
+frame has committed after its last beat (that frame is in a later page
+or a later act), or any frame has committed past the window's turns.
+From then on its beats cannot change (a push only ever edits the live
+frame). An unstamped frame does not count as a later frame inside the
+window's turns, because the stamped frame after it could still join the
+window; sealing on it would page the window early and then again, under
+a new key. Because `FRAME_PAGE_SIZE ≤ FRAME_REPLAY_WINDOW`, every window
+seals before its oldest beat leaves the replay:
 
 | Turn committed | Next turn replays | Pass does                          |
 | -------------- | ----------------- | ---------------------------------- |
@@ -97,14 +112,28 @@ live worker always settles before its row can be reclaimed, and a
 superseded worker's late write is refused: `completePage` and `failPage`
 check the row's claim token (`created_at`).
 
+**Give up.** A window gets `FRAME_PAGE_MAX_ATTEMPTS` (3) summarizer
+attempts, the first included. `story_pages.attempts` counts them: 1 when
+the row is reserved, +1 per reclaim. Past the cap, `claimFramePage`
+declines the window and the pass skips it. The row stays `failed` and is
+never retried automatically, and the pass that gave up logs
+`[frame-memory] giving up on page N (turns a–b) …`. If the worker running
+the last attempt died, the next claim settles its row as `failed` and
+logs that instead. The count is on the row, so it holds across restarts.
+A given-up window's beats reach the GM only while they are in the
+replay. A summary that always fails (a refusal, or JSON cut off at the
+400-token output cap) therefore costs three calls in all, not one per
+turn for the rest of the session.
+
 ### Ownership
 
 | Concern                   | Owner                                                                      |
 | ------------------------- | -------------------------------------------------------------------------- |
 | Whether a pass runs       | Frame turn route, only after a turn commits (`scheduleFrameMemory`)        |
-| Running it detached       | `after()` from `next/server`; failures are logged, never surfaced          |
+| Running it detached       | `schedule-memory.ts`: `after()` from `next/server`; failures only logged   |
 | Which windows, which keys | `sealedFrameWindows` — pure, from persisted frame history                  |
 | Paying for a window once  | `claimFramePage` + unique index on `(session_id, trigger_turn_id)`         |
+| Giving up on a window     | `FRAME_PAGE_MAX_ATTEMPTS`, counted in `story_pages.attempts`               |
 | The summary               | `summarizeStoryPage` in `apps/web/src/lib/story-page.ts`, shared with chat |
 | Reading it back to the GM | `buildGMTurnPromptInputs` → history slab                                   |
 
@@ -117,10 +146,14 @@ check the row's claim token (`created_at`).
   declines a window that is complete or being paged now. One inference
   per window.
 - **Summarizer failure or unusable answer.** The row is marked failed and
-  retried by the next pass. A pass makes at most two summarizer calls,
-  tries unattempted windows before retries, and stops at the first
-  failure — a failing summarizer costs one call per turn, and one bad
-  window cannot hold back the ones after it.
+  retried by the next pass, up to three attempts per window. A pass makes
+  at most two summarizer calls, tries unattempted windows before retries,
+  and stops at the first failure — a failing summarizer costs one call
+  per turn, one bad window cannot hold back the ones after it, and a
+  window that always fails is given up after its third attempt.
+- **Act storage failure during a turn.** The turn commits anyway, with an
+  unstamped frame. That beat is left out of its page; the rest of the
+  window, and every later window, pages as usual.
 - **Restart, or a pass that never ran.** Passes read only persisted
   state, so the next committed turn's pass catches up.
 
@@ -137,11 +170,11 @@ columns NULL, and the chat cadence counts only its own pages.
 
 - Replay: 8 frames.
 - A page: at most 8 frames in, 8,000 transcript characters with an even
-  share per beat, 400 output tokens.
+  share per beat after the separators, 400 output tokens.
 - Prompt: the newest 16 complete pages (about 128 turns). Older pages stay
   in `story_pages` but leave the prompt.
 - Inference: at most two summarizer calls per committed turn; one per
-  eight turns in steady play.
+  eight turns in steady play; at most three attempts per window.
 - History: frame history keeps 100 frames. Windows are aligned on turn
   numbers, so dropping old frames cannot shift a key; a window left
   unpaged for 92 turns loses the beats that fell off.
@@ -158,7 +191,9 @@ the start of a long fight in neither the replay nor a page.
   `buildSystemPromptParts` and a `FRAME_REPLAY_WINDOW` replay. The act
   stamp belongs to its commit step, and whatever commits the frame calls
   `scheduleFrameMemory` afterwards. Nothing in `memory.ts` depends on
-  which model produced a frame.
+  which model produced a frame. The executor imports only `memory.ts`,
+  which has no Next import, so the port inherits no framework dependency
+  from memory; `after()` stays in `schedule-memory.ts`, with the route.
 - **#665 — operation ledger.** Request identity and turn deduplication
   belong to the ledger. Page idempotency is keyed on the committed frame,
   not the request, so the two compose. The claim row is a narrow ledger
@@ -169,8 +204,9 @@ the start of a long fight in neither the replay nor a page.
   resolves the `scene-framer` role through `getModel`; when a native
   runtime serves that role, the call belongs on the shared operation
   scheduler (#673) like any other inference.
-- **A host without Next.** Call `compactFrameMemory(sessionId)` after a
-  frame commits, in whatever background mechanism the host has.
+- **A host without Next.** Call `compactFrameMemory(sessionId)` from
+  `memory.ts` after a frame commits, in whatever background mechanism
+  the host has.
 
 ## Limits
 
@@ -178,7 +214,10 @@ the start of a long fight in neither the replay nor a page.
   summarizer and prompt inputs; chat still replays the whole active act.
 - Frame play has no act-break trigger of its own. Act transitions come
   from the acts close route today; frames honour them when they happen.
-- Frames committed before act stamping carry no act and are not paged.
+- Frames with no act (committed before act stamping, or while act
+  storage was failing) are not paged.
+- A window given up after three failed attempts is not retried
+  automatically. Its beats survive only in the replay.
 - Long-session model quality has not been measured live.
 
 ## Tests
@@ -190,10 +229,18 @@ No test calls a model. The GM and the summarizer are scripted
   turn route, executor, SQLite, prompt inputs and system-prompt builder:
   more than eight turns, with turn 1 reaching turn 10's GM only through
   its page; a restart that lost a pass; an act transition; a failed and
-  then unusable summary retried in place; retried requests and duplicate
-  passes buying one summary. Also the window plan and the transcript.
+  then unusable summary retried in place; a summary that fails once and
+  then lands; a summary that always fails, given up after three attempts
+  and left alone across a restart; one pass with four windows due,
+  covering the two-call cap, untried windows before retries, and the
+  stop at the first failure; an act-storage failure that still commits
+  the turn; retried requests and duplicate passes buying one summary.
+  Also the window plan (including unstamped beats never moving,
+  re-paging or delaying a window) and the transcript (separators
+  budgeted, so the summarizer's cut never lands in the newest beat).
 - `packages/storage/src/__tests__/story-page-manager.test.ts` — claim,
-  decline, reclaim, dead-worker takeover, the unique index, the schema
+  decline, reclaim, dead-worker takeover, the attempt count and cap
+  (including a dead worker's last attempt), the unique index, the schema
   upgrade.
 - `apps/web/src/server/frames/__tests__/admission.test.ts` — one pass per
   committed turn, none for rejected, failed or invalid requests.

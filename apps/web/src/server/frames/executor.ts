@@ -320,6 +320,29 @@ const COMBAT_ACTIONS: GameFrame["actions"] = [
 ];
 
 /**
+ * The number of the act this beat is played in, opening act 1 on first
+ * play.
+ *
+ * Best effort, like every other act read on the GM-turn path
+ * (`buildGMTurnPromptInputs` swallows its own): if act storage fails, the
+ * turn still runs and commits, and the beat goes unstamped. Frame memory
+ * leaves an unstamped beat out of its page and does not let it seal a
+ * window (./memory.ts), so the failure costs memory that one beat, never
+ * the turn.
+ */
+async function openActiveAct(sessionId: string): Promise<number | undefined> {
+  try {
+    return (await getActManager().getOrCreateActiveAct(sessionId)).actNumber;
+  } catch (err) {
+    console.error(
+      `[frame-executor] could not open the active act for session ${sessionId}; this beat commits without an act and frame memory will leave it out of its page:`,
+      err
+    );
+    return undefined;
+  }
+}
+
+/**
  * Run one GM turn for the session and return the next frame.
  * Throws on unknown session ("Session not found: …") and on credential
  * resolution failures (surface as 503 in the route).
@@ -386,8 +409,8 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
   // act is opened on first play (the chat client does it on mount via
   // GET /acts/active). The beat committed below is stamped with it, which
   // is what lets frame memory page beats without folding two acts into
-  // one story page (./memory.ts).
-  const act = await getActManager().getOrCreateActiveAct(sessionId);
+  // one story page (./memory.ts). Best effort: see openActiveAct.
+  const actNumber = await openActiveAct(sessionId);
 
   // Monotonic frame counter, persisted in the session's worldState bag.
   const worldState = (session.worldState ?? {}) as Record<string, unknown>;
@@ -618,7 +641,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       transport: "frame",
       messageCount: messages.length,
       worldPackId,
-      activeActNumber: act.actNumber,
+      activeActNumber: actNumber,
     });
 
     turnSpan = startChatTurnSpan(sessionId, {
@@ -811,7 +834,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     // Stored alongside the frame so frameHistory replays as real
     // user/assistant conversation memory on later turns.
     frame.playerInput = input.text;
-    frame.actNumber = act.actNumber;
+    if (actNumber !== undefined) frame.actNumber = actNumber;
     // GM-curated affordances (#577 producer half). The executor used to
     // fill `actions` with a static per-scene-type list, so outside combat
     // the player got free text and nothing else. A `suggest_actions` call

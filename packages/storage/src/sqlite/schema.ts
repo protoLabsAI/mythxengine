@@ -135,6 +135,10 @@ CREATE INDEX IF NOT EXISTS idx_gameplay_events_type ON gameplay_events(event_typ
 -- committed frame that closes the window — its provenance anchor and
 -- the key that makes paging a window idempotent — and
 -- first/last_frame_turn are the inclusive frame turns it summarizes.
+-- attempts counts the summarizer calls started on the row (1 when it
+-- is reserved, +1 per retry); frame memory stops retrying a window at
+-- its cap, so a window whose summary always fails is not paid for on
+-- every turn forever.
 --
 -- See docs/context-compaction-architecture.md §3 for design and
 -- docs/dev/frame-memory.md for the frame half.
@@ -149,6 +153,7 @@ CREATE TABLE IF NOT EXISTS story_pages (
   trigger_turn_id TEXT,                 -- frame pages: id of the frame closing the window
   first_frame_turn INTEGER,             -- frame pages: first frame turn summarized
   last_frame_turn INTEGER,              -- frame pages: last frame turn summarized
+  attempts INTEGER NOT NULL DEFAULT 0,  -- summarizer attempts started on this row
   status TEXT NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending', 'complete', 'failed')),
   created_at TEXT NOT NULL,
@@ -187,6 +192,10 @@ const MIGRATIONS: ReadonlyArray<{ description: string; sql: string }> = [
   {
     description: "story_pages.last_frame_turn (#710 — frame-page provenance)",
     sql: "ALTER TABLE story_pages ADD COLUMN last_frame_turn INTEGER",
+  },
+  {
+    description: "story_pages.attempts (#710 — bounded frame-page retries)",
+    sql: "ALTER TABLE story_pages ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0",
   },
 ];
 
