@@ -106,6 +106,35 @@ describe("FrameSurface", () => {
     expect(screen.getByText(beat, { exact: false })).toBeDefined();
   });
 
+  it("does not retype when the settled narration differs from the stream only in whitespace", () => {
+    // The stream keeps a step's trailing whitespace; the persisted
+    // narration is trimmed. They are the same prose, so the reveal must
+    // carry on rather than start over. A strict startsWith would read the
+    // trimmed text as a new beat and type the whole thing a second time.
+    vi.useFakeTimers();
+    const prose = "The lantern gutters, and the tunnel breathes out cold air.";
+    const { rerender } = render(
+      <FrameSurface frame={baseFrame} busy streamingText={`${prose}  \n`} />
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(24 * 6);
+    });
+    const beforeHandoff = (screen.getByText(/The lantern/, { exact: false }).textContent ?? "")
+      .replace("▌", "")
+      .trimEnd();
+    expect(beforeHandoff.length).toBeGreaterThan(0);
+    expect(beforeHandoff.length).toBeLessThan(prose.length);
+
+    rerender(<FrameSurface frame={{ ...baseFrame, narration: prose }} />);
+    const afterHandoff = (screen.getByText(/The lantern/, { exact: false }).textContent ?? "")
+      .replace("▌", "")
+      .trimEnd();
+    // Kept its place: not reset to the start, not snapped to the end.
+    expect(afterHandoff.length).toBeGreaterThanOrEqual(beforeHandoff.length);
+    expect(afterHandoff.length).toBeLessThan(prose.length);
+  });
+
   it("echoes the pending player line as a dim '>' prompt", () => {
     render(
       <FrameSurface frame={baseFrame} busy instantNarration pendingPlayerLine="press the attack" />
