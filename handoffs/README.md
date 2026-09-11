@@ -8,6 +8,7 @@ breaks to keep in mind when reading old handoffs:
 - **AI SDK migration** (April 2026) — CopilotKit/LangGraph chat transport replaced by the Vercel AI SDK `/api/chat` path
 - **SoloView dynamic-components direction** (May 2026) — GameLoopView-as-primary dropped; multiplayer deferred indefinitely
 - **Frame-loop pivot** (2026-06-10) — chat-stream SoloView superseded as the play surface by the frame loop ([035](./035-frame-loop-pivot.md))
+- **February vision restored** (2026-09-01) — mythxengine is the product again, not a protoAgent fork; frame loop on layout A ([036](./036-feb-vision-restoration.md))
 
 | #   | File                                                                                                 | Date       | Topic                                                 | Still relevant?                                                                       |
 | --- | ---------------------------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -50,4 +51,6 @@ breaks to keep in mind when reading old handoffs:
 | 032 | [032-world-page-session-flow.md](./032-world-page-session-flow.md)                                   | 2026-03-25 | World page → session flow                             | Partially — wizard now routes to `/frame` when the frame-loop flag is on (035)        |
 | 033 | [033-ui-design-system-alignment.md](./033-ui-design-system-alignment.md)                             | 2026-03-25 | UI design-system alignment                            | Yes                                                                                   |
 | 034 | [034-monetization-license-system.md](./034-monetization-license-system.md)                           | 2026-05-03 | Monetization + license system                         | Yes — workstream parked, resumes later (STATUS.md "Parked workstreams")               |
-| 035 | [035-frame-loop-pivot.md](./035-frame-loop-pivot.md)                                                 | 2026-06-10 | **Frame-loop pivot** — current play-surface direction | **Current**                                                                           |
+| 035 | [035-frame-loop-pivot.md](./035-frame-loop-pivot.md)                                                 | 2026-06-10 | **Frame-loop pivot** — current play-surface direction | Yes — `GameFrame` contract kept; layout superseded by 036                             |
+| 036 | [036-feb-vision-restoration.md](./036-feb-vision-restoration.md)                                     | 2026-09-01 | **February vision restored** — product plan of record | **Current** — plan of record                                                          |
+| 037 | [037-reliability-pass-and-sprint-handoff.md](./037-reliability-pass-and-sprint-handoff.md)           | 2026-09-10 | Reliability pass, release fixes, next-sprint queue    | **Current** — state of the work and the ordered queue                                 |
