@@ -11,7 +11,7 @@
 
 - **23 PRs merged across two days.** The frame loop now works end to end on a fresh install: new game → turn 0 → play. `main` is at `041f8f34` and green, 55/55 tasks.
 - **Every P1 from the audit handoff (#717) is closed.** The one exception is #665, the durable turn ledger, which is blocked on native S5a (#664). Start there.
-- **Three human gates are open:** review **#733** (new-game setup failures, draft), review **#686/#687** (native desktop auth), and **cut the desktop release**.
+- **Four human gates are open:** review **#733** (new-game setup failures, draft), review **#686/#687** (native desktop auth), **drive one push in the built app** (#718's modal merged without the acceptance #703 asked for), and **cut the desktop release**.
 - **The QA panel (pr-reviewer-plugin) was down from about #724 until #741.** It is running again, but #725–#740 merged without its sign-off and it did not go back and review them. Details are in §4.
 - **Read §6 before you debug anything.** Most of what went wrong this sprint looked like one problem and was another.
 
@@ -81,7 +81,8 @@ Ordered by value ÷ effort, with risk flagged. The full triage and its reasoning
 
 1. **Review #733 / #714**, new-game setup failures (draft, human-gated by its issue). Its PR body has a failure-injection script for the browser. It was rebased onto #730; the PR comment explains the reconciliation.
 2. **#735: scene art ignores the image-gen URL set in Settings.** ⚠️ This matters now. Since #731, a failed generation resolves cleanly to "no art", but scene art reads `PIXELGEN_URL` from the environment at module load and never sees Settings. So desktop users see the "no art" state and have no way to fix it. The default pixelgen host is `http://ava:7863`, which is KJ's LAN.
-3. **Cut the desktop release.** Confirm #733 and #735 are in or explicitly deferred first.
+3. **Drive one push decision in the built app.** #718 (#703) merged on "merge everything" while its human acceptance was still pending, and nobody has confirmed triggering a push since. To test it: make a risky roll that lands partial or failure while the character has stress to spend. The push modal should hold keyboard focus, the game behind it should be inert, and Escape must not quietly accept the outcome. It is covered by `apps/web/scripts/check-frame-controls.mjs`, but that is not human acceptance.
+4. **Cut the desktop release.** Confirm #733, #735 and the push check are done or explicitly deferred first.
 
 ### Lane B — game quality (sprint body)
 
