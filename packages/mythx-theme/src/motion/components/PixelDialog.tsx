@@ -21,7 +21,12 @@ export interface PixelDialogProps extends Omit<HTMLMotionProps<"div">, "variants
   onClose?: () => void;
   /** Animation variant preset */
   variant?: DialogVariantPreset;
-  /** Whether to show the overlay backdrop */
+  /**
+   * Whether to show the overlay backdrop. With it the dialog is modal and
+   * announces itself as one (`role="dialog"` + `aria-modal="true"`, both
+   * overridable via props); without it (e.g. `PixelAlert`) it stays a plain
+   * animated surface.
+   */
   showOverlay?: boolean;
   /** Whether clicking overlay closes the dialog */
   closeOnOverlayClick?: boolean;
@@ -103,6 +108,11 @@ export function PixelDialog({
           )}
           <motion.div
             key="dialog"
+            // An overlaid dialog blocks the page, so it is modal: say so for
+            // assistive tech and for app-level shortcuts that must stand
+            // down while a modal is open (a global Escape, say).
+            role={showOverlay ? "dialog" : undefined}
+            aria-modal={showOverlay ? true : undefined}
             variants={reducedVariants}
             initial="hidden"
             animate="visible"

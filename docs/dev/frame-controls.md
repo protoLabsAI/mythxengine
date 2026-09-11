@@ -16,6 +16,16 @@ behind it is inert, including history shortcuts and parser submission. The two
 outcome buttons remain the explicit decision; Escape and overlay clicks do not
 silently accept an outcome. Busy and historical scene bands disable their controls.
 
+Escape is also the app-wide shortcut for opening Settings on every page except
+home. It yields to any open modal. A keypress that starts while an
+`aria-modal="true"` element is mounted belongs to that dialog, whether the dialog
+closes on Escape (the world library's creation dialog, the entity image editor) or
+ignores it (the push decision). The check runs in the window capture phase, before
+any dialog can react, so it does not depend on listener order. GlyphKit's `Dialog`,
+`AlertDialog`, `Drawer`, and overlaid `PixelDialog` all set the attribute. A
+hand-rolled modal must set it too, or Escape will open Settings over the modal
+and the Settings overlay will take the next click (#694).
+
 Initial history merges with locally completed turns instead of replacing them.
 Late initial loads and turn/push replies cannot populate another session.
 
