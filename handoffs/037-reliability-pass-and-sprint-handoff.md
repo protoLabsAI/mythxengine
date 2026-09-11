@@ -122,7 +122,7 @@ Everything else in the epic is blocked on those. **#663 (S4b)** retires the _raw
 | ----------- | --------------------------------------------------------------------------------------- |
 | up to #724  | Normal: a verdict, the `QA panel` check run, and approve-on-green promotion             |
 | #725 – #727 | Verdicts posted as `COMMENTED` reviews with `promoted=false`: no check run, no approval |
-| #728 onward | Nothing                                                                                 |
+| #728 – #740 | Nothing                                                                                 |
 | #729 – #732 | Four `@vera review` summons got no reaction                                             |
 | #741        | **Recovered.** The panel runs on push again                                             |
 
