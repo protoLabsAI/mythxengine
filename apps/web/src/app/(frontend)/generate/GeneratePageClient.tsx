@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
@@ -50,12 +50,25 @@ type WorldSettings = {
   supernaturalPresence?: "subtle" | "common" | "pervasive";
 };
 
+/**
+ * Body of `POST /api/generate/start`. The pending `/api/generate/run` call
+ * replays this exact object (plus `packId`) instead of re-reading the form:
+ * for demo installs, `/run` only proceeds when its (campaignSeed, tier,
+ * settings) tuple hashes to the one `/start` stamped on the pack, so the two
+ * requests must never be assembled separately.
+ */
+type StartInput = {
+  campaignSeed: string;
+  tier: Tier;
+  settings?: WorldSettings;
+};
+
 export default function GeneratePageClient() {
   const router = useRouter();
   const [packId, setPackId] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pendingCampaignSeed, setPendingCampaignSeed] = useState<string | null>(null);
+  const [pendingRunInput, setPendingRunInput] = useState<StartInput | null>(null);
   const runTriggeredRef = useRef(false);
   const [tier, setTier] = useState<Tier>("medium");
   const [settings, setSettings] = useState<WorldSettings>({});
@@ -72,14 +85,14 @@ export default function GeneratePageClient() {
       }
     : { phase: "idle", message: "" };
 
-  // Trigger run API when WebSocket connects and we have a pending seed
+  // Trigger run API when WebSocket connects and we have a pending start input
   useEffect(() => {
-    if (!packId || !pendingCampaignSeed || !isConnected || runTriggeredRef.current) {
+    if (!packId || !pendingRunInput || !isConnected || runTriggeredRef.current) {
       return;
     }
 
     runTriggeredRef.current = true;
-    const campaignSeed = pendingCampaignSeed;
+    const input = pendingRunInput;
 
     const triggerRun = async () => {
       try {
@@ -87,12 +100,7 @@ export default function GeneratePageClient() {
         const runRes = await fetch("/api/generate/run", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            packId,
-            campaignSeed,
-            tier,
-            ...(Object.keys(settings).length > 0 ? { settings } : {}),
-          }),
+          body: JSON.stringify({ packId, ...input }),
         });
 
         if (!runRes.ok) {
@@ -101,19 +109,19 @@ export default function GeneratePageClient() {
         }
 
         console.log("[GeneratePage] Generation started:", packId);
-        setPendingCampaignSeed(null);
+        setPendingRunInput(null);
       } catch (err) {
         console.error("[GeneratePage] Error triggering run:", err);
         setError(err instanceof Error ? err.message : "Failed to start generation");
         setIsStarting(false);
         setPackId(null);
-        setPendingCampaignSeed(null);
+        setPendingRunInput(null);
         runTriggeredRef.current = false;
       }
     };
 
     triggerRun();
-  }, [packId, pendingCampaignSeed, isConnected]);
+  }, [packId, pendingRunInput, isConnected]);
 
   // Redirect to world page on completion
   useEffect(() => {
@@ -125,47 +133,60 @@ export default function GeneratePageClient() {
     }
   }, [progress.phase, packId, router]);
 
-  const handleGenerate = useCallback(
-    async (campaignSeed: string) => {
-      if (!campaignSeed.trim() || isStarting) return;
+  // A plain function, not useCallback: neither GenerateInput nor
+  // SuggestionBadges is memoized, so a stable identity buys nothing, while a
+  // hand-kept dependency list (this repo doesn't lint exhaustive-deps) once
+  // froze the submitted tier/settings at their defaults (#699).
+  const handleGenerate = async (campaignSeed: string) => {
+    if (!campaignSeed.trim() || isStarting) return;
 
-      setIsStarting(true);
-      setError(null);
-      runTriggeredRef.current = false;
+    setIsStarting(true);
+    setError(null);
+    runTriggeredRef.current = false;
 
-      try {
-        const startRes = await fetch("/api/generate/start", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            campaignSeed: campaignSeed.trim(),
-            tier,
-            ...(Object.keys(settings).length > 0 ? { settings } : {}),
-          }),
-        });
+    const input: StartInput = {
+      campaignSeed: campaignSeed.trim(),
+      tier,
+      ...(Object.keys(settings).length > 0 ? { settings } : {}),
+    };
 
-        if (!startRes.ok) {
-          const data = await startRes.json();
-          throw new Error(data.error || "Failed to start generation");
-        }
+    try {
+      const startRes = await fetch("/api/generate/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
 
-        const { packId: newPackId } = await startRes.json();
-        setPendingCampaignSeed(campaignSeed.trim());
-        setPackId(newPackId);
-
-        console.log(
-          "[GeneratePage] Waiting for WebSocket connection before starting generation:",
-          newPackId
-        );
-      } catch (err) {
-        console.error("[GeneratePage] Error:", err);
-        setError(err instanceof Error ? err.message : "Failed to start generation");
-        setIsStarting(false);
-        setPackId(null);
+      if (!startRes.ok) {
+        const data = await startRes.json();
+        throw new Error(data.error || "Failed to start generation");
       }
-    },
-    [isStarting]
-  );
+
+      const { packId: newPackId } = await startRes.json();
+      setPendingRunInput(input);
+      setPackId(newPackId);
+
+      console.log(
+        "[GeneratePage] Waiting for WebSocket connection before starting generation:",
+        newPackId
+      );
+    } catch (err) {
+      console.error("[GeneratePage] Error:", err);
+      setError(err instanceof Error ? err.message : "Failed to start generation");
+      setIsStarting(false);
+      setPackId(null);
+    }
+  };
+
+  const updateSetting = <K extends keyof WorldSettings>(key: K, value: WorldSettings[K]) =>
+    setSettings((current) => {
+      const next = { ...current };
+      // A deselected style is removed, never sent as an empty value the
+      // /start schema would reject.
+      if (value === undefined) delete next[key];
+      else next[key] = value;
+      return next;
+    });
 
   const handleSuggestionClick = (seed: string) => {
     handleGenerate(seed);
@@ -288,23 +309,13 @@ export default function GeneratePageClient() {
                           label="Lethality"
                           value={settings.lethality}
                           options={["low", "medium", "high", "brutal"]}
-                          onChange={(v) =>
-                            setSettings((s) => ({
-                              ...s,
-                              lethality: v as WorldSettings["lethality"],
-                            }))
-                          }
+                          onChange={(v) => updateSetting("lethality", v)}
                         />
                         <SettingRow
                           label="Magic"
                           value={settings.magicLevel}
                           options={["none", "rare", "common", "high"]}
-                          onChange={(v) =>
-                            setSettings((s) => ({
-                              ...s,
-                              magicLevel: v as WorldSettings["magicLevel"],
-                            }))
-                          }
+                          onChange={(v) => updateSetting("magicLevel", v)}
                         />
                         <SettingRow
                           label="Technology"
@@ -317,23 +328,13 @@ export default function GeneratePageClient() {
                             "modern",
                             "futuristic",
                           ]}
-                          onChange={(v) =>
-                            setSettings((s) => ({
-                              ...s,
-                              technologyLevel: v as WorldSettings["technologyLevel"],
-                            }))
-                          }
+                          onChange={(v) => updateSetting("technologyLevel", v)}
                         />
                         <SettingRow
                           label="Supernatural"
                           value={settings.supernaturalPresence}
                           options={["subtle", "common", "pervasive"]}
-                          onChange={(v) =>
-                            setSettings((s) => ({
-                              ...s,
-                              supernaturalPresence: v as WorldSettings["supernaturalPresence"],
-                            }))
-                          }
+                          onChange={(v) => updateSetting("supernaturalPresence", v)}
                         />
                       </div>
                     </PixelWindow>
@@ -380,16 +381,17 @@ export default function GeneratePageClient() {
   );
 }
 
-function SettingRow({
+/** One style row; clicking the selected option again clears it (`undefined`). */
+function SettingRow<T extends string>({
   label,
   value,
   options,
   onChange,
 }: {
   label: string;
-  value: string | undefined;
-  options: readonly string[];
-  onChange: (value: string) => void;
+  value: T | undefined;
+  options: readonly T[];
+  onChange: (value: T | undefined) => void;
 }) {
   return (
     <div role="group" aria-label={label}>
@@ -402,7 +404,7 @@ function SettingRow({
             key={opt}
             type="button"
             aria-pressed={value === opt}
-            onClick={() => onChange(value === opt ? "" : opt)}
+            onClick={() => onChange(value === opt ? undefined : opt)}
             className={cn(
               "px-2 py-1 font-pixel text-[8px] uppercase border rounded-none transition-colors",
               value === opt
