@@ -1,31 +1,44 @@
 /**
  * Scene art for the frame loop — the async half of the image contract.
  *
- * `GameFrame.image` has always modelled three states
- * (`pending | ready | none`) and docs/frame-loop-design.md has always said
- * "narration + actions never wait on the image". Until now only two of
- * those were reachable from the play surface: the projection resolved
- * pack art (`ready`) or gave up (`none`), and nothing ever generated art
- * for a location that had none. With layout A the image is the hero slot,
- * so "no art" is no longer a cosmetic gap.
+ * `GameFrame.image` models three states (`pending | ready | none`) and
+ * docs/frame-loop-design.md has always said "narration + actions never
+ * wait on the image". The projection resolves pack or world-media art
+ * (`ready`) or finds none; this module generates art for a location that
+ * has none, without holding up the turn. With layout A the image is the
+ * hero slot, so "no art" is not a cosmetic gap.
  *
- * The flow this module adds:
+ * The flow:
  *
- *   turn resolves → frame ships with `status: "pending"` → POST returns
- *   immediately → generation runs detached → art is persisted onto the
- *   stored frame → `FRAME_IMAGE_READY` on the session chat channel →
- *   the page swaps the viewport in place.
+ *   turn resolves → `requestSceneArt` marks the frame `pending` → the
+ *   executor stores the frame → `start()` generates detached → POST
+ *   returns → the outcome is stored onto the frame → `FRAME_IMAGE_READY`
+ *   or `FRAME_IMAGE_UNAVAILABLE` on the session chat channel → the page
+ *   swaps the art in, or collapses the viewport.
  *
- * Two properties worth stating, because both are easy to get wrong:
+ * Properties worth stating, because each is easy to get wrong:
  *
  * - **Nothing here can fail a turn.** Generation is fire-and-forget and
- *   every path is caught. A failed or slow generation leaves the frame
- *   `pending` forever, which the surface renders as the CONJURING pulse —
- *   degraded, never broken.
+ *   every path is caught.
+ * - **Every `pending` slot resolves.** Art lands as `ready`; an
+ *   unreachable or disabled provider, a failed or timed-out generation,
+ *   and one that produced no image all resolve to `none`. The surface
+ *   renders `pending` as the CONJURING pulse, so a slot nothing resolves
+ *   pulses forever — what every player without the developer's LAN image
+ *   host used to get on every art-less location (#716). The one slot
+ *   this module can't reach is one a server stopped mid-generation, so
+ *   a reload never serves a stored `pending` (project.ts and the history
+ *   route read it back as `none`).
+ * - **Generation starts only once the frame is stored.** A provider that
+ *   isn't there fails in milliseconds. An outcome that lands before the
+ *   frame exists has nothing to resolve, and the frame is then stored
+ *   `pending` with nothing left to settle it.
  * - **Late art is addressed by frame id, not turn number.** By the time a
  *   generation lands the player may have paged back through history, or
- *   taken another turn. The patch finds the frame it belongs to in
- *   `lastFrame`/`frameHistory` and leaves everything else alone.
+ *   taken another turn. The outcome resolves the frames it belongs to in
+ *   `lastFrame`/`frameHistory` and leaves everything else alone — and
+ *   only a slot that is still `pending`, so a stale outcome can never
+ *   overwrite one that has already settled.
  */
 
 import { generateSceneImageTool, type ToolContext } from "@mythxengine/tools";
@@ -35,24 +48,51 @@ import {
   FrameStreamEventTypes,
   frameChatChannel,
   type FrameImageReadyPayload,
+  type FrameImageUnavailablePayload,
 } from "./stream-events";
 
-/**
- * Sessions with a generation in flight. Guards the common double-fire:
- * two turns in the same location would otherwise each kick off a
- * generation for art neither has yet.
- */
-const inFlight = new Set<string>();
+/** What a `pending` slot resolves to. */
+type SettledImage = { url: string; status: "ready" } | { url: null; status: "none" };
 
 /**
- * Upper bound on how long a location stays claimed. The generation is
- * detached so a hang can't block a turn — but it CAN hold its key
- * forever, and then no later turn in that location ever retries. The
- * bound releases the claim; if the underlying call does eventually
- * finish, its art is still saved to world media and the next projection
+ * Frames waiting on the generation in flight for each session/location.
+ *
+ * Two turns in the same location would otherwise each generate art that
+ * neither has yet. The second frame joins the first's generation instead
+ * — and is resolved with it, which a claim that held only a key never
+ * did: the joiner was marked `pending` and never heard back.
+ */
+const inFlight = new Map<string, string[]>();
+
+/**
+ * Upper bound on how long a frame waits for art. The generation is
+ * detached so a hang can't block a turn, but it CAN hold its frames
+ * `pending` and its location claimed indefinitely. At the bound the
+ * waiting frames resolve to `none` and the claim is released.
+ *
+ * It sits past the image client's own 30s request timeout, so a host that
+ * never answers normally surfaces as that failure first; the bound covers
+ * a hang anywhere else. If the underlying call does finish later, its art
+ * is still saved to world media and the next projection of the location
  * picks it up.
  */
-const GENERATION_TIMEOUT_MS = 120_000;
+const GENERATION_TIMEOUT_MS = 45_000;
+
+/**
+ * After a generation fails, how long the provider is presumed unusable.
+ *
+ * With no image provider at all — any machine that can't reach the host
+ * PIXELGEN_URL names — every location without pack art would ship
+ * `pending` and pulse until its request failed, which for a host that
+ * never answers is the client's full 30s timeout. Inside this window
+ * frames ship `none` straight away instead of queueing another doomed
+ * request. The first frame after it tries again, so a provider started
+ * mid-session is picked up without a restart.
+ */
+const PROVIDER_RETRY_AFTER_MS = 5 * 60_000;
+
+/** Epoch ms before which no generation is attempted. Art landing clears it. */
+let providerUnusableUntil = 0;
 
 function inFlightKey(sessionId: string, locationId: string): string {
   return `${sessionId}::${locationId}`;
@@ -64,122 +104,197 @@ function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T>
   const bound = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
   });
-  return Promise.race([work, bound]).finally(() => clearTimeout(timer)) as Promise<T>;
+  return Promise.race([work, bound]).finally(() => clearTimeout(timer));
+}
+
+/** The half of a scene-art request that runs once its frame is stored. */
+export interface SceneArtRequest {
+  /**
+   * Generate — or join the generation already running for this location.
+   * Call only after the frame is persisted: the outcome is written onto
+   * the stored copy, and a provider that isn't there answers before a
+   * frame that is still being written exists to receive it.
+   */
+  start(): void;
 }
 
 /**
- * Patch a landed image onto the persisted frame it belongs to. Re-reads
- * the session so this never clobbers turns that resolved while art was
- * generating.
- */
-async function persistImage(
-  ctx: ToolContext,
-  sessionId: string,
-  frameId: string,
-  image: GameFrame["image"]
-): Promise<boolean> {
-  const session = await ctx.sessions.get(sessionId);
-  if (!session) return false;
-
-  const world = (session.worldState ?? {}) as Record<string, unknown>;
-  let patched = false;
-
-  const last = world.lastFrame as GameFrame | undefined;
-  if (last?.id === frameId) {
-    world.lastFrame = { ...last, image };
-    patched = true;
-  }
-
-  if (Array.isArray(world.frameHistory)) {
-    world.frameHistory = (world.frameHistory as GameFrame[]).map((f) => {
-      if (f?.id !== frameId) return f;
-      patched = true;
-      return { ...f, image };
-    });
-  }
-
-  if (!patched) return false;
-  session.worldState = world;
-  await ctx.sessions.save(session);
-  return true;
-}
-
-/**
- * Kick off scene-art generation for a frame that has none, and mutate the
- * frame to `pending` so the caller returns the right state.
+ * Decide a frame's image slot before it is stored.
  *
- * No-ops when the frame already has art, when there is nothing to key
- * generation off (no world pack or location), or when a generation for
- * this location is already running. Returns immediately — the caller must
- * not await the generation itself.
+ * Marks the frame `pending` and returns the request to `start()` once the
+ * frame is persisted. Returns null when no art is coming: the frame
+ * already has art, there is nothing to key generation off (no world pack
+ * or location), or the provider failed recently — in which case the slot
+ * is `none` from the start instead of pending.
  */
 export function requestSceneArt(
   ctx: ToolContext,
   frame: GameFrame,
   opts: { sessionId: string; worldPackId: string | null; locationId: string | null }
-): void {
+): SceneArtRequest | null {
   const { sessionId, worldPackId, locationId } = opts;
 
-  if (frame.image.status === "ready") return;
-  if (!worldPackId || !locationId) return;
+  if (frame.image.status === "ready") return null;
+  if (!worldPackId || !locationId) return null;
 
+  if (Date.now() < providerUnusableUntil) {
+    frame.image = { url: null, status: "none" };
+    return null;
+  }
+
+  frame.image = { url: null, status: "pending" };
+  const frameId = frame.id;
+  return { start: () => startGeneration(ctx, frameId, sessionId, locationId) };
+}
+
+function startGeneration(
+  ctx: ToolContext,
+  frameId: string,
+  sessionId: string,
+  locationId: string
+): void {
   const key = inFlightKey(sessionId, locationId);
-  if (inFlight.has(key)) {
-    // Art is already coming for this location — still show the pulse
-    // rather than an empty slot, but don't queue a second generation.
-    frame.image = { url: null, status: "pending" };
+  const waiting = inFlight.get(key);
+  if (waiting) {
+    // Art is already coming for this location — wait for it too rather
+    // than queue a second generation.
+    waiting.push(frameId);
     return;
   }
 
-  const frameId = frame.id;
-  frame.image = { url: null, status: "pending" };
-  inFlight.add(key);
+  const frameIds = [frameId];
+  inFlight.set(key, frameIds);
 
   // Detached on purpose: the turn's POST response must not wait on art.
+  // Neither step throws, so this never rejects.
   void (async () => {
-    try {
-      // "lightning" is the per-turn tier, the same one `frame_scene`
-      // uses. Calling the handler directly skips Zod's defaulting, so
-      // quality is passed explicitly rather than relied upon.
-      const result = (await withTimeout(
-        Promise.resolve(
-          generateSceneImageTool.handler({ sessionId, locationId, quality: "lightning" }, ctx)
-        ),
-        GENERATION_TIMEOUT_MS,
-        "scene art"
-      )) as { imageUrl?: string; message?: string };
-
-      const url = result?.imageUrl;
-      if (!url) {
-        console.warn("[Frames] scene art produced no url", { sessionId, locationId });
-        return;
-      }
-
-      const image: GameFrame["image"] = { url, status: "ready" };
-      const stored = await persistImage(ctx, sessionId, frameId, image);
-      if (!stored) {
-        // The frame aged out of history (or the session vanished). The
-        // art is still saved in world media, so the next projection of
-        // this location will pick it up — nothing to announce.
-        return;
-      }
-
-      const channel = frameChatChannel(sessionId);
-      getEventBus().publish(
-        channel,
-        createEvent(
-          FrameStreamEventTypes.IMAGE_READY,
-          channel,
-          { frameId, url } satisfies FrameImageReadyPayload,
-          { type: "server" },
-          sessionId
-        )
-      );
-    } catch (err) {
-      // Never surfaces to the player beyond a frame that stays pending.
-      console.error("[Frames] scene art generation failed", { sessionId, locationId }, err);
-    } finally {
-      inFlight.delete(key);
-    }
+    const image = await generate(ctx, sessionId, locationId);
+    // Released before the outcome is stored, not after: a frame joining
+    // during that write would be added to a list nobody reads again. Now
+    // it starts a fresh request instead — which finds this art in the
+    // world-media cache, or fails as fast as this one did.
+    inFlight.delete(key);
+    await resolveFrames(ctx, sessionId, frameIds, image);
   })();
+}
+
+/**
+ * Run one generation to its outcome. Never throws: every way of not
+ * getting art is `none`, and marks the provider unusable for a while.
+ */
+async function generate(
+  ctx: ToolContext,
+  sessionId: string,
+  locationId: string
+): Promise<SettledImage> {
+  try {
+    // "lightning" is the per-turn tier, the same one `frame_scene`
+    // uses. Calling the handler directly skips Zod's defaulting, so
+    // quality is passed explicitly rather than relied upon.
+    const result = await withTimeout(
+      generateSceneImageTool.handler({ sessionId, locationId, quality: "lightning" }, ctx),
+      GENERATION_TIMEOUT_MS,
+      "scene art"
+    );
+    if (result.imageUrl) {
+      providerUnusableUntil = 0;
+      return { url: result.imageUrl, status: "ready" };
+    }
+    // An unreachable or disabled provider arrives here, not in the catch:
+    // the tool swallows the failed request and returns without an image.
+    console.warn("[Frames] scene art produced no image", {
+      sessionId,
+      locationId,
+      message: result.message,
+    });
+  } catch (err) {
+    console.error("[Frames] scene art generation failed", { sessionId, locationId }, err);
+  }
+  providerUnusableUntil = Date.now() + PROVIDER_RETRY_AFTER_MS;
+  return { url: null, status: "none" };
+}
+
+/**
+ * Store the outcome on the waiting frames, then tell the page. Only what
+ * was stored is announced, so the live view and a reload agree.
+ */
+async function resolveFrames(
+  ctx: ToolContext,
+  sessionId: string,
+  frameIds: readonly string[],
+  image: SettledImage
+): Promise<void> {
+  try {
+    const resolved = await storeOutcome(ctx, sessionId, frameIds, image);
+    for (const frameId of resolved) announce(sessionId, frameId, image);
+  } catch (err) {
+    console.error("[Frames] could not store scene art outcome", { sessionId, frameIds }, err);
+  }
+}
+
+/**
+ * Write `image` onto every waiting frame whose slot is still `pending`,
+ * in `lastFrame` and in its `frameHistory` entry.
+ *
+ * Compare-and-set, never read-then-save: the session has usually moved on
+ * since generation started — another turn, a push, the MCP server — and a
+ * snapshot from before that must not be written back over it. `change`
+ * re-runs on a fresh read when a write intervenes, which is why `resolved`
+ * is rebuilt inside it.
+ *
+ * Returns the ids it resolved, in the order the frames started waiting.
+ * Empty when the frames have aged out of history or the session is gone;
+ * the art (if any) still lives in world media, so the next projection of
+ * the location picks it up.
+ */
+async function storeOutcome(
+  ctx: ToolContext,
+  sessionId: string,
+  frameIds: readonly string[],
+  image: SettledImage
+): Promise<string[]> {
+  let resolved = new Set<string>();
+  await ctx.sessions.mutate(sessionId, (session) => {
+    resolved = new Set();
+    const world = session.worldState ?? {};
+    const resolve = (frame: GameFrame): GameFrame => {
+      if (!frameIds.includes(frame.id) || frame.image.status !== "pending") return frame;
+      resolved.add(frame.id);
+      return { ...frame, image: { ...image } };
+    };
+    if (world.lastFrame) world.lastFrame = resolve(world.lastFrame as GameFrame);
+    if (Array.isArray(world.frameHistory)) {
+      world.frameHistory = (world.frameHistory as GameFrame[]).map(resolve);
+    }
+    session.worldState = world;
+  });
+  return frameIds.filter((id) => resolved.has(id));
+}
+
+function announce(sessionId: string, frameId: string, image: SettledImage): void {
+  const channel = frameChatChannel(sessionId);
+  const bus = getEventBus();
+  if (image.status === "ready") {
+    bus.publish(
+      channel,
+      createEvent(
+        FrameStreamEventTypes.IMAGE_READY,
+        channel,
+        { frameId, url: image.url } satisfies FrameImageReadyPayload,
+        { type: "server" },
+        sessionId
+      )
+    );
+    return;
+  }
+  bus.publish(
+    channel,
+    createEvent(
+      FrameStreamEventTypes.IMAGE_UNAVAILABLE,
+      channel,
+      { frameId } satisfies FrameImageUnavailablePayload,
+      { type: "server" },
+      sessionId
+    )
+  );
 }

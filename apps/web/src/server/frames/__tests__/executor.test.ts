@@ -47,6 +47,7 @@ vi.mock("../../eventBus", async (original) => ({
 
 const { getSessionManager } = await import("../../../lib/sqlite-tool-context");
 const { runFrameTurn } = await import("../executor");
+const { requestSceneArt } = await import("../scene-art");
 
 type StreamPart =
   Awaited<ReturnType<MockLanguageModelV3["doStream"]>>["stream"] extends ReadableStream<infer Part>
@@ -265,6 +266,26 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       stepCount: 4,
       toolsUsed: ["damage_character", "load_skill", "damage_character"],
     });
+  });
+
+  it("starts scene art only once the frame it resolves is stored", async () => {
+    // With no usable image provider the outcome lands in milliseconds. A
+    // generation started before the frame was written could settle first,
+    // find nothing to resolve, and leave the stored frame pending forever.
+    let storedAtStart: unknown;
+    vi.mocked(requestSceneArt).mockImplementationOnce((_ctx, frame) => {
+      frame.image = { url: null, status: "pending" };
+      return {
+        start: () => {
+          storedAtStart = stored().worldState.lastFrame;
+        },
+      };
+    });
+    scriptedModel([{ text: "The fog lifts off the quay." }]);
+
+    const frame = await runFrameTurn(sessionId, { text: "Look around" });
+
+    expect(storedAtStart).toMatchObject({ id: frame.id, image: { status: "pending" } });
   });
 
   it("recovers a tool-only capped turn with narration and records the actual cap", async () => {

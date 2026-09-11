@@ -837,17 +837,19 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     // through prior turns. lastFrame stays the fast-path read.
     const fresh = await ctx.sessions.get(sessionId);
 
-    // Still no art for this location: flip the slot to `pending` and
-    // generate detached. The POST returns now; FRAME_IMAGE_READY patches
-    // the viewport when it lands. With layout A the image is the hero
-    // slot, so an unfilled one is a real gap rather than a nicety.
+    // Still no art for this location: flip the slot to `pending` so the
+    // frame is stored that way, and generate detached once it is. The
+    // POST returns now; FRAME_IMAGE_READY or FRAME_IMAGE_UNAVAILABLE
+    // settles the viewport when the outcome lands. With layout A the image
+    // is the hero slot, so an unfilled one is a real gap rather than a
+    // nicety.
     //
     // Keyed off the FRESH session, not the one loaded before the model
     // ran: the prompt tells the GM to call `set_party_location` when the
     // party moves, and the projection above already read post-move state.
     // Using the stale id would generate and cache art for the location
     // the party just left, then hang it on this frame.
-    requestSceneArt(ctx, frame, {
+    const sceneArt = requestSceneArt(ctx, frame, {
       sessionId,
       worldPackId: worldPackId ?? null,
       locationId:
@@ -873,6 +875,12 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       );
       current.worldState = { ...currentWorld, frameTurn: turn, lastFrame: frame, frameHistory };
     });
+
+    // Only now that the frame is stored. The outcome is written onto the
+    // stored copy, and with no usable provider it arrives in milliseconds
+    // — started any earlier, it could land before the frame existed and
+    // leave it stored `pending` with nothing left to settle it.
+    sceneArt?.start();
 
     publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
       turnToken,

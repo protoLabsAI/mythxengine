@@ -22,6 +22,7 @@ export const FrameStreamEventTypes = {
   NARRATION_DELTA: "FRAME_NARRATION_DELTA",
   TURN_FINISHED: "FRAME_TURN_FINISHED",
   IMAGE_READY: "FRAME_IMAGE_READY",
+  IMAGE_UNAVAILABLE: "FRAME_IMAGE_UNAVAILABLE",
 } as const;
 
 export interface FrameTurnStartedPayload {
@@ -67,6 +68,20 @@ export interface FrameImageReadyPayload {
   caption?: string;
 }
 
+/**
+ * Scene art is not coming for a frame that shipped `image.status:
+ * "pending"` — no usable image provider, a failed or timed-out
+ * generation, or one that produced no image. The other terminal outcome
+ * to `FrameImageReadyPayload`: the stored frame already reads
+ * `status: "none"`, and the page patches its copy to match so the
+ * viewport collapses instead of pulsing CONJURING forever. Addressed by
+ * `frameId` for the same reason.
+ */
+export interface FrameImageUnavailablePayload {
+  /** GameFrame.id whose slot resolved to `none`. */
+  frameId: string;
+}
+
 /** The session chat channel the frame stream events ride on. */
 export function frameChatChannel(sessionId: string): string {
   return `session:${sessionId}:chat`;
@@ -96,5 +111,13 @@ export function isFrameImageReadyPayload(p: unknown): p is FrameImageReadyPayloa
     p !== null &&
     typeof (p as FrameImageReadyPayload).frameId === "string" &&
     typeof (p as FrameImageReadyPayload).url === "string"
+  );
+}
+
+export function isFrameImageUnavailablePayload(p: unknown): p is FrameImageUnavailablePayload {
+  return (
+    typeof p === "object" &&
+    p !== null &&
+    typeof (p as FrameImageUnavailablePayload).frameId === "string"
   );
 }
