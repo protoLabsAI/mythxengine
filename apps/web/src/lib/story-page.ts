@@ -1,18 +1,27 @@
 /**
- * Story Page Generator
+ * Story pages — the one summarizer both play paths page through.
  *
- * Phase B (#70) of the context-compaction rollout. Generates a
- * narrator-voice summary of the most recent ~N turns of game play,
- * scoped to the current act, and persists it via StoryPageManager.
+ * Phase B (#70) of the context-compaction rollout, and since #710 the
+ * long-term half of frame memory as well. A page is a narrator-voice
+ * summary of a window of play — title, a few sentences, labelled key
+ * events — and complete pages render into the GM prompt's "Story so
+ * far" slab via `buildGMTurnPromptInputs`.
  *
- * This is the unit the chat route will eventually inject in place of
- * raw transcript history (Phase C / #71). For now, pages accumulate
- * in storage so we can A/B test page content quality across sessions
- * before flipping the injection switch.
+ * Two triggers feed it:
+ *  - chat play: `shouldGenerateStoryPage` / `generateStoryPage` page the
+ *    active act's messages every N turns, fired from the acts/active
+ *    route after each message save;
+ *  - frame play: `server/frames/memory.ts` pages sealed windows of
+ *    committed frames after each frame turn commits.
  *
- * See docs/context-compaction-architecture.md §3 for the design.
+ * Both go through `summarizeStoryPage`, so a page reads the same
+ * whichever surface produced it.
+ *
+ * See docs/context-compaction-architecture.md §3 for the design and
+ * docs/dev/frame-memory.md for the frame half.
  */
 
+import type { StoryPage } from "@mythxengine/storage";
 import { getActManager, getSessionManager, getStoryPageManager } from "@/lib/sqlite-tool-context";
 import { getModel } from "@/lib/ai-provider";
 import { generateText } from "ai";
@@ -33,6 +42,45 @@ interface MessageLike {
  * one page of narrative without dragging in stale beats.
  */
 const PAGE_MESSAGE_WINDOW = 20;
+
+/** Most transcript characters one page is summarized from. */
+export const STORY_PAGE_TRANSCRIPT_CHARS = 8000;
+
+/**
+ * A pending row older than this is treated as crashed: the chat cadence
+ * stops waiting on it and frame memory reclaims it. Five minutes is well
+ * beyond a normal summarizer call and short enough that a stuck row
+ * stalls paging for one window at most.
+ */
+export const STORY_PAGE_STALE_MS = 5 * 60 * 1000;
+
+/**
+ * Hard ceiling on one summarizer call. Kept below STORY_PAGE_STALE_MS so
+ * a live worker always settles its row before anyone may reclaim it — a
+ * hung call cannot end up racing its own replacement.
+ */
+const STORY_PAGE_TIMEOUT_MS = 2 * 60 * 1000;
+
+const SUMMARIZER_SYSTEM = `You keep the story memory for a tabletop RPG. Given a transcript of recent play, write one "page" of the story so far as a JSON object:
+
+- "title": a short evocative title for this page (3-6 words).
+- "text": a 3-5 sentence narrator-voice summary of what happened and why it matters. Write in the same prose register the GM uses — diegetic, present-tense, sensory.
+- "keyEvents": 2-6 short lines the GM must not forget, each starting with one label:
+  - "Decision:" a choice the players made, and what it commits them to
+  - "Lead:" a clue, promise, threat or question still unresolved
+  - "NPC:" something learned about a named character — who they are, what they want, how they stand with the party
+  - "Event:" any other turn of the story
+
+Record story, not state. No HP, damage, gold, dice, DCs, modifiers or clock stages — the game tracks those itself, and a copy here would go stale. No meta commentary.
+
+Respond ONLY with valid JSON, no markdown.`;
+
+/** What one summarizer call produced. */
+export interface StoryPageDraft {
+  title?: string;
+  text: string;
+  keyEvents: string[];
+}
 
 /**
  * Pull a JSON object out of an LLM response that may have surrounded
@@ -124,11 +172,16 @@ export async function shouldGenerateStoryPage(
   const turnsInAct = Math.floor(active.messageCount / 2);
   if (turnsInAct < everyNTurns) return false;
 
+  // Only this cadence's own pages count against its quota. Frame play
+  // pages committed frames into the same table (server/frames/memory.ts);
+  // those cover beats this act's message count knows nothing about.
   const existingPages = await pages.listForSession(sessionId);
-  const pagesInThisAct = existingPages.filter((p) => p.actNumber === active.actNumber);
+  const pagesInThisAct = existingPages.filter(
+    (p) => p.actNumber === active.actNumber && p.frameTurns === undefined
+  );
 
   // Skip if a page is already pending — but only if that pending row
-  // is *fresh*. A row stuck in `pending` past STALE_PENDING_MS means
+  // is *fresh*. A row stuck in `pending` past STORY_PAGE_STALE_MS means
   // the worker crashed mid-generation (server restart, exception
   // outside the try/catch, etc.). Without this escape hatch the
   // cadence would lock forever waiting for a row that will never
@@ -137,7 +190,7 @@ export async function shouldGenerateStoryPage(
   // a fresh trigger fires.
   const now = Date.now();
   const freshPending = pagesInThisAct.filter(
-    (p) => p.status === "pending" && now - new Date(p.createdAt).getTime() < STALE_PENDING_MS
+    (p) => p.status === "pending" && now - new Date(p.createdAt).getTime() < STORY_PAGE_STALE_MS
   );
   if (freshPending.length > 0) return false;
 
@@ -160,12 +213,86 @@ export async function shouldGenerateStoryPage(
 }
 
 /**
- * A pending row older than this is treated as crashed and ignored by
- * the cadence trigger. Five minutes is well beyond a normal LLM call
- * (sub-30s for the summarizer model) and short enough that a stuck
- * row only stalls the cadence for one window at most.
+ * Summarize one window of play into a page draft. The single summarizer
+ * behind both play paths: chat hands it act messages, frame memory hands
+ * it committed frames.
+ *
+ * Returns null when the model answered without usable prose — the caller
+ * fails the page so it can be retried. Throws on provider error or when
+ * the call outlives STORY_PAGE_TIMEOUT_MS.
  */
-const STALE_PENDING_MS = 5 * 60 * 1000;
+export async function summarizeStoryPage(opts: {
+  sessionId: string;
+  pageNumber: number;
+  actNumber: number;
+  /** Which play path the transcript came from — telemetry only. */
+  source: "messages" | "frames";
+  transcript: string;
+}): Promise<StoryPageDraft | null> {
+  const { sessionId, pageNumber, actNumber, source } = opts;
+  const model = getModel(undefined, "scene-framer");
+
+  const { text: pageJson } = await withSessionSpan(
+    "story-page:generate",
+    sessionId,
+    { "page.number": pageNumber, "act.number": actNumber, "page.source": source },
+    () =>
+      generateText({
+        model,
+        system: SUMMARIZER_SYSTEM,
+        prompt: `Summarize this stretch of play:\n\n${opts.transcript.slice(0, STORY_PAGE_TRANSCRIPT_CHARS)}`,
+        maxOutputTokens: 400,
+        abortSignal: AbortSignal.timeout(STORY_PAGE_TIMEOUT_MS),
+        ...getTelemetryConfig("story-page", { sessionId, pageNumber, actNumber, source }),
+      })
+  );
+
+  // Robust parse — strips markdown fences and trailing prose. A response
+  // with no usable `text` is a failed page, never a half-baked complete
+  // one: storing it would lock that window in as done.
+  const parsed = parsePageJson(pageJson);
+  const text = typeof parsed?.text === "string" ? parsed.text.trim() : "";
+  if (!text) {
+    console.warn(
+      `[Story Page] page ${pageNumber} for session ${sessionId} produced no usable text. Raw response: ${pageJson.slice(0, 200)}`
+    );
+    return null;
+  }
+  return {
+    title: typeof parsed?.title === "string" ? parsed.title : undefined,
+    text,
+    keyEvents: Array.isArray(parsed?.keyEvents)
+      ? parsed.keyEvents.filter((e): e is string => typeof e === "string")
+      : [],
+  };
+}
+
+/** Tell observers a page landed (`STORY_PAGE_READY` on the session channel). */
+export function announceStoryPage(
+  sessionId: string,
+  page: Pick<StoryPage, "id" | "pageNumber" | "actNumber" | "frameTurns">,
+  draft: StoryPageDraft
+): void {
+  try {
+    getEventBus().publish(`session:${sessionId}`, {
+      id: `story-page-${page.id}`,
+      type: "STORY_PAGE_READY",
+      channel: `session:${sessionId}`,
+      timestamp: Date.now(),
+      source: { type: "server" },
+      sessionId,
+      payload: {
+        pageNumber: page.pageNumber,
+        actNumber: page.actNumber,
+        title: draft.title,
+        keyEvents: draft.keyEvents,
+        ...(page.frameTurns ? { frameTurns: page.frameTurns } : {}),
+      },
+    });
+  } catch {
+    // EventBus may not be available in all contexts
+  }
+}
 
 /**
  * Generate a story page for the most-recent turn window in the active
@@ -176,7 +303,7 @@ const STALE_PENDING_MS = 5 * 60 * 1000;
  * turn's trigger can re-fire (subject to `shouldGenerateStoryPage`'s
  * pending-check).
  */
-export async function generateStoryPage(sessionId: string, triggerTurnId?: string): Promise<void> {
+export async function generateStoryPage(sessionId: string): Promise<void> {
   const acts = getActManager();
   const pages = getStoryPageManager();
 
@@ -202,13 +329,9 @@ export async function generateStoryPage(sessionId: string, triggerTurnId?: strin
   // the race and tripped the UNIQUE(session_id, page_number) index in
   // bun:sqlite), don't kill the trigger — log and bail. The next turn
   // will see the winner's row and the cadence keeps moving.
-  let page;
+  let page: StoryPage;
   try {
-    page = await pages.createPagePending({
-      sessionId,
-      actNumber: active.actNumber,
-      triggerTurnId,
-    });
+    page = await pages.createPagePending({ sessionId, actNumber: active.actNumber });
   } catch (err) {
     console.warn(
       `[Story Page] createPagePending lost a race for session ${sessionId}; skipping this trigger.`,
@@ -218,71 +341,22 @@ export async function generateStoryPage(sessionId: string, triggerTurnId?: strin
   }
 
   try {
-    const model = getModel(undefined, "scene-framer");
-
-    const { text: pageJson } = await withSessionSpan(
-      "story-page:generate",
+    const draft = await summarizeStoryPage({
       sessionId,
-      { "page.number": page.pageNumber, "act.number": page.actNumber },
-      () =>
-        generateText({
-          model,
-          system: `You are a narrative summarizer for a tabletop RPG. Given a transcript of recent gameplay, produce a JSON object representing one "page" of the story so far:
-
-- "title": A short evocative title for this page (3-6 words)
-- "text": A 3-5 sentence narrator-voice summary of what happened. Write in the same prose register the GM uses — diegetic, present-tense, sensory. NO mechanical numbers (DC, rolls, modifiers). NO meta commentary.
-- "keyEvents": 2-5 notable beats (e.g., "Met the innkeeper", "Found the ancient map"). Plain past-tense, character-by-name where relevant.
-
-Respond ONLY with valid JSON, no markdown.`,
-          prompt: `Summarize this turn window from the active act:\n\n${textContent.slice(0, 8000)}`,
-          maxOutputTokens: 400,
-          ...getTelemetryConfig("story-page", {
-            sessionId,
-            pageNumber: page.pageNumber,
-            actNumber: page.actNumber,
-          }),
-        })
-    );
-
-    // Robust parse — strips markdown fences and trailing prose. If the
-    // model still fails to produce a usable object (or `text` came back
-    // empty), fail the page so the next turn's trigger can retry the
-    // same window. Storing a half-baked "complete" row would lock that
-    // window into the quota and stall the cadence forever.
-    const parsed = parsePageJson(pageJson);
-    const title = typeof parsed?.title === "string" ? parsed.title : undefined;
-    const text = typeof parsed?.text === "string" ? parsed.text.trim() : "";
-    const keyEvents =
-      parsed && Array.isArray(parsed.keyEvents)
-        ? parsed.keyEvents.filter((e): e is string => typeof e === "string")
-        : [];
-
-    if (!text) {
-      console.warn(
-        `[Story Page] page ${page.pageNumber} for session ${sessionId} produced no usable text — failing for retry. Raw response: ${pageJson.slice(0, 200)}`
-      );
-      await pages.failPage(page.id);
+      pageNumber: page.pageNumber,
+      actNumber: page.actNumber,
+      source: "messages",
+      transcript: textContent,
+    });
+    if (!draft) {
+      await pages.failPage(page);
       return;
     }
-
-    await pages.completePage(page.id, { title, text, keyEvents });
-
-    try {
-      const eventBus = getEventBus();
-      eventBus.publish(`session:${sessionId}`, {
-        id: `story-page-${page.id}`,
-        type: "STORY_PAGE_READY",
-        channel: `session:${sessionId}`,
-        timestamp: Date.now(),
-        source: { type: "server" },
-        sessionId,
-        payload: { pageNumber: page.pageNumber, actNumber: page.actNumber, title, keyEvents },
-      });
-    } catch {
-      // EventBus may not be available in all contexts
+    if (await pages.completePage(page, draft)) {
+      announceStoryPage(sessionId, page, draft);
     }
   } catch (err) {
     console.error(`[Story Page] Failed for page ${page.pageNumber}:`, err);
-    await pages.failPage(page.id);
+    await pages.failPage(page);
   }
 }

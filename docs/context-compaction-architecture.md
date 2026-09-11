@@ -338,15 +338,16 @@ These don't block Phase A but want answers before Phase C:
 
 ### Component map
 
-| Layer         | File                                                                    | What it does                                                                                                            |
-| ------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Schema        | `packages/storage/src/sqlite/schema.ts` (`story_pages` table)           | DDL with `CHECK` constraints on `page_number > 0`, `act_number > 0`, `status IN ('pending','complete','failed')`        |
-| Storage       | `packages/storage/src/managers/story-page-manager.ts`                   | `createPagePending` (transactional reservation), `completePage`, `failPage`, `listForSession`, `listCompleteForSession` |
-| Generator     | `apps/web/src/lib/story-page.ts`                                        | `shouldGenerateStoryPage()` decides when to fire; `generateStoryPage()` runs the scene-framer LLM call and persists     |
-| Trigger       | `apps/web/src/app/api/sessions/[sessionId]/acts/active/route.ts`        | After `saveActiveMessages`, fires the trigger via Next 15 `after()`                                                     |
-| Injection     | `packages/agents/src/system-prompt-history.ts`                          | Renders `storyPages` as the "## Story so far" block (the system prompt's history slab)                                  |
-| Wiring        | `apps/web/src/app/api/chat/route.ts` (`storyPages` load + pass-through) | Loads complete pages every turn via `StoryPageManager.listCompleteForSession`, hands to `buildSystemPromptParts`        |
-| Type contract | `packages/agents/src/system-prompt-types.ts` (`StoryPage` interface)    | Shape: `{ pageNumber, actNumber, title?, text, keyEvents? }`                                                            |
+| Layer         | File                                                                       | What it does                                                                                                                                                               |
+| ------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schema        | `packages/storage/src/sqlite/schema.ts` (`story_pages` table)              | DDL with `CHECK` constraints on `page_number > 0`, `act_number > 0`, `status IN ('pending','complete','failed')`                                                           |
+| Storage       | `packages/storage/src/managers/story-page-manager.ts`                      | `createPagePending` (chat reservation), `claimFramePage` (one row per frame window), claim-guarded `completePage` / `failPage`, `listForSession`, `listCompleteForSession` |
+| Generator     | `apps/web/src/lib/story-page.ts`                                           | `summarizeStoryPage()` is the one scene-framer summarizer; `shouldGenerateStoryPage()` / `generateStoryPage()` run the chat cadence                                        |
+| Trigger       | `apps/web/src/app/api/sessions/[sessionId]/acts/active/route.ts`           | After `saveActiveMessages`, fires the trigger via Next 15 `after()`                                                                                                        |
+| Frame trigger | `apps/web/src/server/frames/memory.ts` (scheduled by the frame turn route) | Pages sealed windows of committed frames, once each — see [`docs/dev/frame-memory.md`](./dev/frame-memory.md)                                                              |
+| Injection     | `packages/agents/src/system-prompt-history.ts`                             | Renders `storyPages` as the "## Story so far" block (the system prompt's history slab)                                                                                     |
+| Wiring        | `apps/web/src/server/gm-turn/prompt-inputs.ts` (both play paths)           | Loads the newest complete pages every turn via `StoryPageManager.listCompleteForSession`, hands to `buildSystemPromptParts`                                                |
+| Type contract | `packages/agents/src/system-prompt-types.ts` (`StoryPage` interface)       | Shape: `{ pageNumber, actNumber, title?, text, keyEvents?, frameTurns? }`                                                                                                  |
 
 ### Inspection
 

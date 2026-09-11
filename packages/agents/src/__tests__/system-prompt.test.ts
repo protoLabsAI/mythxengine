@@ -82,6 +82,34 @@ describe("buildSystemPrompt — storyPages Story so far block", () => {
     expect(prompt).not.toContain("**Page 2 —");
   });
 
+  it("names the frame turns a frame-play page summarizes", async () => {
+    const prompt = await buildSystemPrompt({
+      ...baseOptions,
+      storyPages: [
+        {
+          pageNumber: 4,
+          actNumber: 2,
+          title: "The Bell Tower",
+          text: "Page prose.",
+          frameTurns: { first: 17, last: 24 },
+        },
+        { pageNumber: 5, actNumber: 2, text: "One beat.", frameTurns: { first: 25, last: 25 } },
+      ],
+    });
+    expect(prompt).toContain("**Page 4 — The Bell Tower** (Act 2, turns 17–24)");
+    expect(prompt).toContain("**Page 5** (Act 2, turn 25)");
+  });
+
+  it("tells the GM the session snapshot outranks a page", async () => {
+    const prompt = await buildSystemPrompt({
+      ...baseOptions,
+      storyPages: [{ pageNumber: 1, actNumber: 1, text: "Marco is badly hurt." }],
+    });
+    const history = prompt.slice(prompt.indexOf("## Story so far"));
+    expect(history).toContain("narrative recall, not game state");
+    expect(history).toContain("the snapshot is authoritative");
+  });
+
   it("renders multiple pages in order", async () => {
     const prompt = await buildSystemPrompt({
       ...baseOptions,

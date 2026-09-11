@@ -47,6 +47,11 @@ export interface StoryPage {
   text: string;
   /** Bullet beats — for training data and quick scanning. */
   keyEvents?: string[];
+  /**
+   * The committed frame turns a frame-play page summarizes (inclusive).
+   * Absent on chat pages, which summarize a window of act messages.
+   */
+  frameTurns?: { first: number; last: number };
 }
 
 export interface BuildSystemPromptOptions {

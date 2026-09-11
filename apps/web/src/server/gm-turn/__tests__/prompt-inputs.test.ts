@@ -19,7 +19,8 @@ vi.mock("../../../lib/sqlite-tool-context", () => ({
   getStoryPageManager: () => ({ listCompleteForSession }),
 }));
 
-const { buildGMTurnPromptInputs, describeCompanionBehavior } = await import("../prompt-inputs");
+const { buildGMTurnPromptInputs, describeCompanionBehavior, STORY_PAGE_PROMPT_LIMIT } =
+  await import("../prompt-inputs");
 
 beforeEach(() => {
   getActiveAct.mockReset().mockResolvedValue(undefined);
@@ -164,6 +165,26 @@ describe("buildGMTurnPromptInputs — acts, pages and pacing", () => {
     expect(out.storyPages).toHaveLength(1);
     expect(out.storyPages[0].title).toBe("The Dead Drop");
     expect(out.pacingState?.currentPhase).toBe("rising");
+  });
+
+  it("carries a frame page's turn range and bounds the pages to the newest", async () => {
+    listCompleteForSession.mockResolvedValue(
+      Array.from({ length: STORY_PAGE_PROMPT_LIMIT + 3 }, (_, i) => ({
+        pageNumber: i + 1,
+        actNumber: 1,
+        text: `Page ${i + 1}`,
+        ...(i % 2 === 0 ? { frameTurns: { first: i * 8 + 1, last: i * 8 + 8 } } : {}),
+      }))
+    );
+
+    const out = await buildGMTurnPromptInputs("s1", {});
+
+    // Growth is bounded: the oldest pages leave the prompt, order is kept.
+    expect(out.storyPages).toHaveLength(STORY_PAGE_PROMPT_LIMIT);
+    expect(out.storyPages[0].pageNumber).toBe(4);
+    expect(out.storyPages.at(-1)?.pageNumber).toBe(STORY_PAGE_PROMPT_LIMIT + 3);
+    expect(out.storyPages[0].frameTurns).toBeUndefined();
+    expect(out.storyPages[1].frameTurns).toEqual({ first: 33, last: 40 });
   });
 
   it("survives a session with neither act nor page system", async () => {

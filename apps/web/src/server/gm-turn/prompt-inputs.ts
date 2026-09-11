@@ -10,7 +10,8 @@
  *   - party roster (human players + AI companions)
  *   - companion state summaries with behaviour hints
  *   - active act message count (drives the scene-transition nudge)
- *   - complete story pages (the narrative memory that survives act breaks)
+ *   - complete story pages (the narrative memory that survives act breaks
+ *     and, in frame play, the replay window — see docs/dev/frame-memory.md)
  *   - pacing state
  *
  * Both `/api/chat` and the frame turn executor call this, so the GM sees
@@ -23,6 +24,17 @@
  */
 
 import { getActManager, getStoryPageManager } from "../../lib/sqlite-tool-context";
+
+/**
+ * Most story pages one GM prompt carries — the newest, oldest-first.
+ *
+ * Pages are the only history slab that grows with the session: one per
+ * ~8 turns on either play path. Sixteen covers ~128 turns of play at a
+ * few thousand tokens; older pages stay in `story_pages` but leave the
+ * prompt. Folding them into act-level summaries is the follow-up that
+ * would keep that memory without the growth.
+ */
+export const STORY_PAGE_PROMPT_LIMIT = 16;
 
 /** A companion's loyalty trigger, as persisted on the player snapshot. */
 export interface LoyaltyTrigger {
@@ -83,6 +95,8 @@ export interface GMTurnPromptInputs {
     title?: string;
     text: string;
     keyEvents?: string[];
+    /** Frame-play pages: the committed frame turns summarized. */
+    frameTurns?: { first: number; last: number };
   }>;
   pacingState: {
     currentPhase: "setup" | "rising" | "peak" | "resolution" | "decompression";
@@ -186,16 +200,18 @@ export async function buildGMTurnPromptInputs(
   }
 
   try {
-    // The history visible to the model is only the active act, so without
-    // pages the GM loses narrative memory at every act break.
+    // The history visible to the model is only the active act (chat) or
+    // the last few frames (frame play), so without pages the GM loses
+    // narrative memory at every act break and beyond the replay window.
     // `listCompleteForSession` filters pending/failed pages out.
     const pages = await getStoryPageManager().listCompleteForSession(sessionId);
-    inputs.storyPages = pages.map((p) => ({
+    inputs.storyPages = pages.slice(-STORY_PAGE_PROMPT_LIMIT).map((p) => ({
       pageNumber: p.pageNumber,
       actNumber: p.actNumber,
       title: p.title,
       text: p.text,
       keyEvents: p.keyEvents,
+      ...(p.frameTurns ? { frameTurns: p.frameTurns } : {}),
     }));
   } catch (err) {
     console.warn("[gm-turn] story-page load failed:", err);

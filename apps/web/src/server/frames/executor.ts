@@ -37,7 +37,7 @@ import { getModel } from "../../lib/ai-provider";
 import { toAISDKTools } from "../../lib/tool-adapter";
 import { channelMarkerTransform } from "../../lib/chat/channel-marker-filter";
 import { getActiveTools, type GamePhase } from "../../lib/active-tools";
-import { createSqliteToolContext } from "../../lib/sqlite-tool-context";
+import { createSqliteToolContext, getActManager } from "../../lib/sqlite-tool-context";
 import {
   runOnSessionStart,
   type FramingContext,
@@ -47,6 +47,7 @@ import { buildGameSnapshot } from "../game-loop/sync";
 import { getWorldSummary } from "../world-summary";
 import { buildGMTurnPromptInputs } from "../gm-turn/prompt-inputs";
 import { startTrainingTurn, type TrainingTurnHandle } from "../gm-turn/training-events";
+import { FRAME_REPLAY_WINDOW } from "./memory";
 import { projectGameFrame } from "./project";
 import { requestSceneArt } from "./scene-art";
 import {
@@ -61,14 +62,6 @@ const STEP_CAP = 12;
 
 /** Max frames kept in worldState.frameHistory — oldest dropped first. */
 const FRAME_HISTORY_CAP = 100;
-
-/**
- * How many prior frames are replayed as conversation memory each turn.
- * Each frame contributes one user message (the stored player input) and
- * one assistant message (the frame's narration) — 2–5 sentences per
- * frame keeps 8 frames around 1-2K tokens.
- */
-const MEMORY_FRAMES = 8;
 
 /** Minimum gap between FRAME_NARRATION_DELTA publishes (≤10 events/sec). */
 const DELTA_FLUSH_INTERVAL_MS = 100;
@@ -327,6 +320,29 @@ const COMBAT_ACTIONS: GameFrame["actions"] = [
 ];
 
 /**
+ * The number of the act this beat is played in, opening act 1 on first
+ * play.
+ *
+ * Best effort, like every other act read on the GM-turn path
+ * (`buildGMTurnPromptInputs` swallows its own): if act storage fails, the
+ * turn still runs and commits, and the beat goes unstamped. Frame memory
+ * leaves an unstamped beat out of its page and does not let it seal a
+ * window (./memory.ts), so the failure costs memory that one beat, never
+ * the turn.
+ */
+async function openActiveAct(sessionId: string): Promise<number | undefined> {
+  try {
+    return (await getActManager().getOrCreateActiveAct(sessionId)).actNumber;
+  } catch (err) {
+    console.error(
+      `[frame-executor] could not open the active act for session ${sessionId}; this beat commits without an act and frame memory will leave it out of its page:`,
+      err
+    );
+    return undefined;
+  }
+}
+
+/**
  * Run one GM turn for the session and return the next frame.
  * Throws on unknown session ("Session not found: …") and on credential
  * resolution failures (surface as 503 in the route).
@@ -388,6 +404,13 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       );
     }
   }
+
+  // Frame play takes part in the act system the way chat does: the active
+  // act is opened on first play (the chat client does it on mount via
+  // GET /acts/active). The beat committed below is stamped with it, which
+  // is what lets frame memory page beats without folding two acts into
+  // one story page (./memory.ts). Best effort: see openActiveAct.
+  const actNumber = await openActiveAct(sessionId);
 
   // Monotonic frame counter, persisted in the session's worldState bag.
   const worldState = (session.worldState ?? {}) as Record<string, unknown>;
@@ -489,13 +512,14 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     "  with the destination location id so the scene panel follows.",
   ].join("\n");
 
-  // Conversation memory: replay the last MEMORY_FRAMES played frames as
-  // alternating user (stored player input) / assistant (the frame's
-  // narration) turns, then the current input. Without this the model
-  // got exactly one user message per turn and had zero recall of turn
-  // N-1 (audit gap #3 / §5).
+  // Conversation memory: replay the last FRAME_REPLAY_WINDOW played
+  // frames as alternating user (stored player input) / assistant (the
+  // frame's narration) turns, then the current input. Without this the
+  // model got exactly one user message per turn and had zero recall of
+  // turn N-1 (audit gap #3 / §5). Beats older than the window reach the
+  // GM as story pages in the system prompt instead (./memory.ts).
   const priorFrames = Array.isArray(worldState.frameHistory)
-    ? (worldState.frameHistory as GameFrame[]).slice(-MEMORY_FRAMES)
+    ? (worldState.frameHistory as GameFrame[]).slice(-FRAME_REPLAY_WINDOW)
     : [];
   const messages: ModelMessage[] = [];
   for (const past of priorFrames) {
@@ -617,7 +641,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       transport: "frame",
       messageCount: messages.length,
       worldPackId,
-      activeActNumber: promptInputs.activeActNumber,
+      activeActNumber: actNumber,
     });
 
     turnSpan = startChatTurnSpan(sessionId, {
@@ -810,6 +834,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     // Stored alongside the frame so frameHistory replays as real
     // user/assistant conversation memory on later turns.
     frame.playerInput = input.text;
+    if (actNumber !== undefined) frame.actNumber = actNumber;
     // GM-curated affordances (#577 producer half). The executor used to
     // fill `actions` with a static per-scene-type list, so outside combat
     // the player got free text and nothing else. A `suggest_actions` call
