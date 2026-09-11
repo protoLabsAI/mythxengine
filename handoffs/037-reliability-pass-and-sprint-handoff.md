@@ -12,7 +12,7 @@
 - **23 PRs merged across two days.** The frame loop now works end to end on a fresh install: new game → turn 0 → play. `main` is at `041f8f34` and green, 55/55 tasks.
 - **Every P1 from the audit handoff (#717) is closed.** The one exception is #665, the durable turn ledger, which is blocked on native S5a (#664). Start there.
 - **Three human gates are open:** review **#733** (new-game setup failures, draft), review **#686/#687** (native desktop auth), and **cut the desktop release**.
-- **The QA panel (pr-reviewer-plugin) has been down since about #724.** Everything merged after that went in without its sign-off. Details are in §4.
+- **The QA panel (pr-reviewer-plugin) was down from about #724 until #741.** It is running again, but #725–#740 merged without its sign-off and it did not go back and review them. Details are in §4.
 - **Read §6 before you debug anything.** Most of what went wrong this sprint looked like one problem and was another.
 
 ---
@@ -113,9 +113,9 @@ Everything else in the epic is blocked on those. **#663 (S4b)** retires the _raw
 
 ---
 
-## 4. QA panel outage
+## 4. QA panel outage (now recovered)
 
-`pr-reviewer-plugin` stopped working partway through the sprint.
+`pr-reviewer-plugin` stopped working partway through the sprint and came back on its own: it picked up this handoff's PR, #741, at 2026-09-11 05:36 UTC.
 
 | PRs         | What happened                                                                           |
 | ----------- | --------------------------------------------------------------------------------------- |
@@ -123,8 +123,11 @@ Everything else in the epic is blocked on those. **#663 (S4b)** retires the _raw
 | #725 – #727 | Verdicts posted as `COMMENTED` reviews with `promoted=false`: no check run, no approval |
 | #728 onward | Nothing                                                                                 |
 | #729 – #732 | Four `@vera review` summons got no reaction                                             |
+| #741        | **Recovered.** The panel runs on push again                                             |
 
-The merge policy doesn't require the panel (those PRs reported `CLEAN`), so merging continued. Every PR in the Do-next batch instead got an independent, lens-separated adversarial review, and in several cases the reviewer mutation-tested the fixes. **No PR since #725 has panel sign-off.**
+The merge policy doesn't require the panel (those PRs reported `CLEAN`), so merging continued. Every PR in the Do-next batch instead got an independent, lens-separated adversarial review, and in several cases the reviewer mutation-tested the fixes.
+
+**#725–#740 have no panel sign-off, and the recovery did not go back to them.** If you want it on the record, the plugin's replay mode (v0.18.0) runs the panel against a pinned checkout and diff, which works for PRs that have already merged. Worth doing at least for #731 and #734, the two with the widest reach.
 
 #727's panel verdict _did_ post, as a WARN with three confirmed findings, and it merged before anyone read them. #740 addresses two of them; the third is a behaviour note in §5.
 
