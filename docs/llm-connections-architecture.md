@@ -270,6 +270,12 @@ credential ...` message. The chat / world-gen / etc. routes map any
   match against the `[ai-provider] No ...` prefix or `ANTHROPIC_API_KEY`
   / `OPENAI_API_KEY` mention to HTTP 503 so the client can show a
   credential-error UI.
+- Retries and cancellation are set per call, not by the wrapper. The AI
+  SDK retries a retryable failure twice by default (2s, then 4s of
+  backoff), which is right for a game turn and wasteful for an optional
+  nicety. `name-suggestions` makes one attempt (`maxRetries: 0`) and
+  passes `request.signal` as `abortSignal`, so a client that disconnects
+  stops the model call instead of paying for it (#722).
 
 ### LangChain — `getModelForRole(role, options?)` in `packages/agents/src/config/llm-config.ts`
 

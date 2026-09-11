@@ -7,19 +7,33 @@ import { DB_PATH } from "@/lib/data-paths";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
 /**
+ * One model attempt per request, not the AI SDK's default three
+ * (`maxRetries: 2`, backing off 2s then 4s). A name suggestion is not worth
+ * more: every failure already has an answer — stock names from the catch
+ * below, the class name in the solo wizard, and the name step's refresh
+ * button for a deliberate retry. Retries would add up to 6s of backoff to
+ * the name step (and to a wizard submit waiting to fill a blank name) plus
+ * two more billed calls, and rescue nothing from a hard refusal like the
+ * 2026-09-09 subscription gate (#722).
+ */
+const NAME_SUGGESTION_MAX_RETRIES = 0;
+
+/**
  * GET /api/worlds/[worldId]/name-suggestions?archetypeId=xxx&count=4
  *
- * Generate thematic character names. Routes through the world-generator
- * role so the model follows whichever connection the user has assigned
- * for world generation. Pulls world context (genre, setting, tone) and
+ * Generate thematic character names. Routes through the player-researcher
+ * (fast tier) role. Pulls world context (genre, setting, tone) and
  * optional archetype to produce names that fit the world and class.
+ *
+ * The request's abort signal is forwarded to the model call, so a caller
+ * that goes away (the solo wizard unmounting) stops the upstream work
+ * instead of leaving it to run out.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ worldId: string }> }) {
   const { worldId } = await params;
   const url = new URL(request.url);
   const archetypeId = url.searchParams.get("archetypeId");
   const count = Math.min(parseInt(url.searchParams.get("count") ?? "4", 10) || 4, 8);
-  const exclude = url.searchParams.get("exclude")?.split(",").filter(Boolean) ?? [];
 
   try {
     const db = getDb(DB_PATH);
@@ -81,6 +95,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
 
     const { object } = await generateObject({
       model,
+      maxRetries: NAME_SUGGESTION_MAX_RETRIES,
+      abortSignal: request.signal,
       schema: z.object({
         names: z
           .array(z.string())
@@ -88,7 +104,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
       }),
       ...getTelemetryConfig("name-suggestions", { worldId }),
       prompt: `Generate ${count} unique character names for: ${worldContext}.${archetypeContext}
-${exclude.length > 0 ? `\nIMPORTANT: Do NOT use any of these names (already taken): ${exclude.join(", ")}. Generate completely different names.\n` : ""}
+
 CRITICAL: Names MUST match the world's setting, genre, and tone. Read the world description carefully and generate names that sound like they BELONG in that specific world. Do NOT default to fantasy names.
 
 Examples of matching names to worlds:
@@ -104,14 +120,13 @@ If the world is set in modern/real-world, use normal human names. Only use fanta
       maxOutputTokens: 150,
     });
 
-    // Normalize: trim, filter empty, deduplicate, and exclude taken names
-    const excludeLower = new Set(exclude.map((n) => n.toLowerCase()));
+    // Normalize: trim, filter empty, deduplicate
     const seen = new Set<string>();
     const deduped: string[] = [];
     for (const name of object.names) {
       const trimmed = name.trim();
       const lower = trimmed.toLowerCase();
-      if (trimmed && !seen.has(lower) && !excludeLower.has(lower)) {
+      if (trimmed && !seen.has(lower)) {
         seen.add(lower);
         deduped.push(trimmed);
       }
@@ -119,7 +134,11 @@ If the world is set in modern/real-world, use normal human names. Only use fanta
 
     return NextResponse.json({ suggestions: deduped.slice(0, count) });
   } catch (err) {
-    console.error(`[/api/worlds/${worldId}/name-suggestions] Error:`, err);
+    // An abort means the caller left, not that the model failed — keep it
+    // out of the error log so real upstream failures stay visible.
+    if (!request.signal.aborted) {
+      console.error(`[/api/worlds/${worldId}/name-suggestions] Error:`, err);
+    }
     const fallbacks = ["Rook", "Jinx", "Dutch", "Vex", "Sparks", "Thorn"];
     const shuffled = fallbacks.sort(() => Math.random() - 0.5);
     return NextResponse.json({ suggestions: shuffled.slice(0, count) });

@@ -20,6 +20,7 @@ import {
   wizardReducer,
   initialWizardState,
   canProceed,
+  useNameSuggestions,
   type WizardStep,
   type PlaystyleOption,
 } from "@/components/solo-wizard";
@@ -30,13 +31,26 @@ import {
  * Steps:
  * 1. World Selection - Choose a world pack
  * 2. Archetype Selection - Choose a character class
- * 3. Character Name - Name your character
+ * 3. Character Name - Name your character (with name suggestions)
  * 4. Party Configuration - Optional AI companions
+ *
+ * Name suggestions are a model call each, so the wizard owns the one
+ * request per (world, archetype) and step 3 only renders it; the submit
+ * fills blank names from that same request instead of asking again.
  */
 export default function NewSoloClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [state, dispatch] = useReducer(wizardReducer, initialWizardState);
+  const {
+    suggestions: nameSuggestions,
+    refresh: refreshNameSuggestions,
+    settled: settledNameSuggestions,
+  } = useNameSuggestions({
+    worldId: state.worldId,
+    archetypeId: state.archetypeId,
+    enabled: state.step === 3,
+  });
 
   // Pre-select world from query param (e.g., /solo/new?worldId=abc)
   const preselectedRef = useRef(false);
@@ -120,7 +134,9 @@ export default function NewSoloClient() {
     dispatch({ type: "SUBMIT_START" });
 
     try {
-      // Auto-generate names for any blank fields using haiku
+      // Fill blank names from the name step's suggestions. This waits for
+      // a request still in flight but never starts one — every request is
+      // a model call, and the name step already made it (#722).
       let playerName = state.characterName.trim();
       const partyNamesNeeded = state.aiParty.enabled
         ? state.aiParty.members.filter((m) => !m.customName?.trim()).length
@@ -128,37 +144,26 @@ export default function NewSoloClient() {
       const totalNamesNeeded = (playerName ? 0 : 1) + partyNamesNeeded;
 
       if (totalNamesNeeded > 0) {
-        try {
-          // Collect already-chosen names to exclude from generation
-          const takenNames: string[] = [];
-          if (playerName) takenNames.push(playerName);
+        // Skip suggestions the player already used for someone else
+        const takenNames = new Set<string>();
+        if (playerName) takenNames.add(playerName.toLowerCase());
+        for (const member of state.aiParty.members) {
+          const customName = member.customName?.trim();
+          if (customName) takenNames.add(customName.toLowerCase());
+        }
+        const names = (await settledNameSuggestions()).filter(
+          (name) => !takenNames.has(name.toLowerCase())
+        );
+        let nameIdx = 0;
+        if (!playerName && names[nameIdx]) {
+          playerName = names[nameIdx++];
+        }
+        if (state.aiParty.enabled) {
           for (const member of state.aiParty.members) {
-            if (member.customName?.trim()) takenNames.push(member.customName.trim());
-          }
-
-          const params = new URLSearchParams({
-            count: String(totalNamesNeeded),
-            archetypeId: state.archetypeId,
-          });
-          if (takenNames.length > 0) params.set("exclude", takenNames.join(","));
-          const res = await fetch(`/api/worlds/${state.worldId}/name-suggestions?${params}`);
-          if (res.ok) {
-            const data = await res.json();
-            const names: string[] = data.suggestions ?? [];
-            let nameIdx = 0;
-            if (!playerName && names[nameIdx]) {
-              playerName = names[nameIdx++];
-            }
-            if (state.aiParty.enabled) {
-              for (const member of state.aiParty.members) {
-                if (!member.customName?.trim() && names[nameIdx]) {
-                  member.customName = names[nameIdx++];
-                }
-              }
+            if (!member.customName?.trim() && names[nameIdx]) {
+              member.customName = names[nameIdx++];
             }
           }
-        } catch {
-          // If name generation fails, fall back to archetype names
         }
         // Final fallback: use archetype name
         if (!playerName) {
@@ -265,7 +270,7 @@ export default function NewSoloClient() {
         error: err instanceof Error ? err.message : "Failed to start session",
       });
     }
-  }, [state, router]);
+  }, [state, router, settledNameSuggestions]);
 
   // Determine if we can proceed
   const canContinue = canProceed(state);
@@ -360,8 +365,8 @@ export default function NewSoloClient() {
                     onNameChange={handleNameChange}
                     worldName={state.worldName}
                     archetypeName={state.archetypeName}
-                    worldId={state.worldId}
-                    archetypeId={state.archetypeId}
+                    suggestions={nameSuggestions}
+                    onRefreshSuggestions={refreshNameSuggestions}
                   />
                 )}
 
