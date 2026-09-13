@@ -268,9 +268,12 @@ export interface ChatStreamWriter {
  * Where images come from, resolved at the moment of each generation.
  *
  * One shape for every image path — scene art, portraits, item art, world
- * images, entity images, the job handler — so there is exactly one answer
- * to "which provider?" and a Settings change reaches all of them. Read per
- * call through `ToolContext.imageGen`, never captured at import: a module
+ * images, entity images, the chat image job — so there is exactly one
+ * answer to "which provider?" and a Settings change reaches all of them.
+ * The chat image job speaks only pixelgen's protocol (it also does
+ * img2img), so it uses `pixelgenUrl` alone and says so when that is
+ * missing. Read per call through `ToolContext.imageGen`, never captured at
+ * import: a module
  * that reads its provider once at load keeps using it after the player has
  * changed it (#735).
  */

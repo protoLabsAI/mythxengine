@@ -1,8 +1,8 @@
 /**
  * Integration test for the unified entity-image route.
  *
- * Mocks the global `fetch` so pixelgen calls return a deterministic PNG
- * payload. Verifies:
+ * Mocks the global `fetch` so image-service calls return a deterministic
+ * PNG payload. Verifies:
  *   - Type/entityId validation: 400 on missing/invalid type, 400 on type
  *     without image config (eg. "encounters"), 400 on missing entityId
  *   - 404 when the world or entity doesn't exist
@@ -347,6 +347,54 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     expect(res.status).toBe(503);
     expect((await res.json()).error).toMatch(/no image service is configured/i);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("uses an Images API endpoint when that is the only provider configured", async () => {
+    // The preferred operator path. Entity images once checked for a pixelgen
+    // URL alone and called this setup "not configured".
+    vi.stubEnv("PIXELGEN_URL", "");
+    vi.stubEnv("IMAGE_API_URL", "http://images.test");
+    const fetchSpy = vi.fn(async () =>
+      Response.json({ data: [{ b64_json: Buffer.from([0x89, 0x50]).toString("base64") }] })
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const { POST } = await import("../route");
+    const res = await POST(
+      makeRequest(
+        `http://t/api/worlds/${WORLD_ID}/entity-image?type=npcs&entityId=captain-ravens`,
+        { method: "POST" }
+      ),
+      makeParams({ worldId: WORLD_ID })
+    );
+
+    expect(res.status).toBe(200);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(String((fetchSpy.mock.calls[0] as unknown[])[0])).toBe(
+      "http://images.test/v1/images/generations"
+    );
+    expect(listMediaFiles(WORLD_ID).filter((f) => f.endsWith(".png"))).toHaveLength(1);
+  });
+
+  it("returns 502 with the upstream status when the image service answers non-OK", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Internal Server Error", { status: 500 }))
+    );
+
+    const { POST } = await import("../route");
+    const res = await POST(
+      makeRequest(
+        `http://t/api/worlds/${WORLD_ID}/entity-image?type=npcs&entityId=captain-ravens`,
+        { method: "POST" }
+      ),
+      makeParams({ worldId: WORLD_ID })
+    );
+
+    expect(res.status).toBe(502);
+    const body = await res.json();
+    expect(body.error).toBe("Image service returned an error (HTTP 500)");
+    expect(body.error).not.toMatch(/Internal Server Error/);
   });
 
   it("sanitizes path-traversal characters in entityId before writing the file", async () => {

@@ -41,7 +41,7 @@ a bug at the source, not a tolerance branch in the routes.
   DELETE                        Delete (refuses if inbound refs unless ?force=true)
 
 /api/worlds/[worldId]/entity-image?type=<plural>&entityId=<id>
-  POST                          Generate image via pixelgen (replaces same-role)
+  POST                          Generate image (replaces same-role)
 
 /api/worlds/[worldId]/entity-image/upload?type=<plural>&entityId=<id>
   POST   multipart/form-data    Upload PNG/JPEG/WebP (replaces same-role)
@@ -176,8 +176,8 @@ The two routes share the same world/entity gating, role-based
 replacement, media-manifest behavior, and error shape. UI code can
 swap between them without restructuring.
 
-- **Generate** posts to the pixelgen server set in Settings → Image Gen
-  (or `PIXELGEN_URL`); with neither configured it returns 503
+- **Generate** uses the image service set in Settings → Image Gen, else
+  `IMAGE_API_URL` or `PIXELGEN_URL`; with none configured it returns 503
   `IMAGE_GEN_UNAVAILABLE`. 30s timeout. Returns
   `{ imageUrl, seed, prompt, role }` on success.
 - **Upload** accepts `multipart/form-data` with a `file` field. PNG /

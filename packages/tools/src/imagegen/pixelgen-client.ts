@@ -25,6 +25,17 @@ export class ImageGenUnavailableError extends Error {
   }
 }
 
+/** The provider answered, but not with an image. Carries the HTTP status. */
+export class ImageGenHttpError extends Error {
+  constructor(
+    readonly status: number,
+    detail: string
+  ) {
+    super(`image provider HTTP ${status}: ${detail}`);
+    this.name = "ImageGenHttpError";
+  }
+}
+
 export interface PixelgenParams {
   prompt: string;
   /**
@@ -53,16 +64,19 @@ export interface PixelgenResult {
  * Uses the OpenAI-compatible images endpoint when `config.imagesApi` is set,
  * otherwise direct pixelgen. Per-call params override the configured
  * generation settings. Throws `ImageGenUnavailableError` when neither
- * backend is configured, and on any failure. 30s timeout.
+ * backend is configured, `ImageGenHttpError` when the provider answers
+ * non-OK, and the fetch error when it can't be reached or `timeoutMs`
+ * (30s by default) runs out.
  */
 export async function callPixelgen(
   params: PixelgenParams,
-  config: ImageGenConfig
+  config: ImageGenConfig,
+  timeoutMs = 30_000
 ): Promise<PixelgenResult> {
   if (!config.imagesApi && !config.pixelgenUrl) throw new ImageGenUnavailableError();
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30_000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     if (config.imagesApi) {
@@ -85,7 +99,7 @@ export async function callPixelgen(
 
       if (!response.ok) {
         const text = await response.text().catch(() => "");
-        throw new Error(`image API HTTP ${response.status}: ${text}`);
+        throw new ImageGenHttpError(response.status, text);
       }
 
       const data = (await response.json()) as { data: Array<{ b64_json: string }> };
@@ -115,7 +129,7 @@ export async function callPixelgen(
 
     if (!response.ok) {
       const text = await response.text().catch(() => "");
-      throw new Error(`pixelgen HTTP ${response.status}: ${text}`);
+      throw new ImageGenHttpError(response.status, text);
     }
 
     const seed = parseInt(response.headers.get("X-Seed") || String(params.seed || 0), 10);

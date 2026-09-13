@@ -7,7 +7,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ImageGenConfig } from "@mythxengine/types";
-import { callPixelgen, generateAndSave, ImageGenUnavailableError } from "../pixelgen-client.js";
+import {
+  callPixelgen,
+  generateAndSave,
+  ImageGenHttpError,
+  ImageGenUnavailableError,
+} from "../pixelgen-client.js";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 
@@ -94,6 +99,37 @@ describe("callPixelgen", () => {
       ImageGenUnavailableError
     );
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("reports a non-OK answer with its status, from either provider", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("model not loaded", { status: 500 }))
+    );
+
+    const pixelgen = callPixelgen(params, config());
+    await expect(pixelgen).rejects.toBeInstanceOf(ImageGenHttpError);
+    await expect(pixelgen).rejects.toMatchObject({ status: 500 });
+
+    const gateway = callPixelgen(
+      params,
+      config({ imagesApi: { url: "http://gateway", apiKey: "k", model: "m" } })
+    );
+    await expect(gateway).rejects.toMatchObject({ status: 500 });
+  });
+
+  it("gives up when the caller's timeout runs out", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string | URL, init: RequestInit = {}) =>
+          new Promise<Response>((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+          })
+      )
+    );
+
+    await expect(callPixelgen(params, config(), 5)).rejects.toThrow("aborted");
   });
 
   it("ignores the environment entirely — the config is its only input", async () => {
