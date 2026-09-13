@@ -265,9 +265,6 @@ export interface ChatStreamWriter {
 }
 
 /**
- * Context object provided to all shared tools
- */
-/**
  * Where images come from, resolved at the moment of each generation.
  *
  * One shape for every image path — scene art, portraits, item art, world
@@ -292,6 +289,9 @@ export interface ImageGenConfig {
   upscaleFactor: number;
 }
 
+/**
+ * Context object provided to all shared tools
+ */
 export interface ToolContext {
   /** Session storage manager */
   sessions: ISessionManager;
