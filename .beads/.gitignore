@@ -1,0 +1,4 @@
+*.db
+*.db-*
+last-touched
+interactions.jsonl
