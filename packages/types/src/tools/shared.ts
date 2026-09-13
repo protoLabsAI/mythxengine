@@ -267,6 +267,31 @@ export interface ChatStreamWriter {
 /**
  * Context object provided to all shared tools
  */
+/**
+ * Where images come from, resolved at the moment of each generation.
+ *
+ * One shape for every image path — scene art, portraits, item art, world
+ * images, entity images, the job handler — so there is exactly one answer
+ * to "which provider?" and a Settings change reaches all of them. Read per
+ * call through `ToolContext.imageGen`, never captured at import: a module
+ * that reads its provider once at load keeps using it after the player has
+ * changed it (#735).
+ */
+export interface ImageGenConfig {
+  /**
+   * OpenAI-compatible images endpoint (`/v1/images/generations`), such as a
+   * gateway. Preferred over pixelgen when set.
+   */
+  imagesApi: { url: string; apiKey: string; model: string } | null;
+  /** Direct pixelgen server base URL. */
+  pixelgenUrl: string | null;
+  steps: number;
+  cfgScale: number;
+  quality: string;
+  pixelCleanup: boolean;
+  upscaleFactor: number;
+}
+
 export interface ToolContext {
   /** Session storage manager */
   sessions: ISessionManager;
@@ -280,6 +305,13 @@ export interface ToolContext {
   worldMedia?: IWorldMediaManager;
   /** Session media storage (optional — for runtime image saves) */
   sessionMedia?: ISessionMediaManager;
+  /**
+   * The image provider, resolved per generation. Optional: a context that
+   * cannot generate images (the MCP server, unit tests) omits it, and the
+   * image tools then report that no provider is configured instead of
+   * sending the request to a guessed default host.
+   */
+  imageGen?: () => ImageGenConfig;
   /**
    * Active session ID for the current request.
    *

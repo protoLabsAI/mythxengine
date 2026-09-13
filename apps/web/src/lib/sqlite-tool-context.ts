@@ -27,6 +27,7 @@ import type { Database } from "@mythxengine/storage";
 import { getDefaultRulesContext } from "@mythxengine/engine";
 import { getEventBus } from "../server/eventBus";
 import { DB_PATH, DATA_DIR } from "./data-paths";
+import { getRuntimeImageGenConfig } from "../server/imagegen-config";
 
 // Cached singleton instances
 let _db: Database | null = null;
@@ -181,6 +182,9 @@ export function createSqliteToolContext(options?: { getRules?: GetRulesFunction 
     getRules: options?.getRules || defaultGetRules,
     worldMedia: getWorldMediaManager(),
     sessionMedia: getSessionMediaManager(),
+    // Scene art, portraits and item art resolve their provider from here on
+    // every generation — the Settings value, persisted to disk (#735).
+    imageGen: getRuntimeImageGenConfig,
   };
 }
 

@@ -11,7 +11,7 @@ import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
 import { requireSkill } from "../skills/load-skill.js";
 import { RESOLUTION_PRESETS, resolveStylePrefix } from "./defaults.js";
-import { generateAndSave } from "./pixelgen-client.js";
+import { generateAndSave, ImageGenUnavailableError } from "./pixelgen-client.js";
 import {
   compileImagePrompt,
   getImageNegativePrompt,
@@ -187,7 +187,7 @@ export const generateSceneImageTool = defineSharedTool({
           imageRole: "scene",
           filenamePrefix: "scene",
         },
-        { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia }
+        { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia, imageGen: ctx.imageGen }
       );
 
       ctx.onImageGenerated?.({
@@ -207,11 +207,17 @@ export const generateSceneImageTool = defineSharedTool({
         imageUrl: result.imageUrl,
       };
     } catch (err) {
-      // Generation failed — return without image, don't break the game
-      console.error(
-        "[generate_scene_image] pixelgen failed:",
-        err instanceof Error ? err.message : err
-      );
+      // No provider, or the provider failed — return without an image
+      // either way; the frame settles its slot to "none". Only a real
+      // failure is an error worth logging as one.
+      if (err instanceof ImageGenUnavailableError) {
+        console.info("[generate_scene_image] no image provider configured; skipping scene art");
+      } else {
+        console.error(
+          "[generate_scene_image] pixelgen failed:",
+          err instanceof Error ? err.message : err
+        );
+      }
       return {
         requestId,
         prompt: imagePrompt,

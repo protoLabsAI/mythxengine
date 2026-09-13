@@ -33,7 +33,7 @@ export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps)
             variant="pixel"
             value={settings.pixelgenUrl}
             onChange={(e) => update("pixelgenUrl", e.target.value)}
-            placeholder="http://ava:7863"
+            placeholder="http://localhost:7863"
             className="w-44 font-mono text-[length:var(--typo-label)]"
             autoComplete="off"
             spellCheck={false}
@@ -42,7 +42,7 @@ export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps)
         <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
           {settings.pixelgenUrl
             ? `Using: ${settings.pixelgenUrl}`
-            : "Leave blank to use PIXELGEN_URL env var (default: http://ava:7863)"}
+            : "Leave blank to use the PIXELGEN_URL environment variable. With neither set, image generation is off and scenes show no art."}
         </p>
       </SettingsSection>
 

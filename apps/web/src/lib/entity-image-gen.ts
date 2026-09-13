@@ -51,7 +51,6 @@ import { getRuntimeImageGenConfig } from "@/server/imagegen-config";
 const DEFAULT_NEGATIVE_PROMPT =
   "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality";
 const BASE_STYLE = "16-bit pixel art, retro RPG style";
-const PIXELGEN_URL_FALLBACK = process.env.PIXELGEN_URL || "http://ava:7863";
 
 /**
  * Per-entity-type image config. Centralized here so the route handler
@@ -190,6 +189,7 @@ export interface GenerateEntityImageResult {
  *   WORLD_MALFORMED  — pack JSON parses but fails the minimal schema check
  *   ENTITY_NOT_FOUND — entity id missing in the pack's bucket
  *   PIXELGEN_FAILED  — upstream image service returned non-OK or rejected
+ *   IMAGE_GEN_UNAVAILABLE — no image service configured (Settings or PIXELGEN_URL)
  *   INVALID_UPLOAD   — uploaded file failed mime/size/empty validation
  */
 export type EntityImageGenErrorCode =
@@ -198,6 +198,7 @@ export type EntityImageGenErrorCode =
   | "WORLD_MALFORMED"
   | "ENTITY_NOT_FOUND"
   | "PIXELGEN_FAILED"
+  | "IMAGE_GEN_UNAVAILABLE"
   | "INVALID_UPLOAD";
 
 export class EntityImageGenError extends Error {
@@ -278,12 +279,23 @@ export async function generateEntityImage(
   // Both transport failures (fetch rejects: network, DNS, abort) and
   // protocol failures (non-OK response) get mapped to a 502 so the
   // caller surfaces a single "upstream image service unavailable" path.
+  //
+  // The provider is resolved before the request's try on purpose: "nothing
+  // is configured" is its own answer (503, actionable in Settings), not an
+  // upstream failure to be folded into PIXELGEN_FAILED.
+  const igCfg = getRuntimeImageGenConfig();
+  if (!igCfg.pixelgenUrl) {
+    throw new EntityImageGenError(
+      "No image service is configured — set one in Settings → Image Gen",
+      503,
+      "IMAGE_GEN_UNAVAILABLE"
+    );
+  }
+  const pixelgenUrl = igCfg.pixelgenUrl;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
   try {
-    const igCfg = getRuntimeImageGenConfig();
-    const pixelgenUrl = igCfg.pixelgenUrl || PIXELGEN_URL_FALLBACK;
     response = await fetch(`${pixelgenUrl}/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

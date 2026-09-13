@@ -34,6 +34,11 @@ beforeEach(async () => {
 
   vi.stubEnv("MYTHX_DB_PATH", dbPath);
   vi.stubEnv("RPG_MCP_DATA_DIR", tmpDir);
+  // An image service must be configured explicitly — there is no default
+  // host any more (#735). This is the operator path; the Settings path is
+  // covered in server/__tests__/imagegen-config.test.ts.
+  vi.stubEnv("PIXELGEN_URL", "http://pixelgen.test");
+  vi.stubEnv("IMAGE_API_URL", "");
   await license.setup();
   vi.resetModules();
 
@@ -321,6 +326,27 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     // hardening from CodeRabbit review on PR #278).
     expect(body.error).toMatch(/image service.*unavailable/i);
     expect(body.error).not.toMatch(/ECONNREFUSED/);
+  });
+
+  it("returns 503 when no image service is configured, without guessing a host", async () => {
+    // No Settings URL and no env: generation is off. This used to fall back
+    // to a hardcoded host on one developer's network (#735).
+    vi.stubEnv("PIXELGEN_URL", "");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const { POST } = await import("../route");
+    const res = await POST(
+      makeRequest(
+        `http://t/api/worlds/${WORLD_ID}/entity-image?type=npcs&entityId=captain-ravens`,
+        { method: "POST" }
+      ),
+      makeParams({ worldId: WORLD_ID })
+    );
+
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/no image service is configured/i);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("sanitizes path-traversal characters in entityId before writing the file", async () => {

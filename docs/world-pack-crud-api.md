@@ -176,8 +176,9 @@ The two routes share the same world/entity gating, role-based
 replacement, media-manifest behavior, and error shape. UI code can
 swap between them without restructuring.
 
-- **Generate** posts to pixelgen (`http://ava:7863/generate` by default,
-  override via `PIXELGEN_URL`). 30s timeout. Returns
+- **Generate** posts to the pixelgen server set in Settings → Image Gen
+  (or `PIXELGEN_URL`); with neither configured it returns 503
+  `IMAGE_GEN_UNAVAILABLE`. 30s timeout. Returns
   `{ imageUrl, seed, prompt, role }` on success.
 - **Upload** accepts `multipart/form-data` with a `file` field. PNG /
   JPEG / WebP only (SVG excluded — XSS surface). 8 MB cap. Returns
