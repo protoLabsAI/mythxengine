@@ -115,45 +115,45 @@ Sources: [world manager](../packages/storage/src/managers/world-media-manager.ts
 
 Entity generation names files `<type>_<entity>_<role>_<seed>.png`. The Images API client supplies seed `0` when the caller supplies no seed; therefore repeated entity generations share a filename. `saveAsPending` writes bytes before separating canonical and pending manifest entries. **Reproduced:** generate canonical A, generate pending B through a mocked Images API, observe identical URLs and B's bytes at A's path; discard B, and A's manifest entry remains but its file is gone. This also makes immutable HTTP caching stale.
 
-Separately, replacing/promoting removes prior files without checking saved `GameFrame`/history URLs, so previously viewed art can become a 404. Use immutable unique asset URLs and separate the current-role pointer from asset retention. **mythxengine-6**. Evidence: `entity-image-gen.ts`, generated filename; `pixelgen-client.ts`, Images API result; `world-media-manager.ts`, pending/discard/promote/replace.
+Separately, replacing/promoting removes prior files without checking saved `GameFrame`/history URLs, so previously viewed art can become a 404. Use immutable unique asset URLs and separate the current-role pointer from asset retention. **[mythxengine-6](https://github.com/protoLabsAI/mythxengine/issues/745)**. Evidence: `entity-image-gen.ts`, generated filename; `pixelgen-client.ts`, Images API result; `world-media-manager.ts`, pending/discard/promote/replace.
 
 ### 2 — P1: Readers disagree about which image is approved and current
 
 **Reproduced:** generating a first pending NPC portrait makes it appear in normal entities GET, even though `listByEntity` correctly reports no canonical image. The route calls `list()` and never filters `pending`; the archetype endpoint has the same omission. Conversely, with a compiled portrait URL, promoting a new canonical portrait still returns the old compiled URL after refetch. Frame projection likewise prefers compiled art. The modal's temporary local update cannot fix these read paths.
 
-Use one canonical resolver: explicit accepted overrides, then bundled defaults; never expose pending outside preview reads. **mythxengine-7**. Evidence: entities route lines around 48–83; archetypes route around 125; frame `project.ts` location resolution.
+Use one canonical resolver: explicit accepted overrides, then bundled defaults; never expose pending outside preview reads. **[mythxengine-7](https://github.com/protoLabsAI/mythxengine/issues/746)**. Evidence: entities route lines around 48–83; archetypes route around 125; frame `project.ts` location resolution.
 
 ### 3 — P1: Successful concurrent writes can lose media records
 
 World locks belong to individual `WorldMediaManager` instances. The standalone handler creates its own instance while tool/editor paths use another. Session `FileMediaManager` has no read/modify/write lock at all. **Isolated real-filesystem reproduction:** 20 concurrent world writes across two managers retained 10 manifest entries; 20 concurrent session writes retained 1. Every save resolved. These are observed counts from one run, not guaranteed counts; the race is the defect. Orphaned bytes may still be directly accessible, but entity lookup loses them.
 
-Coordinate writes by storage root and world/session identity, including mixed replace/promote/delete operations. **mythxengine-8**.
+Coordinate writes by storage root and world/session identity, including mixed replace/promote/delete operations. **[mythxengine-8](https://github.com/protoLabsAI/mythxengine/issues/747)**.
 
 ### 4 — P2: Standalone Cancel does not cancel, and requests can remain busy indefinitely
 
 The hook sends `IMAGEGEN_CANCEL`; the default handler ignores all events except `IMAGEGEN_REQUEST`. **Reproduced:** cancel an in-flight mocked request, release its response, and receive `IMAGEGEN_COMPLETE` after saving. No abort signal is supplied to the provider fetch. The handler has no request deadline/queue, and the hook installs its 30-second lost-request timer only when restoring on mount, not for newly submitted work. Reconnection does not retrieve persisted job status; a missed completion can strand the UI.
 
-Implement an explicit job lifecycle with cancellation, deadlines, and status recovery. Bulk bake separately awaits every entity serially, so an unreachable provider can cost up to roughly 30 seconds per uncached entity before delivery completes. **mythxengine-9**; frame-specific residual recovery remains tracked in [#737](https://github.com/protoLabsAI/mythxengine/issues/737).
+Implement an explicit job lifecycle with cancellation, deadlines, and status recovery. Bulk bake separately awaits every entity serially, so an unreachable provider can cost up to roughly 30 seconds per uncached entity before delivery completes. **[mythxengine-9](https://github.com/protoLabsAI/mythxengine/issues/748)**; frame-specific residual recovery remains tracked in [#737](https://github.com/protoLabsAI/mythxengine/issues/737).
 
 ### 5 — P2: Gameplay generation can use the wrong subject data and storage scope
 
 Scene/item/non-runtime-NPC helpers resolve subjects from legacy `session.generation.generatedContent`; they load the compiled world for aesthetic data but not the requested entity's visual description. Existing-pack cache misses can therefore generate a location ID, “mysterious figure,” or “mysterious item.” Portrait generation classifies `characterId` as `archetype` and, when a pack exists, writes world media under the character ID rather than session-character media. That neither updates the real archetype nor supplies a party portrait.
 
-Unify entity resolution before prompt construction and distinguish world entities from session actors. **mythxengine-10**; the dialogue-consumer mismatch is already **mythxengine-3**. Evidence: [scene tool](../packages/tools/src/imagegen/generate-scene-image.ts), [portrait tool](../packages/tools/src/imagegen/generate-portrait.ts), [item tool](../packages/tools/src/imagegen/generate-item-art.ts).
+Unify entity resolution before prompt construction and distinguish world entities from session actors. **[mythxengine-10](https://github.com/protoLabsAI/mythxengine/issues/749)**; the dialogue-consumer mismatch is already **mythxengine-3**. Evidence: [scene tool](../packages/tools/src/imagegen/generate-scene-image.ts), [portrait tool](../packages/tools/src/imagegen/generate-portrait.ts), [item tool](../packages/tools/src/imagegen/generate-item-art.ts).
 
 ### 6 — P2: Offline baking callers do not satisfy current tool contracts
 
-`scripts/bake-pack.ts:209` still calls `callPixelgen(params)` despite its required config argument after #743. `scripts/generate-bundled-packs.ts` invokes the bulk handler with only `packId`, bypassing the schema default for `entityTypes`, and its partial context lacks `imageGen`. These paths need migration and smoke coverage; the web-context fix does not update arbitrary callers. **mythxengine-11**. Verified from call sites; the full scripts were not run because they perform world/model work.
+`scripts/bake-pack.ts:209` still calls `callPixelgen(params)` despite its required config argument after #743. `scripts/generate-bundled-packs.ts` invokes the bulk handler with only `packId`, bypassing the schema default for `entityTypes`, and its partial context lacks `imageGen`. These paths need migration and smoke coverage; the web-context fix does not update arbitrary callers. **[mythxengine-11](https://github.com/protoLabsAI/mythxengine/issues/750)**. Verified from call sites; the full scripts were not run because they perform world/model work.
 
 ### 7 — P2: Metadata and exposed controls overstate what reaches the provider
 
 Cleanup can change dimensions, but pixelgen does not emit the `X-Width`/`X-Height` headers the standalone handler expects; it reports requested dimensions instead. The Images API client drops seed, negative prompt, step/CFG and cleanup controls, then reports the requested seed or `0` as if known. Legacy generator LoRA controls are also ignored. Manifest entries lack enough provenance to reproduce or explain an image after reload.
 
-Return measured output dimensions, persist provenance, and expose only supported controls for the selected backend. **mythxengine-12**. This is source-verified; no GPU quality comparison was performed.
+Return measured output dimensions, persist provenance, and expose only supported controls for the selected backend. **[mythxengine-12](https://github.com/protoLabsAI/mythxengine/issues/751)**. This is source-verified; no GPU quality comparison was performed.
 
 ### 8 — P3: Optional Python bridge is not equivalent to the default path
 
-`IMAGEGEN_SIDECAR=true` disables the in-process consumer, but the bridge always calls txt2img, does not use its in-flight cancellation token, and uploads to PayloadCMS `/api/media`. The current app has media GET routes, not that CMS upload endpoint. Against the current app without a separate CMS, upload falls back to an inline data URL with no durable world/session manifest association. A standalone preview can render while entity/history lookup has nothing to retrieve. Explicitly support and align this branch, or retire it. **mythxengine-13**.
+`IMAGEGEN_SIDECAR=true` disables the in-process consumer, but the bridge always calls txt2img, does not use its in-flight cancellation token, and uploads to PayloadCMS `/api/media`. The current app has media GET routes, not that CMS upload endpoint. Against the current app without a separate CMS, upload falls back to an inline data URL with no durable world/session manifest association. A standalone preview can render while entity/history lookup has nothing to retrieve. Explicitly support and align this branch, or retire it. **[mythxengine-13](https://github.com/protoLabsAI/mythxengine/issues/752)**.
 
 ## 5. What to fix first
 
@@ -170,3 +170,16 @@ Return measured output dimensions, persist provenance, and expose only supported
 - Two real-filesystem concurrency experiments reproduced manifest loss with isolated temporary directories, then removed those directories.
 - Refreshed workspace builds after incorporating #743. No gameplay/source implementation changed. No live-provider generation, visual-quality judgment, desktop acceptance, or Python GPU/service execution is claimed.
 - Eight new follow-ups are recorded as **mythxengine-6 through mythxengine-13**. The prior five remain open; the old Settings finding is superseded by #743.
+
+## 7. GitHub follow-ups
+
+| Priority | Issue                                                                                                                                                   | Audit tracking   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| P1       | [#745: Make image assets immutable across previews, replacements, and history](https://github.com/protoLabsAI/mythxengine/issues/745)                   | `mythxengine-6`  |
+| P1       | [#746: Use one canonical image resolver that excludes previews and honors accepted replacements](https://github.com/protoLabsAI/mythxengine/issues/746) | `mythxengine-7`  |
+| P1       | [#747: Serialize media manifest writes across manager instances and session writers](https://github.com/protoLabsAI/mythxengine/issues/747)             | `mythxengine-8`  |
+| P2       | [#748: Implement standalone image job cancellation, deadlines, and recovery](https://github.com/protoLabsAI/mythxengine/issues/748)                     | `mythxengine-9`  |
+| P2       | [#749: Resolve gameplay image subjects and storage scope from canonical entity identity](https://github.com/protoLabsAI/mythxengine/issues/749)         | `mythxengine-10` |
+| P2       | [#750: Migrate offline image baking callers to the explicit provider contract](https://github.com/protoLabsAI/mythxengine/issues/750)                   | `mythxengine-11` |
+| P2       | [#751: Preserve actual image dimensions, provenance, and supported provider controls](https://github.com/protoLabsAI/mythxengine/issues/751)            | `mythxengine-12` |
+| P3       | [#752: Align or retire the optional Python imagegen bridge](https://github.com/protoLabsAI/mythxengine/issues/752)                                      | `mythxengine-13` |
