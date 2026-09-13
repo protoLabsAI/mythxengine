@@ -430,10 +430,17 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
     MCP server + web app): sessions, world packs, messages, acts, gameplay
     events, story pages, push subscriptions
   - media asset files (world/session images) alongside the db
+  - `imagegen-config.json` - the server-side mirror of Settings → Image Gen,
+    read on every image generation (never cached at import)
   - Legacy JSON layouts (`<id>.session.json`, `worlds/<pack-id>.world.json`)
     are upgraded by `packages/storage/src/migrate-v0-to-v1.ts`
 - `LANGFUSE_PUBLIC_KEY` - Langfuse public key (optional)
 - `LANGFUSE_SECRET_KEY` - Langfuse secret key (optional)
+- `PIXELGEN_URL` - pixelgen server used when Settings → Image Gen has no URL
+- `IMAGE_API_URL` / `IMAGE_API_KEY` / `IMAGE_MODEL` - OpenAI-compatible images
+  endpoint, used when Settings has no URL (preferred over `PIXELGEN_URL`).
+  A URL set in Settings always wins. With none configured, image generation
+  is off and frames show no art — there is no default host.
 
 ## Key Design Principles
 

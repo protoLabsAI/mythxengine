@@ -4,6 +4,11 @@
  * Agent-callable tools for triggering SDXL image generation.
  */
 
+// The client itself, for image paths outside the tools (the web app's
+// entity images) — one provider answer everywhere (#735).
+export { callPixelgen, ImageGenHttpError, ImageGenUnavailableError } from "./pixelgen-client.js";
+export type { PixelgenParams, PixelgenResult } from "./pixelgen-client.js";
+
 export { generateSceneImageTool, GenerateSceneImageInputSchema } from "./generate-scene-image.js";
 export type { GenerateSceneImageInput, GenerateSceneImageOutput } from "./generate-scene-image.js";
 

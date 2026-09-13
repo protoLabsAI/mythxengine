@@ -1,17 +1,40 @@
 /**
  * Pixelgen HTTP client — shared by all imagegen tools.
  *
- * Prefers IMAGE_API_URL (OpenAI-compatible /v1/images/generations endpoint,
- * e.g. the LiteLLM gateway) when set. Falls back to direct pixelgen custom API.
+ * The provider comes from the caller's `ImageGenConfig` on every call; this
+ * module reads no environment. It used to read PIXELGEN_URL / IMAGE_API_URL
+ * once at import, so scene art, portraits and item art never saw the URL a
+ * player set in Settings, and fell back to a host that did not exist (#735).
+ *
+ * An OpenAI-compatible images endpoint is preferred when configured (for
+ * example a gateway); otherwise direct pixelgen. With neither, generation is
+ * refused with `ImageGenUnavailableError` — "nothing is configured" is a
+ * different answer from "the provider failed", and it should never be sent
+ * to a guessed default host.
  */
 
 import { randomUUID } from "crypto";
-import type { IWorldMediaManager, ISessionMediaManager } from "@mythxengine/types";
+import type { IWorldMediaManager, ISessionMediaManager, ImageGenConfig } from "@mythxengine/types";
 
-const IMAGE_API_URL = process.env.IMAGE_API_URL;
-const IMAGE_MODEL = process.env.IMAGE_MODEL || "pixel-art";
-const IMAGE_API_KEY = process.env.IMAGE_API_KEY || "none";
-const PIXELGEN_URL = process.env.PIXELGEN_URL || "http://localhost:7863";
+/** No image provider is configured — distinct from a provider that failed. */
+export class ImageGenUnavailableError extends Error {
+  readonly code = "IMAGE_GEN_UNAVAILABLE" as const;
+  constructor() {
+    super("No image provider is configured (Settings → Image Gen, or PIXELGEN_URL).");
+    this.name = "ImageGenUnavailableError";
+  }
+}
+
+/** The provider answered, but not with an image. Carries the HTTP status. */
+export class ImageGenHttpError extends Error {
+  constructor(
+    readonly status: number,
+    detail: string
+  ) {
+    super(`image provider HTTP ${status}: ${detail}`);
+    this.name = "ImageGenHttpError";
+  }
+}
 
 export interface PixelgenParams {
   prompt: string;
@@ -38,23 +61,34 @@ export interface PixelgenResult {
 
 /**
  * Call the configured image backend and return the image buffer + metadata.
- * Uses OpenAI /v1/images/generations when IMAGE_API_URL is set (gateway path),
- * otherwise falls back to direct pixelgen custom API. Throws on failure. 30s timeout.
+ * Uses the OpenAI-compatible images endpoint when `config.imagesApi` is set,
+ * otherwise direct pixelgen. Per-call params override the configured
+ * generation settings. Throws `ImageGenUnavailableError` when neither
+ * backend is configured, `ImageGenHttpError` when the provider answers
+ * non-OK, and the fetch error when it can't be reached or `timeoutMs`
+ * (30s by default) runs out.
  */
-export async function callPixelgen(params: PixelgenParams): Promise<PixelgenResult> {
+export async function callPixelgen(
+  params: PixelgenParams,
+  config: ImageGenConfig,
+  timeoutMs = 30_000
+): Promise<PixelgenResult> {
+  if (!config.imagesApi && !config.pixelgenUrl) throw new ImageGenUnavailableError();
+
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30_000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    if (IMAGE_API_URL) {
-      const response = await fetch(`${IMAGE_API_URL}/v1/images/generations`, {
+    if (config.imagesApi) {
+      const api = config.imagesApi;
+      const response = await fetch(`${api.url}/v1/images/generations`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${IMAGE_API_KEY}`,
+          Authorization: `Bearer ${api.apiKey}`,
         },
         body: JSON.stringify({
-          model: IMAGE_MODEL,
+          model: api.model,
           prompt: params.prompt,
           n: 1,
           size: `${params.width}x${params.height}`,
@@ -65,7 +99,7 @@ export async function callPixelgen(params: PixelgenParams): Promise<PixelgenResu
 
       if (!response.ok) {
         const text = await response.text().catch(() => "");
-        throw new Error(`image API HTTP ${response.status}: ${text}`);
+        throw new ImageGenHttpError(response.status, text);
       }
 
       const data = (await response.json()) as { data: Array<{ b64_json: string }> };
@@ -74,7 +108,7 @@ export async function callPixelgen(params: PixelgenParams): Promise<PixelgenResu
     }
 
     // Direct pixelgen path
-    const response = await fetch(`${PIXELGEN_URL}/generate`, {
+    const response = await fetch(`${config.pixelgenUrl}/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -83,11 +117,11 @@ export async function callPixelgen(params: PixelgenParams): Promise<PixelgenResu
         negative_prompt: params.negativePrompt || "",
         width: params.width,
         height: params.height,
-        steps: params.steps || 4,
-        cfg_scale: params.cfgScale || 1.5,
-        quality: "lightning",
-        pixel_cleanup: params.pixelCleanup ?? true,
-        upscale_factor: params.pixelUpscale ?? 4,
+        steps: params.steps ?? config.steps,
+        cfg_scale: params.cfgScale ?? config.cfgScale,
+        quality: config.quality,
+        pixel_cleanup: params.pixelCleanup ?? config.pixelCleanup,
+        upscale_factor: params.pixelUpscale ?? config.upscaleFactor,
         seed: params.seed,
       }),
       signal: controller.signal,
@@ -95,7 +129,7 @@ export async function callPixelgen(params: PixelgenParams): Promise<PixelgenResu
 
     if (!response.ok) {
       const text = await response.text().catch(() => "");
-      throw new Error(`pixelgen HTTP ${response.status}: ${text}`);
+      throw new ImageGenHttpError(response.status, text);
     }
 
     const seed = parseInt(response.headers.get("X-Seed") || String(params.seed || 0), 10);
@@ -126,9 +160,12 @@ export async function generateAndSave(
   ctx: {
     worldMedia?: IWorldMediaManager;
     sessionMedia?: ISessionMediaManager;
+    /** The provider, resolved now — see `ToolContext.imageGen`. */
+    imageGen?: () => ImageGenConfig;
   }
 ): Promise<{ imageUrl?: string; seed: number; generationTimeMs: number }> {
-  const result = await callPixelgen(params);
+  if (!ctx.imageGen) throw new ImageGenUnavailableError();
+  const result = await callPixelgen(params, ctx.imageGen());
 
   const mediaId = randomUUID();
   const prefix = params.filenamePrefix || "gen";

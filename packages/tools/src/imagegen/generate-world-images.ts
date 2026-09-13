@@ -18,7 +18,7 @@ import {
   extractVisualDescription,
   type ImageType,
 } from "./prompt-loader.js";
-import { callPixelgen } from "./pixelgen-client.js";
+import { callPixelgen, ImageGenUnavailableError } from "./pixelgen-client.js";
 
 /**
  * Input schema for generate_world_images
@@ -260,13 +260,19 @@ export const generateWorldImagesTool = defineSharedTool({
 
           // 3. Generate
           const seed = Math.floor(Math.random() * 2 ** 31);
-          const result = await callPixelgen({
-            prompt,
-            negativePrompt,
-            width: RESOLUTION_PRESETS[config.resolution].width,
-            height: RESOLUTION_PRESETS[config.resolution].height,
-            seed,
-          });
+          // Inside the per-entity try: with no provider every entity is
+          // counted as failed, and cached ones above still report cached.
+          if (!ctx.imageGen) throw new ImageGenUnavailableError();
+          const result = await callPixelgen(
+            {
+              prompt,
+              negativePrompt,
+              width: RESOLUTION_PRESETS[config.resolution].width,
+              height: RESOLUTION_PRESETS[config.resolution].height,
+              seed,
+            },
+            ctx.imageGen()
+          );
           const imageBuffer = result.imageBuffer;
 
           // 4. Save

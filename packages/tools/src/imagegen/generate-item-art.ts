@@ -218,7 +218,7 @@ export const generateItemArtTool = defineSharedTool({
           imageRole: "icon",
           filenamePrefix: "item",
         },
-        { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia }
+        { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia, imageGen: ctx.imageGen }
       );
 
       ctx.onImageGenerated?.({

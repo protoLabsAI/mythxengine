@@ -16,8 +16,6 @@ import { type EventBusProvider, type BusEvent } from "../eventBus";
 import { DATA_DIR } from "../../lib/data-paths";
 import { getRuntimeImageGenConfig } from "../imagegen-config";
 
-const PIXELGEN_URL_FALLBACK = process.env.PIXELGEN_URL || "http://ava:7863";
-
 const mediaManager = new FileMediaManager(DATA_DIR);
 const worldMediaManager = new WorldMediaManager(DATA_DIR);
 
@@ -121,8 +119,14 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
     );
 
     // 2. Call pixelgen HTTP API
+    // Read per request so a Settings change applies to the next job. This
+    // handler speaks pixelgen's API only; an images-API-only setup has no
+    // pixelgen URL and is refused here rather than sent to a guessed host.
     const igCfg = getRuntimeImageGenConfig();
-    const pixelgenUrl = igCfg.pixelgenUrl || PIXELGEN_URL_FALLBACK;
+    if (!igCfg.pixelgenUrl) {
+      throw new Error("No pixelgen server is configured (Settings → Image Gen, or PIXELGEN_URL)");
+    }
+    const pixelgenUrl = igCfg.pixelgenUrl;
     let response: globalThis.Response;
 
     if (payload.mode === "img2img" && payload.initImageUrl) {
@@ -248,7 +252,10 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
  * Returns an unsubscribe function.
  */
 export function startImageGenHandler(eventBus: EventBusProvider): () => void {
-  console.log(`[ImageGen] Handler started — pixelgen URL: ${PIXELGEN_URL_FALLBACK}`);
+  const initial = getRuntimeImageGenConfig().pixelgenUrl;
+  console.log(
+    `[ImageGen] Handler started — pixelgen ${initial ? `at ${initial}` : "not configured"} (re-read per request)`
+  );
 
   const unsub = eventBus.subscribe("imagegen:requests", (event: BusEvent) => {
     if (event.type !== "IMAGEGEN_REQUEST") return;

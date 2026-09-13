@@ -1,7 +1,7 @@
 /**
  * Shared image-generation helper for world-pack entities.
  *
- * Wraps the pixelgen call + WorldMediaManager save pattern that was
+ * Wraps the image-provider call + WorldMediaManager save pattern that was
  * previously inlined only in the archetype-image route. Each supported
  * entity type has a config record (role, dimensions, prompt template)
  * so adding a new type means adding one line to ENTITY_IMAGE_CONFIG —
@@ -20,6 +20,13 @@ import { z } from "zod";
 import type { Database } from "@mythxengine/storage";
 import type { WorldMediaManager } from "@mythxengine/storage";
 import { getWorldCompiled } from "@mythxengine/storage";
+import {
+  callPixelgen,
+  ImageGenHttpError,
+  ImageGenUnavailableError,
+  type PixelgenResult,
+} from "@mythxengine/tools";
+import { getRuntimeImageGenConfig } from "@/server/imagegen-config";
 import { singularOf, type EntityType } from "./world-entities";
 
 // Minimal shape for what buildPrompt reads off the entity. The compiled
@@ -46,12 +53,9 @@ const CompiledPackShapeSchema = z
   })
   .catchall(z.unknown());
 
-import { getRuntimeImageGenConfig } from "@/server/imagegen-config";
-
 const DEFAULT_NEGATIVE_PROMPT =
   "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality";
 const BASE_STYLE = "16-bit pixel art, retro RPG style";
-const PIXELGEN_URL_FALLBACK = process.env.PIXELGEN_URL || "http://ava:7863";
 
 /**
  * Per-entity-type image config. Centralized here so the route handler
@@ -158,7 +162,7 @@ export interface GenerateEntityImageInput {
   entityId: string;
   db: Database;
   worldMedia: WorldMediaManager;
-  /** Pixelgen request timeout in ms. Defaults to 30s. */
+  /** Image request timeout in ms. Defaults to 30s. */
   timeoutMs?: number;
   /**
    * If true, persist the result as a PENDING preview that the user must
@@ -190,6 +194,8 @@ export interface GenerateEntityImageResult {
  *   WORLD_MALFORMED  — pack JSON parses but fails the minimal schema check
  *   ENTITY_NOT_FOUND — entity id missing in the pack's bucket
  *   PIXELGEN_FAILED  — upstream image service returned non-OK or rejected
+ *   IMAGE_GEN_UNAVAILABLE — no image service configured (Settings, PIXELGEN_URL
+ *                           or IMAGE_API_URL)
  *   INVALID_UPLOAD   — uploaded file failed mime/size/empty validation
  */
 export type EntityImageGenErrorCode =
@@ -198,6 +204,7 @@ export type EntityImageGenErrorCode =
   | "WORLD_MALFORMED"
   | "ENTITY_NOT_FOUND"
   | "PIXELGEN_FAILED"
+  | "IMAGE_GEN_UNAVAILABLE"
   | "INVALID_UPLOAD";
 
 export class EntityImageGenError extends Error {
@@ -213,9 +220,9 @@ export class EntityImageGenError extends Error {
 
 /**
  * Generate an image for a single entity. Throws EntityImageGenError on
- * any expected failure (404 entity not found, 502 pixelgen down, 400
- * unsupported type) so the route handler can map directly to a response
- * status. Other errors propagate as 500s.
+ * any expected failure (404 entity not found, 502 image service down,
+ * 503 none configured, 400 unsupported type) so the route handler can
+ * map directly to a response status. Other errors propagate as 500s.
  */
 export async function generateEntityImage(
   input: GenerateEntityImageInput
@@ -272,61 +279,47 @@ export async function generateEntityImage(
 
   const prompt = buildPrompt(compiled.meta?.aesthetic?.visualStyle, entity, config);
 
-  // Call pixelgen with a hard timeout — generation is fast (lightning
-  // mode, 4 steps) but pixelgen restarts can leave the connection
-  // hanging. 30s default is generous; per-request override available.
-  // Both transport failures (fetch rejects: network, DNS, abort) and
-  // protocol failures (non-OK response) get mapped to a 502 so the
-  // caller surfaces a single "upstream image service unavailable" path.
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  let response: Response;
+  // The same provider answer as every other image path: the Settings URL,
+  // else the environment, and either an Images API endpoint or direct
+  // pixelgen will do. Failures split three ways so the caller can say
+  // something useful:
+  //   - nothing configured → 503, actionable in Settings (never a guessed host)
+  //   - the provider answered non-OK → 502 with the upstream status
+  //   - the provider is unreachable (network, DNS, timeout) → 502, generic
+  // Raw upstream detail is logged, not returned: it can carry internal
+  // hostnames or stack traces.
+  let generated: PixelgenResult;
   try {
-    const igCfg = getRuntimeImageGenConfig();
-    const pixelgenUrl = igCfg.pixelgenUrl || PIXELGEN_URL_FALLBACK;
-    response = await fetch(`${pixelgenUrl}/generate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    generated = await callPixelgen(
+      {
         prompt,
-        negative_prompt: DEFAULT_NEGATIVE_PROMPT,
+        negativePrompt: DEFAULT_NEGATIVE_PROMPT,
         width: config.width,
         height: config.height,
-        steps: igCfg.steps,
-        cfg_scale: igCfg.cfgScale,
-        quality: igCfg.quality,
-        pixel_cleanup: igCfg.pixelCleanup,
-        upscale_factor: igCfg.upscaleFactor,
-      }),
-      signal: controller.signal,
-    });
+      },
+      getRuntimeImageGenConfig(),
+      timeoutMs
+    );
   } catch (err) {
-    // Log the raw error for ops; surface a generic "image service
-    // unavailable" message to the client so we don't leak network
-    // details, internal hostnames, or upstream stack traces.
-    console.error("[entity-image-gen] pixelgen request failed:", err);
+    if (err instanceof ImageGenUnavailableError) {
+      throw new EntityImageGenError(
+        "No image service is configured — set one in Settings → Image Gen",
+        503,
+        "IMAGE_GEN_UNAVAILABLE"
+      );
+    }
+    console.error("[entity-image-gen] image request failed:", err);
+    if (err instanceof ImageGenHttpError) {
+      throw new EntityImageGenError(
+        `Image service returned an error (HTTP ${err.status})`,
+        502,
+        "PIXELGEN_FAILED"
+      );
+    }
     throw new EntityImageGenError("Image service is currently unavailable", 502, "PIXELGEN_FAILED");
-  } finally {
-    clearTimeout(timer);
   }
 
-  if (!response.ok) {
-    // Same hardening: log the raw upstream body for diagnosis, return
-    // only the HTTP status to the client.
-    const text = await response.text().catch(() => "");
-    console.error(
-      `[entity-image-gen] pixelgen returned ${response.status}:`,
-      text || "<empty body>"
-    );
-    throw new EntityImageGenError(
-      `Image service returned an error (HTTP ${response.status})`,
-      502,
-      "PIXELGEN_FAILED"
-    );
-  }
-
-  const seed = parseInt(response.headers.get("X-Seed") || "0", 10);
-  const imageBuffer = Buffer.from(await response.arrayBuffer());
+  const { seed, imageBuffer } = generated;
   const mediaId = randomUUID();
   const singular = singularOf(entityType);
   // Filename includes the role so the same entity can carry multiple

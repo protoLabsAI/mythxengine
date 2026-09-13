@@ -275,7 +275,7 @@ export const generatePortraitTool = defineSharedTool({
           imageRole: "portrait",
           filenamePrefix: "portrait",
         },
-        { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia }
+        { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia, imageGen: ctx.imageGen }
       );
 
       // Persist the URL back onto the runtime NPC record so
