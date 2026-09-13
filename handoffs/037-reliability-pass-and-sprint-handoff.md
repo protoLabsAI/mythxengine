@@ -2,6 +2,7 @@
 
 **Date:** 2026-09-10
 **Status:** work landed on `main`; the next sprint is scoped and ordered below
+**Updated:** 2026-09-13 — #735 is done (#743); see §3 Lane A
 **Supersedes:** GitHub issue #717 (the previous team's audit handoff, now closed)
 **Does not supersede:** [036](./036-feb-vision-restoration.md), which remains the product plan of record
 
@@ -80,9 +81,11 @@ Ordered by value ÷ effort, with risk flagged. The full triage and its reasoning
 ### Lane A — finish the release (first)
 
 1. **Review #733 / #714**, new-game setup failures (draft, human-gated by its issue). Its PR body has a failure-injection script for the browser. It was rebased onto #730; the PR comment explains the reconciliation.
-2. **#735: scene art ignores the image-gen URL set in Settings.** ⚠️ This matters now. Since #731, a failed generation resolves cleanly to "no art", but scene art reads `PIXELGEN_URL` from the environment at module load and never sees Settings. So desktop users see the "no art" state and have no way to fix it. The default pixelgen host is `http://ava:7863`, which is KJ's LAN.
+2. ✅ **#735: scene art ignores the image-gen URL set in Settings. Done in #743.** Every image path now uses one config: scene art, portraits, item art, world images and entity images. It is persisted to `$RPG_MCP_DATA_DIR/imagegen-config.json` and read on every call, so a Settings change reaches the next image without a restart. Resolution order is the Settings URL, then `IMAGE_API_URL`, then `PIXELGEN_URL`.
+   - **Behaviour change: there is no default host any more.** With nothing configured, image generation is off and frames show no art (entity images return 503 `IMAGE_GEN_UNAVAILABLE`). Anyone who relied on the old `ava:7863` default must set a URL once.
+   - KJ's dev server on `:3001` now runs with `PIXELGEN_URL=http://ava:7863`. As of 2026-09-13, `ava`'s pixelgen reports `model_loaded: false` and `/generate` returns 500, so no art comes back from it until its model loads. That's on the `ava` side.
 3. **Drive one push decision in the built app.** #718 (#703) merged on "merge everything" while its human acceptance was still pending, and nobody has confirmed triggering a push since. To test it: make a risky roll that lands partial or failure while the character has stress to spend. The push modal should hold keyboard focus, the game behind it should be inert, and Escape must not quietly accept the outcome. It is covered by `apps/web/scripts/check-frame-controls.mjs`, but that is not human acceptance.
-4. **Cut the desktop release.** Confirm #733, #735 and the push check are done or explicitly deferred first.
+4. **Cut the desktop release.** Confirm #733 and the push check are done or explicitly deferred first. #735 is done.
 
 ### Lane B — game quality (sprint body)
 
@@ -189,6 +192,6 @@ Since #726, a step's narration is released only when that step made no tool call
 ## 7. How to pick this up
 
 1. `git switch main && git pull` in a fresh worktree. Run the gate and confirm 55/55.
-2. Read §3 Lane A and take #733's review and #735.
+2. Read §3 Lane A and take #733's review. #735 is done (#743).
 3. Decide whether to file the latency issue.
 4. Before the release cut, play a new game on a **bundled** world _and_ a **generated** world. The generated world is the one that exercises the no-art path (#731).
