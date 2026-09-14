@@ -294,3 +294,13 @@ describe("runFramePush", () => {
     await expect(runFramePush("nope", "frame-3-abc", ctx)).rejects.toMatchObject({ status: 404 });
   });
 });
+
+it("returns none for persisted pending art without preventing a live outcome from settling storage", async () => {
+  const frame = makeFrame();
+  frame.image = { url: null, status: "pending" };
+  const { ctx, sessions } = makeCtx(makeSession(frame));
+  const response = await runFramePush("s1", frame.id, ctx);
+  expect(response.image).toEqual({ url: null, status: "none" });
+  expect((sessions.get("s1")!.worldState.lastFrame as GameFrame).image.status).toBe("pending");
+  expect(response.resolution?.pushed).toBeDefined();
+});

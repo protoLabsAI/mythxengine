@@ -1,3 +1,4 @@
+import { SCENE_ART_GENERATION_TIMEOUT_MS } from "@/lib/frame-art";
 /**
  * Scene art for the frame loop — the async half of the image contract.
  *
@@ -76,10 +77,10 @@ const inFlight = new Map<string, string[]>();
  * is still saved to world media and the next projection of the location
  * picks it up.
  */
-const GENERATION_TIMEOUT_MS = 45_000;
+const GENERATION_TIMEOUT_MS = SCENE_ART_GENERATION_TIMEOUT_MS;
 
 /**
- * After a generation fails, how long the provider is presumed unusable.
+ * After two consecutive failures within one session, pause further attempts.
  *
  * With no image provider at all — any machine that can't reach the host
  * PIXELGEN_URL names — every location without pack art would ship
@@ -91,8 +92,16 @@ const GENERATION_TIMEOUT_MS = 45_000;
  */
 const PROVIDER_RETRY_AFTER_MS = 5 * 60_000;
 
-/** Epoch ms before which no generation is attempted. Art landing clears it. */
-let providerUnusableUntil = 0;
+/** Two consecutive failures suppress only this session, never every player.
+ * Entries expire on read; prune expired sessions on new requests to bound retention. */
+const providerFailures = new Map<string, { failures: number; until: number; expires: number }>();
+function coolingDown(sessionId: string): boolean {
+  const now = Date.now();
+  for (const [id, entry] of providerFailures) {
+    if (entry.expires <= now) providerFailures.delete(id);
+  }
+  return now < (providerFailures.get(sessionId)?.until ?? 0);
+}
 
 function inFlightKey(sessionId: string, locationId: string): string {
   return `${sessionId}::${locationId}`;
@@ -137,7 +146,7 @@ export function requestSceneArt(
   if (frame.image.status === "ready") return null;
   if (!worldPackId || !locationId) return null;
 
-  if (Date.now() < providerUnusableUntil) {
+  if (coolingDown(sessionId)) {
     frame.image = { url: null, status: "none" };
     return null;
   }
@@ -163,6 +172,12 @@ function startGeneration(
   }
 
   const frameIds = [frameId];
+  // Another location may have opened the cooldown after this frame was
+  // marked pending but before its storage commit allowed start().
+  if (coolingDown(sessionId)) {
+    void resolveFrames(ctx, sessionId, frameIds, { url: null, status: "none" });
+    return;
+  }
   inFlight.set(key, frameIds);
 
   // Detached on purpose: the turn's POST response must not wait on art.
@@ -180,7 +195,7 @@ function startGeneration(
 
 /**
  * Run one generation to its outcome. Never throws: every way of not
- * getting art is `none`, and marks the provider unusable for a while.
+ * getting art is `none`. Only repeated failures pause that session briefly.
  */
 async function generate(
   ctx: ToolContext,
@@ -197,7 +212,7 @@ async function generate(
       "scene art"
     );
     if (result.imageUrl) {
-      providerUnusableUntil = 0;
+      providerFailures.delete(sessionId);
       return { url: result.imageUrl, status: "ready" };
     }
     // An unreachable or disabled provider arrives here, not in the catch:
@@ -210,7 +225,9 @@ async function generate(
   } catch (err) {
     console.error("[Frames] scene art generation failed", { sessionId, locationId }, err);
   }
-  providerUnusableUntil = Date.now() + PROVIDER_RETRY_AFTER_MS;
+  const failures = (providerFailures.get(sessionId)?.failures ?? 0) + 1;
+  const expires = Date.now() + PROVIDER_RETRY_AFTER_MS;
+  providerFailures.set(sessionId, { failures, until: failures >= 2 ? expires : 0, expires });
   return { url: null, status: "none" };
 }
 

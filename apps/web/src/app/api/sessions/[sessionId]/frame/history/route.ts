@@ -1,3 +1,4 @@
+import { withoutPendingArt } from "@/lib/frame-art";
 /**
  * GET /api/sessions/:sessionId/frame/history
  *
@@ -40,22 +41,4 @@ export async function GET(
   }
 
   return NextResponse.json({ frames });
-}
-
-/**
- * A stored frame with a `pending` art slot, served as `none`.
- *
- * `pending` (the CONJURING pulse) promises that an outcome event is
- * coming, and only a scene-art request running in this server can keep
- * that promise. Storage can't say whether one still is. A server that
- * stopped mid-generation (the desktop app quit while art was generating)
- * leaves the slot `pending` with nothing left to settle it, and the
- * player would get the pulse every time they paged back to that turn
- * (#716). If the art does land, FRAME_IMAGE_READY still reaches the page,
- * which applies it over `none` by frame id. GET /frame treats the live
- * frame the same way: project.ts only re-serves stored art with a URL.
- */
-function withoutPendingArt(frame: GameFrame): GameFrame {
-  if (frame.image.status !== "pending") return frame;
-  return { ...frame, image: { url: null, status: "none" } };
 }

@@ -10,6 +10,7 @@ CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
 ### Runtime Maintenance
 
 - **[Offline Pack Baking](../bundled-pack-workflow.md#step-3--bake-images)** - Explicit image provider configuration and smoke coverage
+- **[Scene Art Settlement](./scene-art-settlement.md)** - Restart-safe pushes, scoped cooldown, and bounded pending slots
 
 - **[Frame Client Controls](./frame-controls.md)** - Reliable action delivery, session lifetime, and modal keyboard handling
 - **[New-Game Setup](./new-game-setup.md)** - Owned drafts, atomic publication, durable cancellation, retries, and browser acceptance

@@ -1,3 +1,4 @@
+import { SCENE_ART_PENDING_TIMEOUT_MS, SCENE_ART_GENERATION_TIMEOUT_MS } from "@/lib/frame-art";
 // @vitest-environment jsdom
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -60,6 +61,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   bus.listeners.clear();
 });
@@ -342,4 +344,91 @@ it("never blanks art a frame already shows", async () => {
   emit(FrameStreamEventTypes.IMAGE_UNAVAILABLE, { frameId: "frame-2" });
 
   expect(screen.getByRole("img")).toHaveAttribute("src", "/art.png");
+});
+
+it("bounds a pending slot when storage or event delivery fails, and still accepts late art", async () => {
+  vi.useFakeTimers();
+  expect(SCENE_ART_PENDING_TIMEOUT_MS).toBeGreaterThan(SCENE_ART_GENERATION_TIMEOUT_MS);
+  mockServer(frame(2, { image: { url: null, status: "pending" } }), () => response({}));
+  await act(async () => {
+    render(<FramePlayPage />);
+  });
+  expect(screen.getByText(/CONJURING/)).toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toBeEnabled();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(SCENE_ART_PENDING_TIMEOUT_MS - 1);
+  });
+  expect(screen.getByText(/CONJURING/)).toBeInTheDocument();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+  });
+  expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toBeEnabled();
+  emit(FrameStreamEventTypes.IMAGE_READY, { frameId: "frame-2", url: "/late.png" });
+  expect(screen.getByRole("img")).toHaveAttribute("src", "/late.png");
+});
+
+it.each(["event", "existing"])(
+  "preserves %s art when a push returns a sanitized slot",
+  async (source) => {
+    const pending = deferred<Response>();
+    const initial = frame(2, {
+      image:
+        source === "existing"
+          ? { url: "/art.png", status: "ready" }
+          : { url: null, status: "pending" },
+      party: [
+        {
+          id: "pc",
+          name: "Mara",
+          hp: 10,
+          maxHp: 10,
+          conditions: [],
+          isPlayer: true,
+          stress: { current: 0, max: 9 },
+        },
+      ],
+      resolution: {
+        tier: "failure",
+        summary: "Failed",
+        roll: { natural: 3, total: 3, margin: -3 },
+        position: "risky",
+        effect: "standard",
+        gmMoves: [],
+        clocksTicked: [],
+        pushAvailable: true,
+        actorId: "pc",
+      },
+    });
+    mockServer(initial, () => pending.promise);
+    render(<FramePlayPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /PUSH \(2 STRESS\)/ }));
+    if (source === "event")
+      emit(FrameStreamEventTypes.IMAGE_READY, { frameId: initial.id, url: "/art.png" });
+    await act(async () => pending.resolve(response({ frame: frame(2) })));
+    expect(screen.getByRole("img")).toHaveAttribute("src", "/art.png");
+    expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+  }
+);
+
+it("keeps the original pending deadline when delayed history repeats the frame", async () => {
+  vi.useFakeTimers();
+  const history = deferred<Response>();
+  const pending = frame(2, { image: { url: null, status: "pending" } });
+  mockServer(pending, () => response({}), history.promise);
+  await act(async () => {
+    render(<FramePlayPage />);
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(SCENE_ART_PENDING_TIMEOUT_MS / 2);
+  });
+  await act(async () => history.resolve(response({ frames: [pending] })));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(SCENE_ART_PENDING_TIMEOUT_MS / 2 - 1);
+  });
+  expect(screen.getByText(/CONJURING/)).toBeInTheDocument();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+  });
+  expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
 });

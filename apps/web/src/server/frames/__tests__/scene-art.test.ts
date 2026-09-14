@@ -302,13 +302,17 @@ describe("requestSceneArt — when no image provider is usable", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(storedImage("frame-1")?.status).toBe("none");
 
+    // A single failure is a blip; only a second failure pauses this session.
+    await playTurn(makeFrame("frame-blip", { turn: 1 }), "loc-blip");
+    await vi.advanceTimersByTimeAsync(0);
+
     // A different location, moments later: no pending pulse, no request
     // that is only going to fail the same way.
     const next = makeFrame("frame-2", { turn: 2 });
     const request = await playTurn(next, "loc-b");
     expect(request).toBeNull();
     expect(next.image).toEqual({ url: null, status: "none" });
-    expect(mocks.handler).toHaveBeenCalledTimes(1);
+    expect(mocks.handler).toHaveBeenCalledTimes(2);
 
     // A provider started mid-session is picked up without a restart.
     await vi.advanceTimersByTimeAsync(RETRY_WINDOW_MS);
@@ -317,7 +321,7 @@ describe("requestSceneArt — when no image provider is usable", () => {
     await playTurn(later, "loc-c");
     expect(later.image.status).toBe("pending");
     await vi.advanceTimersByTimeAsync(0);
-    expect(mocks.handler).toHaveBeenCalledTimes(2);
+    expect(mocks.handler).toHaveBeenCalledTimes(3);
     expect(storedImage("frame-3")).toEqual({ url: "/art-c.png", status: "ready" });
   });
 
@@ -331,8 +335,11 @@ describe("requestSceneArt — when no image provider is usable", () => {
     await playTurn(makeFrame("frame-1", { turn: 1 }), "loc-a");
     await playTurn(makeFrame("frame-2", { turn: 2 }), "loc-b");
 
-    // One generation fails, and the window opens behind it.
+    // Two generations fail while an earlier request can still recover.
     artB.resolve(NO_IMAGE);
+    await vi.advanceTimersByTimeAsync(0);
+    mocks.handler.mockResolvedValue(NO_IMAGE);
+    await playTurn(makeFrame("frame-blip", { turn: 2 }), "loc-blip");
     await vi.advanceTimersByTimeAsync(0);
     const shut = makeFrame("frame-3", { turn: 3 });
     expect(await playTurn(shut, "loc-c")).toBeNull();
@@ -351,7 +358,7 @@ describe("requestSceneArt — when no image provider is usable", () => {
     expect(next.image.status).toBe("pending");
     await vi.advanceTimersByTimeAsync(0);
     expect(storedImage("frame-4")).toEqual({ url: "/art-d.png", status: "ready" });
-    expect(mocks.handler).toHaveBeenCalledTimes(3);
+    expect(mocks.handler).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -491,4 +498,86 @@ describe("requestSceneArt — overlapping and late outcomes", () => {
     expect(getSessionState(db, SESSION)).toBeNull();
     expect(mocks.publish).not.toHaveBeenCalled();
   });
+});
+
+it("rechecks cooldown for already pending frames and scopes it to the failing session", async () => {
+  mocks.handler.mockResolvedValue(NO_IMAGE);
+  const queued = makeFrame("queued");
+  const request = requestSceneArt(ctx(), queued, {
+    sessionId: SESSION,
+    worldPackId: "pack",
+    locationId: "queued-loc",
+  });
+  await storeFrame(queued);
+  await playTurn(makeFrame("fail-a"), "a");
+  await settle();
+  await playTurn(makeFrame("fail-b"), "b");
+  await settle();
+  expect(mocks.handler).toHaveBeenCalledTimes(2);
+  request!.start();
+  await settle();
+  expect(mocks.handler).toHaveBeenCalledTimes(2);
+  expect(storedImage("queued")?.status).toBe("none");
+  expect(published(FrameStreamEventTypes.IMAGE_UNAVAILABLE)).toContainEqual({ frameId: "queued" });
+
+  await sessions.create(createEmptySession("other", "Other session"));
+  const elsewhere = makeFrame("other-frame", { sessionId: "other" });
+  const independent = requestSceneArt(ctx(), elsewhere, {
+    sessionId: "other",
+    worldPackId: "pack",
+    locationId: "a",
+  });
+  await sessions.mutate("other", (state) => {
+    state.worldState = { lastFrame: elsewhere, frameHistory: [elsewhere] };
+  });
+  mocks.handler.mockResolvedValue({ imageUrl: "/other.png" });
+  expect(independent).not.toBeNull();
+  independent!.start();
+  await settle();
+  expect(mocks.handler).toHaveBeenCalledTimes(3);
+});
+
+it("releases the generation claim before awaiting outcome storage", async () => {
+  const art = deferred<{ imageUrl: string }>();
+  mocks.handler.mockReturnValueOnce(art.promise).mockResolvedValue({ imageUrl: "/new.png" });
+  await playTurn(makeFrame("first"), "same");
+  const entered = deferred<void>();
+  const release = deferred<void>();
+  const original = sessions.mutate.bind(sessions);
+  vi.spyOn(sessions, "mutate").mockImplementationOnce(async (id, change) => {
+    entered.resolve();
+    await release.promise;
+    return original(id, change);
+  });
+  art.resolve({ imageUrl: "/first.png" });
+  await entered.promise;
+  try {
+    await playTurn(makeFrame("during-write"), "same");
+    expect(mocks.handler).toHaveBeenCalledTimes(2);
+  } finally {
+    release.resolve();
+  }
+  await settle();
+  expect(storedImage("first")?.status).toBe("ready");
+  expect(storedImage("during-write")?.status).toBe("ready");
+});
+
+it("contains storage failure and releases the claim for later frames", async () => {
+  mocks.handler.mockResolvedValue({ imageUrl: "/art.png" });
+  const frame = makeFrame("failed-store");
+  const request = requestSceneArt(ctx(), frame, {
+    sessionId: SESSION,
+    worldPackId: "pack",
+    locationId: "same",
+  });
+  await storeFrame(frame);
+  vi.spyOn(sessions, "mutate").mockRejectedValueOnce(new Error("storage unavailable"));
+  request!.start();
+  await settle();
+  expect(storedImage("failed-store")?.status).toBe("pending");
+  expect(mocks.publish).not.toHaveBeenCalled(); // page safety deadline covers this
+  await playTurn(makeFrame("later"), "same");
+  await settle();
+  expect(mocks.handler).toHaveBeenCalledTimes(2);
+  expect(storedImage("later")?.status).toBe("ready");
 });

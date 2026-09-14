@@ -1,3 +1,4 @@
+import { withoutPendingArt } from "@/lib/frame-art";
 /**
  * Frame push interrupt — the deterministic half of the FitD push.
  *
@@ -149,5 +150,9 @@ export async function runFramePush(
   if (!committed) {
     throw new FramePushError(`Session disappeared during push: ${sessionId}`, 404);
   }
-  return (committed.worldState as Record<string, unknown>).lastFrame as GameFrame;
+  // This may be a stored pending slot from before a restart. Sanitize only
+  // the response; live generation can still settle the persisted pending slot.
+  return withoutPendingArt(
+    (committed.worldState as Record<string, unknown>).lastFrame as GameFrame
+  );
 }
