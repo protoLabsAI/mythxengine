@@ -286,3 +286,12 @@ export function getActiveToolDefinitions<T extends { name: string }>(
   const allowedNames = new Set(getActiveToolNames(phase));
   return allTools.filter((definition) => allowedNames.has(definition.name));
 }
+
+/** Select the bounded union needed when a host may move between phases. */
+export function getToolDefinitionsForPhases<T extends { name: string }>(
+  allTools: readonly T[],
+  phases: readonly GamePhase[]
+): T[] {
+  const allowedNames = new Set(phases.flatMap(getActiveToolNames));
+  return allTools.filter((definition) => allowedNames.has(definition.name));
+}

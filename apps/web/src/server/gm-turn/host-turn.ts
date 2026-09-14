@@ -47,6 +47,12 @@ export interface HostGMTurnRequest {
   messages: HostGMTurnMessage[];
   /** Host-selected definitions; the transport must not expand this allowlist. */
   tools: readonly DispatchableSharedTool[];
+  /**
+   * Resolve the subset available for the next tool-capable provider step. The
+   * host reads authoritative game state; the transport calls this before every
+   * main-loop step and may only select names present in `tools`.
+   */
+  resolveActiveToolNames(): Promise<readonly string[]> | readonly string[];
   /** Trusted host context used when a selected tool executes. */
   toolContext: ToolContext;
   stepCap: number;

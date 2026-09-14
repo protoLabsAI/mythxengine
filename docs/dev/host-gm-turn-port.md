@@ -19,7 +19,7 @@ and native parity work in #666 are complete.
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Session lookup and `onSessionStart`                                                 | Provider stream invocation                                                            |
 | System prompt, dynamic context, snapshot instructions, act stamp, and replay window | Conversion of canonical messages and selected definitions to its transport format     |
-| Exploration/combat tool allowlist and trusted SQLite tool context                   | Bounded provider loop using exactly that allowlist                                    |
+| Exploration/combat tool union, per-step active subset, and trusted SQLite context   | Bounded provider loop using exactly the refreshed active subset                       |
 | EventBus turn markers, delta batching, training markers, and tracing                | Removal of tool-step working-out from streamed and stored narration                   |
 | Tool-result projection into dialogue, shop, rest, resolution, and actions           | One tool-disabled narration recovery continuation when the main loop returns no prose |
 | `GameFrame` projection, compare-and-set history commit, and detached scene art      | Normalized steps, results, finish reason, cap outcome, narration, and tool names      |
@@ -36,6 +36,7 @@ The API adapter retains the existing behavior:
 - AI SDK channel-marker filtering and the twelve-step cap;
 - alternating player/narrator frame replay plus current input;
 - host session override and the guarded tool lifecycle through `toAISDKTools`;
+- authoritative phase refresh before every provider step;
 - suppression of prose from steps that end in tool calls;
 - append-only narration from prose steps and a tool-disabled recovery pass;
 - actual `finishReason`, capped outcome, step count, and tool-name reporting;

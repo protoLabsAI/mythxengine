@@ -112,6 +112,7 @@ describe("API SDK host GM-turn port", () => {
         { role: "user", content: "Open the ledger" },
       ],
       tools: [echoTool],
+      resolveActiveToolNames: () => ["host_echo", "not_registered"],
       toolContext: { sessionId: "session-owned" } as ToolContext,
       stepCap: 4,
       stream: {
@@ -155,6 +156,7 @@ describe("API SDK host GM-turn port", () => {
       system: "Fixture system prompt",
       messages: [{ role: "user", content: "Count them" }],
       tools: [echoTool],
+      resolveActiveToolNames: () => ["host_echo"],
       toolContext: { sessionId: "session-owned" } as ToolContext,
       stepCap: 2,
       stream: { delta: (chunk) => streamed.push(chunk), flush: () => {} },
@@ -168,6 +170,7 @@ describe("API SDK host GM-turn port", () => {
     });
     expect(model.doStreamCalls).toHaveLength(3);
     expect(model.doStreamCalls[2].toolChoice).toEqual({ type: "none" });
+    expect(model.doStreamCalls[2].tools).toEqual([]);
     expect(streamed.join("")).toBe("Two brass counters settle on the table.");
   });
 });

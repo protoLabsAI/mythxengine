@@ -62,6 +62,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
     async run(request: HostGMTurnRequest): Promise<HostGMTurnResult> {
       const messages: ModelMessage[] = request.messages;
       const tools = toAISDKTools(request.tools, request.toolContext);
+      const allowedToolNames = new Set(Object.keys(tools));
 
       const result = streamText({
         model,
@@ -69,6 +70,16 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
         messages,
         tools,
         stopWhen: stepCountIs(request.stepCap),
+        prepareStep: async () => ({
+          // The provider sees only the host-selected subset for this step.
+          // De-duplicate and intersect defensively so a faulty resolver cannot
+          // expand the fixed turn-level allowlist.
+          activeTools: [
+            ...new Set(
+              (await request.resolveActiveToolNames()).filter((name) => allowedToolNames.has(name))
+            ),
+          ],
+        }),
         experimental_transform: channelMarkerTransform(),
       });
 
@@ -150,6 +161,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
             system: request.system,
             messages: followupMessages,
             tools,
+            activeTools: [],
             toolChoice: "none",
           });
           for await (const part of followup.fullStream) {

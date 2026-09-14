@@ -25,6 +25,7 @@ CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
 - **[Guarded Shared Tool Dispatch](./guarded-tool-dispatch.md)** - Transport-neutral execution order and host trust boundaries
 - **[Host-owned GM Turn Port](./host-gm-turn-port.md)** - Provider-neutral frame turn boundary with characterized API parity
 - **[Frame Gameplay Reliability](./frame-gameplay-reliability.md)** - Stable shop item identity and final-state scene precedence
+- **[Frame Phase Tool Policy](./frame-phase-tools.md)** - Refresh exploration and combat tools from authoritative state between provider steps
 - **[Frame Turn Contract](./frame-turn-contract.md)** - Real executor fixtures, skill prerequisites, and truthful termination metadata
 - **[Frame Scenario Goldens](./frame-scenario-goldens.md)** - Multi-turn production-loop transcripts: frame, state, history, events
 - **[Frame Memory](./frame-memory.md)** - What enters each GM call; beats beyond the replay window become story pages, once each
