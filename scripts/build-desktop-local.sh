@@ -42,6 +42,9 @@ if [[ ! -x "$BUN_BIN" ]]; then
   exit 1
 fi
 
+# Verify the exact pinned runtime before packaging either server entry path.
+bash scripts/test-desktop-readiness.sh "$REPO_ROOT/$BUN_BIN"
+
 echo "=== [1/6] Build Next.js standalone server ==="
 NEXT_PUBLIC_FEATURE_DEV=true pnpm --filter @mythxengine/web build
 
@@ -84,6 +87,7 @@ cat > "$STAGE/llm-config.json" <<'JSON'
 JSON
 
 echo "=== [3/6] Bundle server-ws.js with Bun ==="
+# Includes the private desktop-readiness helper; do not externalize that module.
 "$BUN_BIN" build "$WEB/server-prod.ts" \
   --outfile "$NESTED/server-ws.js" \
   --target=bun \

@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod license_keychain;
+mod owned_server;
 
 use std::sync::{Arc, Mutex};
 use tauri::Manager;
@@ -10,7 +11,7 @@ use tauri_plugin_shell::ShellExt;
 const SERVER_PORT: u16 = 3571;
 
 struct SidecarState {
-    child: Option<tauri_plugin_shell::process::CommandChild>,
+    child: Option<owned_server::OwnedServer>,
 }
 
 fn main() {
@@ -20,6 +21,16 @@ fn main() {
         .manage(Arc::new(Mutex::new(SidecarState { child: None })))
         .setup(|app| {
             let handle = app.handle().clone();
+            // Never evict another launcher or an unrelated listener. The child's
+            // successful bind + private proof also guards a later bind race.
+            if owned_server::check_port(SERVER_PORT).is_err() {
+                if let Some(window) = handle.get_webview_window("main") {
+                    let mut url = window.url()?;
+                    url.set_fragment(Some("port-unavailable"));
+                    window.navigate(url)?;
+                }
+                return Ok(());
+            }
 
             // The Next.js standalone bundle is shipped as a tar.gz inside
             // the .app's Resources/ because Tauri's resource bundler strips
@@ -29,14 +40,13 @@ fn main() {
                 .path()
                 .resource_dir()
                 .expect("could not resolve resource dir");
-            let tar_gz = resource_dir
-                .join("resources")
-                .join("server.tar.gz");
+            let tar_gz = resource_dir.join("resources").join("server.tar.gz");
             if !tar_gz.is_file() {
-                eprintln!("[mythx] bundled server.tar.gz missing at {}", tar_gz.display());
-                return Err(
-                    format!("bundled server.tar.gz missing: {}", tar_gz.display()).into(),
+                eprintln!(
+                    "[mythx] bundled server.tar.gz missing at {}",
+                    tar_gz.display()
                 );
+                return Err(format!("bundled server.tar.gz missing: {}", tar_gz.display()).into());
             }
 
             // Pre-RC: data is ephemeral. Server extraction AND user
@@ -66,22 +76,20 @@ fn main() {
             // instead of repairing the cache.
             let server_root = cache_root.join("server");
             let extract_marker = cache_root.join(".server-extracted");
-            let expected_entry = server_root
-                .join("apps")
-                .join("web")
-                .join("server-ws.js");
+            let expected_entry = server_root.join("apps").join("web").join("server-ws.js");
             let tar_mtime = std::fs::metadata(&tar_gz)
                 .and_then(|m| m.modified())
                 .map_err(|e| format!("failed to stat server.tar.gz: {e}"))?;
-            let marker_stale = match std::fs::metadata(&extract_marker)
-                .and_then(|m| m.modified())
-            {
+            let marker_stale = match std::fs::metadata(&extract_marker).and_then(|m| m.modified()) {
                 Ok(marker_mtime) => marker_mtime < tar_mtime,
                 Err(_) => true,
             };
             let needs_extract = marker_stale || !expected_entry.is_file();
             if needs_extract {
-                eprintln!("[mythx] extracting server bundle to {}", server_root.display());
+                eprintln!(
+                    "[mythx] extracting server bundle to {}",
+                    server_root.display()
+                );
                 let _ = std::fs::remove_dir_all(&server_root);
                 let f = std::fs::File::open(&tar_gz)
                     .map_err(|e| format!("failed to open server.tar.gz: {e}"))?;
@@ -102,14 +110,13 @@ fn main() {
             // /ws/game/<sessionId> connection never opens, action rounds
             // never receive ACTION_SUBMITTED events, and party actions
             // get stuck on "0 / N decided".
-            let server_js = server_root
-                .join("apps")
-                .join("web")
-                .join("server-ws.js");
+            let server_js = server_root.join("apps").join("web").join("server-ws.js");
             if !server_js.is_file() {
-                return Err(
-                    format!("server-ws.js missing after extract: {}", server_js.display()).into(),
-                );
+                return Err(format!(
+                    "server-ws.js missing after extract: {}",
+                    server_js.display()
+                )
+                .into());
             }
 
             // Per-install fingerprint. Lives in app_data_dir (NOT the
@@ -160,59 +167,6 @@ fn main() {
                     })
                     .unwrap_or_default();
 
-            // Defense against orphaned sidecars from a previous run.
-            //
-            // The clean-quit path runs the ExitRequested handler at the bottom
-            // of run() which kills `state.child`. But that path doesn't fire
-            // on:
-            //   - force-quit / SIGKILL of the parent
-            //   - parent crash (panic, OOM, signal we don't catch)
-            //   - hot-swap install where the new .app is launched while the
-            //     old parent is still running and gets replaced on disk
-            //
-            // In any of those cases yesterday's `bun` keeps holding port 3571
-            // (and an open file handle on the now-deleted server bundle inode,
-            // which is why a fresh extract doesn't actually take effect — the
-            // old bun is still serving from its inode-pinned copy of the old
-            // bundle). The new launch can't bind the port and the WKWebView
-            // happily talks to the orphan, showing stale UI even though the
-            // .app on disk is the new version. This bit us reproducibly across
-            // v0.2.0 → v0.2.2 user upgrades.
-            //
-            // Fix: at startup, kill anything bound to our port. macOS-only
-            // path; we ship macOS-only today. `lsof -t -i:<port> -sTCP:LISTEN`
-            // returns the PIDs holding TCP listeners.
-            #[cfg(target_os = "macos")]
-            {
-                let lsof = std::process::Command::new("/usr/sbin/lsof")
-                    .args(["-t", "-i", &format!("tcp:{}", SERVER_PORT), "-sTCP:LISTEN"])
-                    .output();
-                if let Ok(out) = lsof {
-                    let pids = String::from_utf8_lossy(&out.stdout);
-                    for pid_str in pids.split_whitespace() {
-                        if let Ok(pid) = pid_str.parse::<i32>() {
-                            // Don't kill ourselves (paranoia — lsof shouldn't
-                            // return our pid for a port we haven't bound yet,
-                            // but the check is free and the alternative is a
-                            // self-kill loop).
-                            if pid == std::process::id() as i32 {
-                                continue;
-                            }
-                            eprintln!(
-                                "[mythx] killing orphan sidecar on port {}: pid {}",
-                                SERVER_PORT, pid
-                            );
-                            let _ = std::process::Command::new("/bin/kill")
-                                .args(["-9", &pid.to_string()])
-                                .status();
-                        }
-                    }
-                    // Brief pause so the kernel has time to release the port
-                    // before our spawn races to bind it.
-                    std::thread::sleep(std::time::Duration::from_millis(200));
-                }
-            }
-
             // Spawn the Bun sidecar
             let bundled_packs_dir = server_root.join("bundled-packs");
             let llm_config_path = server_root.join("llm-config.json");
@@ -234,30 +188,25 @@ fn main() {
             for (k, v) in runtime_env_pairs {
                 sidecar = sidecar.env(k, v);
             }
-
-            let (mut rx, child) = sidecar
-                .spawn()
-                .map_err(|e| format!("failed to spawn bun sidecar: {e}"))?;
-
-            // Forward Bun's stdout/stderr to our stderr so failures are
-            // visible when the user runs the app from a terminal.
-            tauri::async_runtime::spawn(async move {
-                use tauri_plugin_shell::process::CommandEvent;
-                while let Some(event) = rx.recv().await {
-                    match event {
-                        CommandEvent::Stdout(line) => {
-                            eprintln!("[bun] {}", String::from_utf8_lossy(&line));
-                        }
-                        CommandEvent::Stderr(line) => {
-                            eprintln!("[bun:err] {}", String::from_utf8_lossy(&line));
-                        }
-                        CommandEvent::Terminated(payload) => {
-                            eprintln!("[bun] sidecar exited with {:?}", payload.code);
-                        }
-                        _ => {}
-                    }
-                }
-            });
+            // These launch-owned values cannot be overridden by bundled config.
+            sidecar = sidecar
+                .env("PORT", SERVER_PORT.to_string())
+                .env("HOSTNAME", "127.0.0.1")
+                .env("MYTHX_DESKTOP_MODE", "1");
+            let nonce = format!(
+                "{}{}",
+                uuid::Uuid::new_v4().simple(),
+                uuid::Uuid::new_v4().simple()
+            );
+            // Keep Tauri's absolute bundled executable resolution, but retain a
+            // std Child so try_wait can invalidate proof before navigation.
+            let child = owned_server::OwnedServer::spawn(
+                sidecar.into(),
+                &nonce,
+                SERVER_PORT,
+                std::time::Duration::from_secs(60),
+            )
+            .map_err(|_| "Could not start the owned desktop server")?;
 
             handle
                 .state::<Arc<Mutex<SidecarState>>>()
@@ -265,37 +214,54 @@ fn main() {
                 .unwrap()
                 .child = Some(child);
 
-            // Poll the server in a background thread; navigate on first 200
+            // No HTTP-any-status readiness: only this child's private pipe proof
+            // can authorize navigation. Keep checking death after readiness too.
             std::thread::spawn(move || {
                 let url = format!("http://127.0.0.1:{}/", SERVER_PORT);
-                let deadline =
-                    std::time::Instant::now() + std::time::Duration::from_secs(60);
-
+                let splash = handle
+                    .get_webview_window("main")
+                    .and_then(|window| window.url().ok());
+                let arc = Arc::clone(&*handle.state::<Arc<Mutex<SidecarState>>>());
+                let mut navigated = false;
                 loop {
-                    if std::time::Instant::now() > deadline {
-                        eprintln!("[sidecar] server did not respond within 60s");
-                        break;
-                    }
-
-                    // Use absolute path — macOS GUI apps get a minimal PATH
-                    let ready = std::process::Command::new("/usr/bin/curl")
-                        .args(["-s", "-o", "/dev/null", "-w", "%{http_code}", &url])
-                        .output()
-                        .map(|o| {
-                            let code = String::from_utf8_lossy(&o.stdout);
-                            let code = code.trim();
-                            !code.is_empty() && code != "000"
-                        })
-                        .unwrap_or(false);
-
-                    if ready {
-                        if let Some(window) = handle.get_webview_window("main") {
-                            let _ = window.navigate(url.parse().unwrap());
+                    {
+                        let Ok(mut state) = arc.lock() else { break };
+                        let Some(child) = state.child.as_mut() else {
+                            break;
+                        };
+                        match child.poll() {
+                            Ok(owned_server::Status::Ready) if !navigated => {
+                                // The exit check and navigation share the ownership
+                                // lock with shutdown; observed death never navigates.
+                                if let Some(window) = handle.get_webview_window("main") {
+                                    if window.navigate(url.parse().unwrap()).is_ok() {
+                                        navigated = true;
+                                    } else {
+                                        state.child.take();
+                                        break;
+                                    }
+                                }
+                            }
+                            Ok(_) => {}
+                            Err(failure) => {
+                                eprintln!("[sidecar] desktop server unavailable: {:?}", failure);
+                                // Drop kills/reaps only the child spawned here.
+                                state.child.take();
+                                if let (Some(window), Some(mut splash)) =
+                                    (handle.get_webview_window("main"), splash.clone())
+                                {
+                                    splash.set_fragment(Some(if navigated {
+                                        "server-stopped"
+                                    } else {
+                                        "startup-failed"
+                                    }));
+                                    let _ = window.navigate(splash);
+                                }
+                                break;
+                            }
                         }
-                        break;
                     }
-
-                    std::thread::sleep(std::time::Duration::from_secs(1));
+                    std::thread::sleep(std::time::Duration::from_millis(20));
                 }
             });
 
@@ -314,9 +280,7 @@ fn main() {
                 // Use method chaining so the MutexGuard is released
                 // before the Arc binding is dropped (avoids E0597).
                 let arc = Arc::clone(&*app_handle.state::<Arc<Mutex<SidecarState>>>());
-                if let Some(child) = arc.lock().ok().and_then(|mut s| s.child.take()) {
-                    let _ = child.kill();
-                }
+                drop(arc.lock().ok().and_then(|mut s| s.child.take()));
             }
         });
 }

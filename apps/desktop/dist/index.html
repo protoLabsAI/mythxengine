@@ -45,5 +45,26 @@
   </head>
   <body>
     <span class="label">LOADING…</span>
+    <script>
+      // Fixed launcher diagnostics only. Never render a child log or URL payload.
+      function showStartupState() {
+        const messages = {
+          "#port-unavailable":
+            "PORT 3571 IS IN USE. CLOSE THE OTHER SERVER, THEN REOPEN MYTHX ENGINE.",
+          "#startup-failed": "THE LOCAL SERVER COULD NOT START. CLOSE AND REOPEN MYTHX ENGINE.",
+          "#server-stopped": "THE LOCAL SERVER STOPPED. CLOSE AND REOPEN MYTHX ENGINE.",
+        };
+        const message = messages[window.location.hash];
+        if (message) {
+          const label = document.querySelector(".label");
+          label.textContent = message;
+          label.style.animation = "none";
+          label.style.padding = "32px";
+          label.style.textAlign = "center";
+        }
+      }
+      window.addEventListener("hashchange", showStartupState);
+      showStartupState();
+    </script>
   </body>
 </html>

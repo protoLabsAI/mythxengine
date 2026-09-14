@@ -96,6 +96,9 @@ jobs:
             -output apps/desktop/src-tauri/binaries/bun-universal-apple-darwin
           chmod +x apps/desktop/src-tauri/binaries/bun-universal-apple-darwin
 
+      - name: Test owned-child readiness on Node and pinned Bun
+        run: bash scripts/test-desktop-readiness.sh "$PWD/apps/desktop/src-tauri/binaries/bun-universal-apple-darwin"
+
       - name: Write runtime env (Langfuse + demo gateway key)
         env:
           LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_DESKTOP_PUBLIC_KEY }}
@@ -202,6 +205,7 @@ jobs:
           JSON
 
           # Bundle the custom server-prod.ts into server-ws.js. The
+          # private desktop-readiness helper must stay inlined in this entry.
           # auto-generated standalone server.js doesn't include
           # WebSocket support — without this, /ws/game/<sessionId>
           # never connects and the action-round event flow stalls.
