@@ -19,6 +19,7 @@ CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
 - **[Native Runner Plan](./native-runners.md)** - Claude/Codex transport foundation and integration security gates
 - **[Claude Isolation Fixtures](./claude-isolation.md)** - Synthetic hostile cases, identity-bound observations, and unverified runtime gates
 - **[Guarded Shared Tool Dispatch](./guarded-tool-dispatch.md)** - Transport-neutral execution order and host trust boundaries
+- **[Frame Gameplay Reliability](./frame-gameplay-reliability.md)** - Stable shop item identity and final-state scene precedence
 - **[Frame Turn Contract](./frame-turn-contract.md)** - Real executor fixtures, skill prerequisites, and truthful termination metadata
 - **[Frame Scenario Goldens](./frame-scenario-goldens.md)** - Multi-turn production-loop transcripts: frame, state, history, events
 - **[Frame Memory](./frame-memory.md)** - What enters each GM call; beats beyond the replay window become story pages, once each
