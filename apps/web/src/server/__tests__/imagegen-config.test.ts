@@ -97,6 +97,28 @@ describe("image generation settings", () => {
     });
   });
 
+  it("surfaces Images API identity and excludes controls its protocol does not accept", async () => {
+    vi.stubEnv("IMAGE_API_URL", "http://env-gateway");
+    vi.stubEnv("IMAGE_MODEL", "pixel-env");
+    const { getRuntimeImageGenCapabilities } = await load();
+
+    expect(getRuntimeImageGenCapabilities()).toEqual({
+      provider: "images-api",
+      model: "pixel-env",
+      controls: {
+        negativePrompt: false,
+        seed: false,
+        steps: false,
+        cfgScale: false,
+        pixelCleanup: false,
+        reducePalette: false,
+        maxColors: false,
+        pixelUpscale: false,
+        img2img: false,
+      },
+    });
+  });
+
   it("refuses a stored file that no longer matches the schema", async () => {
     writeFileSync(file(), JSON.stringify({ pixelgenUrl: 42 }));
     const { getRuntimeImageGenConfig } = await load();
@@ -119,7 +141,27 @@ describe("POST /api/config/imagegen", () => {
     expect(res.status).toBe(200);
     expect(JSON.parse(readFileSync(file(), "utf-8"))).toEqual(SETTINGS);
     const { GET } = await import("@/app/api/config/imagegen/route");
-    expect(await (await GET()).json()).toEqual(SETTINGS);
+    expect(await (await GET(new Request("http://t/api/config/imagegen"))).json()).toMatchObject({
+      ...SETTINGS,
+      runtime: {
+        provider: "pixelgen",
+        controls: { steps: true, cfgScale: true, pixelCleanup: true, pixelUpscale: true },
+      },
+    });
+  });
+
+  it("reports the environment fallback for an unsaved blank URL edit", async () => {
+    vi.stubEnv("IMAGE_API_URL", "http://env-gateway");
+    vi.stubEnv("IMAGE_MODEL", "pixel-env");
+    await post(SETTINGS);
+    const { GET } = await import("@/app/api/config/imagegen/route");
+
+    const response = await GET(new Request("http://t/api/config/imagegen?pixelgenUrl="));
+
+    expect(await response.json()).toMatchObject({
+      pixelgenUrl: SETTINGS.pixelgenUrl,
+      runtime: { provider: "images-api", model: "pixel-env", controls: { steps: false } },
+    });
   });
 
   it("accepts an empty URL, meaning 'use the environment'", async () => {

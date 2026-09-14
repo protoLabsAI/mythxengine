@@ -678,7 +678,9 @@ export function ImageGenTest({
                   </div>
                   <div className="p-2 bg-[var(--surface-elevated)] border-2 border-[var(--foreground-muted)]/30">
                     <span className="font-pixel text-[var(--foreground-muted)]">SEED: </span>
-                    <span className="font-pixel text-[var(--foreground)]">{result.seed}</span>
+                    <span className="font-pixel text-[var(--foreground)]">
+                      {result.seed ?? "UNKNOWN"}
+                    </span>
                   </div>
                   <div className="p-2 bg-[var(--surface-elevated)] border-2 border-[var(--foreground-muted)]/30 col-span-2">
                     <span className="font-pixel text-[var(--foreground-muted)]">TIME: </span>

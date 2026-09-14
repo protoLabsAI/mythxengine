@@ -138,6 +138,40 @@ const ImageGenProgressPayloadSchema = z.object({
   eta: z.number().optional(),
 });
 
+const ImageDimensionsPayloadSchema = z.object({
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+
+const ImageGenerationProvenancePayloadSchema = z.object({
+  provider: z.enum(["pixelgen", "images-api"]),
+  model: z.string().nullable(),
+  prompt: z.string(),
+  requestedSeed: z.number().int().nullable(),
+  seed: z.number().int().nullable(),
+  requestedDimensions: ImageDimensionsPayloadSchema,
+  outputDimensions: ImageDimensionsPayloadSchema,
+  controls: z.object({
+    negativePrompt: z.string().optional(),
+    steps: z.number().int().positive().optional(),
+    cfgScale: z.number().nonnegative().optional(),
+    pixelCleanup: z.boolean().optional(),
+    reducePalette: z.boolean().optional(),
+    maxColors: z.number().int().positive().optional(),
+    pixelUpscale: z.number().int().positive().optional(),
+    strength: z.number().min(0).max(1).optional(),
+  }),
+  providerMetadata: z
+    .object({
+      nativeDimensions: ImageDimensionsPayloadSchema.optional(),
+      paletteColors: z.number().int().nonnegative().optional(),
+      cleanupTimeMs: z.number().nonnegative().optional(),
+      generationTimeMs: z.number().nonnegative().optional(),
+      providerCreatedAt: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
+}) satisfies z.ZodType<ImageGenerationProvenance>;
+
 const ImageGenCompletePayloadSchema = z.object({
   requestId: z.string(),
   imageUrl: z.string(),
@@ -147,14 +181,7 @@ const ImageGenCompletePayloadSchema = z.object({
   seed: z.number().nullable(),
   requestedSeed: z.number().nullable().optional(),
   generationTimeMs: z.number(),
-  provenance: z
-    .object({
-      provider: z.enum(["pixelgen", "images-api"]),
-      model: z.string().nullable(),
-      prompt: z.string(),
-    })
-    .passthrough()
-    .optional(),
+  provenance: ImageGenerationProvenancePayloadSchema.optional(),
 });
 
 const ImageGenErrorPayloadSchema = z.object({
@@ -447,7 +474,9 @@ export function useImageGen(sessionId: string) {
                 width: payload.width,
                 height: payload.height,
                 seed: payload.seed,
+                requestedSeed: payload.requestedSeed,
                 generationTimeMs: payload.generationTimeMs,
+                provenance: payload.provenance,
               },
               isGenerating: false,
             }));

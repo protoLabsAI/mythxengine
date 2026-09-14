@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import {
   ImageGenSettingsSchema,
+  getRuntimeImageGenCapabilities,
   readImageGenSettings,
   saveImageGenSettings,
 } from "@/server/imagegen-config";
@@ -24,6 +25,15 @@ export async function POST(req: Request) {
   return NextResponse.json({ ok: true });
 }
 
-export async function GET() {
-  return NextResponse.json(readImageGenSettings());
+export async function GET(req: Request) {
+  const settings = readImageGenSettings();
+  const requestedPixelgenUrl = new URL(req.url).searchParams.get("pixelgenUrl");
+  const effectiveSettings =
+    requestedPixelgenUrl === null
+      ? settings
+      : { ...settings, pixelgenUrl: requestedPixelgenUrl.trim() };
+  return NextResponse.json({
+    ...settings,
+    runtime: getRuntimeImageGenCapabilities(effectiveSettings),
+  });
 }

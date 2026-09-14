@@ -95,10 +95,15 @@ function optionalInteger(value: string | null): number | null {
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
-function optionalNumber(value: string | null): number | undefined {
+function optionalNonNegativeNumber(value: string | null): number | undefined {
   if (value === null || value.trim() === "") return undefined;
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+}
+
+function optionalNonNegativeInteger(value: string | null): number | undefined {
+  const parsed = optionalInteger(value);
+  return parsed !== null && parsed >= 0 ? parsed : undefined;
 }
 
 function optionalDimensions(value: string | null) {
@@ -299,11 +304,13 @@ async function processRequest(
     const outputDimensions = readImageDimensions(imageBuffer);
     const seed = optionalInteger(response.headers.get("X-Seed"));
     const requestedSeed = payload.seed ?? null;
-    const reportedGenerationTimeMs = optionalNumber(response.headers.get("X-Generation-Time-Ms"));
+    const reportedGenerationTimeMs = optionalNonNegativeNumber(
+      response.headers.get("X-Generation-Time-Ms")
+    );
     const generationTimeMs = reportedGenerationTimeMs ?? 0;
     const nativeDimensions = optionalDimensions(response.headers.get("X-Native-Size"));
-    const paletteColors = optionalInteger(response.headers.get("X-Palette-Colors"));
-    const cleanupTimeMs = optionalNumber(response.headers.get("X-Cleanup-Time-Ms"));
+    const paletteColors = optionalNonNegativeInteger(response.headers.get("X-Palette-Colors"));
+    const cleanupTimeMs = optionalNonNegativeNumber(response.headers.get("X-Cleanup-Time-Ms"));
     const provenance: ImageGenerationProvenance = {
       provider: "pixelgen",
       model: response.headers.get("X-Model"),
@@ -327,13 +334,13 @@ async function processRequest(
         ...(payload.mode === "img2img" ? { strength: payload.strength ?? 0.5 } : {}),
       },
       ...(nativeDimensions ||
-      paletteColors !== null ||
+      paletteColors !== undefined ||
       cleanupTimeMs !== undefined ||
       reportedGenerationTimeMs !== undefined
         ? {
             providerMetadata: {
               ...(nativeDimensions ? { nativeDimensions } : {}),
-              ...(paletteColors !== null ? { paletteColors } : {}),
+              ...(paletteColors !== undefined ? { paletteColors } : {}),
               ...(cleanupTimeMs !== undefined ? { cleanupTimeMs } : {}),
               ...(reportedGenerationTimeMs !== undefined
                 ? { generationTimeMs: reportedGenerationTimeMs }

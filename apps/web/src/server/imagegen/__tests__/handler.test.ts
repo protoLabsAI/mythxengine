@@ -240,6 +240,22 @@ describe("standalone image job lifecycle", () => {
     });
   });
 
+  it("drops negative provider metrics before saving durable provenance", async () => {
+    const response = pngResponse();
+    response.headers.set("X-Generation-Time-Ms", "-12");
+    response.headers.set("X-Cleanup-Time-Ms", "-3.5");
+    response.headers.set("X-Palette-Colors", "-16");
+    response.headers.delete("X-Native-Size");
+    const fetchImpl = vi.fn(async () => response) as typeof fetch;
+    const { bus, mediaManager } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "invalid-metrics");
+
+    bus.publish("imagegen:requests", requestEvent("invalid-metrics"));
+
+    expect((await terminal).payload).toMatchObject({ generationTimeMs: 0 });
+    expect(mediaManager.save.mock.calls[0][1].generation?.providerMetadata).toBeUndefined();
+  });
+
   it("does not let a session job write into a client-selected world pack", async () => {
     const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
     const { bus, mediaManager, worldMediaManager } = harness(fetchImpl);

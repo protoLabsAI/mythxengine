@@ -298,6 +298,22 @@ export interface ImageGenConfig {
   upscaleFactor: number;
 }
 
+export interface ImageGenProviderCapabilities {
+  provider: "pixelgen" | "images-api" | null;
+  model: string | null;
+  controls: {
+    negativePrompt: boolean;
+    seed: boolean;
+    steps: boolean;
+    cfgScale: boolean;
+    pixelCleanup: boolean;
+    reducePalette: boolean;
+    maxColors: boolean;
+    pixelUpscale: boolean;
+    img2img: boolean;
+  };
+}
+
 export interface ImageDimensions {
   width: number;
   height: number;

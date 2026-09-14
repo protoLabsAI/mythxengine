@@ -88,14 +88,38 @@ describe("useImageGen recovery", () => {
           mediaId: "media-restored",
           width: 64,
           height: 64,
-          seed: 42,
+          seed: null,
+          requestedSeed: 42,
           generationTimeMs: 12,
+          provenance: {
+            provider: "pixelgen",
+            model: "stabilityai/sdxl",
+            prompt: "a restored image",
+            requestedSeed: 42,
+            seed: null,
+            requestedDimensions: { width: 128, height: 128 },
+            outputDimensions: { width: 64, height: 64 },
+            controls: { steps: 4, cfgScale: 1.5 },
+            providerMetadata: { generationTimeMs: 12 },
+          },
         },
       })
     );
 
     await waitFor(() => expect(result.current.isGenerating).toBe(false));
-    expect(result.current.result?.imageUrl).toBe("/api/media/session-1/restored.png");
+    expect(result.current.result).toMatchObject({
+      imageUrl: "/api/media/session-1/restored.png",
+      seed: null,
+      requestedSeed: 42,
+      provenance: {
+        provider: "pixelgen",
+        model: "stabilityai/sdxl",
+        requestedSeed: 42,
+        seed: null,
+        outputDimensions: { width: 64, height: 64 },
+        providerMetadata: { generationTimeMs: 12 },
+      },
+    });
     expect(localStorage.getItem("imagegen-pending-request")).toBeNull();
   });
 

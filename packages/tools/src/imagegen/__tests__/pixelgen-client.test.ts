@@ -115,6 +115,27 @@ describe("callPixelgen", () => {
     expect(calls[0].body).toMatchObject({ steps: 10, upscale_factor: 8, cfg_scale: 2 });
   });
 
+  it("drops negative provider metrics before they can enter persisted provenance", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(PNG, {
+            headers: {
+              "X-Generation-Time-Ms": "-250",
+              "X-Cleanup-Time-Ms": "-4.5",
+              "X-Palette-Colors": "-32",
+            },
+          })
+      )
+    );
+
+    const result = await callPixelgen(params, config());
+
+    expect(result.generationTimeMs).toBe(0);
+    expect(result.provenance.providerMetadata).toBeUndefined();
+  });
+
   it("reports Images API seed metadata as unknown and omits unsupported controls", async () => {
     const result = await callPixelgen(
       {
