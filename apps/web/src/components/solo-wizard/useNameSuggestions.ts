@@ -23,6 +23,13 @@ export type NameSuggestions =
   | { status: "error" };
 
 type SettledNameSuggestions = Extract<NameSuggestions, { status: "ready" | "error" }>;
+type NameSuggestionOutcome = SettledNameSuggestions | { status: "cancelled" };
+
+interface NameSuggestionRequest {
+  pending: Promise<NameSuggestionOutcome>;
+  controller: AbortController;
+  settled: boolean;
+}
 
 const IDLE: NameSuggestions = { status: "idle" };
 const LOADING: NameSuggestions = { status: "loading" };
@@ -32,8 +39,8 @@ export interface UseNameSuggestionsOptions {
   archetypeId: string | null;
   /**
    * Whether a request may start — true only while the wizard is on the
-   * name step. Turning it off never cancels a request already in flight
-   * (see {@link useNameSuggestions}).
+   * name step. Leaving that step keeps the current key alive so submit can
+   * await it; changing world or archetype cancels the abandoned key.
    */
   enabled: boolean;
 }
@@ -46,9 +53,10 @@ export interface NameSuggestionsHandle {
   /**
    * The current (world, archetype)'s names, for filling blank names at
    * submit: waits for a request still in flight and never starts one.
-   * Empty when no request was made or it failed.
+   * Empty when no request was made or it failed; null when the request was
+   * cancelled because its key or wizard lifetime ended.
    */
-  settled: () => Promise<string[]>;
+  settled: () => Promise<string[] | null>;
 }
 
 function nameSuggestionsKey(worldId: string, archetypeId: string): string {
@@ -59,7 +67,7 @@ async function fetchNameSuggestions(
   worldId: string,
   archetypeId: string,
   signal: AbortSignal
-): Promise<SettledNameSuggestions> {
+): Promise<NameSuggestionOutcome> {
   const params = new URLSearchParams({ archetypeId, count: String(NAME_SUGGESTION_COUNT) });
   try {
     const response = await fetch(`/api/worlds/${worldId}/name-suggestions?${params}`, { signal });
@@ -74,7 +82,8 @@ async function fetchNameSuggestions(
     }
     return { status: "ready", names: parsed.data.suggestions };
   } catch (err) {
-    if (!signal.aborted) console.warn("[useNameSuggestions] Request failed:", err);
+    if (signal.aborted) return { status: "cancelled" };
+    console.warn("[useNameSuggestions] Request failed:", err);
     return { status: "error" };
   }
 }
@@ -89,11 +98,11 @@ async function fetchNameSuggestions(
  *   reuses the result instead of asking again.
  * - The submit fills blank names from {@link NameSuggestionsHandle.settled}
  *   rather than fetching names of its own.
- * - Requests live as long as the wizard, not the step: one still in flight
- *   when the player moves on is exactly what a blank name will be filled
- *   from, so cancelling it would waste the call already paid for. The
- *   wizard unmounting (the submit redirect, or navigating away) aborts it,
- *   and the route forwards that abort to the model call.
+ * - Moving forward with the same key keeps its request alive so submit can
+ *   fill blanks from it. Selecting another world or archetype aborts the
+ *   abandoned request; returning to that key can deliberately start again.
+ * - Wizard unmount aborts every pending key, and the route forwards that
+ *   abort to the model call.
  *
  * Hosting this in the wizard rather than the step also keeps dev Strict
  * Mode to one request: the step's first render is a dependency change, not
@@ -108,7 +117,7 @@ export function useNameSuggestions({
   const [results, setResults] = useState<Readonly<Record<string, NameSuggestions>>>({});
   // The latest request per key — both the dedupe record and what
   // settled() waits on. A refresh replaces its key's entry.
-  const requestsRef = useRef(new Map<string, Promise<SettledNameSuggestions>>());
+  const requestsRef = useRef(new Map<string, NameSuggestionRequest>());
   const lifetimeRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -117,6 +126,7 @@ export function useNameSuggestions({
     const requests = requestsRef.current;
     return () => {
       lifetime.abort();
+      for (const entry of requests.values()) entry.controller.abort();
       requests.clear();
     };
   }, []);
@@ -125,15 +135,38 @@ export function useNameSuggestions({
     const lifetime = lifetimeRef.current;
     if (!lifetime || lifetime.signal.aborted) return;
     const requestKey = nameSuggestionsKey(ids.worldId, ids.archetypeId);
-    const pending = fetchNameSuggestions(ids.worldId, ids.archetypeId, lifetime.signal);
-    requestsRef.current.set(requestKey, pending);
+    const controller = new AbortController();
+    const pending = fetchNameSuggestions(ids.worldId, ids.archetypeId, controller.signal);
+    const entry: NameSuggestionRequest = { pending, controller, settled: false };
+    requestsRef.current.set(requestKey, entry);
     setResults((prev) => ({ ...prev, [requestKey]: LOADING }));
     void pending.then((result) => {
+      entry.settled = true;
       // Unmounted, or superseded by a refresh of the same key.
-      if (lifetime.signal.aborted || requestsRef.current.get(requestKey) !== pending) return;
+      if (
+        result.status === "cancelled" ||
+        lifetime.signal.aborted ||
+        requestsRef.current.get(requestKey) !== entry
+      )
+        return;
       setResults((prev) => ({ ...prev, [requestKey]: result }));
     });
   }, []);
+
+  useEffect(() => {
+    const requests = requestsRef.current;
+    for (const [requestKey, entry] of requests) {
+      if (requestKey === key || entry.settled) continue;
+      entry.controller.abort();
+      requests.delete(requestKey);
+      setResults((prev) => {
+        if (prev[requestKey]?.status !== "loading") return prev;
+        const next = { ...prev };
+        delete next[requestKey];
+        return next;
+      });
+    }
+  }, [key]);
 
   useEffect(() => {
     if (!enabled || !worldId || !archetypeId) return;
@@ -152,9 +185,10 @@ export function useNameSuggestions({
   }, [enabled, worldId, archetypeId, current, request]);
 
   const settled = useCallback(async () => {
-    const pending = key ? requestsRef.current.get(key) : undefined;
-    if (!pending) return [];
-    const result = await pending;
+    const entry = key ? requestsRef.current.get(key) : undefined;
+    if (!entry) return [];
+    const result = await entry.pending;
+    if (result.status === "cancelled") return null;
     return result.status === "ready" ? result.names : [];
   }, [key]);
 

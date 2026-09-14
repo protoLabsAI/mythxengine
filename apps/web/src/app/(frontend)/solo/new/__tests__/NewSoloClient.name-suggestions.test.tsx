@@ -21,6 +21,7 @@ import "@testing-library/jest-dom/vitest";
 import type {
   ArchetypeSelectionStepProps,
   PartyConfigStepProps,
+  WizardProgressProps,
   WorldSelectionStepProps,
 } from "@/components/solo-wizard";
 import NewSoloClient from "../NewSoloClient";
@@ -48,7 +49,16 @@ vi.mock("@/components/solo-wizard", async (importActual) => {
   const actual = await importActual<typeof import("@/components/solo-wizard")>();
   return {
     ...actual,
-    WizardProgress: () => null,
+    WizardProgress: ({ onStepClick }: WizardProgressProps) => (
+      <>
+        <button type="button" onClick={() => onStepClick?.(2)}>
+          Go to step 2: Class
+        </button>
+        <button type="button" onClick={() => onStepClick?.(4)}>
+          Go to step 4: Party
+        </button>
+      </>
+    ),
     WorldSelectionStep: ({ onSelect }: WorldSelectionStepProps) => (
       <button type="button" onClick={() => onSelect(ids.world, "Amber Coast")}>
         Amber Coast
@@ -71,6 +81,9 @@ vi.mock("@/components/solo-wizard", async (importActual) => {
         </button>
         <button type="button" onClick={() => onAddMember(ids.ironMonk, "Iron Monk")}>
           Add Iron Monk
+        </button>
+        <button type="button" onClick={() => onAddMember(ids.voidWitch, "Void Witch")}>
+          Add Void Witch
         </button>
       </>
     ),
@@ -95,15 +108,23 @@ interface NameRequest {
 function mockServer() {
   const nameRequests: NameRequest[] = [];
   const characters: Array<Record<string, unknown>> = [];
+  const mutations: string[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn((input: RequestInfo | URL, init: RequestInit = {}) => {
       const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/name-suggestions")) {
-        return new Promise<Response>((respond) => {
-          nameRequests.push({ url, signal: init.signal ?? undefined, respond });
+        return new Promise<Response>((respond, reject) => {
+          const signal = init.signal ?? undefined;
+          signal?.addEventListener(
+            "abort",
+            () => reject(new DOMException("The operation was aborted", "AbortError")),
+            { once: true }
+          );
+          nameRequests.push({ url, signal, respond });
         });
       }
+      if (init.method === "POST") mutations.push(url.pathname);
       if (url.pathname.endsWith("/characters")) {
         characters.push(JSON.parse(String(init.body)));
         return Promise.resolve(json({ characterId: `char-${characters.length}` }));
@@ -111,7 +132,7 @@ function mockServer() {
       return Promise.resolve(json({}));
     })
   );
-  return { nameRequests, characters };
+  return { nameRequests, characters, mutations };
 }
 
 async function answer(request: NameRequest, response: Response) {
@@ -228,6 +249,22 @@ describe("solo wizard name suggestions", () => {
     expect(characters).toEqual([expect.objectContaining({ name: "Nyx", isPlayer: true })]);
   });
 
+  it("aborts an in-flight request when its archetype key is abandoned", () => {
+    const { nameRequests } = mockServer();
+    render(<NewSoloClient />);
+
+    goToNameStep();
+    expect(nameRequests[0].signal?.aborted).toBe(false);
+
+    click("Back");
+    click("Iron Monk");
+    expect(nameRequests[0].signal?.aborted).toBe(true);
+
+    click("Next");
+    expect(nameRequests).toHaveLength(2);
+    expect(nameRequests[1].url.searchParams.get("archetypeId")).toBe(ids.ironMonk);
+  });
+
   it("gives blank companions the suggestions nobody has taken", async () => {
     const { nameRequests, characters } = mockServer();
     render(<NewSoloClient />);
@@ -245,6 +282,29 @@ describe("solo wizard name suggestions", () => {
     expect(characters.map(({ name, isPlayer }) => ({ name, isPlayer }))).toEqual([
       { name: "Nyx", isPlayer: true },
       { name: "Sable", isPlayer: false },
+    ]);
+  });
+
+  it("uses a local companion name after a class change skips the new name step", async () => {
+    const { nameRequests, characters } = mockServer();
+    render(<NewSoloClient />);
+
+    goToNameStep();
+    fireEvent.change(screen.getByLabelText(/character name/i), { target: { value: "Mara" } });
+    click("Back");
+    click("Iron Monk");
+    expect(nameRequests[0].signal?.aborted).toBe(true);
+
+    click("Go to step 4: Party");
+    click("Enable party");
+    click("Add Void Witch");
+    click("Start Adventure");
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledOnce());
+    expect(nameRequests).toHaveLength(1);
+    expect(characters.map(({ name, isPlayer }) => ({ name, isPlayer }))).toEqual([
+      { name: "Mara", isPlayer: true },
+      { name: "Rook", isPlayer: false },
     ]);
   });
 
@@ -289,5 +349,40 @@ describe("solo wizard name suggestions", () => {
 
     unmount();
     expect(nameRequests[0].signal?.aborted).toBe(true);
+  });
+
+  it("does not create a session when a waiting submit is unmounted", async () => {
+    const { nameRequests, mutations } = mockServer();
+    const { unmount } = render(<NewSoloClient />);
+
+    goToNameStep();
+    click("Next");
+    click("Start Adventure");
+    expect(screen.getByRole("button", { name: /starting/i })).toBeDisabled();
+    expect(mutations).toEqual([]);
+
+    await act(async () => unmount());
+
+    expect(nameRequests[0].signal?.aborted).toBe(true);
+    expect(mutations).toEqual([]);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("locks step navigation while submit waits for suggestions", async () => {
+    const { nameRequests, mutations } = mockServer();
+    render(<NewSoloClient />);
+
+    goToNameStep();
+    click("Next");
+    click("Start Adventure");
+    click("Go to step 2: Class");
+
+    expect(nameRequests[0].signal?.aborted).toBe(false);
+    expect(screen.getByRole("button", { name: /starting/i })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Iron Monk" })).not.toBeInTheDocument();
+    expect(mutations).toEqual([]);
+
+    await answer(nameRequests[0], json({ suggestions: NAMES }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledOnce());
   });
 });
