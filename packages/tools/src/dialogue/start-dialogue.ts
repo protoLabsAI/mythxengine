@@ -100,7 +100,7 @@ export const startDialogueTool = defineSharedTool({
       }
     }
 
-    if (session.worldPackId && !runtimeNpc) {
+    if (session.worldPackId && (!runtimeNpc || !portrait)) {
       const rawPack = await ctx.worldPacks.get(session.worldPackId);
       // World pack collections are records keyed by id (see WorldContentPackSchema)
       const worldPack = rawPack as {
@@ -118,8 +118,6 @@ export const startDialogueTool = defineSharedTool({
       if (worldPack) {
         const npc = Object.values(worldPack.npcs ?? {}).find((n) => n.id === input.npcId);
         if (npc) {
-          npcName = npc.name;
-          narrativeRole = npc.narrativeRole;
           let media: WorldImageCandidate[] = [];
           if (ctx.worldMedia) {
             try {
@@ -137,15 +135,19 @@ export const startDialogueTool = defineSharedTool({
             alt: npc.name,
           })?.image.url;
 
-          // Auto-generate greeting from NPC data if not provided
-          if (!input.greeting) {
-            const hint = npc.dialogueHints?.[0] ?? `Greetings, traveler.`;
-            greeting = hint;
-          }
+          if (!runtimeNpc) {
+            npcName = npc.name;
+            narrativeRole = npc.narrativeRole;
+            // Auto-generate greeting from NPC data if not provided
+            if (!input.greeting) {
+              const hint = npc.dialogueHints?.[0] ?? `Greetings, traveler.`;
+              greeting = hint;
+            }
 
-          // Auto-generate responses from role if not provided
-          if (!input.responses || input.responses.length === 0) {
-            responses = getDefaultResponses(npc.narrativeRole);
+            // Auto-generate responses from role if not provided
+            if (!input.responses || input.responses.length === 0) {
+              responses = getDefaultResponses(npc.narrativeRole);
+            }
           }
         }
       }
