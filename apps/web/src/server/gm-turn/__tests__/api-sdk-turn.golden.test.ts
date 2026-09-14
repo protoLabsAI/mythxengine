@@ -199,6 +199,7 @@ describe("API SDK host GM-turn port", () => {
       system: "Fixture system prompt",
       messages: [{ role: "user", content: "Open the ledger" }],
       tools: [echoTool],
+      resolveActiveToolNames: () => ["host_echo"],
       toolContext: { sessionId: "session-owned" } as ToolContext,
       stepCap: 2,
       stream: {

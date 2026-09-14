@@ -4,6 +4,10 @@ import { useState, useEffect, useCallback, Suspense } from "react";
 import { ImageGenTestConnected, ImageGenErrorBoundary } from "@/components/imagegen";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
 import { Button } from "@/components/ui/button";
+import {
+  createStandaloneImageGenSessionId,
+  isStandaloneImageGenSessionId,
+} from "@/lib/imagegen-session";
 
 /**
  * Loading fallback for Suspense
@@ -67,10 +71,10 @@ export default function ImageGenTestPage() {
     const timer = setTimeout(() => {
       // Generate a test session ID or use a stored one
       const storedSessionId = localStorage.getItem("imagegen-test-session");
-      if (storedSessionId) {
+      if (storedSessionId && isStandaloneImageGenSessionId(storedSessionId)) {
         setSessionId(storedSessionId);
       } else {
-        const newSessionId = `test-imagegen-${Date.now()}`;
+        const newSessionId = createStandaloneImageGenSessionId();
         localStorage.setItem("imagegen-test-session", newSessionId);
         setSessionId(newSessionId);
       }
@@ -80,7 +84,7 @@ export default function ImageGenTestPage() {
   }, []);
 
   const handleResetSession = useCallback(() => {
-    const newSessionId = `test-imagegen-${Date.now()}`;
+    const newSessionId = createStandaloneImageGenSessionId();
     localStorage.setItem("imagegen-test-session", newSessionId);
     setSessionId(newSessionId);
     setErrorBoundaryKey((k) => k + 1);

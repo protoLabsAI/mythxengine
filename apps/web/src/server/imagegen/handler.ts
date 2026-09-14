@@ -10,14 +10,58 @@
  */
 
 import { randomUUID } from "crypto";
+import { join } from "node:path";
 import { FileMediaManager, WorldMediaManager } from "@mythxengine/storage";
 import type { MediaEntry } from "@mythxengine/storage";
 import { type EventBusProvider, type BusEvent } from "../eventBus";
 import { DATA_DIR } from "../../lib/data-paths";
+import { getSessionManager } from "../../lib/sqlite-tool-context";
 import { getRuntimeImageGenConfig } from "../imagegen-config";
+import {
+  ImageGenJobStore,
+  type ImageGenErrorCode,
+  type ImageGenJobError,
+  type ImageGenJobRecord,
+  type ImageGenJobResult,
+} from "./job-store";
 
 const mediaManager = new FileMediaManager(DATA_DIR);
 const worldMediaManager = new WorldMediaManager(DATA_DIR);
+const DEFAULT_JOB_DEADLINE_MS = 2 * 60 * 1000;
+const JOB_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface MediaWriter {
+  save(ownerId: string, entry: MediaEntry, data: Buffer): Promise<unknown>;
+}
+
+export interface ImageGenHandlerOptions {
+  jobStore?: ImageGenJobStore;
+  fetch?: typeof globalThis.fetch;
+  mediaManager?: MediaWriter;
+  worldMediaManager?: MediaWriter;
+  deadlineMs?: number;
+  now?: () => number;
+  randomUUID?: () => string;
+  getConfig?: typeof getRuntimeImageGenConfig;
+  resolveWorldPackId?: (sessionId: string) => Promise<string | null | undefined>;
+}
+
+interface ImageGenRuntime {
+  jobStore: ImageGenJobStore;
+  fetch: typeof globalThis.fetch;
+  mediaManager: MediaWriter;
+  worldMediaManager: MediaWriter;
+  deadlineMs: number;
+  now: () => number;
+  randomUUID: () => string;
+  getConfig: typeof getRuntimeImageGenConfig;
+  resolveWorldPackId: (sessionId: string) => Promise<string | null | undefined>;
+  active: Map<string, { controller: AbortController; requestId: string; sessionId: string }>;
+}
+
+function activeJobKey(sessionId: string, requestId: string): string {
+  return JSON.stringify([sessionId, requestId]);
+}
 
 interface ImageGenPayload {
   requestId: string;
@@ -46,6 +90,7 @@ interface ImageGenPayload {
 
 function publishProgress(
   eventBus: EventBusProvider,
+  sessionId: string,
   requestId: string,
   phase: string,
   step: number,
@@ -59,37 +104,32 @@ function publishProgress(
     channel: `imagegen:${requestId}:progress`,
     timestamp: Date.now(),
     source: { type: "server" as const },
+    sessionId,
     payload: { requestId, phase, step, totalSteps, progress, message },
   };
   eventBus.publish(event.channel, event);
 }
 
-function publishComplete(
-  eventBus: EventBusProvider,
-  requestId: string,
-  imageUrl: string,
-  mediaId: string,
-  width: number,
-  height: number,
-  seed: number,
-  generationTimeMs: number
-) {
+function publishComplete(eventBus: EventBusProvider, sessionId: string, result: ImageGenJobResult) {
+  const { requestId } = result;
   const event: BusEvent = {
     id: `imagegen_complete_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     type: "IMAGEGEN_COMPLETE",
     channel: `imagegen:${requestId}:progress`,
     timestamp: Date.now(),
     source: { type: "server" as const },
-    payload: { requestId, imageUrl, mediaId, width, height, seed, generationTimeMs },
+    sessionId,
+    payload: result,
   };
   eventBus.publish(event.channel, event);
 }
 
 function publishError(
   eventBus: EventBusProvider,
+  sessionId: string,
   requestId: string,
   error: string,
-  code: string = "GPU_ERROR"
+  code: ImageGenErrorCode = "GPU_ERROR"
 ) {
   const event: BusEvent = {
     id: `imagegen_error_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -97,19 +137,61 @@ function publishError(
     channel: `imagegen:${requestId}:progress`,
     timestamp: Date.now(),
     source: { type: "server" as const },
+    sessionId,
     payload: { requestId, error, code },
   };
   eventBus.publish(event.channel, event);
 }
 
-async function processRequest(eventBus: EventBusProvider, payload: ImageGenPayload) {
+function publishJobStatus(eventBus: EventBusProvider, job: ImageGenJobRecord): void {
+  if (job.status === "complete" && job.result) {
+    publishComplete(eventBus, job.sessionId, job.result);
+    return;
+  }
+  if ((job.status === "error" || job.status === "cancelled") && job.error) {
+    publishError(eventBus, job.sessionId, job.requestId, job.error.error, job.error.code);
+    return;
+  }
+  publishProgress(
+    eventBus,
+    job.sessionId,
+    job.requestId,
+    job.status === "committing" ? "uploading" : "generating",
+    0,
+    4,
+    job.status === "committing" ? 90 : 10,
+    job.status === "committing" ? "Saving image..." : "Generation is still running"
+  );
+}
+
+async function processRequest(
+  eventBus: EventBusProvider,
+  payload: ImageGenPayload,
+  ownerSessionId: string,
+  runtime: ImageGenRuntime
+) {
   const { requestId } = payload;
-  const sessionId = payload.sessionId || "standalone";
+  const sessionId = ownerSessionId;
+  const controller = new AbortController();
+  const jobKey = activeJobKey(ownerSessionId, requestId);
+  runtime.active.set(jobKey, { controller, requestId, sessionId: ownerSessionId });
+  const deadlineError: ImageGenJobError = {
+    requestId,
+    error: `Image generation timed out after ${runtime.deadlineMs}ms; retry the request`,
+    code: "TIMEOUT",
+  };
+  const deadline = setTimeout(() => {
+    if (runtime.jobStore.fail(deadlineError, ownerSessionId, runtime.now(), ["running"])) {
+      controller.abort(deadlineError.error);
+      publishError(eventBus, ownerSessionId, requestId, deadlineError.error, deadlineError.code);
+    }
+  }, runtime.deadlineMs);
 
   try {
     // 1. Send generating progress
     publishProgress(
       eventBus,
+      ownerSessionId,
       requestId,
       "generating",
       0,
@@ -122,7 +204,7 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
     // Read per request so a Settings change applies to the next job. This
     // handler speaks pixelgen's API only; an images-API-only setup has no
     // pixelgen URL and is refused here rather than sent to a guessed host.
-    const igCfg = getRuntimeImageGenConfig();
+    const igCfg = runtime.getConfig();
     if (!igCfg.pixelgenUrl) {
       throw new Error("No pixelgen server is configured (Settings → Image Gen, or PIXELGEN_URL)");
     }
@@ -131,7 +213,7 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
 
     if (payload.mode === "img2img" && payload.initImageUrl) {
       // img2img: download the init image, then POST as multipart to /generate/img2img
-      const initRes = await fetch(payload.initImageUrl);
+      const initRes = await runtime.fetch(payload.initImageUrl, { signal: controller.signal });
       if (!initRes.ok) throw new Error(`Failed to fetch init image: ${initRes.status}`);
       const initBlob = await initRes.blob();
 
@@ -150,9 +232,10 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
       form.append("max_colors", String(payload.maxColors ?? 64));
       form.append("upscale_factor", String(payload.pixelUpscale ?? 4));
 
-      response = await fetch(`${pixelgenUrl}/generate/img2img`, {
+      response = await runtime.fetch(`${pixelgenUrl}/generate/img2img`, {
         method: "POST",
         body: form,
+        signal: controller.signal,
       });
     } else {
       // txt2img: JSON POST to /generate
@@ -176,10 +259,11 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
         params.max_colors = payload.maxColors;
       }
 
-      response = await fetch(`${pixelgenUrl}/generate`, {
+      response = await runtime.fetch(`${pixelgenUrl}/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(params),
+        signal: controller.signal,
       });
     }
 
@@ -192,9 +276,15 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
     const seed = parseInt(response.headers.get("X-Seed") || String(payload.seed || 0), 10);
     const generationTimeMs = parseInt(response.headers.get("X-Generation-Time-Ms") || "0", 10);
 
-    // 4. Save to local filesystem via FileMediaManager
+    const imageBuffer = Buffer.from(await response.arrayBuffer());
+    if (!runtime.jobStore.beginCommit(requestId, ownerSessionId, runtime.now())) return;
+
+    // 4. Save to local filesystem via FileMediaManager. Publish this only
+    // after the commit transition, so a terminal cancellation/timeout remains
+    // the final event even when a provider ignores abort and resolves late.
     publishProgress(
       eventBus,
+      ownerSessionId,
       requestId,
       "uploading",
       payload.steps,
@@ -203,8 +293,10 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
       "Saving image..."
     );
 
-    const imageBuffer = Buffer.from(await response.arrayBuffer());
-    const mediaId = randomUUID();
+    // Completion wins once commit begins. Cancellation is accepted only while
+    // provider/download work is running, so an accepted cancel can never be
+    // followed by a media write or success event.
+    const mediaId = runtime.randomUUID();
     const filename = `gen_${mediaId}.png`;
 
     const entry: MediaEntry = {
@@ -220,13 +312,22 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
 
     let imageUrl: string;
 
-    const isWorldEntity = payload.entityId && payload.worldPackId;
+    // Accept a world-media destination only when the socket owns the world
+    // directly or its authoritative gameplay session belongs to that world.
+    const ownedWorldPackId =
+      payload.entityId && payload.worldPackId
+        ? payload.worldPackId === ownerSessionId
+          ? ownerSessionId
+          : await runtime.resolveWorldPackId(ownerSessionId)
+        : undefined;
+    const isWorldEntity =
+      payload.entityId && payload.worldPackId && payload.worldPackId === ownedWorldPackId;
 
     if (isWorldEntity) {
-      await worldMediaManager.save(payload.worldPackId!, entry, imageBuffer);
+      await runtime.worldMediaManager.save(payload.worldPackId!, entry, imageBuffer);
       imageUrl = `/api/media/world/${payload.worldPackId}/${filename}`;
     } else {
-      await mediaManager.save(sessionId, entry, imageBuffer);
+      await runtime.mediaManager.save(sessionId, entry, imageBuffer);
       imageUrl = `/api/media/${sessionId}/${filename}`;
     }
 
@@ -235,13 +336,31 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
     const height = parseInt(response.headers.get("X-Height") || String(payload.height), 10);
 
     // 6. Publish completion
-    publishComplete(eventBus, requestId, imageUrl, mediaId, width, height, seed, generationTimeMs);
+    const result: ImageGenJobResult = {
+      requestId,
+      imageUrl,
+      mediaId,
+      width,
+      height,
+      seed,
+      generationTimeMs,
+    };
+    if (!runtime.jobStore.complete(result, ownerSessionId, runtime.now())) {
+      throw new Error("Image generation completion could not be committed");
+    }
+    publishComplete(eventBus, ownerSessionId, result);
 
     console.log(`[ImageGen] Completed ${requestId}: ${width}x${height} in ${generationTimeMs}ms`);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    console.error(`[ImageGen] Failed ${requestId}:`, message);
-    publishError(eventBus, requestId, message);
+    const error: ImageGenJobError = { requestId, error: message, code: "GPU_ERROR" };
+    if (runtime.jobStore.fail(error, ownerSessionId, runtime.now())) {
+      console.error(`[ImageGen] Failed ${requestId}:`, message);
+      publishError(eventBus, ownerSessionId, requestId, message, error.code);
+    }
+  } finally {
+    clearTimeout(deadline);
+    if (runtime.active.get(jobKey)?.controller === controller) runtime.active.delete(jobKey);
   }
 }
 
@@ -251,13 +370,76 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
  *
  * Returns an unsubscribe function.
  */
-export function startImageGenHandler(eventBus: EventBusProvider): () => void {
-  const initial = getRuntimeImageGenConfig().pixelgenUrl;
+export function startImageGenHandler(
+  eventBus: EventBusProvider,
+  options: ImageGenHandlerOptions = {}
+): () => void {
+  const now = options.now ?? Date.now;
+  const jobStore = options.jobStore ?? new ImageGenJobStore(join(DATA_DIR, "imagegen-jobs.sqlite"));
+  const runtime: ImageGenRuntime = {
+    jobStore,
+    fetch: options.fetch ?? globalThis.fetch,
+    mediaManager: options.mediaManager ?? mediaManager,
+    worldMediaManager: options.worldMediaManager ?? worldMediaManager,
+    deadlineMs: options.deadlineMs ?? DEFAULT_JOB_DEADLINE_MS,
+    now,
+    randomUUID: options.randomUUID ?? randomUUID,
+    getConfig: options.getConfig ?? getRuntimeImageGenConfig,
+    resolveWorldPackId:
+      options.resolveWorldPackId ??
+      (async (sessionId) => (await getSessionManager().get(sessionId))?.worldPackId),
+    active: new Map(),
+  };
+  jobStore.recoverInterrupted(now());
+  jobStore.pruneTerminal(now() - JOB_RETENTION_MS);
+
+  const initial = runtime.getConfig().pixelgenUrl;
   console.log(
     `[ImageGen] Handler started — pixelgen ${initial ? `at ${initial}` : "not configured"} (re-read per request)`
   );
 
   const unsub = eventBus.subscribe("imagegen:requests", (event: BusEvent) => {
+    const request = event.payload as { requestId?: string } | undefined;
+    const requestId = request?.requestId;
+    const ownerSessionId = event.sessionId || "standalone";
+
+    if (event.type === "IMAGEGEN_STATUS") {
+      if (!requestId) return;
+      const job = jobStore.get(requestId, ownerSessionId);
+      if (job) publishJobStatus(eventBus, job);
+      else
+        publishError(
+          eventBus,
+          ownerSessionId,
+          requestId,
+          "No saved image generation status; retry",
+          "TIMEOUT"
+        );
+      return;
+    }
+
+    if (event.type === "IMAGEGEN_CANCEL") {
+      if (!requestId) return;
+      const job = jobStore.cancel(requestId, ownerSessionId, now());
+      if (!job) {
+        publishError(
+          eventBus,
+          ownerSessionId,
+          requestId,
+          "No saved image generation status; retry",
+          "TIMEOUT"
+        );
+        return;
+      }
+      if (job.status === "cancelled") {
+        runtime.active
+          .get(activeJobKey(ownerSessionId, requestId))
+          ?.controller.abort(job.error?.error);
+      }
+      publishJobStatus(eventBus, job);
+      return;
+    }
+
     if (event.type !== "IMAGEGEN_REQUEST") return;
 
     const payload = event.payload as ImageGenPayload;
@@ -266,11 +448,31 @@ export function startImageGenHandler(eventBus: EventBusProvider): () => void {
       return;
     }
 
+    if (!jobStore.start(payload.requestId, ownerSessionId, now(), now() + runtime.deadlineMs)) {
+      const existing = jobStore.get(payload.requestId, ownerSessionId);
+      if (existing) publishJobStatus(eventBus, existing);
+      return;
+    }
+
     // Process async — don't block the event bus
-    processRequest(eventBus, payload).catch((err) => {
+    processRequest(eventBus, payload, ownerSessionId, runtime).catch((err) => {
       console.error("[ImageGen] Unhandled error:", err);
     });
   });
 
-  return unsub;
+  return () => {
+    unsub();
+    for (const activeJob of runtime.active.values()) {
+      const error: ImageGenJobError = {
+        requestId: activeJob.requestId,
+        error: "Image generation was interrupted; retry the request",
+        code: "TIMEOUT",
+      };
+      if (jobStore.fail(error, activeJob.sessionId, now(), ["running"])) {
+        publishError(eventBus, activeJob.sessionId, activeJob.requestId, error.error, error.code);
+      }
+      activeJob.controller.abort("Image handler stopped");
+    }
+    runtime.active.clear();
+  };
 }

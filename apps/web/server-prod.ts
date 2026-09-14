@@ -37,6 +37,12 @@ import { readNativeBootstrap, publishNativeReadiness } from "./src/server/native
 import { createNativeControlHost } from "./src/server/native/control-host";
 import { createNativeLifetimeShutdown } from "./src/server/native/shutdown";
 import { rejectNativeUpgrade, resolveServerBinding } from "./src/server/native/request-guard";
+import { isStandaloneImageGenSessionId } from "./src/lib/imagegen-session";
+import {
+  ImageGenServiceCorrelation,
+  isImageGenClientCommand,
+  isImageGenEventForSession,
+} from "./src/server/imagegen/ws-routing";
 import {
   type ExtendedWebSocket,
   type SessionConnections,
@@ -139,6 +145,7 @@ async function main() {
 
   const sessionConnections = new Map<string, SessionConnections>();
   const serviceConnections = new Map<string, ExtendedWebSocket>();
+  const imageGenServiceCorrelation = new ImageGenServiceCorrelation(() => crypto.randomUUID());
 
   function validateServiceToken(req: import("http").IncomingMessage): boolean {
     if (!SERVICE_AUTH_TOKEN) return false;
@@ -168,19 +175,34 @@ async function main() {
         const ext = ws as ExtendedWebSocket;
         ext.isService = true;
         serviceConnections.set(serviceId, ext);
-        ws.on("close", () => serviceConnections.delete(serviceId));
+        const requestChannel = `${serviceId}:requests`;
+        const unsubRequests = eventBus.subscribe(requestChannel, (event) => {
+          if (ws.readyState !== WebSocket.OPEN) return;
+          const serviceEvent =
+            serviceId === "imagegen" ? imageGenServiceCorrelation.toService(event) : event;
+          if (serviceEvent) ws.send(JSON.stringify(serviceEvent));
+        });
+        ws.on("close", () => {
+          unsubRequests();
+          serviceConnections.delete(serviceId);
+        });
         ws.on("message", (data) => {
           try {
             const msg = ClientMessageSchema.parse(JSON.parse(data.toString()));
             if (msg.channel) {
-              eventBus.publish(msg.channel, {
+              const serviceEvent = {
                 id: crypto.randomUUID(),
                 type: msg.type,
                 channel: msg.channel,
                 payload: msg.payload,
                 timestamp: Date.now(),
                 source: { type: "service", id: serviceId },
-              } as BusEvent);
+              } as BusEvent;
+              const clientEvent =
+                serviceId === "imagegen"
+                  ? imageGenServiceCorrelation.fromService(serviceEvent)
+                  : serviceEvent;
+              if (clientEvent) eventBus.publish(clientEvent.channel, clientEvent);
             }
           } catch (err) {
             console.error(`[Service-WS:${serviceId}] message error:`, err);
@@ -202,7 +224,7 @@ async function main() {
       try {
         const db = getDb(join(DATA_DIR, "mythx.db"));
         const meta = getSessionMeta(db, sessionId);
-        if (!meta) {
+        if (!meta && !isStandaloneImageGenSessionId(sessionId)) {
           socket.write("HTTP/1.1 404 Not Found\r\n\r\n");
           socket.destroy();
           return;
@@ -224,6 +246,7 @@ async function main() {
         ext.role = role;
         ext.actorId = actorId;
         addConnection(connections, ext, role, actorId);
+        const isStandaloneImageGen = isStandaloneImageGenSessionId(sessionId);
 
         // Subscribe to this session's channels and forward to the WS.
         const channels = [
@@ -246,6 +269,17 @@ async function main() {
             }
           })
         );
+        unsubs.push(
+          eventBus.psubscribe("imagegen:*:progress", (_channel, event) => {
+            if (isImageGenEventForSession(event, sessionId) && ws.readyState === WebSocket.OPEN) {
+              try {
+                ws.send(JSON.stringify(event));
+              } catch {
+                // socket may be closing
+              }
+            }
+          })
+        );
 
         // Only allow the game socket to publish to channels scoped to its
         // own session. Without this check a client connected to session A
@@ -253,30 +287,33 @@ async function main() {
         // different `channel` field in the message.
         // Set is widened to string so .has() accepts the user-supplied
         // channel field; the runtime check is what enforces scoping.
-        const allowedChannels: Set<string> = new Set(channels);
+        const allowedChannels: Set<string> = new Set(isStandaloneImageGen ? [] : channels);
 
         ws.on("message", (data) => {
           try {
             const msg = ClientMessageSchema.parse(JSON.parse(data.toString()));
             if (!msg.channel) return;
-            if (!allowedChannels.has(msg.channel)) {
+            if (
+              !allowedChannels.has(msg.channel) &&
+              !isImageGenClientCommand(msg.type, msg.channel)
+            ) {
               console.warn(
                 `[Game-WS:${sessionId}] dropped publish to out-of-scope channel: ${msg.channel}`
               );
               return;
             }
-            // Channel is now confirmed to be one of the session's tagged
-            // template-literal types — narrow the cast for eventBus.publish.
-            const safeChannel = msg.channel as (typeof channels)[number];
+            // Channel is confirmed to belong to the authenticated session.
+            const safeChannel = msg.channel;
             eventBus.publish(safeChannel, {
               id: crypto.randomUUID(),
               type: msg.type,
               channel: safeChannel,
               payload: msg.payload,
               timestamp: Date.now(),
+              sessionId,
               source: {
                 type: "client",
-                id: actorId ?? "anonymous",
+                actorId: actorId ?? "anonymous",
                 role,
               },
             } as BusEvent);

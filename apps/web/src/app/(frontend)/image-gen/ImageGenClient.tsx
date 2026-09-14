@@ -8,23 +8,27 @@ import { PixelWindow } from "@/components/fantasy/PixelWindow";
 import { Button } from "@/components/ui/button";
 import { AppShell, AppBar } from "@/components/layouts";
 import { ConfigSetupGate } from "@/components/settings";
+import {
+  createStandaloneImageGenSessionId,
+  isStandaloneImageGenSessionId,
+} from "@/lib/imagegen-session";
 
 export function ImageGenClient() {
   const [sessionId, setSessionId] = useState<string | null>(null);
 
   useEffect(() => {
     const stored = localStorage.getItem("imagegen-session");
-    if (stored) {
+    if (stored && isStandaloneImageGenSessionId(stored)) {
       setSessionId(stored);
     } else {
-      const id = `imagegen-${Date.now()}`;
+      const id = createStandaloneImageGenSessionId();
       localStorage.setItem("imagegen-session", id);
       setSessionId(id);
     }
   }, []);
 
   const handleResetSession = useCallback(() => {
-    const id = `imagegen-${Date.now()}`;
+    const id = createStandaloneImageGenSessionId();
     localStorage.setItem("imagegen-session", id);
     setSessionId(id);
   }, []);
