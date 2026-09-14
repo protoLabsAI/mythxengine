@@ -43,11 +43,6 @@ export const GeneratePortraitInputSchema = z
       .optional()
       .describe("Custom portrait prompt (overrides auto-generated prompt)"),
     style: z.string().optional().describe("Visual style hint (e.g. '16-bit pixel art portrait')"),
-    quality: z
-      .enum(["lightning"])
-      .optional()
-      .default("lightning")
-      .describe("Image quality preset (lightning only — ~0.25s via pixelgen)"),
   })
   // Mutually exclusive: passing both meant the prompt path used `npcId`
   // (and runtime-NPC routing) while `entityType`/`entityId` flipped to
@@ -72,7 +67,6 @@ export type GeneratePortraitInput = z.infer<typeof GeneratePortraitInputSchema>;
 export interface GeneratePortraitOutput {
   requestId: string;
   prompt: string;
-  quality: string;
   entityType: "npc" | "character";
   entityId?: string;
   entityName?: string;
@@ -201,7 +195,6 @@ export const generatePortraitTool = defineSharedTool({
         return {
           requestId: randomUUID(),
           prompt: "(cached)",
-          quality: "lightning",
           entityType,
           entityId,
           entityName,
@@ -226,7 +219,6 @@ export const generatePortraitTool = defineSharedTool({
         return {
           requestId: randomUUID(),
           prompt: "(cached)",
-          quality: "lightning",
           entityType,
           entityId,
           entityName,
@@ -286,7 +278,6 @@ export const generatePortraitTool = defineSharedTool({
     }
 
     const requestId = randomUUID();
-    const quality = input.quality || "lightning";
     const negativePrompt = getImageNegativePrompt("portrait");
 
     try {
@@ -332,7 +323,6 @@ export const generatePortraitTool = defineSharedTool({
       return {
         requestId,
         prompt: imagePrompt,
-        quality,
         entityType,
         entityId,
         entityName,
@@ -347,7 +337,6 @@ export const generatePortraitTool = defineSharedTool({
       return {
         requestId,
         prompt: imagePrompt,
-        quality,
         entityType,
         entityId,
         entityName,

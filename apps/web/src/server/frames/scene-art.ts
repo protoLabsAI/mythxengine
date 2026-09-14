@@ -203,11 +203,8 @@ async function generate(
   locationId: string
 ): Promise<SettledImage> {
   try {
-    // "lightning" is the per-turn tier, the same one `frame_scene`
-    // uses. Calling the handler directly skips Zod's defaulting, so
-    // quality is passed explicitly rather than relied upon.
     const result = await withTimeout(
-      generateSceneImageTool.handler({ sessionId, locationId, quality: "lightning" }, ctx),
+      generateSceneImageTool.handler({ sessionId, locationId }, ctx),
       GENERATION_TIMEOUT_MS,
       "scene art"
     );

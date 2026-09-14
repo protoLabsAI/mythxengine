@@ -34,11 +34,6 @@ export const GenerateItemArtInputSchema = z.object({
   rarity: z.string().optional().describe("Item rarity (common, uncommon, rare, epic, legendary)"),
   prompt: z.string().optional().describe("Custom item prompt (overrides auto-generated prompt)"),
   style: z.string().optional().describe("Visual style hint (e.g. '16-bit pixel art icon')"),
-  quality: z
-    .enum(["lightning"])
-    .optional()
-    .default("lightning")
-    .describe("Image quality preset (lightning only — ~0.25s via pixelgen)"),
 });
 
 export type GenerateItemArtInput = z.infer<typeof GenerateItemArtInputSchema>;
@@ -49,7 +44,6 @@ export type GenerateItemArtInput = z.infer<typeof GenerateItemArtInputSchema>;
 export interface GenerateItemArtOutput {
   requestId: string;
   prompt: string;
-  quality: string;
   entityType: "item";
   entityId?: string;
   entityName?: string;
@@ -166,7 +160,6 @@ export const generateItemArtTool = defineSharedTool({
         return {
           requestId: randomUUID(),
           prompt: "(cached)",
-          quality: "lightning",
           entityType: "item",
           entityId: input.itemId,
           entityName,
@@ -226,7 +219,6 @@ export const generateItemArtTool = defineSharedTool({
     }
 
     const requestId = randomUUID();
-    const quality = input.quality || "lightning";
     const negativePrompt = getImageNegativePrompt("item");
 
     try {
@@ -258,7 +250,6 @@ export const generateItemArtTool = defineSharedTool({
       return {
         requestId,
         prompt: imagePrompt,
-        quality,
         entityType: "item" as const,
         entityId: input.itemId,
         entityName,
@@ -274,7 +265,6 @@ export const generateItemArtTool = defineSharedTool({
       return {
         requestId,
         prompt: imagePrompt,
-        quality,
         entityType: "item" as const,
         entityId: input.itemId,
         entityName,

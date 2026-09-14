@@ -159,7 +159,6 @@ describe("immutable image URLs through real generation, SQLite history, and HTTP
       const params = {
         sessionId,
         prompt: "Harbor",
-        quality: "lightning" as const,
         ...(world ? { locationId: "harbor" } : {}),
       };
       const ctx = createSqliteToolContext();

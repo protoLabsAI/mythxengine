@@ -222,7 +222,6 @@ describe("requestSceneArt — deciding the slot", () => {
     expect(mocks.handler.mock.calls[0][0]).toEqual({
       sessionId: SESSION,
       locationId: "loc-stair",
-      quality: "lightning",
     });
   });
 });

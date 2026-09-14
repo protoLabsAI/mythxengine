@@ -33,11 +33,6 @@ export const GenerateSceneImageInputSchema = z.object({
     .string()
     .optional()
     .describe("Visual style hint (e.g. '16-bit pixel art', 'watercolor')"),
-  quality: z
-    .enum(["lightning"])
-    .optional()
-    .default("lightning")
-    .describe("Image quality preset (lightning only — ~0.25s via pixelgen)"),
   caption: z.string().optional().describe("Caption to display with the image"),
 });
 
@@ -49,7 +44,6 @@ export type GenerateSceneImageInput = z.infer<typeof GenerateSceneImageInputSche
 export interface GenerateSceneImageOutput {
   requestId: string;
   prompt: string;
-  quality: string;
   message: string;
   imageUrl?: string;
 }
@@ -142,7 +136,6 @@ export const generateSceneImageTool = defineSharedTool({
         return {
           requestId: randomUUID(),
           prompt: "(cached)",
-          quality: "lightning",
           message: `Image already cached.`,
           imageUrl: match.image.url,
         };
@@ -199,7 +192,6 @@ export const generateSceneImageTool = defineSharedTool({
     }
 
     const requestId = randomUUID();
-    const quality = input.quality || "lightning";
     const negativePrompt = getImageNegativePrompt("scene");
 
     // Call pixelgen directly and save the result
@@ -232,7 +224,6 @@ export const generateSceneImageTool = defineSharedTool({
       return {
         requestId,
         prompt: imagePrompt,
-        quality,
         message: `Scene image generated.`,
         imageUrl: result.imageUrl,
       };
@@ -251,7 +242,6 @@ export const generateSceneImageTool = defineSharedTool({
       return {
         requestId,
         prompt: imagePrompt,
-        quality,
         message: `Scene image generation failed — continuing without image.`,
       };
     }
