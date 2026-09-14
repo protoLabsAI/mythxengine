@@ -84,7 +84,23 @@ export const startDialogueTool = defineSharedTool({
     let greeting = input.greeting ?? "...";
     let responses = input.responses ?? [];
 
-    if (session.worldPackId) {
+    // NPCs created during play are session-owned and may deliberately
+    // shadow a compiled NPC ID. Their generated portrait is written back
+    // onto this record, so resolve the complete runtime identity first.
+    const runtimeNpc = session.npcs?.[input.npcId]?.runtime ? session.npcs[input.npcId] : undefined;
+    if (runtimeNpc) {
+      npcName = runtimeNpc.name;
+      narrativeRole = runtimeNpc.narrativeRole;
+      portrait = runtimeNpc.images?.portrait?.url;
+      if (!input.greeting) {
+        greeting = runtimeNpc.dialogueHints?.[0] ?? "Greetings, traveler.";
+      }
+      if (!input.responses || input.responses.length === 0) {
+        responses = getDefaultResponses(runtimeNpc.narrativeRole);
+      }
+    }
+
+    if (session.worldPackId && !runtimeNpc) {
       const rawPack = await ctx.worldPacks.get(session.worldPackId);
       // World pack collections are records keyed by id (see WorldContentPackSchema)
       const worldPack = rawPack as {
