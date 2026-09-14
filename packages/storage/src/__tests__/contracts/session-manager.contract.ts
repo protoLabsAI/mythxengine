@@ -6,7 +6,11 @@
  */
 import { describe, it, expect, beforeEach } from "vitest";
 import type { ISessionManager } from "@mythxengine/types";
-import { SessionAlreadyExistsError, SessionDeletedError } from "@mythxengine/types";
+import {
+  SessionAlreadyExistsError,
+  SessionDeletedError,
+  StaleSessionError,
+} from "@mythxengine/types";
 import { createTestSession, createComplexSession } from "../fixtures.js";
 
 export interface SessionManagerFactory {
@@ -127,6 +131,20 @@ export function sessionManagerContractTests(factory: SessionManagerFactory): voi
   });
 
   describe("save() refuses to create or resurrect", () => {
+    it("rejects stale spread snapshots after a same-manager save", async () => {
+      await manager.create(createTestSession({ metadata: { id: "copies" }, flags: [] }));
+      const read = (await manager.get("copies"))!;
+      const stale = { ...read, flags: ["stale"] };
+      await manager.save({ ...read, flags: ["a longer winning value"] });
+      await expect(manager.save(stale)).rejects.toBeInstanceOf(StaleSessionError);
+      expect((await manager.get("copies"))!.flags).toEqual(["a longer winning value"]);
+    });
+
+    it("rejects a deep copy without a read token even when the cache is current", async () => {
+      await manager.create(createTestSession({ metadata: { id: "deep-copy" } }));
+      const copy = structuredClone((await manager.get("deep-copy"))!);
+      await expect(manager.save(copy)).rejects.toBeInstanceOf(StaleSessionError);
+    });
     it("rejects a session this manager has never read", async () => {
       await expect(
         manager.save(createTestSession({ metadata: { id: "never-read" } }))

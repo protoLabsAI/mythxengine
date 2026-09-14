@@ -391,21 +391,25 @@ describe("requestSceneArt — overlapping and late outcomes", () => {
     const otherDb = openDatabase(dbPath);
     const otherProcess = new SqliteSessionManager(otherDb);
     const newer = makeFrame("frame-8", { turn: 8, narration: "The water rises." });
-    const save = sessions.save.bind(sessions);
+    const mutate = sessions.mutate.bind(sessions);
     let interfered = false;
-    vi.spyOn(sessions, "save").mockImplementation(async (state) => {
-      if (!interfered) {
-        interfered = true;
-        await storeFrame(newer, otherProcess);
-      }
-      return save(state);
-    });
+    vi.spyOn(sessions, "mutate").mockImplementation((id, change) =>
+      mutate(id, async (state) => {
+        const next = await change(state);
+        if (!interfered) {
+          interfered = true;
+          await storeFrame(newer, otherProcess);
+        }
+        return next;
+      })
+    );
 
     art.resolve({ imageUrl: "/art.png" });
     await settle();
     otherDb.close();
 
     const after = stored();
+    expect(interfered).toBe(true);
     expect(after.frameTurn).toBe(8);
     expect(after.lastFrame).toEqual(newer);
     expect(after.frameHistory.map((f) => f.id)).toEqual(["frame-7", "frame-8"]);

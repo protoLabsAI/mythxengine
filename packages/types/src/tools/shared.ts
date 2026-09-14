@@ -81,6 +81,8 @@ export interface ISessionManager {
   create(state: SessionState): Promise<void>;
   /**
    * Persist a revision of a session this manager has already read.
+   * In-process read tokens follow object spreads; deep/serialized copies
+   * have no token and are refused. Use mutate() for detached replacements.
    *
    * @throws {StaleSessionError} if another writer committed first.
    * @throws {SessionDeletedError} if the session has since been deleted.
@@ -91,6 +93,7 @@ export interface ISessionManager {
    * seam. Re-reads and re-applies when a concurrent write intervenes, so
    * `change` must be safe to run more than once and must not depend on
    * state captured before the call.
+   * The callback receives a detached draft; returning a replacement is allowed.
    *
    * Returns the committed state, or null if the session does not exist.
    */

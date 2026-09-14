@@ -80,60 +80,74 @@ export async function runFramePush(
   )) as PushRollEnvelope;
 
   // push_roll mutated and saved the session (stress, RNG, trauma).
-  // Re-read so the frame update lands on the post-push state.
-  const fresh = await ctx.sessions.get(sessionId);
-  if (!fresh) {
+  // Retry only the frame update, never the tool's mechanical effects. Use
+  // the latest frame so art that landed during the tool call is preserved.
+  const committed = await ctx.sessions.mutate(sessionId, (fresh) => {
+    const freshWorld = (fresh.worldState ?? {}) as Record<string, unknown>;
+    const current = freshWorld.lastFrame as GameFrame | undefined;
+    const currentResolution = current?.resolution;
+    if (
+      current?.id !== expectedFrameId ||
+      !currentResolution ||
+      currentResolution.pushed ||
+      currentResolution.actorId !== resolution.actorId ||
+      currentResolution.roll.total !== resolution.roll.total ||
+      currentResolution.roll.margin !== resolution.roll.margin
+    ) {
+      throw new FramePushError("The current frame has changed. Reload before pushing.", 409);
+    }
+
+    const upgradedTier = envelope.result.newOutcome;
+    const upgraded: GameFrame = {
+      ...current,
+      resolution: {
+        ...currentResolution,
+        tier: upgradedTier,
+        summary: envelope.summary,
+        roll: {
+          ...currentResolution.roll,
+          total: envelope.result.newTotal,
+          margin: envelope.result.newMargin,
+        },
+        // The partial/failure GM moves no longer apply once the push
+        // clears the roll into success.
+        gmMoves:
+          upgradedTier === "success" || upgradedTier === "critical_success"
+            ? []
+            : currentResolution.gmMoves,
+        pushAvailable: false,
+        pushed: {
+          bonus: envelope.result.bonus,
+          stressCost: envelope.state_delta.stress.cost,
+          traumaGained: envelope.state_delta.trauma_gained?.name,
+        },
+      },
+      // The party HUD must show the spent stress (and any trauma) now,
+      // not on the next projection.
+      party: current.party.map((member) => {
+        if (member.id !== resolution.actorId) return member;
+        const actor = fresh.characters[resolution.actorId!];
+        if (!actor) return member;
+        return {
+          ...member,
+          stress: actor.stress
+            ? { current: actor.stress.current, max: actor.stress.max }
+            : member.stress,
+          trauma: actor.trauma ?? member.trauma,
+        };
+      }),
+    };
+
+    const history = Array.isArray(freshWorld.frameHistory)
+      ? (freshWorld.frameHistory as GameFrame[])
+      : [];
+    // Replace the stored copy of this frame (it is always the newest
+    // history entry — pushes only apply to the live frame).
+    const frameHistory = history.map((f) => (f.id === upgraded.id ? upgraded : f));
+    fresh.worldState = { ...freshWorld, lastFrame: upgraded, frameHistory };
+  });
+  if (!committed) {
     throw new FramePushError(`Session disappeared during push: ${sessionId}`, 404);
   }
-
-  const upgradedTier = envelope.result.newOutcome;
-  const upgraded: GameFrame = {
-    ...lastFrame,
-    resolution: {
-      ...resolution,
-      tier: upgradedTier,
-      summary: envelope.summary,
-      roll: {
-        ...resolution.roll,
-        total: envelope.result.newTotal,
-        margin: envelope.result.newMargin,
-      },
-      // The partial/failure GM moves no longer apply once the push
-      // clears the roll into success.
-      gmMoves:
-        upgradedTier === "success" || upgradedTier === "critical_success" ? [] : resolution.gmMoves,
-      pushAvailable: false,
-      pushed: {
-        bonus: envelope.result.bonus,
-        stressCost: envelope.state_delta.stress.cost,
-        traumaGained: envelope.state_delta.trauma_gained?.name,
-      },
-    },
-    // The party HUD must show the spent stress (and any trauma) now,
-    // not on the next projection.
-    party: lastFrame.party.map((member) => {
-      if (member.id !== resolution.actorId) return member;
-      const actor = fresh.characters[resolution.actorId!];
-      if (!actor) return member;
-      return {
-        ...member,
-        stress: actor.stress
-          ? { current: actor.stress.current, max: actor.stress.max }
-          : member.stress,
-        trauma: actor.trauma ?? member.trauma,
-      };
-    }),
-  };
-
-  const freshWorld = (fresh.worldState ?? {}) as Record<string, unknown>;
-  const history = Array.isArray(freshWorld.frameHistory)
-    ? (freshWorld.frameHistory as GameFrame[])
-    : [];
-  // Replace the stored copy of this frame (it is always the newest
-  // history entry — pushes only apply to the live frame).
-  const frameHistory = history.map((f) => (f.id === upgraded.id ? upgraded : f));
-  fresh.worldState = { ...freshWorld, lastFrame: upgraded, frameHistory };
-  await ctx.sessions.save(fresh);
-
-  return upgraded;
+  return (committed.worldState as Record<string, unknown>).lastFrame as GameFrame;
 }

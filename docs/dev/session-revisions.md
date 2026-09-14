@@ -25,6 +25,15 @@ write. Reads check it. Writes are conditional on it.
 almost every tool handler, which reads a session, changes a field, and
 writes it back within the same call.
 
+The expected revision belongs to the snapshot, not the manager's latest cache
+entry. A manager-local symbol carries an immutable read token through object
+spreads. Saving replaces the token on the saved object and cached copy; earlier
+spreads keep the old token and fail if another save has won. Repeated in-place
+tool saves still work. Tokens never enter JSON or the persisted session schema.
+`structuredClone`, JSON round trips, or rebuilding a session from individual
+fields discard the token: `save()` refuses these copies even if this manager
+has a current cache entry. Use `mutate()` to construct detached replacements.
+
 `mutate()` is right when meaningful time passes in between, because the
 snapshot you started from is the least reliable thing in the room by the
 time you commit. The frame turn executor is the clearest case: a model
@@ -37,6 +46,19 @@ instead of being overwritten by a snapshot from minutes ago.
 a replacement derived from it; do not close over state read before the
 call, and do not do anything outside the session that you would not want
 repeated.
+
+Each attempt captures its revision before calling `change`, then supplies a
+detached draft. An async callback cannot leak uncommitted edits into the live
+cache, and a concurrent save through the same manager cannot advance the
+attempt's expected revision. Returning a spread or deep clone is supported;
+changing the session ID is refused.
+
+Frame pushes execute `push_roll` once, then retry only the frame/history update
+through `mutate()`. The update uses the latest frame and party state, preserving
+art or unrelated state committed during the tool call. A changed current frame
+is rejected rather than replaced. Mechanical effects already committed by the
+tool are not rolled back if the later frame update fails; #665 owns durable
+partial-effect recovery.
 
 ## Why the cache is still there
 
@@ -76,7 +98,10 @@ the intent is visible at the call site. The world-pack cascade delete
   the contract both managers satisfy.
 - `packages/storage/src/__tests__/sqlite-session-concurrency.test.ts` —
   two managers over one temp database: overlapping writes, stale saves,
-  raw deletion, resurrection, and `mutate()` convergence.
+  same-manager copied snapshots, detached draft isolation, raw deletion,
+  resurrection, and `mutate()` convergence.
+- `apps/web/src/server/frames/__tests__/push.test.ts` — real SQLite interleavings
+  during tool completion and frame commit preserve art and spend stress/RNG once.
 - `apps/web/src/app/api/worlds/__tests__/pack-routes.test.ts` — a
   cascaded session stays deleted for a manager that had it cached.
 

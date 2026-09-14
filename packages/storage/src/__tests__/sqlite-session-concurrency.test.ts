@@ -80,6 +80,58 @@ describe("SqliteSessionManager — concurrent writers", () => {
   });
 
   describe("writes", () => {
+    it("refuses an earlier spread after this manager saves a newer snapshot", async () => {
+      await a.create(seed("same-manager", ["base"]));
+      const live = (await a.get("same-manager"))!;
+      const earlier = { ...live, flags: ["lost"] };
+      const later = { ...live, flags: ["winner"] };
+      await a.save(later);
+      await expect(a.save(earlier)).rejects.toBeInstanceOf(StaleSessionError);
+      expect((await b.get("same-manager"))!.flags).toEqual(["winner"]);
+    });
+
+    it("does not borrow the cache revision for deep, serialized, or rebuilt copies", async () => {
+      await a.create(seed("detached", ["base"]));
+      const live = (await a.get("detached"))!;
+      const copies = [structuredClone(live), JSON.parse(JSON.stringify(live)), seed("detached")];
+      live.flags = ["winner"];
+      await a.save(live);
+      for (const copy of copies) {
+        await expect(a.save(copy)).rejects.toBeInstanceOf(StaleSessionError);
+      }
+      expect((await b.get("detached"))!.flags).toEqual(["winner"]);
+    });
+
+    it("advances the saved object and cached copy without advancing old spreads", async () => {
+      const created = seed("live", []);
+      await a.create(created);
+      created.flags.push("created");
+      await a.save(created);
+      const live = (await a.get("live"))!;
+      expect(await a.get("live")).toBe(live);
+      const stale = { ...live, flags: ["stale"] };
+      live.flags.push("one");
+      await a.save(live);
+      live.flags.push("two");
+      await a.save(live);
+      const cached = (await a.get("live"))!;
+      cached.flags.push("three");
+      await a.save(cached);
+      await expect(a.save(stale)).rejects.toBeInstanceOf(StaleSessionError);
+      expect((await b.get("live"))!.flags).toEqual(["created", "one", "two", "three"]);
+    });
+
+    it("keeps read tokens out of persisted JSON and rejects a foreign manager's token", async () => {
+      await a.create(seed("private-token"));
+      const held = (await a.get("private-token"))!;
+      await b.get("private-token");
+      await expect(b.save(held)).rejects.toBeInstanceOf(StaleSessionError);
+      const row = dbA.prepare("SELECT state FROM sessions WHERE id = ?").get("private-token") as {
+        state: string;
+      };
+      expect(JSON.parse(row.state)).toEqual(structuredClone(held));
+    });
+
     it("refuses a save built on a superseded read", async () => {
       await a.create(seed("contested", ["base"]));
       const staleSnapshot = await a.get("contested");
@@ -138,6 +190,51 @@ describe("SqliteSessionManager — concurrent writers", () => {
   });
 
   describe("mutate()", () => {
+    it("retries a same-manager interleaving against the captured read revision", async () => {
+      await a.create(seed("local-race", []));
+      let calls = 0;
+      const result = await a.mutate("local-race", async (draft) => {
+        calls++;
+        draft.flags.push("mine");
+        if (calls === 1) {
+          const live = (await a.get("local-race"))!;
+          expect(live.flags).toEqual([]);
+          live.flags.push("theirs");
+          await a.save(live);
+        }
+        // An arbitrary replacement is supported because mutate captured
+        // the read token before the callback, independently of this clone.
+        return structuredClone(draft);
+      });
+      expect(calls).toBe(2);
+      expect(result!.flags).toEqual(["theirs", "mine"]);
+      expect((await b.get("local-race"))!.flags).toEqual(["theirs", "mine"]);
+    });
+
+    it("does not expose an abandoned mutation draft through its cache", async () => {
+      await a.create(seed("failed-draft", []));
+      await expect(
+        a.mutate("failed-draft", (draft) => {
+          draft.flags.push("uncommitted");
+          throw new Error("callback failed");
+        })
+      ).rejects.toThrow("callback failed");
+      expect((await a.get("failed-draft"))!.flags).toEqual([]);
+      expect((await b.get("failed-draft"))!.flags).toEqual([]);
+    });
+
+    it("refuses to redirect a mutation to another session", async () => {
+      await a.create(seed("source", []));
+      await a.create(seed("target", ["untouched"]));
+      await expect(
+        a.mutate("source", (state) => ({
+          ...state,
+          metadata: { ...state.metadata, id: "target" },
+        }))
+      ).rejects.toThrow("cannot change the session ID");
+      expect((await b.get("target"))!.flags).toEqual(["untouched"]);
+    });
+
     it("keeps a concurrent writer's change instead of clobbering it", async () => {
       await a.create(seed("both", []));
       await a.get("both");

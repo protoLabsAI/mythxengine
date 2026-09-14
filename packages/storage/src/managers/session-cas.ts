@@ -23,7 +23,6 @@ export const MUTATE_ATTEMPTS = 5;
 export interface CasTarget {
   invalidate(sessionId: string): void;
   get(sessionId: string): Promise<SessionState | null>;
-  save(state: SessionState): Promise<void>;
 }
 
 /**
@@ -39,7 +38,8 @@ export interface CasTarget {
 export async function mutateWithRetry(
   target: CasTarget,
   sessionId: string,
-  change: (state: SessionState) => SessionState | void | Promise<SessionState | void>
+  change: (state: SessionState) => SessionState | void | Promise<SessionState | void>,
+  prepareSave: (read: SessionState) => (next: SessionState) => Promise<void>
 ): Promise<SessionState | null> {
   for (let attempt = 0; attempt < MUTATE_ATTEMPTS; attempt++) {
     // Always start from storage: a retry exists precisely because the
@@ -48,9 +48,16 @@ export async function mutateWithRetry(
     const current = await target.get(sessionId);
     if (!current) return null;
 
-    const next = (await change(current)) ?? current;
+    // Capture this read's revision before yielding to user code. Work on a
+    // detached draft so edits awaiting I/O cannot leak into the live cache.
+    const save = prepareSave(current);
+    const draft = structuredClone(current);
+    const next = (await change(draft)) ?? draft;
+    if (next.metadata.id !== sessionId) {
+      throw new Error("A session mutation cannot change the session ID");
+    }
     try {
-      await target.save(next);
+      await save(next);
       return next;
     } catch (err) {
       if (err instanceof StaleSessionError) continue;

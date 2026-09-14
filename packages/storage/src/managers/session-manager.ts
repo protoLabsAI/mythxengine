@@ -26,6 +26,7 @@ import {
   StaleSessionError,
 } from "@mythxengine/types";
 import { mutateWithRetry } from "./session-cas.js";
+import { SnapshotRevisions } from "./snapshot-revisions.js";
 import { atomicWriteJSON } from "../utils/atomic-write.js";
 import { ensureDir } from "../utils/ensure-dir.js";
 
@@ -39,6 +40,7 @@ interface CacheEntry {
 
 export class FileSessionManager implements ISessionManager {
   private cache = new Map<string, CacheEntry>();
+  private revisions = new SnapshotRevisions<Revision>();
   private sessionsDir: string;
 
   constructor(rootDir: string) {
@@ -81,6 +83,7 @@ export class FileSessionManager implements ISessionManager {
       const revision = await this.revisionOf(sessionId);
       if (revision === null) return null;
       const state = JSON.parse(content) as SessionState;
+      this.revisions.set(state, revision);
       this.cache.set(sessionId, { state, revision });
       return state;
     } catch (error) {
@@ -105,11 +108,14 @@ export class FileSessionManager implements ISessionManager {
   }
 
   async save(state: SessionState): Promise<void> {
+    return this.saveAtRevision(state, this.revisions.get(state));
+  }
+
+  private async saveAtRevision(state: SessionState, revision: Revision | undefined): Promise<void> {
     const id = state.metadata.id;
-    const cached = this.cache.get(id);
     const current = await this.revisionOf(id);
 
-    if (cached === undefined) {
+    if (revision === undefined) {
       // No revision to write against — creating is `create()`'s job, and
       // a snapshot from elsewhere must not overwrite unseen state.
       throw current === null ? new SessionDeletedError(id) : new StaleSessionError(id);
@@ -118,7 +124,7 @@ export class FileSessionManager implements ISessionManager {
       this.cache.delete(id);
       throw new SessionDeletedError(id);
     }
-    if (current !== cached.revision) {
+    if (current !== revision) {
       this.cache.delete(id);
       throw new StaleSessionError(id);
     }
@@ -130,7 +136,10 @@ export class FileSessionManager implements ISessionManager {
     sessionId: string,
     change: (state: SessionState) => SessionState | void | Promise<SessionState | void>
   ): Promise<SessionState | null> {
-    return mutateWithRetry(this, sessionId, change);
+    return mutateWithRetry(this, sessionId, change, (read) => {
+      const revision = this.revisions.get(read);
+      return (next) => this.saveAtRevision(next, revision);
+    });
   }
 
   async delete(sessionId: string): Promise<void> {
@@ -186,6 +195,8 @@ export class FileSessionManager implements ISessionManager {
 
     const revision = await this.revisionOf(id);
     if (revision === null) throw new SessionDeletedError(id);
+    this.revisions.set(state, revision);
+    this.revisions.set(stamped, revision);
     this.cache.set(id, { state: stamped, revision });
   }
 }
