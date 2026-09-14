@@ -17,6 +17,8 @@ export interface HotkeyOptions {
   preventDefault?: boolean;
   /** Stop event propagation (default: false) */
   stopPropagation?: boolean;
+  /** Ignore keydown auto-repeat (default: false). */
+  ignoreRepeat?: boolean;
   /**
    * Stand down while a modal dialog is open (default: false). For page-level
    * shortcuts that must never act through a dialog: "Escape opens Settings"
@@ -83,12 +85,14 @@ export function useHotkey(options: HotkeyOptions, callback: () => void): void {
     enabled = true,
     preventDefault = true,
     stopPropagation = false,
+    ignoreRepeat = false,
     yieldToModals = false,
   } = options;
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
       if (!enabled) return;
+      if (ignoreRepeat && event.repeat) return;
       if (yieldToModals && keydownsUnderModal.has(event)) return;
 
       // Skip if user is typing in an input/textarea
@@ -118,7 +122,7 @@ export function useHotkey(options: HotkeyOptions, callback: () => void): void {
         callbackRef.current();
       }
     },
-    [key, ctrl, shift, alt, enabled, preventDefault, stopPropagation, yieldToModals]
+    [key, ctrl, shift, alt, enabled, preventDefault, stopPropagation, ignoreRepeat, yieldToModals]
   );
 
   useEffect(() => {
@@ -175,10 +179,12 @@ export function useHotkeys(hotkeys: Array<[HotkeyOptions, () => void]>): void {
           enabled = true,
           preventDefault = true,
           stopPropagation = false,
+          ignoreRepeat = false,
           yieldToModals = false,
         } = options;
 
         if (!enabled) continue;
+        if (ignoreRepeat && event.repeat) continue;
         if (yieldToModals && keydownsUnderModal.has(event)) continue;
         if (isInputField && key !== "Escape") continue;
 

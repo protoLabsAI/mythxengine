@@ -56,8 +56,11 @@ vi.mock("../SettingsOverlay", () => ({
 
 const settingsOverlay = () => screen.queryByTestId("settings-overlay");
 
-function pressEscape(target: Element = document.activeElement ?? document.body): void {
-  fireEvent.keyDown(target, { key: "Escape" });
+function pressEscape(
+  target: Element = document.activeElement ?? document.body,
+  repeat = false
+): void {
+  fireEvent.keyDown(target, { key: "Escape", repeat });
 }
 
 /** /worlds in miniature: the "New Empty" action and its dialog. */
@@ -183,6 +186,21 @@ describe("SettingsHotkeyProvider — Escape opens Settings", () => {
 
     pressEscape(document.body);
     expect(settingsOverlay()).toBeInTheDocument();
+  });
+
+  it("does not reopen Settings for a held Escape after a dialog closes (#738)", async () => {
+    render(
+      <SettingsHotkeyProvider>
+        <WorldsPage />
+      </SettingsHotkeyProvider>
+    );
+    await openCreateWorldDialog();
+
+    pressEscape();
+    expect(screen.queryByRole("dialog", { name: "New World" })).toBeNull();
+
+    pressEscape(document.body, true);
+    expect(settingsOverlay()).toBeNull();
   });
 
   it("yields to a forced-choice GlyphKit Dialog that ignores Escape (PushOverlay)", () => {

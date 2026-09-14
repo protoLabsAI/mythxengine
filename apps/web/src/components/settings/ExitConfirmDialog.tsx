@@ -24,6 +24,7 @@ export function ExitConfirmDialog({ open, onCancel, onConfirm }: ExitConfirmDial
     <PixelDialog
       open={open}
       onClose={onCancel}
+      aria-label="Exit game?"
       variant="scale"
       showOverlay
       closeOnOverlayClick={false}

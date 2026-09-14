@@ -354,6 +354,7 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
     <PixelDialog
       open={open}
       onClose={onClose}
+      aria-label={editing ? "Edit connection" : "Add connection"}
       variant="scale"
       showOverlay={true}
       closeOnOverlayClick={false}

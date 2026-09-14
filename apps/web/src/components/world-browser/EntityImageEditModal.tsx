@@ -114,24 +114,6 @@ export function EntityImageEditModal({
     }
   }, [open, entityType, entityId]);
 
-  // Stable ref to the latest close handler so the ESC-listener effect
-  // can call into "current pending" semantics without re-binding the
-  // window listener every render. Keeps the keydown subscription tied
-  // to `open` only — the closure inside reads the freshest handler.
-  const closeRef = useRef<() => void | Promise<void>>(() => onClose());
-
-  // ESC key — mirror the SettingsOverlay pattern. PixelDialog already
-  // supports backdrop close; keyboard close needs to go through the
-  // same handleClose path so we silent-discard any unaccepted preview.
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") void closeRef.current();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open]);
-
   const qs = `type=${entityType}&entityId=${encodeURIComponent(entityId)}`;
 
   // Pull the human-readable error string out of a non-OK response,
@@ -272,11 +254,6 @@ export function EntityImageEditModal({
     onClose();
   }, [busy, pending, worldId, qs, onClose]);
 
-  // Keep the ref pointed at the freshest handleClose so the ESC-key
-  // effect (which only depends on `open`) always invokes the version
-  // that sees the latest `pending` state.
-  closeRef.current = handleClose;
-
   if (!isImageBearingType(entityType)) {
     // Defensive — callers should gate via isImageBearingType before
     // even rendering the modal trigger, but if they don't, render
@@ -291,6 +268,7 @@ export function EntityImageEditModal({
     <PixelDialog
       open={open}
       onClose={() => void handleClose()}
+      aria-label={`Edit image — ${displayName}`}
       variant="scale"
       showOverlay
       closeOnOverlayClick={false}

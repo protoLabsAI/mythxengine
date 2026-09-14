@@ -24,8 +24,34 @@ const FOCUSABLE_SELECTOR = [
   "input:not([disabled])",
   "select:not([disabled])",
   "textarea:not([disabled])",
+  '[contenteditable="true"]',
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
+
+/**
+ * `querySelectorAll` also returns controls hidden by a parent or by CSS.
+ * Native Tab navigation skips those nodes, so treating one as the final
+ * focusable control would let focus escape instead of wrapping. Walk the
+ * ancestor chain because a tab panel commonly hides a whole subtree.
+ */
+function isRendered(element: HTMLElement, container: HTMLElement): boolean {
+  const view = element.ownerDocument.defaultView;
+  for (let current: HTMLElement | null = element; current; current = current.parentElement) {
+    if (
+      current.hidden ||
+      current.hasAttribute("inert") ||
+      current.getAttribute("aria-hidden") === "true"
+    ) {
+      return false;
+    }
+    if (view) {
+      const style = view.getComputedStyle(current);
+      if (style.display === "none" || style.visibility === "hidden") return false;
+    }
+    if (current === container) break;
+  }
+  return true;
+}
 
 /**
  * Trap stack — module-level registry coordinating stacked focus traps.
@@ -46,8 +72,14 @@ const trapStack: object[] = [];
 export function useFocusTrap(
   containerRef: React.RefObject<HTMLElement | null>,
   active: boolean,
-  initialFocusRef?: React.RefObject<HTMLElement | null>
+  initialFocusRef?: React.RefObject<HTMLElement | null>,
+  onEscape?: () => void
 ) {
+  // Keep the registration stable across renders while letting Escape call
+  // the latest consumer handler (which may close over changing form state).
+  const onEscapeRef = React.useRef(onEscape);
+  onEscapeRef.current = onEscape;
+
   React.useEffect(() => {
     if (!active) return;
     const container = containerRef.current;
@@ -59,12 +91,15 @@ export function useFocusTrap(
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
     const getFocusable = () =>
-      Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        (element) =>
+          element.tabIndex >= 0 && !element.matches(":disabled") && isRendered(element, container)
+      );
 
     const initial = initialFocusRef?.current ?? getFocusable()[0] ?? container;
     initial.focus();
 
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const handleTab = (e: KeyboardEvent) => {
       // Suspended while covered by a newer trap — the topmost owns Tab.
       if (trapStack[trapStack.length - 1] !== token) return;
       if (e.key !== "Tab") return;
@@ -88,9 +123,27 @@ export function useFocusTrap(
       }
     };
 
-    document.addEventListener("keydown", handleKeyDown, true);
+    const handleEscape = (e: KeyboardEvent) => {
+      // Escape follows the same stack as Tab: a nested modal owns the
+      // press exclusively, leaving every covered modal mounted. Bubble
+      // phase is intentional so a combobox/popover inside the dialog can
+      // consume Escape first.
+      if (trapStack[trapStack.length - 1] !== token) return;
+      if (e.key !== "Escape" || !onEscapeRef.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // A held key emits a new keydown after the child dialog has closed.
+      // Consume that repeat at the newly exposed parent without closing a
+      // second modal layer from the same physical keypress.
+      if (e.repeat) return;
+      onEscapeRef.current();
+    };
+
+    document.addEventListener("keydown", handleTab, true);
+    document.addEventListener("keydown", handleEscape);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown, true);
+      document.removeEventListener("keydown", handleTab, true);
+      document.removeEventListener("keydown", handleEscape);
       // Remove by identity (not pop) — traps may deactivate out of order.
       const index = trapStack.indexOf(token);
       if (index !== -1) trapStack.splice(index, 1);
