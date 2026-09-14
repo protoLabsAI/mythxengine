@@ -8,13 +8,12 @@ import { getTelemetryConfig } from "@/lib/langfuse";
 
 /**
  * One model attempt per request, not the AI SDK's default three
- * (`maxRetries: 2`, backing off 2s then 4s). A name suggestion is not worth
- * more: every failure already has an answer — stock names from the catch
- * below, the class name in the solo wizard, and the name step's refresh
- * button for a deliberate retry. Retries would add up to 6s of backoff to
- * the name step (and to a wizard submit waiting to fill a blank name) plus
- * two more billed calls, and rescue nothing from a hard refusal like the
- * 2026-09-09 subscription gate (#722).
+ * (`maxRetries: 2`). A name suggestion is not worth more: the solo wizard
+ * has explicit local fallbacks and a refresh button for a deliberate retry.
+ * SDK retries may also honor a provider `retry-after` for up to 60 seconds
+ * each, delaying the name step and a submit that is waiting to fill blanks,
+ * while doing nothing for a hard refusal like the 2026-09-09 subscription
+ * gate (#722).
  */
 const NAME_SUGGESTION_MAX_RETRIES = 0;
 
@@ -139,8 +138,6 @@ If the world is set in modern/real-world, use normal human names. Only use fanta
     if (!request.signal.aborted) {
       console.error(`[/api/worlds/${worldId}/name-suggestions] Error:`, err);
     }
-    const fallbacks = ["Rook", "Jinx", "Dutch", "Vex", "Sparks", "Thorn"];
-    const shuffled = fallbacks.sort(() => Math.random() - 0.5);
-    return NextResponse.json({ suggestions: shuffled.slice(0, count) });
+    return NextResponse.json({ error: "Name suggestions are unavailable" }, { status: 503 });
   }
 }

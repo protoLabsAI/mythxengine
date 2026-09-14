@@ -54,7 +54,7 @@ export type PlaystyleOption = "tactical" | "roleplay" | "cautious" | "reckless";
 export interface PartyMember {
   archetypeId: string;
   archetypeName: string;
-  customName?: string; // Optional, defaults to archetypeName
+  customName?: string; // Optional; submit resolves a suggestion or local fallback.
   playstyle?: PlaystyleOption; // Optional, defaults to 'tactical'
 }
 
@@ -65,7 +65,7 @@ export interface PartyMember {
  */
 export function validateCharacterName(name: string): string | null {
   const trimmed = name.trim();
-  if (!trimmed) return null; // Empty allowed (defaults to archetype name)
+  if (!trimmed) return null; // Empty is resolved when the wizard submits.
   if (trimmed.length < 2) return "Name must be at least 2 characters";
   if (trimmed.length > 30) return "Name must be 30 characters or less";
   if (!/^[a-zA-Z0-9\s'-]+$/.test(trimmed)) {

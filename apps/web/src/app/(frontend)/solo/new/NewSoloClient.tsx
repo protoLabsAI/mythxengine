@@ -25,6 +25,8 @@ import {
   type PlaystyleOption,
 } from "@/components/solo-wizard";
 
+const LOCAL_COMPANION_NAMES = ["Rook", "Jinx", "Dutch", "Vex", "Sparks", "Thorn"];
+
 /**
  * NewSoloClient - Multi-step wizard for creating solo play sessions
  *
@@ -85,9 +87,13 @@ export default function NewSoloClient() {
     dispatch({ type: "BACK" });
   }, []);
 
-  const handleStepClick = useCallback((step: WizardStep) => {
-    dispatch({ type: "GO_TO_STEP", step });
-  }, []);
+  const handleStepClick = useCallback(
+    (step: WizardStep) => {
+      if (state.isSubmitting) return;
+      dispatch({ type: "GO_TO_STEP", step });
+    },
+    [state.isSubmitting]
+  );
 
   // Selection handlers
   const handleWorldSelect = useCallback((worldId: string, worldName: string) => {
@@ -142,33 +148,51 @@ export default function NewSoloClient() {
         ? state.aiParty.members.filter((m) => !m.customName?.trim()).length
         : 0;
       const totalNamesNeeded = (playerName ? 0 : 1) + partyNamesNeeded;
+      const takenNames = new Set<string>();
+      if (playerName) takenNames.add(playerName.toLowerCase());
+      for (const member of state.aiParty.members) {
+        const customName = member.customName?.trim();
+        if (customName) takenNames.add(customName.toLowerCase());
+      }
+      let names: string[] = [];
 
       if (totalNamesNeeded > 0) {
+        const settledNames = await settledNameSuggestions();
+        // The suggestion owner cancels when this wizard unmounts or the
+        // selected world/archetype is abandoned. Do not let an interrupted
+        // submit resume into mutating session requests with fallback names.
+        if (settledNames === null) return;
         // Skip suggestions the player already used for someone else
-        const takenNames = new Set<string>();
-        if (playerName) takenNames.add(playerName.toLowerCase());
-        for (const member of state.aiParty.members) {
-          const customName = member.customName?.trim();
-          if (customName) takenNames.add(customName.toLowerCase());
+        names = settledNames.filter((name) => !takenNames.has(name.toLowerCase()));
+        if (!playerName && names[0]) {
+          playerName = names.shift() ?? "";
+          takenNames.add(playerName.toLowerCase());
         }
-        const names = (await settledNameSuggestions()).filter(
-          (name) => !takenNames.has(name.toLowerCase())
-        );
-        let nameIdx = 0;
-        if (!playerName && names[nameIdx]) {
-          playerName = names[nameIdx++];
-        }
-        if (state.aiParty.enabled) {
-          for (const member of state.aiParty.members) {
-            if (!member.customName?.trim() && names[nameIdx]) {
-              member.customName = names[nameIdx++];
-            }
-          }
-        }
-        // Final fallback: use archetype name
+        // The player's documented blank-name fallback remains their class.
         if (!playerName) {
           playerName = state.archetypeName ?? "Adventurer";
+          takenNames.add(playerName.toLowerCase());
         }
+      }
+
+      // Resolve companion names without mutating reducer state. Suggestions
+      // are preferred, followed by stable local names; a player who changes
+      // class and jumps straight to Party must not create a companion whose
+      // display name is merely that companion's class name (#739).
+      const partyNames = new Map<string, string>();
+      for (const [index, member] of state.aiParty.members.entries()) {
+        let name = member.customName?.trim() ?? "";
+        while (!name && names.length > 0) {
+          const candidate = names.shift()?.trim() ?? "";
+          if (candidate && !takenNames.has(candidate.toLowerCase())) name = candidate;
+        }
+        if (!name) {
+          name =
+            LOCAL_COMPANION_NAMES.find((candidate) => !takenNames.has(candidate.toLowerCase())) ??
+            `Companion ${index + 1}`;
+        }
+        takenNames.add(name.toLowerCase());
+        partyNames.set(member.archetypeId, name);
       }
       // Generate session ID with fallback for older browsers
       let sessionId: string;
@@ -224,7 +248,7 @@ export default function NewSoloClient() {
       const partyResults: Array<{ ok: boolean; member: { archetypeName: string } }> = [];
       if (state.aiParty.enabled && state.aiParty.members.length > 0) {
         for (const member of state.aiParty.members) {
-          const aiName = member.customName?.trim() ?? member.archetypeName;
+          const aiName = partyNames.get(member.archetypeId) ?? "Companion";
           const res = await fetch(`/api/sessions/${sessionId}/characters`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -295,7 +319,10 @@ export default function NewSoloClient() {
             className={cn("flex-shrink-0 px-3 py-2", "border-b-2 border-(--foreground-muted)/20")}
             aria-label="Wizard progress"
           >
-            <WizardProgress state={state} onStepClick={handleStepClick} />
+            <WizardProgress
+              state={state}
+              onStepClick={state.isSubmitting ? undefined : handleStepClick}
+            />
           </div>
 
           {/* Main Content */}

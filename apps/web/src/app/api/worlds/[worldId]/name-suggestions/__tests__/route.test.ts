@@ -72,15 +72,14 @@ describe("GET /api/worlds/[worldId]/name-suggestions", () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it("still logs a real model failure and serves stock names", async () => {
+  it("logs a real model failure and returns an honest retryable error", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     mockGenerateObject.mockRejectedValue(new Error("upstream 529"));
 
     const res = await get();
 
     expect(error).toHaveBeenCalledOnce();
-    expect(res.status).toBe(200);
-    const { suggestions } = (await res.json()) as { suggestions: string[] };
-    expect(suggestions).toHaveLength(4);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "Name suggestions are unavailable" });
   });
 });
