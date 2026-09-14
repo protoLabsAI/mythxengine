@@ -1,5 +1,11 @@
 import { ImageRefSchema, ImageRoleSchema, type ImageRef, type ImageRole } from "./schema/world.js";
 
+// Older bundled packs predate required accessibility metadata. Runtime reads
+// must keep their valid URLs visible while supplying a safe alt fallback.
+const BundledImageRefSchema = ImageRefSchema.extend({
+  alt: ImageRefSchema.shape.alt.optional(),
+});
+
 /** Role preference is shared by runtime scenes, editor pages, and setup. */
 export const IMAGE_ROLE_FALLBACKS: Record<ImageRole, readonly ImageRole[]> = {
   portrait: ["portrait"],
@@ -18,7 +24,7 @@ export interface WorldImageCandidate {
 }
 
 type Sources = {
-  /** Compiled image references. Each role is validated against ImageRefSchema. */
+  /** Compiled image references, including legacy URL-only entries. */
   images?: unknown;
   /** Alt text for accepted manifest assets, which have no alt metadata. */
   alt?: string;
@@ -59,9 +65,13 @@ export function resolveWorldImage(
       };
     }
     if (input.images && typeof input.images === "object") {
-      const image = ImageRefSchema.safeParse(Reflect.get(input.images, role));
+      const image = BundledImageRefSchema.safeParse(Reflect.get(input.images, role));
       if (image.success && image.data.url) {
-        return { image: { ...image.data, url: image.data.url }, role, source: "bundled" };
+        return {
+          image: { ...image.data, url: image.data.url, alt: image.data.alt ?? input.alt ?? "" },
+          role,
+          source: "bundled",
+        };
       }
     }
   }
