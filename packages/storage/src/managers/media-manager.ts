@@ -9,6 +9,7 @@ import { readFile, writeFile, rm } from "fs/promises";
 import { join } from "path";
 import type { MediaEntry, MediaManifest } from "../schemas/media.js";
 import { atomicWriteJSON } from "../utils/atomic-write.js";
+import { withMediaLock } from "../utils/media-lock.js";
 import { ensureDir } from "../utils/ensure-dir.js";
 
 export class FileMediaManager {
@@ -30,7 +31,11 @@ export class FileMediaManager {
     try {
       const content = await readFile(this.manifestPath(sessionId), "utf-8");
       return JSON.parse(content) as MediaManifest;
-    } catch {
+    } catch (error) {
+      if (
+        !(typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT")
+      )
+        throw error;
       return { entries: [] };
     }
   }
@@ -41,16 +46,16 @@ export class FileMediaManager {
   }
 
   async save(sessionId: string, entry: MediaEntry, data: Buffer): Promise<string> {
-    const dir = this.mediaDir(sessionId);
-    await ensureDir(dir);
-    const filePath = join(dir, entry.filename);
-    await writeFile(filePath, data);
+    return withMediaLock(this.mediaDir(sessionId), async () => {
+      const dir = this.mediaDir(sessionId);
+      const filePath = join(dir, entry.filename);
+      await writeFile(filePath, data);
 
-    const manifest = await this.readManifest(sessionId);
-    manifest.entries.push(entry);
-    await this.writeManifest(sessionId, manifest);
-
-    return filePath;
+      const manifest = await this.readManifest(sessionId);
+      manifest.entries.push(entry);
+      await this.writeManifest(sessionId, manifest);
+      return filePath;
+    });
   }
 
   async get(
@@ -78,17 +83,25 @@ export class FileMediaManager {
   }
 
   async delete(sessionId: string, mediaId: string): Promise<void> {
-    const manifest = await this.readManifest(sessionId);
-    const entry = manifest.entries.find((e) => e.id === mediaId);
-    if (!entry) return;
+    return withMediaLock(this.mediaDir(sessionId), async () => {
+      const manifest = await this.readManifest(sessionId);
+      const removed = manifest.entries.filter((entry) => entry.id === mediaId);
+      if (!removed.length) return;
 
-    try {
-      await rm(join(this.mediaDir(sessionId), entry.filename), { force: true });
-    } catch {
-      // ignore
-    }
-
-    manifest.entries = manifest.entries.filter((e) => e.id !== mediaId);
-    await this.writeManifest(sessionId, manifest);
+      // Commit metadata first. A failed manifest write must not remove files
+      // that the existing manifest still references.
+      manifest.entries = manifest.entries.filter((entry) => entry.id !== mediaId);
+      await this.writeManifest(sessionId, manifest);
+      await Promise.all(
+        removed.map(async (entry) => {
+          if (manifest.entries.some((live) => live.filename === entry.filename)) return;
+          try {
+            await rm(join(this.mediaDir(sessionId), entry.filename), { force: true });
+          } catch {
+            // An unreferenced orphan is safe to clean up later.
+          }
+        })
+      );
+    });
   }
 }

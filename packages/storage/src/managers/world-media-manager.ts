@@ -4,33 +4,19 @@
  * Files stored at worlds/<packId>/media/<filename>
  * Manifest at worlds/<packId>/media/manifest.json
  *
- * Concurrency model:
- *   Every operation that reads-then-writes the manifest takes a per-pack
- *   in-process mutex via withPackLock(). This serializes save / delete /
- *   replaceByRole calls for the same pack so two concurrent requests
- *   can't snapshot the same pre-write manifest, write back independently,
- *   and lose each other's mutations.
- *
- *   Single-process scope: this is enough for the current Next.js server
- *   topology. Multi-process or external writers would need a file-system
- *   lock (proper-lockfile etc.) layered on top.
+ * Mutations hold a canonical-directory lock across manager instances and
+ * local processes. See docs/media-storage-concurrency.md for the boundary.
  */
 
 import { readFile, writeFile, rm } from "fs/promises";
 import { join } from "path";
 import type { MediaEntry, MediaManifest } from "../schemas/media.js";
 import { atomicWriteJSON } from "../utils/atomic-write.js";
+import { withMediaLock } from "../utils/media-lock.js";
 import { ensureDir } from "../utils/ensure-dir.js";
 
 export class WorldMediaManager {
   private worldsDir: string;
-  /**
-   * Per-pack lock chain. Each entry is a tail Promise that the next
-   * locked operation awaits before running. Ensures all read-modify-write
-   * sequences for one packId are serialized while different packs proceed
-   * in parallel.
-   */
-  private locks = new Map<string, Promise<void>>();
 
   constructor(rootDir: string) {
     this.worldsDir = join(rootDir, "worlds");
@@ -48,7 +34,11 @@ export class WorldMediaManager {
     try {
       const content = await readFile(this.manifestPath(packId), "utf-8");
       return JSON.parse(content) as MediaManifest;
-    } catch {
+    } catch (error) {
+      if (
+        !(typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT")
+      )
+        throw error;
       return { entries: [] };
     }
   }
@@ -58,36 +48,8 @@ export class WorldMediaManager {
     await atomicWriteJSON(this.manifestPath(packId), manifest);
   }
 
-  /**
-   * Run `fn` while holding the pack's manifest mutex. The next caller
-   * for the same pack queues behind us. Errors propagate but do NOT
-   * break the chain — the lock is released either way.
-   */
-  private async withPackLock<T>(packId: string, fn: () => Promise<T>): Promise<T> {
-    const previous = this.locks.get(packId) ?? Promise.resolve();
-    let release: () => void;
-    const next = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    // Store the chained tail in a local so the cleanup compare below
-    // can match by reference. previous.then(() => next) returns a
-    // FRESH promise on each call, so calling it twice would never
-    // equal the stored entry and the map would leak.
-    const chainTail = previous.then(() => next);
-    this.locks.set(packId, chainTail);
-    try {
-      await previous;
-      return await fn();
-    } finally {
-      release!();
-      // Best-effort cleanup so finished pack chains don't leak. We
-      // only delete the entry if it still points at OUR `chainTail`
-      // — a later caller might have already chained past us, and we
-      // must not drop their tail.
-      if (this.locks.get(packId) === chainTail) {
-        this.locks.delete(packId);
-      }
-    }
+  private withPackLock<T>(packId: string, fn: () => Promise<T>): Promise<T> {
+    return withMediaLock(this.mediaDir(packId), fn);
   }
 
   async save(packId: string, entry: MediaEntry, data: Buffer): Promise<string> {
@@ -151,17 +113,12 @@ export class WorldMediaManager {
       manifest.entries.push(entry);
       await this.writeManifest(packId, manifest);
 
-      // Manifest is durable; sweep the orphaned files. Skip any peer
-      // whose filename matches the new entry's filename — that would
-      // delete the file we just persisted (eg. UUID-slice or pixelgen
-      // seed collision producing identical names; rare but defended
-      // against because the cost is destroying the entity's image).
-      // Best-effort: a leftover file with no manifest entry is dead
-      // weight, not a correctness bug, so missing/locked files don't
-      // fail the call.
+      // Manifest is published; sweep orphaned files, preserving any filename
+      // still referenced by a surviving entry (including the newly saved one).
+      // Best effort: leftover unreferenced files are safe to clean up later.
       await Promise.all(
         removed
-          .filter((old) => old.filename !== entry.filename)
+          .filter((old) => !manifest.entries.some((live) => live.filename === old.filename))
           .map(async (old) => {
             try {
               await rm(join(dir, old.filename), { force: true });
@@ -215,7 +172,7 @@ export class WorldMediaManager {
 
       await Promise.all(
         removed
-          .filter((old) => old.filename !== entry.filename)
+          .filter((old) => !manifest.entries.some((live) => live.filename === old.filename))
           .map(async (old) => {
             try {
               await rm(join(dir, old.filename), { force: true });
@@ -297,7 +254,7 @@ export class WorldMediaManager {
 
       await Promise.all(
         removed
-          .filter((old) => old.filename !== pending.filename)
+          .filter((old) => !manifest.entries.some((live) => live.filename === old.filename))
           .map(async (old) => {
             try {
               await rm(join(dir, old.filename), { force: true });
@@ -340,7 +297,9 @@ export class WorldMediaManager {
       await this.writeManifest(packId, manifest);
 
       try {
-        await rm(join(dir, pending.filename), { force: true });
+        if (!manifest.entries.some((live) => live.filename === pending.filename)) {
+          await rm(join(dir, pending.filename), { force: true });
+        }
       } catch {
         // ignore — orphan file stays on disk
       }
@@ -393,7 +352,9 @@ export class WorldMediaManager {
       await this.writeManifest(packId, manifest);
 
       try {
-        await rm(join(this.mediaDir(packId), entry.filename), { force: true });
+        if (!manifest.entries.some((live) => live.filename === entry.filename)) {
+          await rm(join(this.mediaDir(packId), entry.filename), { force: true });
+        }
       } catch {
         // ignore — orphan file stays on disk, hydration won't see it
       }
