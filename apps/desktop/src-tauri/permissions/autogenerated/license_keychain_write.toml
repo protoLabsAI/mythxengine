@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-license-keychain-write"
+description = "Enables the license_keychain_write command without any pre-configured scope."
+commands.allow = ["license_keychain_write"]
+
+[[permission]]
+identifier = "deny-license-keychain-write"
+description = "Denies the license_keychain_write command without any pre-configured scope."
+commands.deny = ["license_keychain_write"]

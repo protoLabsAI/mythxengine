@@ -28,6 +28,7 @@ CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
 - **[Frame Memory](./frame-memory.md)** - What enters each GM call; beats beyond the replay window become story pages, once each
 - **[Codex RPC Lifecycle](./codex-rpc.md)** - Bounded persistent transport, correlation, and turn teardown
 - **[Desktop Owned-Child Startup](./desktop-readiness.md)** - Private launch identity, collision handling, and readiness lifecycle
+- **[Scoped Native Bootstrap](./native-bootstrap.md)** - Desktop IPC, explicit dev pairing, memory-only authority, and trusted registry
 
 ### GlyphKit Design System
 

@@ -1,4 +1,51 @@
 {
+  "__app-acl__": {
+    "default_permission": null,
+    "permissions": {
+      "allow-license-keychain-clear": {
+        "identifier": "allow-license-keychain-clear",
+        "description": "Enables the license_keychain_clear command without any pre-configured scope.",
+        "commands": { "allow": ["license_keychain_clear"], "deny": [] }
+      },
+      "allow-license-keychain-read": {
+        "identifier": "allow-license-keychain-read",
+        "description": "Enables the license_keychain_read command without any pre-configured scope.",
+        "commands": { "allow": ["license_keychain_read"], "deny": [] }
+      },
+      "allow-license-keychain-write": {
+        "identifier": "allow-license-keychain-write",
+        "description": "Enables the license_keychain_write command without any pre-configured scope.",
+        "commands": { "allow": ["license_keychain_write"], "deny": [] }
+      },
+      "allow-native-control-bootstrap": {
+        "identifier": "allow-native-control-bootstrap",
+        "description": "Enables the native_control_bootstrap command without any pre-configured scope.",
+        "commands": { "allow": ["native_control_bootstrap"], "deny": [] }
+      },
+      "deny-license-keychain-clear": {
+        "identifier": "deny-license-keychain-clear",
+        "description": "Denies the license_keychain_clear command without any pre-configured scope.",
+        "commands": { "allow": [], "deny": ["license_keychain_clear"] }
+      },
+      "deny-license-keychain-read": {
+        "identifier": "deny-license-keychain-read",
+        "description": "Denies the license_keychain_read command without any pre-configured scope.",
+        "commands": { "allow": [], "deny": ["license_keychain_read"] }
+      },
+      "deny-license-keychain-write": {
+        "identifier": "deny-license-keychain-write",
+        "description": "Denies the license_keychain_write command without any pre-configured scope.",
+        "commands": { "allow": [], "deny": ["license_keychain_write"] }
+      },
+      "deny-native-control-bootstrap": {
+        "identifier": "deny-native-control-bootstrap",
+        "description": "Denies the native_control_bootstrap command without any pre-configured scope.",
+        "commands": { "allow": [], "deny": ["native_control_bootstrap"] }
+      }
+    },
+    "permission_sets": {},
+    "global_scope_schema": null
+  },
   "core": {
     "default_permission": {
       "identifier": "default",

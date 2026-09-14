@@ -1,4 +1,5 @@
 //! Owned-child startup only. No port-owner lookup, shell utilities or HTTP polling.
+use crate::native_control::{BootstrapView, LaunchAuthority};
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::process::{Child, ChildStderr, ChildStdout, Command, Stdio};
@@ -6,7 +7,7 @@ use std::time::{Duration, Instant};
 
 const MAX_STARTUP_OUTPUT: usize = 256 * 1024;
 const MAX_LINE: usize = 8192;
-const READY_PREFIX: &[u8] = b"MYTHX_DESKTOP_READY_V1 ";
+const READY_PREFIX: &[u8] = b"MYTHX_NATIVE_READY_V2 ";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Failure {
@@ -47,7 +48,7 @@ struct Proof {
 impl Proof {
     fn new(nonce: &str, pid: u32, port: u16) -> Self {
         Self {
-            expected: format!("MYTHX_DESKTOP_READY_V1 {nonce} {pid} {port}").into_bytes(),
+            expected: format!("MYTHX_NATIVE_READY_V2 {nonce} {pid} {port}").into_bytes(),
             line: Vec::new(),
             bytes: 0,
             ready: false,
@@ -87,6 +88,7 @@ impl Proof {
 }
 
 pub struct OwnedServer {
+    authority: Option<LaunchAuthority>,
     child: Child,
     stdout: ChildStdout,
     stderr: ChildStderr,
@@ -121,12 +123,13 @@ fn nonblocking<T>(_pipe: &T) -> std::io::Result<()> {
 impl OwnedServer {
     pub fn spawn(
         mut command: Command,
-        nonce: &str,
+        authority: LaunchAuthority,
         port: u16,
         timeout: Duration,
     ) -> Result<Self, Failure> {
-        if nonce.len() != 64
-            || !nonce
+        if authority.nonce.len() != 64
+            || !authority
+                .nonce
                 .bytes()
                 .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
         {
@@ -141,7 +144,8 @@ impl OwnedServer {
         let stdout = child.stdout.take().expect("configured piped stdout");
         let stderr = child.stderr.take().expect("configured piped stderr");
         let mut owned = Self {
-            proof: Proof::new(nonce, child.id(), port),
+            proof: Proof::new(&authority.nonce, child.id(), port),
+            authority: Some(authority),
             child,
             stdout,
             stderr,
@@ -151,12 +155,20 @@ impl OwnedServer {
         };
         nonblocking(&owned.stdout).map_err(|_| Failure::Spawn)?;
         nonblocking(&owned.stderr).map_err(|_| Failure::Spawn)?;
-        let mut stdin = owned.child.stdin.take().ok_or(Failure::Spawn)?;
-        stdin
-            .write_all(format!("MYTHX_DESKTOP_START_V1 {nonce}\n").as_bytes())
+        let frame = owned
+            .authority
+            .as_ref()
+            .ok_or(Failure::Proof)?
+            .start_frame();
+        owned
+            .child
+            .stdin
+            .as_mut()
+            .ok_or(Failure::Spawn)?
+            .write_all(frame.as_bytes())
             .map_err(|_| Failure::Proof)?;
-        // Closing stdin makes incomplete bootstrap fail promptly in the child.
-        drop(stdin);
+        // Retain the private stdin writer for this launch's entire lifetime.
+        // Parent death/Drop closes it; the child revokes authority on EOF.
         Ok(owned)
     }
 
@@ -168,8 +180,20 @@ impl OwnedServer {
         let result = self.poll_inner();
         if let Err(failure) = result {
             self.failure = Some(failure);
+            self.authority.take();
+            self.child.stdin.take();
         }
         result
+    }
+
+    pub fn bootstrap(&mut self) -> Result<BootstrapView, Failure> {
+        if self.poll()? != Status::Ready {
+            return Err(Failure::Proof);
+        }
+        self.authority
+            .as_ref()
+            .map(LaunchAuthority::view)
+            .ok_or(Failure::Proof)
     }
 
     fn poll_inner(&mut self) -> Result<Status, Failure> {
@@ -245,6 +269,8 @@ impl OwnedServer {
 
 impl Drop for OwnedServer {
     fn drop(&mut self) {
+        self.authority.take();
+        self.child.stdin.take();
         // Child::kill targets only this owned handle. Never infer ownership from a port/PID.
         let _ = self.child.kill();
         let _ = self.child.wait();
@@ -267,9 +293,9 @@ mod tests {
     #[test]
     fn requires_exact_private_child_launch_and_port() {
         for record in [
-            format!("MYTHX_DESKTOP_READY_V1 {} 123 3571\n", "f".repeat(64)),
-            format!("MYTHX_DESKTOP_READY_V1 {NONCE} 124 3571\n"),
-            format!("MYTHX_DESKTOP_READY_V1 {NONCE} 123 3572\n"),
+            format!("MYTHX_NATIVE_READY_V2 {} 123 3571\n", "f".repeat(64)),
+            format!("MYTHX_NATIVE_READY_V2 {NONCE} 124 3571\n"),
+            format!("MYTHX_NATIVE_READY_V2 {NONCE} 123 3572\n"),
         ] {
             let mut proof = Proof::new(NONCE, 123, 3571);
             assert_eq!(
@@ -282,7 +308,7 @@ mod tests {
     #[test]
     fn fragmented_proof_and_unrelated_logs() {
         let mut proof = Proof::new(NONCE, 123, 3571);
-        let record = format!("some startup log\nMYTHX_DESKTOP_READY_V1 {NONCE} 123 3571\n");
+        let record = format!("some startup log\nMYTHX_NATIVE_READY_V2 {NONCE} 123 3571\n");
         for chunk in record.as_bytes().chunks(7) {
             proof.consume(Output::Stdout(chunk.to_vec())).unwrap();
         }
@@ -292,7 +318,7 @@ mod tests {
     #[test]
     fn duplicate_and_oversized_records_fail_closed() {
         let mut proof = Proof::new(NONCE, 123, 3571);
-        let record = format!("MYTHX_DESKTOP_READY_V1 {NONCE} 123 3571\n");
+        let record = format!("MYTHX_NATIVE_READY_V2 {NONCE} 123 3571\n");
         proof
             .consume(Output::Stdout(record.clone().into_bytes()))
             .unwrap();
@@ -333,7 +359,7 @@ mod tests {
             mode.to_string(),
             port.to_string(),
         ]);
-        OwnedServer::spawn(command, NONCE, port, timeout).unwrap()
+        OwnedServer::spawn(command, LaunchAuthority::synthetic(NONCE), port, timeout).unwrap()
     }
 
     fn await_status(child: &mut OwnedServer) -> Result<Status, Failure> {
@@ -407,6 +433,90 @@ mod tests {
         child.child.wait().unwrap();
         assert_eq!(child.poll(), Err(Failure::Exited));
         assert_eq!(child.poll(), Err(Failure::Exited));
+    }
+
+    #[test]
+    fn parent_force_quit_closes_lifetime_pipe_and_releases_child_port() {
+        let port = free_port();
+        let mut child = fixture("ready", port, Duration::from_secs(3));
+        assert!(child.bootstrap().is_err());
+        assert_eq!(await_status(&mut child), Ok(Status::Ready));
+        let view = serde_json::to_value(child.bootstrap().unwrap()).unwrap();
+        assert_eq!(view["launchId"], "l".repeat(32));
+        assert_eq!(view["capability"], "c".repeat(43));
+        let mut connection = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        connection
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        connection.write_all(format!("POST /api/native/status HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\nContent-Type: application/json\r\nx-mythx-native-capability: {}\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}", "c".repeat(43)).as_bytes()).unwrap();
+        let mut response = String::new();
+        connection.take(8192).read_to_string(&mut response).unwrap();
+        assert!(response.starts_with("HTTP/1.1 200"));
+        assert!(response.contains("\"nativeExecution\":\"disabled\""));
+        assert!(!response.contains(&"c".repeat(43)));
+        // Simulate the launcher's lifetime writer closing without killing the
+        // child. Its actual V2 helper revokes and shuts down on EOF.
+        child.child.stdin.take();
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            if child.poll().is_err() {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "synthetic child ignored lifetime EOF"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(child.bootstrap().is_err());
+        let exit_deadline = Instant::now() + Duration::from_secs(1);
+        while child.child.try_wait().unwrap().is_none() {
+            assert!(
+                Instant::now() < exit_deadline,
+                "synthetic child closed its proof pipe but did not exit"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // The child completed its bounded EOF shutdown. A new desktop launch
+        // can bind normally without looking up or killing an arbitrary PID.
+        assert!(check_port(port).is_ok());
+    }
+
+    #[test]
+    fn parent_force_quit_terminates_child_while_startup_prepare_is_stuck() {
+        let mut child = fixture("prepare-hang", free_port(), Duration::from_secs(5));
+        let mut acknowledgment = Vec::new();
+        let acknowledgment_deadline = Instant::now() + Duration::from_secs(2);
+        while !acknowledgment.ends_with(b"\n") {
+            let mut bytes = [0u8; 64];
+            match child.stderr.read(&mut bytes) {
+                Ok(0) => panic!("synthetic preparation exited before acknowledgment"),
+                Ok(n) => acknowledgment.extend_from_slice(&bytes[..n]),
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(error) => panic!("synthetic acknowledgment failed: {error}"),
+            }
+            assert!(acknowledgment.len() <= 64);
+            assert!(Instant::now() < acknowledgment_deadline);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(acknowledgment, b"SYNTHETIC_PREP_STARTED\n");
+        child.child.stdin.take();
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let status = loop {
+            let status = child.poll();
+            if status.is_err() {
+                break status;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "synthetic preparation retained orphan child"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert_eq!(status, Err(Failure::Exited));
+        assert!(child.child.try_wait().unwrap().is_some());
+        assert!(!child.ready);
+        assert!(child.bootstrap().is_err());
     }
 
     #[test]

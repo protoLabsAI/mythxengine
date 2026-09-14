@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod license_keychain;
+mod native_control;
 mod owned_server;
 
 use std::sync::{Arc, Mutex};
@@ -14,11 +15,47 @@ struct SidecarState {
     child: Option<owned_server::OwnedServer>,
 }
 
+#[tauri::command]
+fn native_control_bootstrap(
+    webview: tauri::Webview,
+    state: tauri::State<'_, Arc<Mutex<SidecarState>>>,
+    navigation: tauri::State<'_, native_control::NavigationAuthority>,
+) -> Result<native_control::BootstrapView, &'static str> {
+    // The shipping macOS webview enforces requesting-frame origins through
+    // the native-only remote capability. Do not claim other iframe runtimes.
+    if !cfg!(target_os = "macos") {
+        return Err("Native control unavailable");
+    }
+    let url = webview.url().map_err(|_| "Native control unavailable")?;
+    if !native_control::expected_webview(webview.window().label(), webview.label(), &url) {
+        return Err("Native control unavailable");
+    }
+    if navigation.revoked() {
+        return Err("Native control unavailable");
+    }
+    let mut state = state.try_lock().map_err(|_| "Native control unavailable")?;
+    state
+        .child
+        .as_mut()
+        .ok_or("Native control unavailable")?
+        .bootstrap()
+        .map_err(|_| "Native control unavailable")
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_shell::init())
         .manage(Arc::new(Mutex::new(SidecarState { child: None })))
+        .manage(native_control::NavigationAuthority::default())
+        .on_page_load(|webview, payload| {
+            if webview.label() == "main" {
+                // Never block the main thread on the navigation ownership lock.
+                webview
+                    .state::<native_control::NavigationAuthority>()
+                    .observe(payload.url());
+            }
+        })
         .setup(|app| {
             let handle = app.handle().clone();
             // Never evict another launcher or an unrelated listener. The child's
@@ -192,17 +229,13 @@ fn main() {
             sidecar = sidecar
                 .env("PORT", SERVER_PORT.to_string())
                 .env("HOSTNAME", "127.0.0.1")
-                .env("MYTHX_DESKTOP_MODE", "1");
-            let nonce = format!(
-                "{}{}",
-                uuid::Uuid::new_v4().simple(),
-                uuid::Uuid::new_v4().simple()
-            );
+                .env("MYTHX_NATIVE_MODE", "desktop");
+            let authority = native_control::LaunchAuthority::new()?;
             // Keep Tauri's absolute bundled executable resolution, but retain a
             // std Child so try_wait can invalidate proof before navigation.
             let child = owned_server::OwnedServer::spawn(
                 sidecar.into(),
-                &nonce,
+                authority,
                 SERVER_PORT,
                 std::time::Duration::from_secs(60),
             )
@@ -226,6 +259,13 @@ fn main() {
                 loop {
                     {
                         let Ok(mut state) = arc.lock() else { break };
+                        if handle
+                            .state::<native_control::NavigationAuthority>()
+                            .revoked()
+                        {
+                            state.child.take();
+                            break;
+                        }
                         let Some(child) = state.child.as_mut() else {
                             break;
                         };
@@ -268,6 +308,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            native_control_bootstrap,
             license_keychain::license_keychain_read,
             license_keychain::license_keychain_write,
             license_keychain::license_keychain_clear,

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-native-control-bootstrap"
+description = "Enables the native_control_bootstrap command without any pre-configured scope."
+commands.allow = ["native_control_bootstrap"]
+
+[[permission]]
+identifier = "deny-native-control-bootstrap"
+description = "Denies the native_control_bootstrap command without any pre-configured scope."
+commands.deny = ["native_control_bootstrap"]
