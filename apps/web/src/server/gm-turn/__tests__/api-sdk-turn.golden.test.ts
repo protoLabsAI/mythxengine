@@ -15,6 +15,7 @@ type StreamPart =
 interface ScriptStep {
   text?: string;
   call?: { id: string; name: string; input: Record<string, unknown> };
+  error?: unknown;
 }
 
 function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
@@ -24,7 +25,9 @@ function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
       const next = script[index++];
       if (!next) throw new Error("Unexpected extra model step");
       const parts: StreamPart[] = [{ type: "stream-start", warnings: [] }];
-      if (next.text) {
+      if (next.error !== undefined) {
+        parts.push({ type: "error", error: next.error });
+      } else if (next.text) {
         parts.push(
           { type: "text-start", id: "text" },
           { type: "text-delta", id: "text", delta: next.text },
@@ -169,5 +172,30 @@ describe("API SDK host GM-turn port", () => {
     expect(model.doStreamCalls).toHaveLength(3);
     expect(model.doStreamCalls[2].toolChoice).toEqual({ type: "none" });
     expect(streamed.join("")).toBe("Two brass counters settle on the table.");
+  });
+
+  it("propagates a provider stream error after flushing buffered output", async () => {
+    const failure = new Error("Synthetic provider stream failure");
+    const model = scriptedModel([{ error: failure }]);
+    const streamed: string[] = [];
+    let flushes = 0;
+
+    const turn = createApiSdkGMTurnPort(model).run({
+      system: "Fixture system prompt",
+      messages: [{ role: "user", content: "Open the ledger" }],
+      tools: [echoTool],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stepCap: 2,
+      stream: {
+        delta: (chunk) => streamed.push(chunk),
+        flush: () => {
+          flushes += 1;
+        },
+      },
+    });
+
+    await expect(turn).rejects.toBe(failure);
+    expect(streamed).toEqual([]);
+    expect(flushes).toBe(1);
   });
 });
