@@ -194,8 +194,8 @@ the start of a long fight in neither the replay nor a page.
   which model produced a frame. The executor imports only `memory.ts`,
   which has no Next import, so the port inherits no framework dependency
   from memory; `after()` stays in `schedule-memory.ts`, with the route.
-- **#665 — operation ledger.** Request identity and turn deduplication
-  belong to the ledger. Page idempotency is keyed on the committed frame,
+- **Operation ledger.** Request identity and turn deduplication use the
+  [frame request ledger](./frame-request-ledger.md). Page idempotency is keyed on the committed frame,
   not the request, so the two compose. The claim row is a narrow ledger
   of its own; if the ledger grows background operations, paging can
   become one without changing its keys.

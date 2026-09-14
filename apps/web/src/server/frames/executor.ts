@@ -21,6 +21,7 @@
 import { randomUUID } from "crypto";
 import { allSharedTools } from "@mythxengine/tools";
 import type { BrowseShopOutput, FrameSceneOutput } from "@mythxengine/tools";
+import type { SessionWriteFence } from "@mythxengine/storage";
 import { buildSystemPromptParts } from "@mythxengine/agents/system-prompt";
 import { startChatTurnSpan, endChatTurnSpan } from "@mythxengine/agents";
 import type {
@@ -49,7 +50,12 @@ import { getWorldSummary } from "../world-summary";
 import { buildGMTurnPromptInputs } from "../gm-turn/prompt-inputs";
 import { startTrainingTurn, type TrainingTurnHandle } from "../gm-turn/training-events";
 import { createApiSdkGMTurnPort } from "../gm-turn/api-sdk-turn";
-import type { HostGMTurnMessage, HostGMTurnPort, HostGMTurnStep } from "../gm-turn/host-turn";
+import type {
+  HostGMTurnMessage,
+  HostGMTurnPort,
+  HostGMTurnStep,
+  HostGMTurnToolExecutor,
+} from "../gm-turn/host-turn";
 import { FRAME_REPLAY_WINDOW } from "./memory";
 import { projectGameFrame } from "./project";
 import { requestSceneArt } from "./scene-art";
@@ -77,6 +83,12 @@ export interface FrameTurnInput {
 export interface FrameTurnOptions {
   /** Internal provider seam. The HTTP route omits this and remains on API SDK. */
   turnPort?: HostGMTurnPort;
+  /** HTTP disconnect/cancel signal, forwarded to the transport and tools. */
+  signal?: AbortSignal;
+  /** Durable request-ledger dispatch wrapper (#665). */
+  executeTool?: HostGMTurnToolExecutor;
+  /** SQLite ownership fence applied atomically to every session write. */
+  writeFence?: SessionWriteFence;
 }
 
 export interface ToolResultLike {
@@ -365,7 +377,13 @@ export async function runFrameTurn(
   // and the onSessionStart hook requires it.
   // Frame memory replays prose, not loaded skill bodies. Start each turn with
   // no satisfied prerequisites; load_skill's postTool admits same-turn retries.
-  const ctx = { ...createSqliteToolContext(), sessionId, loadedSkills: new Set<string>() };
+  const unfencedCtx = createSqliteToolContext();
+  const ctx = {
+    ...createSqliteToolContext({ writeFence: options.writeFence }),
+    sessionId,
+    abortSignal: options.signal,
+    loadedSkills: new Set<string>(),
+  };
   let session = await ctx.sessions.get(sessionId);
   if (!session) {
     throw new Error(`Session not found: ${sessionId}`);
@@ -637,13 +655,15 @@ export async function runFrameTurn(
 
     // This is the only active turn transport. The fixed API adapter preserves
     // current behavior while exposing the host-owned port that #666 can later
-    // implement after #665 adds request identity and cancellation.
+    // implement behind the request identity and cancellation boundary.
     const turnResult = await turnPort.run({
       system: `${staticPart}\n\n${dynamicPart}${frameInstruction}`,
       messages,
       tools,
       resolveActiveToolNames,
       toolContext: ctx,
+      executeTool: options.executeTool,
+      signal: options.signal,
       stepCap: FRAME_GM_STEP_CAP,
       stream: { delta: queueDelta, flush: flushDelta },
     });
@@ -779,7 +799,9 @@ export async function runFrameTurn(
     // already read post-move state.
     // Using the stale id would generate and cache art for the location
     // the party just left, then hang it on this frame.
-    const sceneArt = requestSceneArt(ctx, frame, {
+    // Scene art settles after the turn lease is released. Its own CAS update
+    // must therefore use the ordinary context rather than this turn's fence.
+    const sceneArt = requestSceneArt({ ...unfencedCtx, sessionId }, frame, {
       sessionId,
       worldPackId: worldPackId ?? null,
       locationId:

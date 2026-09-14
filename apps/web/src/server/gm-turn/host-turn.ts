@@ -42,6 +42,14 @@ export interface HostGMTurnStreamSink {
   flush(): void;
 }
 
+export type HostGMTurnToolExecutor = (call: {
+  toolCallId: string;
+  tool: DispatchableSharedTool;
+  input: unknown;
+  /** The guarded host dispatch for this selected definition. */
+  execute: () => Promise<unknown>;
+}) => Promise<unknown>;
+
 export interface HostGMTurnRequest {
   system: string;
   messages: HostGMTurnMessage[];
@@ -55,6 +63,10 @@ export interface HostGMTurnRequest {
   resolveActiveToolNames(): Promise<readonly string[]> | readonly string[];
   /** Trusted host context used when a selected tool executes. */
   toolContext: ToolContext;
+  /** Durable host-owned dispatch; transports must never invoke tools around it. */
+  executeTool?: HostGMTurnToolExecutor;
+  /** Disconnect/cancel propagation for the model call and every tool. */
+  signal?: AbortSignal;
   stepCap: number;
   stream: HostGMTurnStreamSink;
 }

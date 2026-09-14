@@ -378,7 +378,13 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       },
     };
 
-    const frame = await runFrameTurn(sessionId, { text: "Open the hatch" }, { turnPort });
+    const abort = new AbortController();
+    const executeTool = vi.fn();
+    const frame = await runFrameTurn(
+      sessionId,
+      { text: "Open the hatch" },
+      { turnPort, signal: abort.signal, executeTool }
+    );
 
     expect(request?.system).toContain("## FRAME TURN MODE");
     expect(request?.messages.at(-1)).toEqual({ role: "user", content: "Open the hatch" });
@@ -386,6 +392,9 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       expect.arrayContaining(["start_dialogue", "suggest_actions", "load_skill"])
     );
     expect(request?.toolContext.sessionId).toBe(sessionId);
+    expect(request?.toolContext.abortSignal).toBe(abort.signal);
+    expect(request?.signal).toBe(abort.signal);
+    expect(request?.executeTool).toBe(executeTool);
     expect(frame).toMatchObject({
       sceneType: "dialogue",
       narration: "A brass hatch opens in the floor.",

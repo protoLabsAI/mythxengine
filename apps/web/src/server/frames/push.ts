@@ -38,7 +38,8 @@ export class FramePushError extends Error {
 export async function runFramePush(
   sessionId: string,
   expectedFrameId: string,
-  ctxOverride?: ToolContext
+  ctxOverride?: ToolContext,
+  options: { onExecutionStart?: () => void } = {}
 ): Promise<GameFrame> {
   const ctx = ctxOverride ?? { ...createSqliteToolContext(), sessionId };
 
@@ -70,6 +71,9 @@ export async function runFramePush(
     throw new FramePushError("Resolution carries no margin to push against", 409);
   }
 
+  // From this point onward a failure may follow stress/RNG persistence.
+  // The route turns that ambiguity into a durable recovery hold.
+  options.onExecutionStart?.();
   const envelope = (await pushRollTool.handler(
     PushRollInputSchema.parse({
       sessionId,

@@ -18,12 +18,19 @@
  */
 
 export const FrameStreamEventTypes = {
+  TURN_QUEUED: "FRAME_TURN_QUEUED",
   TURN_STARTED: "FRAME_TURN_STARTED",
   NARRATION_DELTA: "FRAME_NARRATION_DELTA",
   TURN_FINISHED: "FRAME_TURN_FINISHED",
   IMAGE_READY: "FRAME_IMAGE_READY",
   IMAGE_UNAVAILABLE: "FRAME_IMAGE_UNAVAILABLE",
 } as const;
+
+export interface FrameTurnQueuedPayload {
+  requestId: string;
+  /** One-based position including any active turn. */
+  position: number;
+}
 
 export interface FrameTurnStartedPayload {
   /** Correlates all stream events of one executor run. */
@@ -93,6 +100,15 @@ export function isFrameTurnStartedPayload(p: unknown): p is FrameTurnStartedPayl
     p !== null &&
     typeof (p as FrameTurnStartedPayload).turnToken === "string" &&
     typeof (p as FrameTurnStartedPayload).turn === "number"
+  );
+}
+
+export function isFrameTurnQueuedPayload(p: unknown): p is FrameTurnQueuedPayload {
+  return (
+    typeof p === "object" &&
+    p !== null &&
+    typeof (p as FrameTurnQueuedPayload).requestId === "string" &&
+    typeof (p as FrameTurnQueuedPayload).position === "number"
   );
 }
 

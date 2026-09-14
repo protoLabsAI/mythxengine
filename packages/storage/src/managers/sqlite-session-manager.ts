@@ -42,6 +42,20 @@ interface CacheEntry {
   revision: number;
 }
 
+/** A durable frame-operation lease that must still own the session write. */
+export interface SessionWriteFence {
+  sessionId: string;
+  operationId: string;
+  ownerToken: string;
+}
+
+export class SessionWriteFenceError extends Error {
+  constructor(sessionId: string) {
+    super(`Frame operation no longer owns the write lease for session ${sessionId}.`);
+    this.name = "SessionWriteFenceError";
+  }
+}
+
 export class SqliteSessionManager implements ISessionManager {
   private cache = new Map<string, CacheEntry>();
   private revisions = new SnapshotRevisions<number>();
@@ -50,7 +64,10 @@ export class SqliteSessionManager implements ISessionManager {
     revision: Statement;
     insert: Statement;
     update: Statement;
+    updateFenced: Statement;
+    fence: Statement;
     del: Statement;
+    delFenced: Statement;
     list: Statement;
   };
 
@@ -69,7 +86,29 @@ export class SqliteSessionManager implements ISessionManager {
            SET name = ?, world_pack_id = ?, state = ?, revision = revision + 1, updated_at = ?
          WHERE id = ? AND revision = ?
       `),
+      // The ownership predicate and state write are one SQLite statement.
+      // A paused worker therefore cannot resume after its lease was fenced.
+      updateFenced: db.prepare(`
+        UPDATE sessions
+           SET name = ?, world_pack_id = ?, state = ?, revision = revision + 1, updated_at = ?
+         WHERE id = ? AND revision = ?
+           AND EXISTS (
+             SELECT 1 FROM frame_session_locks
+              WHERE session_id = ? AND operation_id = ? AND owner_token = ? AND status = 'active'
+           )
+      `),
+      fence: db.prepare(`
+        SELECT 1 AS held FROM frame_session_locks
+         WHERE session_id = ? AND operation_id = ? AND owner_token = ? AND status = 'active'
+      `),
       del: db.prepare("DELETE FROM sessions WHERE id = ?"),
+      delFenced: db.prepare(`
+        DELETE FROM sessions WHERE id = ?
+          AND EXISTS (
+            SELECT 1 FROM frame_session_locks
+             WHERE session_id = ? AND operation_id = ? AND owner_token = ? AND status = 'active'
+          )
+      `),
       list: db.prepare("SELECT id FROM sessions ORDER BY updated_at DESC"),
     };
   }
@@ -153,7 +192,17 @@ export class SqliteSessionManager implements ISessionManager {
     return this.saveAtRevision(state, this.revisions.get(state));
   }
 
-  private async saveAtRevision(state: SessionState, revision: number | undefined): Promise<void> {
+  /** Persist only while the named durable frame operation still owns the lease. */
+  async saveFenced(state: SessionState, fence: SessionWriteFence): Promise<void> {
+    if (state.metadata.id !== fence.sessionId) throw new SessionWriteFenceError(fence.sessionId);
+    return this.saveAtRevision(state, this.revisions.get(state), fence);
+  }
+
+  private async saveAtRevision(
+    state: SessionState,
+    revision: number | undefined,
+    fence?: SessionWriteFence
+  ): Promise<void> {
     const id = state.metadata.id;
 
     if (revision === undefined) {
@@ -165,19 +214,25 @@ export class SqliteSessionManager implements ISessionManager {
     }
 
     const stamped = this.stamp(state);
-    const result = this.stmts.update.run(
+    const common = [
       stamped.metadata.name,
       stamped.worldPackId ?? null,
       JSON.stringify(stamped),
       stamped.metadata.updatedAt,
       id,
-      revision
-    );
+      revision,
+    ];
+    const result = fence
+      ? this.stmts.updateFenced.run(...common, fence.sessionId, fence.operationId, fence.ownerToken)
+      : this.stmts.update.run(...common);
 
     if (Number(result.changes) === 0) {
       // Drop the snapshot either way: it is no longer a view of anything
       // committed, and the next read must go to storage.
       this.cache.delete(id);
+      if (fence && !this.stmts.fence.get(fence.sessionId, fence.operationId, fence.ownerToken)) {
+        throw new SessionWriteFenceError(fence.sessionId);
+      }
       const current = this.stmts.revision.get(id) as { revision: number } | undefined | null;
       throw current == null ? new SessionDeletedError(id) : new StaleSessionError(id);
     }
@@ -197,9 +252,34 @@ export class SqliteSessionManager implements ISessionManager {
     });
   }
 
+  /** Compare-and-set mutation whose eventual UPDATE is fenced atomically. */
+  async mutateFenced(
+    sessionId: string,
+    fence: SessionWriteFence,
+    change: (state: SessionState) => SessionState | void | Promise<SessionState | void>
+  ): Promise<SessionState | null> {
+    if (sessionId !== fence.sessionId) throw new SessionWriteFenceError(fence.sessionId);
+    return mutateWithRetry(this, sessionId, change, (read) => {
+      const revision = this.revisions.get(read);
+      return (next) => this.saveAtRevision(next, revision, fence);
+    });
+  }
+
   async delete(sessionId: string): Promise<void> {
     this.cache.delete(sessionId);
     this.stmts.del.run(sessionId);
+  }
+
+  async deleteFenced(sessionId: string, fence: SessionWriteFence): Promise<void> {
+    if (sessionId !== fence.sessionId) throw new SessionWriteFenceError(fence.sessionId);
+    this.cache.delete(sessionId);
+    const result = this.stmts.delFenced.run(
+      sessionId,
+      fence.sessionId,
+      fence.operationId,
+      fence.ownerToken
+    );
+    if (Number(result.changes) !== 1) throw new SessionWriteFenceError(fence.sessionId);
   }
 
   async list(): Promise<string[]> {

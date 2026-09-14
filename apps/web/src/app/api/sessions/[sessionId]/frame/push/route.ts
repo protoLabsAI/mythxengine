@@ -11,10 +11,24 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { FrameTurnLedgerError } from "@mythxengine/storage";
 import { FramePushError, runFramePush } from "@/server/frames/push";
 import { FrameRequestError, withFrameMutation } from "@/server/frames/admission";
+import {
+  createSqliteToolContext,
+  getFrameTurnRequestManager,
+  getSessionManager,
+} from "@/lib/sqlite-tool-context";
 
 const BodySchema = z.object({ frameId: z.string().min(1) }).strict();
+
+class FramePushRecoveryRequiredError extends Error {
+  constructor(public readonly cause: unknown) {
+    super("The push stopped after execution began. Review the current frame before continuing.");
+    this.name = "FramePushRecoveryRequiredError";
+  }
+}
 
 export async function POST(
   request: Request,
@@ -27,11 +41,79 @@ export async function POST(
   }
 
   try {
-    const frame = await withFrameMutation(sessionId, () =>
-      runFramePush(sessionId, parsed.data.frameId)
-    );
-    return NextResponse.json({ frame });
+    if (!(await getSessionManager().get(sessionId))) {
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    }
+    const ledger = getFrameTurnRequestManager();
+    const operationId = `push:${randomUUID()}`;
+    const ownerToken = randomUUID();
+    if (
+      !(await ledger.tryAcquireSessionLock({
+        sessionId,
+        operationId,
+        ownerToken,
+        operationType: "push",
+      }))
+    ) {
+      throw new FrameRequestError("A frame action is already in progress.", 409, "FRAME_BUSY");
+    }
+    let executionBegan = false;
+    const heartbeat = setInterval(() => {
+      void ledger
+        .heartbeatSessionLock(operationId, ownerToken)
+        .catch((error) =>
+          console.error(`[frame-push] heartbeat failed for ${operationId}:`, error)
+        );
+    }, 15_000);
+    heartbeat.unref?.();
+    try {
+      const frame = await withFrameMutation(sessionId, () =>
+        runFramePush(
+          sessionId,
+          parsed.data.frameId,
+          {
+            ...createSqliteToolContext({
+              writeFence: { sessionId, operationId, ownerToken },
+            }),
+            sessionId,
+          },
+          { onExecutionStart: () => (executionBegan = true) }
+        )
+      );
+      if (!(await ledger.releaseSessionLock(operationId, ownerToken))) {
+        throw new Error("The push lost its durable lease before completion.");
+      }
+      return NextResponse.json({ frame });
+    } catch (error) {
+      if (executionBegan) {
+        await ledger.requireSessionRecovery({
+          sessionId,
+          operationId,
+          ownerToken,
+          code: "PUSH_OUTCOME_UNCERTAIN",
+          message: "The push may have committed before it stopped. Review state before continuing.",
+        });
+        throw new FramePushRecoveryRequiredError(error);
+      }
+      await ledger.releaseSessionLock(operationId, ownerToken);
+      throw error;
+    } finally {
+      clearInterval(heartbeat);
+    }
   } catch (err) {
+    if (err instanceof FrameTurnLedgerError) {
+      return NextResponse.json(
+        { error: err.message, code: err.code, recoveryRequired: true },
+        { status: 409 }
+      );
+    }
+    if (err instanceof FramePushRecoveryRequiredError) {
+      console.error(`[/api/sessions/${sessionId}/frame/push] recovery required:`, err.cause);
+      return NextResponse.json(
+        { error: err.message, code: "FRAME_RECOVERY_REQUIRED", recoveryRequired: true },
+        { status: 500 }
+      );
+    }
     if (err instanceof FrameRequestError) {
       return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
     }

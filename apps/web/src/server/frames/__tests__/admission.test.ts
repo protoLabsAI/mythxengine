@@ -7,9 +7,34 @@ const mocks = vi.hoisted(() => ({
   turn: vi.fn(),
   push: vi.fn(),
   remember: vi.fn(),
+  register: vi.fn(),
+  tryClaim: vi.fn(),
+  heartbeat: vi.fn(),
+  complete: vi.fn(),
+  settle: vi.fn(),
+  releaseToQueue: vi.fn(),
+  tryAcquireSessionLock: vi.fn(),
+  releaseSessionLock: vi.fn(),
+  heartbeatSessionLock: vi.fn(),
+  requireSessionRecovery: vi.fn(),
+  runTool: vi.fn(),
 }));
 vi.mock("@/lib/sqlite-tool-context", () => ({
   getSessionManager: () => ({ get: mocks.get }),
+  createSqliteToolContext: () => ({ sessions: {} }),
+  getFrameTurnRequestManager: () => ({
+    register: mocks.register,
+    tryClaim: mocks.tryClaim,
+    heartbeat: mocks.heartbeat,
+    complete: mocks.complete,
+    settle: mocks.settle,
+    releaseToQueue: mocks.releaseToQueue,
+    tryAcquireSessionLock: mocks.tryAcquireSessionLock,
+    releaseSessionLock: mocks.releaseSessionLock,
+    heartbeatSessionLock: mocks.heartbeatSessionLock,
+    requireSessionRecovery: mocks.requireSessionRecovery,
+    runTool: mocks.runTool,
+  }),
 }));
 vi.mock("@/server/frames/executor", () => ({ runFrameTurn: mocks.turn }));
 vi.mock("@/server/frames/schedule-memory", () => ({ scheduleFrameMemory: mocks.remember }));
@@ -27,11 +52,20 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
-function request(body: unknown): Request {
+function request(body: unknown, signal?: AbortSignal): Request {
+  const withRequestId =
+    body &&
+    typeof body === "object" &&
+    "text" in body &&
+    "expectedTurn" in body &&
+    !("requestId" in body)
+      ? { requestId: crypto.randomUUID(), ...body }
+      : body;
   return new Request("http://localhost/api/frame", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify(withRequestId),
+    signal,
   });
 }
 const params = (sessionId = "s1") => ({ params: Promise.resolve({ sessionId }) });
@@ -44,7 +78,33 @@ beforeEach(() => {
     worldState: { frameTurn: 3 },
   }));
   mocks.turn.mockResolvedValue({ id: "next-frame", turn: 4 });
-  mocks.push.mockResolvedValue({ id: "current-frame", turn: 3 });
+  mocks.push.mockImplementation(
+    async (
+      _sessionId: string,
+      _frameId: string,
+      _ctx: unknown,
+      options?: { onExecutionStart?: () => void }
+    ) => {
+      options?.onExecutionStart?.();
+      return { id: "current-frame", turn: 3 };
+    }
+  );
+  mocks.register.mockImplementation(async (input: { requestId: string; sessionId: string }) => ({
+    kind: "created",
+    request: { ...input, status: "queued" },
+  }));
+  mocks.tryClaim.mockImplementation(async (requestId: string) => ({
+    kind: "acquired",
+    request: { requestId, status: "active" },
+  }));
+  mocks.heartbeat.mockResolvedValue(true);
+  mocks.complete.mockResolvedValue(undefined);
+  mocks.settle.mockResolvedValue(true);
+  mocks.releaseToQueue.mockResolvedValue(true);
+  mocks.tryAcquireSessionLock.mockResolvedValue(true);
+  mocks.releaseSessionLock.mockResolvedValue(true);
+  mocks.heartbeatSessionLock.mockResolvedValue(true);
+  mocks.requireSessionRecovery.mockResolvedValue(true);
 });
 
 describe("frame mutation HTTP admission", () => {
@@ -57,14 +117,17 @@ describe("frame mutation HTTP admission", () => {
     });
     const first = turn(request(intent), params());
     await started.promise;
+    const yielded = deferred<void>();
+    mocks.releaseToQueue.mockImplementation(() => {
+      yielded.resolve();
+      return Promise.resolve(true);
+    });
+    const second = turn(request(intent), params());
+    await yielded.promise;
     try {
-      for (const response of [
-        await turn(request(intent), params()),
-        await push(request({ frameId: "current-frame" }), params()),
-      ]) {
-        expect(response.status).toBe(409);
-        expect(await response.json()).toMatchObject({ code: "FRAME_BUSY" });
-      }
+      const response = await push(request({ frameId: "current-frame" }), params());
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: "FRAME_BUSY" });
       expect(mocks.turn).toHaveBeenCalledTimes(1);
       expect(mocks.push).not.toHaveBeenCalled();
       expect((await turn(request(intent), params("s2"))).status).toBe(200);
@@ -72,6 +135,12 @@ describe("frame mutation HTTP admission", () => {
       finish.resolve({ id: "next-frame", turn: 4 });
       expect((await first).status).toBe(200);
     }
+    mocks.get.mockImplementation(async (id: string) => ({
+      ...createEmptySession(id, "Test"),
+      worldState: { frameTurn: id === "s1" ? 4 : 3 },
+    }));
+    expect((await second).status).toBe(409);
+    expect(mocks.turn).toHaveBeenCalledTimes(2); // s1 owner + independent s2 only
   });
 
   it("excludes a turn and second push while a push owns the session", async () => {
@@ -83,16 +152,22 @@ describe("frame mutation HTTP admission", () => {
     });
     const first = push(request({ frameId: "current-frame" }), params());
     await started.promise;
+    const turnAfterPush = turn(request(intent), params());
+    await vi.waitFor(() => expect(mocks.releaseToQueue).toHaveBeenCalled());
     try {
-      expect((await turn(request(intent), params())).status).toBe(409);
       expect((await push(request({ frameId: "current-frame" }), params())).status).toBe(409);
       expect(mocks.turn).not.toHaveBeenCalled();
-      expect(mocks.push).toHaveBeenCalledExactlyOnceWith("s1", "current-frame");
+      expect(mocks.push).toHaveBeenCalledExactlyOnceWith(
+        "s1",
+        "current-frame",
+        expect.objectContaining({ sessionId: "s1" }),
+        expect.objectContaining({ onExecutionStart: expect.any(Function) })
+      );
     } finally {
       finish.resolve({ id: "current-frame" });
       await first;
     }
-    expect((await turn(request(intent), params())).status).toBe(200);
+    expect((await turnAfterPush).status).toBe(200);
   });
 
   it("rejects obsolete turn numbers before executor side effects", async () => {
@@ -108,7 +183,92 @@ describe("frame mutation HTTP admission", () => {
     expect((await turn(request({ text: "  Begin  ", expectedTurn: 0 }), params())).status).toBe(
       200
     );
-    expect(mocks.turn).toHaveBeenCalledExactlyOnceWith("s1", { text: "Begin" });
+    expect(mocks.turn).toHaveBeenCalledExactlyOnceWith(
+      "s1",
+      { text: "Begin" },
+      expect.objectContaining({
+        signal: expect.any(AbortSignal),
+        executeTool: expect.any(Function),
+      })
+    );
+  });
+
+  it("replays a completed request response without executing or scheduling twice", async () => {
+    const completedFrame = { id: "already-committed", turn: 4 };
+    mocks.register.mockResolvedValueOnce({
+      kind: "duplicate",
+      request: { status: "completed", frame: completedFrame },
+    });
+    const response = await turn(request(intent), params());
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-frame-request-replayed")).toBe("true");
+    expect(await response.json()).toMatchObject({ frame: completedFrame, replayed: true });
+    expect(mocks.turn).not.toHaveBeenCalled();
+    expect(mocks.remember).not.toHaveBeenCalled();
+  });
+
+  it("keeps recovery visible when a quarantined queued request retries", async () => {
+    mocks.register.mockResolvedValueOnce({
+      kind: "duplicate",
+      request: {
+        status: "cancelled",
+        errorCode: "SESSION_RECOVERY_REQUIRED",
+        errorMessage: "A prior frame mutation requires recovery.",
+      },
+    });
+    const response = await turn(request(intent), params());
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: "SESSION_RECOVERY_REQUIRED",
+      recoveryRequired: true,
+    });
+    expect(mocks.turn).not.toHaveBeenCalled();
+  });
+
+  it("cancels a disconnected queued request before executor effects", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const response = await turn(request(intent, controller.signal), params());
+    expect(response.status).toBe(499);
+    expect(mocks.turn).not.toHaveBeenCalled();
+    expect(mocks.settle).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(String),
+      "cancelled",
+      expect.objectContaining({ effectsMayHaveCommitted: false })
+    );
+  });
+
+  it("propagates disconnect to an active turn and requires recovery without replay", async () => {
+    const controller = new AbortController();
+    const started = deferred<void>();
+    mocks.turn.mockImplementationOnce(
+      (_sessionId: string, _input: unknown, options: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          started.resolve();
+          options.signal.addEventListener(
+            "abort",
+            () => reject(new DOMException("Aborted", "AbortError")),
+            { once: true }
+          );
+        })
+    );
+    const responsePromise = turn(request(intent, controller.signal), params());
+    await started.promise;
+    controller.abort();
+    const response = await responsePromise;
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      code: "FRAME_RECOVERY_REQUIRED",
+      recoveryRequired: true,
+    });
+    expect(mocks.settle).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(String),
+      "recovery_required",
+      expect.objectContaining({ effectsMayHaveCommitted: true })
+    );
+    expect(mocks.turn).toHaveBeenCalledTimes(1);
   });
 
   it("returns 404 for a missing session without invoking the executor", async () => {
@@ -125,6 +285,7 @@ describe("frame mutation HTTP admission", () => {
     { ...intent, expectedTurn: -1 },
     { ...intent, expectedTurn: 1.5 },
     { ...intent, expectedTurn: "3" },
+    { ...intent, requestId: "not-a-uuid" },
     { ...intent, extra: true },
   ])("rejects invalid turn requests before admission: %j", async (body) => {
     expect((await turn(request(body), params())).status).toBe(400);
@@ -148,6 +309,55 @@ describe("frame mutation HTTP admission", () => {
       mocks.get.mockRejectedValueOnce(new Error("synthetic read failure"));
       expect((await turn(request(intent), params())).status).toBe(500);
       expect((await turn(request(intent), params())).status).toBe(200);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("holds push recovery after execution starts or terminal lease release loses", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      mocks.push.mockImplementationOnce(
+        async (
+          _sessionId: string,
+          _frameId: string,
+          _ctx: unknown,
+          options: { onExecutionStart: () => void }
+        ) => {
+          options.onExecutionStart();
+          throw new Error("crashed after stress save");
+        }
+      );
+      const crashed = await push(request({ frameId: "current-frame" }), params());
+      expect(crashed.status).toBe(500);
+      expect(await crashed.json()).toMatchObject({
+        code: "FRAME_RECOVERY_REQUIRED",
+        recoveryRequired: true,
+      });
+      expect(mocks.requireSessionRecovery).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sessionId: "s1",
+          code: "PUSH_OUTCOME_UNCERTAIN",
+        })
+      );
+      expect(mocks.releaseSessionLock).not.toHaveBeenCalled();
+
+      mocks.push.mockImplementationOnce(
+        async (
+          _sessionId: string,
+          _frameId: string,
+          _ctx: unknown,
+          options: { onExecutionStart: () => void }
+        ) => {
+          options.onExecutionStart();
+          return { id: "current-frame", turn: 3 };
+        }
+      );
+      mocks.releaseSessionLock.mockResolvedValueOnce(false);
+      const lostAtCompletion = await push(request({ frameId: "current-frame" }), params());
+      expect(lostAtCompletion.status).toBe(500);
+      expect(await lostAtCompletion.json()).toMatchObject({ code: "FRAME_RECOVERY_REQUIRED" });
+      expect(mocks.requireSessionRecovery).toHaveBeenCalledTimes(2);
     } finally {
       log.mockRestore();
     }

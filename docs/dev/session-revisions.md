@@ -11,13 +11,14 @@ write. Reads check it. Writes are conditional on it.
 
 ## What each operation promises
 
-| Call                 | Promise                                                                                                                                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `get(id)`            | Serves the stored revision. A change committed elsewhere is picked up; a deleted session returns `null` rather than a cached ghost.                                                                                 |
-| `create(state)`      | Inserts a session that does not exist. Throws `SessionAlreadyExistsError` if the id is taken — the primary key decides, so two concurrent creators cannot both win.                                                 |
-| `save(state)`        | Updates a session **this manager has read**, conditional on the revision it was read at. Throws `StaleSessionError` if another writer committed first, `SessionDeletedError` if the session is gone. Never inserts. |
-| `mutate(id, change)` | Compare-and-set. Re-reads, applies `change`, writes conditionally, and retries if a concurrent write intervenes. Returns the committed state, or `null` if the session does not exist.                              |
-| `invalidate(id?)`    | Drops a cached snapshot. Needed after a write that bypassed this manager.                                                                                                                                           |
+| Call                          | Promise                                                                                                                                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get(id)`                     | Serves the stored revision. A change committed elsewhere is picked up; a deleted session returns `null` rather than a cached ghost.                                                                                 |
+| `create(state)`               | Inserts a session that does not exist. Throws `SessionAlreadyExistsError` if the id is taken — the primary key decides, so two concurrent creators cannot both win.                                                 |
+| `save(state)`                 | Updates a session **this manager has read**, conditional on the revision it was read at. Throws `StaleSessionError` if another writer committed first, `SessionDeletedError` if the session is gone. Never inserts. |
+| `mutate(id, change)`          | Compare-and-set. Re-reads, applies `change`, writes conditionally, and retries if a concurrent write intervenes. Returns the committed state, or `null` if the session does not exist.                              |
+| `saveFenced` / `mutateFenced` | SQLite-only frame-operation variants. The revision and current operation ID/owner/status must all match in the same write statement, so an expired worker cannot commit after its lease is rotated.                 |
+| `invalidate(id?)`             | Drops a cached snapshot. Needed after a write that bypassed this manager.                                                                                                                                           |
 
 ## Choosing between `save` and `mutate`
 
@@ -83,14 +84,15 @@ the intent is visible at the call site. The world-pack cascade delete
 
 ## What this does not do
 
-- **It is not a lock.** Two writers still race; one of them now loses
-  loudly instead of silently winning twice.
+- **Ordinary revision writes are not a lock.** Two writers still race; one of
+  them now loses loudly instead of silently winning twice. Admitted frame
+  operations additionally use the fenced variants above.
 - **It is not a transaction across a turn.** Tool mutations still commit
   before the frame that describes them. A refused save does not roll back
-  what already landed. Durable operation identity, cancellation and
-  partial-effect recovery are #665.
-- **It does not serialize processes.** #704's admission guard covers the
-  frame HTTP routes inside one process only.
+  what already landed. The [frame request ledger](./frame-request-ledger.md)
+  records operation identity and quarantines uncertain effects.
+- **It does not serialize every writer.** The frame ledger serializes frame
+  turns across processes; chat and direct MCP mutations remain outside it.
 
 ## Tests
 

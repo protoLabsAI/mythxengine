@@ -45,6 +45,7 @@ import {
   isFrameImageReadyPayload,
   isFrameImageUnavailablePayload,
   isFrameTurnStartedPayload,
+  isFrameTurnQueuedPayload,
 } from "@/server/frames/stream-events";
 import { flags } from "@/lib/flags";
 
@@ -106,6 +107,7 @@ function artOutcomeOf(event: BusEvent): { frameId: string; image: GameFrame["ima
 function FramePlayView({ sessionId }: { sessionId: string }) {
   const [frame, setFrame] = React.useState<GameFrame | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [queuePosition, setQueuePosition] = React.useState<number | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [targetEnemyId, setTargetEnemyId] = React.useState<string | null>(null);
   const [choiceId, setChoiceId] = React.useState<string | null>(null);
@@ -133,6 +135,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // Shared synchronous admission: React state alone cannot exclude two events
   // dispatched before a render, or a turn racing an outcome push.
   const requestRef = React.useRef<AbortController | null>(null);
+  const requestIdRef = React.useRef<string | null>(null);
   const pushDecisionRef = React.useRef(false);
   // Scene-art outcomes by frame id. An outcome can reach the page before
   // the frame it belongs to: generation starts once the frame is stored,
@@ -214,6 +217,12 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // Frame stream events ride the session chat channel — the same WS
   // transport (/ws/game/:id) the chat and game views already use.
   const onStreamEvent = React.useCallback((event: BusEvent) => {
+    if (event.type === FrameStreamEventTypes.TURN_QUEUED) {
+      if (!isFrameTurnQueuedPayload(event.payload)) return;
+      if (event.payload.requestId !== requestIdRef.current) return;
+      setQueuePosition(event.payload.position);
+      return;
+    }
     if (event.type === FrameStreamEventTypes.TURN_STARTED) {
       // Only track turns this page initiated (another tab's turn would
       // otherwise strand streamed text with no POST completion to clear it).
@@ -221,6 +230,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       turnTokenRef.current = event.payload.turnToken;
       streamedRef.current = "";
       setStreamingText("");
+      setQueuePosition(null);
       return;
     }
     if (event.type === FrameStreamEventTypes.NARRATION_DELTA) {
@@ -260,7 +270,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       )
         return false;
       const request = new AbortController();
+      const requestId = crypto.randomUUID();
       requestRef.current = request;
+      requestIdRef.current = requestId;
       busyRef.current = true;
       setBusy(true);
       setError(null);
@@ -271,7 +283,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         const r = await fetch(`/api/sessions/${sessionId}/frame/turn`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text, expectedTurn: frame?.turn ?? 0 }),
+          body: JSON.stringify({ requestId, text, expectedTurn: frame?.turn ?? 0 }),
           signal: request.signal,
         });
         const d = (await r.json()) as { frame?: GameFrame; error?: string };
@@ -299,6 +311,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         return false;
       } finally {
         if (requestRef.current === request) requestRef.current = null;
+        if (requestIdRef.current === requestId) requestIdRef.current = null;
         busyRef.current = false;
         // Cleared on swap AND on error — the echo only lives while its
         // turn is in flight.
@@ -307,6 +320,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           turnTokenRef.current = null;
           streamedRef.current = "";
           setStreamingText("");
+          setQueuePosition(null);
           setBusy(false);
         }
       }
@@ -487,6 +501,11 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
               <FrameSurface
                 frame={viewedFrame}
                 busy={viewingPast ? false : busy}
+                busyLabel={
+                  !viewingPast && queuePosition
+                    ? `WAITING FOR TURN — POSITION ${queuePosition}`
+                    : undefined
+                }
                 controlsDisabled={pushBusy || showPushOverlay}
                 streamingText={!viewingPast && busy ? streamingText : undefined}
                 pendingPlayerLine={!viewingPast && busy ? pendingPlayerLine : null}

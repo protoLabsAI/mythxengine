@@ -54,14 +54,14 @@ function normalizeSteps(
 /**
  * Bind the currently selected API model to the provider-neutral turn port.
  * Selection remains deliberately fixed to this adapter in frame/executor.ts;
- * native activation belongs to #666 after ledger/cancellation work in #665.
+ * native activation belongs to #666; the host ledger wraps this adapter.
  */
 export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
   return {
     transport: "api-sdk",
     async run(request: HostGMTurnRequest): Promise<HostGMTurnResult> {
       const messages: ModelMessage[] = request.messages;
-      const tools = toAISDKTools(request.tools, request.toolContext);
+      const tools = toAISDKTools(request.tools, request.toolContext, request.executeTool);
       const allowedToolNames = new Set(Object.keys(tools));
 
       const result = streamText({
@@ -81,6 +81,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
           ],
         }),
         experimental_transform: channelMarkerTransform(),
+        abortSignal: request.signal,
       });
 
       // A step that ends in tool calls contains model working-out, not player
@@ -163,6 +164,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
             tools,
             activeTools: [],
             toolChoice: "none",
+            abortSignal: request.signal,
           });
           for await (const part of followup.fullStream) {
             if (part.type === "text-delta") emitNarration(part.text);
@@ -170,6 +172,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
           request.stream.flush();
           narration = (await followup.text).trim();
         } catch (err) {
+          if (request.signal?.aborted) throw err;
           console.warn("[api-sdk-turn] narration recovery pass failed:", err);
         }
       }

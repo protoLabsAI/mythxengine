@@ -20,7 +20,8 @@ export { WorldMediaManager } from "./managers/world-media-manager.js";
 export type { MediaEntry, MediaManifest } from "./schemas/media.js";
 
 // SQLite-backed managers
-export { SqliteSessionManager } from "./managers/sqlite-session-manager.js";
+export { SqliteSessionManager, SessionWriteFenceError } from "./managers/sqlite-session-manager.js";
+export type { SessionWriteFence } from "./managers/sqlite-session-manager.js";
 export { SqliteWorldPackManager } from "./managers/sqlite-worldpack-manager.js";
 export { ActManager } from "./managers/act-manager.js";
 export type { Act, ActSummary, CloseActOptions, SummaryStatus } from "./managers/act-manager.js";
@@ -31,6 +32,17 @@ export type {
   StoryPageFrameTurns,
   StoryPageStatus,
 } from "./managers/story-page-manager.js";
+export {
+  FrameTurnRequestManager,
+  FrameTurnLedgerError,
+} from "./managers/frame-turn-request-manager.js";
+export type {
+  FrameTurnRequestRecord,
+  FrameTurnRequestStatus,
+  FrameTurnRegisterResult,
+  FrameTurnClaimResult,
+  FrameTurnRequestManagerOptions,
+} from "./managers/frame-turn-request-manager.js";
 
 // SQLite connection and queries
 export { getDb, createDatabase, closeAll as closeSqliteConnections } from "./sqlite/connection.js";

@@ -85,6 +85,8 @@ export interface FrameSurfaceProps {
   onSubmit?: ParserSubmit;
   /** Disables input while a turn is resolving. */
   busy?: boolean;
+  /** Optional admission state while the turn waits for its session lock. */
+  busyLabel?: string;
   /** An outcome decision blocks controls without implying a running GM turn. */
   controlsDisabled?: boolean;
   /**
@@ -185,6 +187,7 @@ export function FrameSurface({
   onSelectRestOption,
   onSubmit,
   busy = false,
+  busyLabel,
   controlsDisabled = false,
   streamingText,
   pendingPlayerLine,
@@ -409,7 +412,7 @@ export function FrameSurface({
               />
             )}
 
-            {busy && !streaming && <ThinkingIndicator />}
+            {busy && !streaming && <ThinkingIndicator label={busyLabel} />}
           </div>
         </Frame>
       </div>
