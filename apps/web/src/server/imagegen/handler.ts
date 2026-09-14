@@ -10,6 +10,7 @@
  */
 
 import { randomUUID } from "crypto";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { FileMediaManager, WorldMediaManager } from "@mythxengine/storage";
 import type { MediaEntry } from "@mythxengine/storage";
@@ -21,6 +22,7 @@ import {
   readImageDimensions,
 } from "@mythxengine/tools";
 import type { ImageGenerationProvenance } from "@mythxengine/types";
+import { z } from "zod";
 import { type EventBusProvider, type BusEvent } from "../eventBus";
 import { DATA_DIR } from "../../lib/data-paths";
 import { getSessionManager } from "../../lib/sqlite-tool-context";
@@ -42,11 +44,14 @@ interface MediaWriter {
   save(ownerId: string, entry: MediaEntry, data: Buffer): Promise<unknown>;
 }
 
+type ReadFile = (path: string) => Promise<Buffer>;
+
 export interface ImageGenHandlerOptions {
   jobStore?: ImageGenJobStore;
   fetch?: typeof globalThis.fetch;
   mediaManager?: MediaWriter;
   worldMediaManager?: MediaWriter;
+  readFile?: ReadFile;
   deadlineMs?: number;
   now?: () => number;
   randomUUID?: () => string;
@@ -59,6 +64,7 @@ interface ImageGenRuntime {
   fetch: typeof globalThis.fetch;
   mediaManager: MediaWriter;
   worldMediaManager: MediaWriter;
+  readFile: ReadFile;
   deadlineMs: number;
   now: () => number;
   randomUUID: () => string;
@@ -71,28 +77,106 @@ function activeJobKey(sessionId: string, requestId: string): string {
   return JSON.stringify([sessionId, requestId]);
 }
 
-interface ImageGenPayload {
-  requestId: string;
-  mode: string;
-  prompt: string;
-  negativePrompt?: string;
-  width: number;
-  height: number;
-  steps: number;
-  cfgScale: number;
-  seed?: number;
-  sessionId?: string;
-  characterId?: string;
-  worldPackId?: string;
-  entityType?: string;
-  entityId?: string;
-  imageRole?: string;
-  pixelCleanup?: boolean;
-  reducePalette?: boolean;
-  maxColors?: number;
-  pixelUpscale?: number;
-  initImageUrl?: string;
-  strength?: number;
+const STORAGE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const IMAGE_FILENAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,191}\.(?:png|jpe?g|webp|gif)$/i;
+const APP_MEDIA_URL =
+  /^\/api\/media\/(?:world\/)?[A-Za-z0-9][A-Za-z0-9._-]{0,127}\/[A-Za-z0-9][A-Za-z0-9._-]{0,191}\.(?:png|jpe?g|webp|gif)$/i;
+
+const ImageGenPayloadSchema = z
+  .object({
+    requestId: z.string().min(1).max(128),
+    mode: z.enum(["txt2img", "img2img"]).default("txt2img"),
+    prompt: z.string().min(1).max(4_000),
+    negativePrompt: z.string().max(4_000).optional(),
+    width: z.number().int().min(64).max(2_048),
+    height: z.number().int().min(64).max(2_048),
+    steps: z.number().int().min(1).max(100).default(4),
+    cfgScale: z.number().finite().min(0).max(30).default(1.5),
+    seed: z.number().int().min(0).max(2_147_483_647).optional(),
+    sessionId: z.string().max(128).optional(),
+    characterId: z.string().max(128).optional(),
+    worldPackId: z.string().regex(STORAGE_SEGMENT).optional(),
+    entityType: z
+      .enum(["world", "archetype", "npc", "monster", "location", "item", "encounter", "faction"])
+      .optional(),
+    entityId: z.string().max(128).optional(),
+    imageRole: z.enum(["portrait", "fullBody", "icon", "banner", "scene", "token"]).optional(),
+    pixelCleanup: z.boolean().optional(),
+    reducePalette: z.boolean().optional(),
+    maxColors: z.number().int().min(4).max(128).optional(),
+    pixelUpscale: z.number().int().min(1).max(8).optional(),
+    initImageUrl: z.string().max(512).regex(APP_MEDIA_URL).optional(),
+    strength: z.number().finite().min(0.25).max(0.75).optional(),
+  })
+  .superRefine((payload, context) => {
+    if (payload.mode === "img2img" && !payload.initImageUrl) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["initImageUrl"],
+        message: "img2img requires an app-owned reference image",
+      });
+    }
+  });
+
+type ImageGenPayload = z.infer<typeof ImageGenPayloadSchema>;
+
+function imageMimeType(filename: string): string {
+  const extension = filename.slice(filename.lastIndexOf(".")).toLowerCase();
+  if (extension === ".jpg" || extension === ".jpeg") return "image/jpeg";
+  if (extension === ".webp") return "image/webp";
+  if (extension === ".gif") return "image/gif";
+  return "image/png";
+}
+
+async function loadOwnedInitImage(
+  initImageUrl: string,
+  ownerSessionId: string,
+  runtime: ImageGenRuntime
+): Promise<{ bytes: Buffer; filename: string; mimeType: string }> {
+  if (
+    !STORAGE_SEGMENT.test(ownerSessionId) ||
+    initImageUrl.includes("?") ||
+    initImageUrl.includes("#")
+  ) {
+    throw new Error("Reference image must be owned by the active session");
+  }
+
+  const segments = initImageUrl.split("/");
+  let path: string;
+  let filename: string;
+
+  if (
+    segments.length === 5 &&
+    segments[0] === "" &&
+    segments[1] === "api" &&
+    segments[2] === "media" &&
+    segments[3] === ownerSessionId &&
+    IMAGE_FILENAME.test(segments[4] ?? "")
+  ) {
+    filename = segments[4]!;
+    path = join(DATA_DIR, "sessions", ownerSessionId, "media", filename);
+  } else if (
+    segments.length === 6 &&
+    segments[0] === "" &&
+    segments[1] === "api" &&
+    segments[2] === "media" &&
+    segments[3] === "world" &&
+    STORAGE_SEGMENT.test(segments[4] ?? "") &&
+    IMAGE_FILENAME.test(segments[5] ?? "")
+  ) {
+    const packId = segments[4]!;
+    const ownedPackId =
+      packId === ownerSessionId ? ownerSessionId : await runtime.resolveWorldPackId(ownerSessionId);
+    if (packId !== ownedPackId) {
+      throw new Error("Reference image must belong to the active session's world pack");
+    }
+    filename = segments[5]!;
+    path = join(DATA_DIR, "worlds", packId, "media", filename);
+  } else {
+    throw new Error("Reference image must use an app-owned media URL");
+  }
+
+  return { bytes: await runtime.readFile(path), filename, mimeType: imageMimeType(filename) };
 }
 
 function publishProgress(
@@ -219,13 +303,14 @@ async function processRequest(
     let response: globalThis.Response;
 
     if (payload.mode === "img2img" && payload.initImageUrl) {
-      // img2img: download the init image, then POST as multipart to /generate/img2img
-      const initRes = await runtime.fetch(payload.initImageUrl, { signal: controller.signal });
-      if (!initRes.ok) throw new Error(`Failed to fetch init image: ${initRes.status}`);
-      const initBlob = await initRes.blob();
+      // Resolve only immutable media owned by this session (or its world pack).
+      // Loading from the storage root avoids turning the event handler into an
+      // arbitrary network fetch primitive.
+      const initImage = await loadOwnedInitImage(payload.initImageUrl, ownerSessionId, runtime);
+      const initBlob = new Blob([Uint8Array.from(initImage.bytes)], { type: initImage.mimeType });
 
       const form = new FormData();
-      form.append("image", initBlob, "init.png");
+      form.append("image", initBlob, initImage.filename);
       form.append("prompt", payload.prompt);
       form.append("negative_prompt", payload.negativePrompt || "");
       form.append("width", String(payload.width));
@@ -437,6 +522,7 @@ export function startImageGenHandler(
     fetch: options.fetch ?? globalThis.fetch,
     mediaManager: options.mediaManager ?? mediaManager,
     worldMediaManager: options.worldMediaManager ?? worldMediaManager,
+    readFile: options.readFile ?? readFile,
     deadlineMs: options.deadlineMs ?? DEFAULT_JOB_DEADLINE_MS,
     now,
     randomUUID: options.randomUUID ?? randomUUID,
@@ -498,11 +584,23 @@ export function startImageGenHandler(
 
     if (event.type !== "IMAGEGEN_REQUEST") return;
 
-    const payload = event.payload as ImageGenPayload;
-    if (!payload?.requestId || !payload?.prompt) {
-      console.warn("[ImageGen] Invalid request payload, skipping");
+    const parsedPayload = ImageGenPayloadSchema.safeParse(event.payload);
+    if (!parsedPayload.success) {
+      const invalidRequestId =
+        typeof requestId === "string" && requestId.length > 0 && requestId.length <= 128
+          ? requestId
+          : "invalid-request";
+      console.warn("[ImageGen] Invalid request payload", parsedPayload.error.flatten());
+      publishError(
+        eventBus,
+        ownerSessionId,
+        invalidRequestId,
+        "Invalid image generation request",
+        "INVALID_PARAMS"
+      );
       return;
     }
+    const payload = parsedPayload.data;
 
     if (!jobStore.start(payload.requestId, ownerSessionId, now(), now() + runtime.deadlineMs)) {
       const existing = jobStore.get(payload.requestId, ownerSessionId);

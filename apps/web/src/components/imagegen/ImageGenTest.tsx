@@ -45,6 +45,7 @@ export interface ImageGenTestProps {
 
 const DIMENSIONS = [512, 768, 1024] as const;
 const QUALITY_OPTIONS = ["lightning", "fast", "standard", "highest"] as const;
+type Quality = (typeof QUALITY_OPTIONS)[number];
 
 // Preset configurations - auto-applied when quality changes
 const QUALITY_PRESETS = {
@@ -118,7 +119,7 @@ export function ImageGenTest({
   const [steps, setSteps] = React.useState(4); // Lightning default
   const [cfgScale, setCfgScale] = React.useState(1.5);
   const [seed, setSeed] = React.useState<number | undefined>(undefined);
-  const [quality, setQuality] = React.useState<"lightning">("lightning");
+  const [quality, setQuality] = React.useState<Quality>("lightning");
 
   // Auto-update steps and CFG when quality preset changes
   const handleQualityChange = (newQuality: typeof quality) => {
@@ -139,40 +140,6 @@ export function ImageGenTest({
   const [mode, setMode] = React.useState<"txt2img" | "img2img">("txt2img");
   const [initImageUrl, setInitImageUrl] = React.useState("");
   const [strength, setStrength] = React.useState(0.5);
-  const [isUploading, setIsUploading] = React.useState(false);
-  const [uploadError, setUploadError] = React.useState<string | null>(null);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsUploading(true);
-    setUploadError(null);
-
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("alt", "img2img reference");
-
-      const res = await fetch("/api/media", { method: "POST", body: formData });
-      if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
-
-      const data = await res.json();
-      // Payload returns the doc with url field
-      const mediaUrl = data.doc?.url || data.url;
-      if (!mediaUrl) throw new Error("No URL in upload response");
-
-      setInitImageUrl(mediaUrl);
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setIsUploading(false);
-      // Reset file input so the same file can be re-selected
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  };
-
   // Pixel art cleanup
   const [pixelCleanup, setPixelCleanup] = React.useState(true);
   const [pixelUpscale, setPixelUpscale] = React.useState<number>(4);
@@ -300,7 +267,7 @@ export function ImageGenTest({
                 <Select
                   variant="pixel"
                   value={quality}
-                  onChange={(e) => handleQualityChange(e.target.value as "lightning")}
+                  onChange={(e) => handleQualityChange(e.target.value as Quality)}
                 >
                   {QUALITY_OPTIONS.map((q) => (
                     <option key={q} value={q}>
@@ -421,24 +388,6 @@ export function ImageGenTest({
                       SOURCE IMAGE
                     </label>
                     <div className="flex gap-2">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileUpload}
-                        className="hidden"
-                      />
-                      <Button
-                        variant="pixel"
-                        pixelFont
-                        size="sm"
-                        className="flex-1"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={isUploading}
-                        type="button"
-                      >
-                        {isUploading ? "UPLOADING..." : "UPLOAD FILE"}
-                      </Button>
                       {result && (
                         <Button
                           variant="pixel"
@@ -452,14 +401,10 @@ export function ImageGenTest({
                         </Button>
                       )}
                     </div>
-                    <Input
-                      variant="pixel"
-                      value={initImageUrl}
-                      onChange={(e) => setInitImageUrl(e.target.value)}
-                      placeholder="Or paste URL..."
-                    />
-                    {uploadError && (
-                      <p className="font-pixel text-[8px] text-[var(--error)]">{uploadError}</p>
+                    {!result && (
+                      <p className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                        GENERATE AN IMAGE FIRST, THEN USE IT AS THE REFERENCE.
+                      </p>
                     )}
                   </div>
 

@@ -110,11 +110,13 @@ function harness(
   const worldMediaManager = {
     save: vi.fn(async (_ownerId: string, _entry: MediaEntry, _data: Buffer) => {}),
   };
+  const readFile = vi.fn(async (_path: string) => Buffer.from("reference-image"));
   const stop = startImageGenHandler(bus, {
     jobStore: store,
     fetch: fetchImpl,
     mediaManager,
     worldMediaManager,
+    readFile,
     deadlineMs,
     randomUUID: () => "00000000-0000-4000-8000-000000000042",
     resolveWorldPackId,
@@ -134,10 +136,73 @@ function harness(
     void bus.close();
     rmSync(directory, { recursive: true, force: true });
   });
-  return { bus, store, mediaManager, worldMediaManager, stop, directory };
+  return { bus, store, mediaManager, worldMediaManager, readFile, stop, directory };
 }
 
 describe("standalone image job lifecycle", () => {
+  it("rejects out-of-range generation controls before provider work starts", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, store } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "oversized-request");
+    const request = requestEvent("oversized-request");
+    request.payload = { ...(request.payload as object), width: 100_000, steps: 10_000 };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "oversized-request",
+      error: "Invalid image generation request",
+      code: "INVALID_PARAMS",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(store.get("oversized-request", SESSION_ID)).toBeNull();
+  });
+
+  it("rejects remote img2img references without making a network request", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, readFile } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "remote-reference");
+    const request = requestEvent("remote-reference");
+    request.payload = {
+      ...(request.payload as object),
+      mode: "img2img",
+      initImageUrl: "http://169.254.169.254/latest/meta-data/",
+      strength: 0.5,
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "remote-reference",
+      error: "Invalid image generation request",
+      code: "INVALID_PARAMS",
+    });
+    expect(readFile).not.toHaveBeenCalled();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("loads an owned img2img reference from local media storage", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, readFile } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "owned-reference");
+    const request = requestEvent("owned-reference");
+    request.payload = {
+      ...(request.payload as object),
+      mode: "img2img",
+      initImageUrl: `/api/media/${SESSION_ID}/reference.png`,
+      strength: 0.5,
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).type).toBe("IMAGEGEN_COMPLETE");
+    expect(readFile).toHaveBeenCalledWith(
+      expect.stringMatching(/sessions[/\\]image-session[/\\]media[/\\]reference\.png$/)
+    );
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(vi.mocked(fetchImpl).mock.calls[0]?.[0]).toBe("http://pixelgen.test/generate/img2img");
+  });
+
   it("isolates active cancellation when two sessions reuse a request ID", async () => {
     const signals: AbortSignal[] = [];
     const fetchImpl = vi.fn(

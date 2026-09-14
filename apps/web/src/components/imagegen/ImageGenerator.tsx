@@ -24,6 +24,7 @@ import type {
 
 export const DIMENSIONS = [512, 768, 1024] as const;
 export const QUALITY_OPTIONS = ["lightning", "fast", "standard", "highest"] as const;
+type Quality = (typeof QUALITY_OPTIONS)[number];
 
 /** Preset configurations - auto-applied when quality changes */
 export const QUALITY_PRESETS = {
@@ -138,7 +139,7 @@ export function ImageGenerator({
   const [prompt, setPrompt] = React.useState(
     "A brave warrior in shining armor, fantasy art style, detailed"
   );
-  const [quality, setQuality] = React.useState<"lightning">("lightning");
+  const [quality, setQuality] = React.useState<Quality>("lightning");
 
   // Settings tab state
   const [negativePrompt, setNegativePrompt] = React.useState("blurry, low quality, deformed");
@@ -330,7 +331,7 @@ export function ImageGenerator({
           <Select
             variant="pixel"
             value={quality}
-            onChange={(e) => setQuality(e.target.value as "lightning")}
+            onChange={(e) => setQuality(e.target.value as Quality)}
             className="w-32"
           >
             {QUALITY_OPTIONS.map((q) => (
