@@ -2,8 +2,11 @@
 
 Documentation for developers working on the MythxEngine TTRPG platform.
 
-Active plan: **[Local-first Provider Sprint](./local-provider-sprint.md)** — Claude
-CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
+Proposed next sprint: **[Gameplay and Media Reliability](./reliability-sprint-2026-09-13.md)** —
+save/image integrity, core gameplay fixes, capacity, acceptance, and the complete issue triage.
+
+Native provider milestone: **[Local-first Provider Sprint](./local-provider-sprint.md)** —
+Claude CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
 
 ## Contents
 
