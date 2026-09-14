@@ -77,6 +77,57 @@ describe("start_dialogue portrait resolution", () => {
     expect(worldPackGet).not.toHaveBeenCalled();
   });
 
+  it("falls back to same-ID world art while keeping a runtime NPC's identity", async () => {
+    const session = createEmptySession("dialogue", "Dialogue");
+    session.worldPackId = "harbor";
+    session.npcs.captain = {
+      id: "captain",
+      name: "Mara Vale",
+      description: "A guide in a green cloak.",
+      personality: "direct",
+      motivation: "lead the party home",
+      attitude: "friendly",
+      dialogueHints: ["Keep close. The fog moves."],
+      narrativeRole: "ally",
+      runtime: true,
+    };
+    const listByEntity = vi.fn(async () => [
+      { id: "accepted", filename: "accepted.png", role: "portrait" },
+    ]);
+    const ctx = {
+      sessions: { get: vi.fn(async () => session) },
+      worldPacks: {
+        get: vi.fn(async () => ({
+          npcs: {
+            captain: {
+              id: "captain",
+              name: "Wrong Pack Captain",
+              narrativeRole: "antagonist",
+              dialogueHints: ["Wrong greeting"],
+              images: { portrait: bundledPortrait },
+            },
+          },
+        })),
+      },
+      worldMedia: { listByEntity },
+      eventBus: nullEventBus,
+    } as unknown as ToolContext;
+
+    const result = await startDialogueTool.handler(
+      { sessionId: "dialogue", npcId: "captain" },
+      ctx
+    );
+
+    expect(result).toMatchObject({
+      npcName: "Mara Vale",
+      narrativeRole: "ally",
+      portrait: "/api/media/world/harbor/accepted.png",
+      greeting: "Keep close. The fog moves.",
+    });
+    expect(result.responses).toContain("Let's talk strategy");
+    expect(listByEntity).toHaveBeenCalledWith("harbor", "npc", "captain");
+  });
+
   it("prefers the accepted world-media portrait over the bundled reference", async () => {
     const listByEntity = vi.fn(async () => [
       { id: "accepted", filename: "accepted.png", role: "portrait" },
