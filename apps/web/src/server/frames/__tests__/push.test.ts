@@ -18,6 +18,10 @@ import type {
 import { DEFAULT_OUTCOME_THRESHOLDS } from "@mythxengine/types";
 import { getDefaultRulesContext, determineOutcome } from "@mythxengine/engine";
 import { FramePushError, runFramePush } from "../push";
+import { createDatabase, initializeSchema, SqliteSessionManager } from "@mythxengine/storage";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 function makeFrame(over: Partial<GameFrame["resolution"]> = {}): GameFrame {
   return {
@@ -144,6 +148,65 @@ function tierFor(margin: number) {
 }
 
 describe("runFramePush", () => {
+  it.each(["during tool completion", "during frame commit"])(
+    "preserves concurrent art and state %s without repeating push effects",
+    async (interleave) => {
+      const directory = mkdtempSync(join(tmpdir(), "mythx-push-cas-"));
+      const db = createDatabase(join(directory, "state.db"));
+      initializeSchema(db);
+      const writer = new SqliteSessionManager(db);
+      const other = new SqliteSessionManager(db);
+      try {
+        const initial = makeSession(makeFrame());
+        await writer.create(initial);
+        const { ctx } = makeCtx(initial);
+        ctx.sessions = writer;
+        const concurrentArt = async () => {
+          await other.mutate("s1", (state) => {
+            state.flags = ["other writer"];
+            const world = state.worldState as Record<string, unknown>;
+            const frame = world.lastFrame as GameFrame;
+            const updated = { ...frame, image: { status: "ready" as const, url: "/arrived.png" } };
+            world.lastFrame = updated;
+            world.frameHistory = [updated];
+          });
+        };
+        if (interleave === "during tool completion") {
+          ctx.getRules = vi.fn(async () => {
+            await concurrentArt();
+            return getDefaultRulesContext();
+          });
+        } else {
+          const mutate = writer.mutate.bind(writer);
+          let first = true;
+          vi.spyOn(writer, "mutate").mockImplementation((id, change) =>
+            mutate(id, async (state) => {
+              const changed = await change(state);
+              if (first) {
+                first = false;
+                await concurrentArt();
+              }
+              return changed;
+            })
+          );
+        }
+        const pushed = await runFramePush("s1", "frame-3-abc", ctx);
+        expect(pushed.image).toEqual({ status: "ready", url: "/arrived.png" });
+        const persisted = (await other.get("s1"))!;
+        expect(persisted.flags).toEqual(["other writer"]);
+        expect(persisted.characters["char-1"].stress?.current).toBe(2);
+        expect(persisted.rng.cursor).toBe(1);
+        expect(ctx.getRules).toHaveBeenCalledTimes(1);
+        const history = persisted.worldState.frameHistory as GameFrame[];
+        expect(history[0].image).toEqual(pushed.image);
+        expect(history[0].resolution?.pushed).toEqual(pushed.resolution?.pushed);
+      } finally {
+        db.close();
+        rmSync(directory, { recursive: true, force: true });
+      }
+    }
+  );
+
   it("rejects a stale displayed frame before spending stress or advancing RNG", async () => {
     const { ctx, sessions } = makeCtx(makeSession(makeFrame()));
     const before = structuredClone(sessions.get("s1"));

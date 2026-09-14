@@ -33,6 +33,7 @@ import {
   StaleSessionError,
 } from "@mythxengine/types";
 import { mutateWithRetry } from "./session-cas.js";
+import { SnapshotRevisions } from "./snapshot-revisions.js";
 
 interface CacheEntry {
   /** The live snapshot handed to callers. */
@@ -43,6 +44,7 @@ interface CacheEntry {
 
 export class SqliteSessionManager implements ISessionManager {
   private cache = new Map<string, CacheEntry>();
+  private revisions = new SnapshotRevisions<number>();
   private stmts: {
     get: Statement;
     revision: Statement;
@@ -95,6 +97,7 @@ export class SqliteSessionManager implements ISessionManager {
     if (row == null) return null;
 
     const state = JSON.parse(row.state) as SessionState;
+    this.revisions.set(state, Number(row.revision));
     this.cache.set(sessionId, { state, revision: Number(row.revision) });
     return state;
   }
@@ -141,19 +144,22 @@ export class SqliteSessionManager implements ISessionManager {
       throw err;
     }
 
+    this.revisions.set(state, 1);
+    this.revisions.set(stamped, 1);
     this.cache.set(id, { state: stamped, revision: 1 });
   }
 
   async save(state: SessionState): Promise<void> {
-    const id = state.metadata.id;
-    const cached = this.cache.get(id);
+    return this.saveAtRevision(state, this.revisions.get(state));
+  }
 
-    if (cached === undefined) {
-      // No revision to write against: either this manager never read the
-      // session, or the read that would have cached one found it gone.
-      // Neither is a licence to write. Creating belongs to `create()`,
-      // and blind-writing a snapshot from elsewhere would overwrite
-      // state this manager has never seen.
+  private async saveAtRevision(state: SessionState, revision: number | undefined): Promise<void> {
+    const id = state.metadata.id;
+
+    if (revision === undefined) {
+      // No read token: this is a detached/foreign snapshot, or no read
+      // ever happened. The latest cache revision cannot establish what
+      // this object was derived from. Creating belongs to create().
       const current = this.stmts.revision.get(id) as { revision: number } | undefined | null;
       throw current == null ? new SessionDeletedError(id) : new StaleSessionError(id);
     }
@@ -165,7 +171,7 @@ export class SqliteSessionManager implements ISessionManager {
       JSON.stringify(stamped),
       stamped.metadata.updatedAt,
       id,
-      cached.revision
+      revision
     );
 
     if (Number(result.changes) === 0) {
@@ -176,14 +182,19 @@ export class SqliteSessionManager implements ISessionManager {
       throw current == null ? new SessionDeletedError(id) : new StaleSessionError(id);
     }
 
-    this.cache.set(id, { state: stamped, revision: cached.revision + 1 });
+    this.revisions.set(state, revision + 1);
+    this.revisions.set(stamped, revision + 1);
+    this.cache.set(id, { state: stamped, revision: revision + 1 });
   }
 
   async mutate(
     sessionId: string,
     change: (state: SessionState) => SessionState | void | Promise<SessionState | void>
   ): Promise<SessionState | null> {
-    return mutateWithRetry(this, sessionId, change);
+    return mutateWithRetry(this, sessionId, change, (read) => {
+      const revision = this.revisions.get(read);
+      return (next) => this.saveAtRevision(next, revision);
+    });
   }
 
   async delete(sessionId: string): Promise<void> {
