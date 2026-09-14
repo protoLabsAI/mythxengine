@@ -12,7 +12,7 @@ CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
 - **[Offline Pack Baking](../bundled-pack-workflow.md#step-3--bake-images)** - Explicit image provider configuration and smoke coverage
 
 - **[Frame Client Controls](./frame-controls.md)** - Reliable action delivery, session lifetime, and modal keyboard handling
-- **[New-Game Setup](./new-game-setup.md)** - Required setup operations, idempotent retry, and the wizard's failure state
+- **[New-Game Setup](./new-game-setup.md)** - Owned drafts, atomic publication, durable cancellation, retries, and browser acceptance
 
 - **[Frame Request Admission](./frame-admission.md)** - Reject overlapping and obsolete frame mutations; recovery boundaries
 - **[Session Revisions](./session-revisions.md)** - Optimistic concurrency for shared session storage; stale saves and resurrection

@@ -111,6 +111,7 @@ describe("runSoloSetup — happy path", () => {
           sessionId: attempt.sessionId,
           name: "Aria's Adventure",
           worldPackId: "ashen-reach",
+          setupCharacters: expect.any(Array),
         },
       },
       {
@@ -147,6 +148,7 @@ describe("runSoloSetup — happy path", () => {
       },
       { method: "POST", path: `${base}/token`, body: { playerId: attempt.characterId } },
     ]);
+    expect(sent[0].body?.setupCharacters).toEqual(sent.slice(1, -1).map((call) => call.body));
     expect(isSoloSetupComplete(attempt)).toBe(true);
     expect(server.sessions.get(attempt.sessionId)?.characters.size).toBe(3);
   });
@@ -254,6 +256,10 @@ describe("runSoloSetup — required responses are validated", () => {
     const failure = await expectFailure(runSoloSetup(attempt, { fetch: server.fetch }));
 
     expect(failure).toMatchObject({ step: "session", reason: "rejected", status: 409 });
+    expect(server.requestsFor("character")).toHaveLength(0);
+    await expectFailure(runSoloSetup(attempt, { fetch: server.fetch }));
+    await discardSoloSetup(attempt, { fetch: server.fetch });
+    expect(server.sessions.get(attempt.sessionId)?.name).toBe("Somebody else's game");
     expect(server.requestsFor("character")).toHaveLength(0);
   });
 });
@@ -377,7 +383,7 @@ describe("discardSoloSetup", () => {
     const del = server.requests.at(-1);
     expect(del).toMatchObject({
       method: "DELETE",
-      path: `/api/sessions/${attempt.sessionId}`,
+      path: `/api/sessions/${attempt.sessionId}/setup`,
       keepalive: true,
     });
     expect(server.sessions.size).toBe(0);
@@ -463,7 +469,7 @@ describe("describeSoloSetupFailure", () => {
     expect(copy.detail).toContain("Or leave Lysa out of your party.");
     expect(copy.kept).toContain("the game session, your character, 1 of 2 companions");
     expect(copy.kept).toContain("without creating anything twice");
-    expect(copy.kept).toContain("leaving or changing your choices discards this unfinished game");
+    expect(copy.kept).toContain("The game appears in Continue once setup finishes");
     expect(copy.diagnostic).toBe("companion · server · HTTP 500");
   });
 
@@ -475,7 +481,28 @@ describe("describeSoloSetupFailure", () => {
       companionName: null,
       saved: { session: false, character: false, companions: 0, companionsPlanned: 0 },
     });
-    expect(copy.kept).toBe("Nothing is saved yet. Your choices are still here.");
+    expect(copy.kept).toBe("Setup is not confirmed yet. Your choices are still here.");
     expect(copy.diagnostic).toBe("session · network · no answer");
   });
+});
+
+it("rejects cancellation during the final successful JSON continuation", async () => {
+  const attempt = startSoloSetupAttempt(partyPlan());
+  const controller = new AbortController();
+  const transport: typeof fetch = async (input, init) => {
+    const response = await server.fetch(input, init);
+    if (String(input).endsWith("/token")) {
+      const json = response.json.bind(response);
+      response.json = async () => {
+        const body = await json();
+        controller.abort();
+        return body;
+      };
+    }
+    return response;
+  };
+  await expect(
+    runSoloSetup(attempt, { fetch: transport, signal: controller.signal })
+  ).rejects.toMatchObject({ name: "AbortError" });
+  expect(isSoloSetupComplete(attempt)).toBe(false);
 });

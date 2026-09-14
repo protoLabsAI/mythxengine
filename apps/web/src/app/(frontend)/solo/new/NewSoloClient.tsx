@@ -287,6 +287,11 @@ export default function NewSoloClient() {
       return;
     }
 
+    // Fetch cancellation does not retract a response already delivered. A
+    // final response continuation must still belong to this mounted wizard.
+    if (submit.signal.aborted || submitRef.current !== submit || attemptRef.current !== attempt)
+      return;
+
     // Every required operation is confirmed; the game is the player's now,
     // so leaving can no longer discard it.
     attemptRef.current = null;

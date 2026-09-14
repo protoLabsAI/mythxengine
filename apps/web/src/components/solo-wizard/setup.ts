@@ -21,17 +21,11 @@
  * was asked for — the same session id, the same character id. A 2xx that
  * doesn't is `malformed`, not success.
  *
- * Retries are idempotent. An attempt picks every id up front — the session
- * id and one character id per character — and a retry replays the same
- * ids. Confirmed operations are skipped. An operation whose outcome is
- * unknown (no response, a 5xx, a malformed reply) is re-sent, and the
- * server's 409 for an id this attempt already sent means the earlier send
- * landed: nothing is created twice. Characters are created one at a time;
- * the characters route read-modify-writes the session.
- *
- * An attempt that will not be finished — the player changed their choices,
- * or left the wizard — is discarded with DELETE /api/sessions/:id, so an
- * unfinished game does not linger as a broken save.
+ * An independent owner id authorizes a durable server-side draft. Its immutable
+ * plan names every character. Valid retries get the same confirmed ids; generic
+ * conflicts never count as success. The session becomes visible only when token
+ * creation publishes the whole draft atomically. Cancellation is owner-scoped
+ * and durable even when it arrives before create; completed games survive it.
  *
  * See docs/dev/new-game-setup.md.
  */
@@ -112,10 +106,12 @@ export type SoloSetupOperation = "session" | "character" | `companion:${number}`
 export interface SoloSetupAttempt {
   readonly plan: SoloSetupPlan;
   readonly sessionId: string;
+  /** Independent proof used only by owner-scoped setup routes. */
+  readonly ownerId: string;
   readonly characterId: string;
   /** Parallel to `plan.companions`. */
   readonly companionIds: readonly string[];
-  /** Operations sent at least once, whether or not an answer came back. */
+  /** Operations sent at least once; determines whether cancellation is needed. */
   readonly sent: Set<SoloSetupOperation>;
   /** Operations the server has confirmed. */
   readonly confirmed: Set<SoloSetupOperation>;
@@ -200,6 +196,7 @@ export function startSoloSetupAttempt(
   return {
     plan,
     sessionId: newId(),
+    ownerId: newSetupId(),
     characterId: newId(),
     companionIds: plan.companions.map(() => newId()),
     sent: new Set(),
@@ -229,8 +226,6 @@ interface Operation {
   body: Record<string, unknown>;
   /** The 2xx body that confirms this operation. */
   confirms: z.ZodType<unknown>;
-  /** Whether a 409 on a re-send means an earlier send landed. */
-  exclusive: boolean;
   companionName: string | null;
 }
 
@@ -242,12 +237,28 @@ function operations(attempt: SoloSetupAttempt): Operation[] {
       key: "session",
       step: "session",
       url: "/api/sessions",
-      body: { sessionId, name: plan.sessionName, worldPackId: plan.worldPackId },
+      body: {
+        sessionId,
+        name: plan.sessionName,
+        worldPackId: plan.worldPackId,
+        setupCharacters: [
+          {
+            characterId,
+            name: plan.player.name,
+            archetypeId: plan.player.archetypeId,
+            isPlayer: true,
+          },
+          ...plan.companions.map((companion, i) => ({
+            characterId: attempt.companionIds[i],
+            ...companion,
+            isPlayer: false,
+          })),
+        ],
+      },
       confirms: z.object({
         sessionId: z.literal(sessionId),
         worldPackId: z.literal(plan.worldPackId),
       }),
-      exclusive: true,
       companionName: null,
     },
     {
@@ -261,7 +272,6 @@ function operations(attempt: SoloSetupAttempt): Operation[] {
         isPlayer: true,
       },
       confirms: z.object({ characterId: z.literal(characterId), sessionId: z.literal(sessionId) }),
-      exclusive: true,
       companionName: null,
     },
     ...plan.companions.map((companion, i): Operation => {
@@ -281,7 +291,6 @@ function operations(attempt: SoloSetupAttempt): Operation[] {
           characterId: z.literal(companionId),
           sessionId: z.literal(sessionId),
         }),
-        exclusive: true,
         companionName: companion.name,
       };
     }),
@@ -291,8 +300,6 @@ function operations(attempt: SoloSetupAttempt): Operation[] {
       url: `/api/sessions/${sessionId}/token`,
       body: { playerId: characterId },
       confirms: z.object({ ok: z.literal(true), playerId: z.literal(characterId) }),
-      // Re-minting the host cookie is harmless; there is nothing to adopt.
-      exclusive: false,
       companionName: null,
     },
   ];
@@ -337,14 +344,13 @@ async function perform(
   if (attempt.confirmed.has(op.key)) return;
   signal?.throwIfAborted();
 
-  const resend = attempt.sent.has(op.key);
   attempt.sent.add(op.key);
 
   let response: Response;
   try {
     response = await fetchImpl(op.url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-mythx-setup-owner": attempt.ownerId },
       body: JSON.stringify(op.body),
       signal,
     });
@@ -354,16 +360,11 @@ async function perform(
     throw fail(attempt, op, "network", null);
   }
 
-  // Our own earlier send of this id landed; the answer just never got back.
-  if (response.status === 409 && resend && op.exclusive) {
-    attempt.confirmed.add(op.key);
-    return;
-  }
+  signal?.throwIfAborted();
 
   if (!response.ok) {
-    // Past the first step, a 404 means the session this attempt built is
-    // gone (deleted elsewhere). Nothing it confirmed can be trusted.
-    if (response.status === 404 && op.step !== "session") {
+    // A missing or canceled owned setup cannot be resumed.
+    if (response.status === 404) {
       attempt.sessionLost = true;
       throw fail(attempt, op, "session-lost", 404);
     }
@@ -377,6 +378,7 @@ async function perform(
     signal?.throwIfAborted();
     throw fail(attempt, op, "malformed", response.status);
   }
+  signal?.throwIfAborted();
   if (!op.confirms.safeParse(body).success) {
     throw fail(attempt, op, "malformed", response.status);
   }
@@ -404,10 +406,10 @@ export function isSoloSetupComplete(attempt: SoloSetupAttempt): boolean {
 }
 
 /**
- * Best-effort removal of an attempt that will not be finished. Deletes
- * the session if one may exist — characters live inside it. Never throws;
- * a failed delete leaves an unfinished save, not a broken wizard. The
- * request is `keepalive` so it outlives the page that abandoned it.
+ * Best-effort delivery of durable owner-scoped cancellation. The server keeps
+ * a tombstone if create has not arrived and never deletes a completed game.
+ * Delivery itself can fail (offline/tab death); drafts never enter Continue.
+ * `keepalive` lets an in-app navigation finish delivering its cancellation.
  */
 export async function discardSoloSetup(
   attempt: SoloSetupAttempt,
@@ -415,7 +417,11 @@ export async function discardSoloSetup(
 ): Promise<void> {
   if (!attempt.sent.has("session")) return;
   try {
-    await fetchImpl(`/api/sessions/${attempt.sessionId}`, { method: "DELETE", keepalive: true });
+    await fetchImpl(`/api/sessions/${attempt.sessionId}/setup`, {
+      method: "DELETE",
+      keepalive: true,
+      headers: { "x-mythx-setup-owner": attempt.ownerId },
+    });
   } catch (err) {
     console.error("[solo-setup] Could not discard unfinished session:", err);
   }
@@ -483,7 +489,7 @@ function keptLine({ reason, saved }: SoloSetupFailure): string {
     return "Your choices are still here.";
   }
   if (!saved.session) {
-    return "Nothing is saved yet. Your choices are still here.";
+    return "Setup is not confirmed yet. Your choices are still here.";
   }
   const parts = ["the game session"];
   if (saved.character) parts.push("your character");
@@ -495,8 +501,8 @@ function keptLine({ reason, saved }: SoloSetupFailure): string {
     );
   }
   return (
-    `Already saved: ${parts.join(", ")}. Try again finishes the rest without creating anything ` +
-    "twice; leaving or changing your choices discards this unfinished game."
+    `Setup progress saved: ${parts.join(", ")}. Try again finishes the rest without creating anything ` +
+    "twice. The game appears in Continue once setup finishes."
   );
 }
 

@@ -1,3 +1,4 @@
+import { hasSetupOwner, setupTokenResponse } from "@/server/sessions/setup";
 /**
  * POST /api/sessions/[sessionId]/token
  *
@@ -43,6 +44,8 @@ export async function POST(
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
     }
   }
+
+  if (hasSetupOwner(request)) return setupTokenResponse(request, sessionId, body);
 
   const parseResult = TokenRequestSchema.safeParse(body);
   if (!parseResult.success) {

@@ -30,6 +30,7 @@ export interface RecordedRequest {
   body: Record<string, unknown> | null;
   keepalive: boolean;
   signal: AbortSignal | null;
+  owner: string | null;
 }
 
 interface StoredCharacter {
@@ -59,6 +60,10 @@ function json(body: unknown, status = 200): Response {
 export class FakeSetupServer {
   readonly requests: RecordedRequest[] = [];
   readonly sessions = new Map<string, StoredSession>();
+  readonly setups = new Map<
+    string,
+    { owner: string; body?: string; complete: boolean; canceled: boolean }
+  >();
   /** Answer for GET /api/worlds/:id/name-suggestions. */
   nameSuggestions: string[] = [];
   private faults: Array<{ op: SetupOp; name?: string; fault: Fault }> = [];
@@ -114,6 +119,7 @@ export class FakeSetupServer {
       body,
       keepalive: init.keepalive === true,
       signal,
+      owner: new Headers(init.headers).get("x-mythx-setup-owner"),
     };
 
     if (signal?.aborted) throw signal.reason;
@@ -135,7 +141,19 @@ export class FakeSetupServer {
   };
 
   private handle(req: RecordedRequest): Response {
-    const { method, path, body } = req;
+    const { method, path, body, owner } = req;
+    const setupPath = path.match(/^\/api\/sessions\/([^/]+)\/setup$/);
+    if (method === "DELETE" && setupPath) {
+      const id = setupPath[1];
+      const setup = this.setups.get(id);
+      if (!owner || (setup && setup.owner !== owner) || (!setup && this.sessions.has(id)))
+        return json({}, 409);
+      if (!setup?.complete) {
+        this.setups.set(id, { owner, canceled: true, complete: false });
+        this.sessions.delete(id);
+      }
+      return json({ ok: true, sessionId: id });
+    }
 
     if (method === "GET" && /^\/api\/worlds\/[^/]+\/name-suggestions$/.test(path)) {
       return json({ suggestions: this.nameSuggestions });
@@ -156,9 +174,23 @@ export class FakeSetupServer {
       ) {
         return json({ error: "Invalid request body" }, 400);
       }
+      const setup = this.setups.get(sessionId);
+      if (owner && setup) {
+        if (setup.owner !== owner) return json({}, 409);
+        if (setup.canceled) return json({}, 404);
+        if (setup.body !== JSON.stringify(body)) return json({}, 409);
+        return json({ sessionId, name, worldPackId });
+      }
       if (this.sessions.has(sessionId)) {
         return json({ error: "Session already exists" }, 409);
       }
+      if (owner)
+        this.setups.set(sessionId, {
+          owner,
+          body: JSON.stringify(body),
+          complete: false,
+          canceled: false,
+        });
       this.sessions.set(sessionId, { id: sessionId, name, worldPackId, characters: new Map() });
       return json({ sessionId, name, worldPackId, joinCode: "ABC234" });
     }
@@ -167,6 +199,9 @@ export class FakeSetupServer {
     if (!sessionMatch) throw new TypeError(`Unhandled request: ${method} ${path}`);
     const [, sessionId, sub] = sessionMatch;
     const session = this.sessions.get(sessionId);
+    const setup = this.setups.get(sessionId);
+    if (owner && (!setup || setup.canceled)) return json({}, 404);
+    if (owner && setup?.owner !== owner) return json({}, 409);
 
     if (method === "DELETE" && !sub) {
       if (!session) return json({ error: "Session not found" }, 404);
@@ -190,6 +225,16 @@ export class FakeSetupServer {
       }
       if (!session) return json({ error: "Session not found" }, 404);
       const characterId = typeof requestedId === "string" ? requestedId : crypto.randomUUID();
+      if (owner && setup?.body) {
+        const plan = JSON.parse(setup.body) as { setupCharacters: Array<Record<string, unknown>> };
+        const expected = plan.setupCharacters.find((c) => c.characterId === characterId);
+        if (
+          !expected ||
+          Object.keys({ ...expected, ...body }).some((key) => expected[key] !== body?.[key])
+        )
+          return json({}, 409);
+        if (session.characters.has(characterId)) return json({ characterId, sessionId });
+      }
       if (session.characters.has(characterId)) {
         return json({ error: "Character already exists" }, 409);
       }
@@ -211,6 +256,7 @@ export class FakeSetupServer {
       if (!player || !player.isPlayer) {
         return json({ error: "Player not found in session" }, 404);
       }
+      if (setup) setup.complete = true;
       return json({ ok: true, playerId, isHost: true, claimed: false });
     }
 

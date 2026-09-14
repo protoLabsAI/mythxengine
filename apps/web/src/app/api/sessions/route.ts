@@ -1,3 +1,5 @@
+import { generateUniqueJoinCode } from "@/server/sessions/join-code";
+import { hasSetupOwner, setupSessionResponse } from "@/server/sessions/setup";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { formatRelativeTime } from "@/lib/date-utils";
@@ -6,35 +8,6 @@ import { createEmptySession, SessionAlreadyExistsError } from "@mythxengine/type
 
 import { DB_PATH } from "@/lib/data-paths";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
-
-/**
- * Generate a unique 6-character alphanumeric join code.
- * Excludes visually ambiguous characters: 0, O, I, 1, L.
- * Retries up to 5 times to avoid collisions.
- */
-function generateUniqueJoinCode(): string {
-  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-  const db = getDb(DB_PATH);
-
-  for (let attempt = 0; attempt < 5; attempt++) {
-    let code = "";
-    for (let i = 0; i < 6; i++) {
-      code += chars[Math.floor(Math.random() * chars.length)];
-    }
-    // Check for collision
-    const existing = db
-      .prepare("SELECT id FROM sessions WHERE json_extract(state, '$.worldState.joinCode') = ?")
-      .get(code);
-    if (!existing) return code;
-  }
-
-  // Fallback — 31^6 code space makes collision extremely unlikely
-  let code = "";
-  for (let i = 0; i < 6; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
-}
 
 /**
  * Query parameter validation schema
@@ -177,6 +150,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+    if (hasSetupOwner(request)) return setupSessionResponse(request, body);
 
     // Validate request body
     const parseResult = CreateSessionSchema.safeParse(body);
@@ -193,7 +167,7 @@ export async function POST(request: Request) {
     session.worldPackId = worldPackId;
 
     // Generate join code for multiplayer invite support
-    const joinCode = generateUniqueJoinCode();
+    const joinCode = generateUniqueJoinCode(getDb(DB_PATH));
     session.worldState = {
       ...(session.worldState as Record<string, unknown>),
       joinCode,

@@ -1,133 +1,118 @@
 # New-game setup
 
-"Start Adventure" in the solo wizard (`/solo/new`) is several requests,
-not one. Until all of them land there is no game to play, so the wizard
-redirects into play only when every required one is confirmed. Before
-this, a failed host token was ignored, a failed companion was only logged,
-and the redirect told the player setup had worked when it hadn't.
+The solo wizard enters play only after the session, human character, every
+selected companion and host token are confirmed. Name suggestions and the
+sessionStorage display-name cache are optional. Required responses must be
+successful JSON naming the exact requested ids; malformed success stops setup.
 
-Code: `apps/web/src/components/solo-wizard/setup.ts` (the operations and
-their retry rules), `SetupFailureNotice.tsx` (the error state), and
-`apps/web/src/app/(frontend)/solo/new/NewSoloClient.tsx` (the wizard
-that runs them).
+Implementation: `components/solo-wizard/setup.ts` owns the client plan and
+attempt, `NewSoloClient.tsx` owns its mounted lifetime, and
+`server/sessions/setup.ts` owns durable staging and publication. Character
+construction and join-code generation are shared with the normal session APIs.
 
-## Required and optional
+## Ownership, retries and publication
 
-| Operation | Request                                 | Required | Why                                                                      |
-| --------- | --------------------------------------- | -------- | ------------------------------------------------------------------------ |
-| session   | `POST /api/sessions`                    | Yes      | No session, no game.                                                     |
-| character | `POST /api/sessions/:id/characters`     | Yes      | The player's character.                                                  |
-| companion | `POST /api/sessions/:id/characters` × N | Yes      | The player chose them; a game without them is not the game they set up.  |
-| token     | `POST /api/sessions/:id/token`          | Yes      | The host cookie. Without it this browser isn't the session's host.       |
-| names     | `GET /api/worlds/:id/name-suggestions`  | No       | A blank name falls back to the class name.                               |
-| cache     | `sessionStorage` display name           | No       | A display cache for the legacy chat surface; storage can be unavailable. |
+Each attempt chooses a session UUID, character UUIDs, and an independent owner
+UUID. The owner travels in `x-mythx-setup-owner`, never in a URL, cookie, session
+state or response body. SQLite stores its SHA-256 hash in `session_setups`.
+The initial create includes `setupCharacters`, the immutable list of ids,
+names, classes, control types and companion playstyles to be created.
 
-Required operations run in that order and stop at the first that is not
-confirmed. **Confirmed** means 2xx _and_ a body naming what was asked
-for — the same session id, the same character id, `{ ok: true }` with the
-same player id. A 2xx that doesn't is treated as `malformed`, not success.
+| Operation                           | Owned behavior                                                                                                         |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/sessions`                | Reserve an owner-scoped draft and its exact plan.                                                                      |
+| `POST /api/sessions/:id/characters` | Stage one exact planned character.                                                                                     |
+| `POST /api/sessions/:id/token`      | Verify all planned characters, mint the cookie, then atomically publish the complete session and mark setup completed. |
+| `DELETE /api/sessions/:id/setup`    | Cancel only the owner's unfinished draft, or record cancellation before create arrives. Completed games survive.       |
 
-## Retrying without duplicates
+Requests without the owner header retain the regular session/character/token
+API contracts. Normal exclusive creation still answers 409 for a taken id.
+A generic 409 **never** proves that this wizard owns a session or character.
+Owned retries validate the owner and exact payload, then return the original
+ids with 200. Changed payloads and foreign owners return 409 without adopting,
+modifying or deleting anyone else's game.
 
-An attempt picks every id before it sends anything: the session id and
-one character id per character. `POST /api/sessions` already took a
-client id; `POST /api/sessions/:id/characters` now takes an optional
-`characterId` too, and both answer **409** when the id is taken. Creation
-is exclusive, the same rule `create()` follows since
-[session revisions](./session-revisions.md).
+Confirmed steps are skipped on retry. Unconfirmed requests replay the same ids
+and owner. Resolved names are written back into wizard fields, so retry does
+not request different suggestions. Changing a selection creates a new attempt
+and cancels the old one. A 404 means that owned setup is no longer resumable.
 
-That makes a retry a replay:
+Draft progress is durable but stays outside `sessions`: Continue shows a game
+only after all selected characters and the host token are ready. Publication
+and completion share a synchronous SQLite transaction with no awaited work.
+Token signing happens first; ownership and cancellation are checked again in
+the publication transaction. If cancellation wins while signing is pending,
+no session or cookie response is returned. If publication wins, later cleanup
+cannot delete the complete game, even when the token response was lost.
 
-- A confirmed operation is skipped.
-- An operation whose outcome is unknown — no response, a 5xx, a malformed
-  reply — is re-sent with the same id. If the first send landed, the
-  server answers 409, and a 409 for an id _this attempt already sent_
-  counts as confirmed. A 409 on a first send is still a conflict.
-- The token is idempotent (it re-mints a cookie), so it is simply re-sent.
+A regular API writer can claim the same session id while a draft is pending.
+Publication then refuses the conflict; canceling the draft preserves that
+unrelated session. A deleted completed game is never recreated by replay. A separate random
+`worldState.soloSetupId` binds completed replay to the published incarnation,
+so deleting and recreating the same session id cannot reuse the old authority.
 
-Characters are sent one at a time. The characters route read-modify-writes
-the session, and concurrent creates would race.
+## Leaving and delayed responses
 
-The wizard writes the resolved names back into its own fields before
-sending — generated names included — so "Try again" replays the names it
-tried rather than asking for new ones.
+Start Adventure holds a ref guard and stays disabled until setup fails or the
+play route replaces the wizard. A late press while navigation is loading
+cannot create another game.
 
-## One game per press
+Unmount aborts in-flight work and sends owner-scoped cancellation with
+`keepalive`. Cancellation records a tombstone even if its create has not arrived,
+so a delayed server create cannot leave an orphan. The runner checks abort after
+fetch and JSON continuations; the wizard checks both controller and attempt
+ownership immediately before navigation. A delivered response cannot pull the
+player back into play after leaving.
 
-"Start Adventure" locks on the first press and unlocks only when setup
-fails, so **Try again** can run. A ref guard covers a second press that
-lands before React re-renders the button as disabled.
+Network delivery remains best effort. Closing/reloading a tab has no guaranteed
+unload request; an undelivered cancellation can leave a draft ledger entry, but
+never a partial Continue save. Cancellation tombstones are intentionally retained
+without expiry so old requests cannot resurrect abandoned setup. Pending and
+completed ledger records also persist; automatic retention is not implemented.
+These records contain only synthetic/game setup data and owner hashes, not
+provider credentials. The owner header is an operation-ownership boundary, not
+an account authentication scheme for the existing local session API.
 
-Success doesn't unlock it. `router.push` returns before the play page is
-ready, and until then the wizard stays on screen. `/frame/[id]` has no
-loading state, and Next dev compiles it on its first visit. Re-enabling
-the button then would let a slow double-click, or any press while the
-page compiles, build a second complete game. So the wizard stays on
-"Starting..." until the play page replaces it.
+## Error interaction
 
-## When an attempt is abandoned
+Fixed reasons are `network`, `server`, `rejected`, `malformed`, `session-lost`
+and `unexpected`. The notice names the failed step, shows confirmed **setup
+progress**, retains choices and offers Try again. A failed companion can be
+removed using the existing party controls. The notice sits above the footer,
+outside the scrollable party body. It never displays server error text or
+makes claims about accounts, credits or quota.
 
-A retry resumes only the **same plan**: same world, names, classes,
-companions and playstyles. Changing any of them after a failure makes it a
-different game, so the next "Start Adventure" discards the unfinished one
-(`DELETE /api/sessions/:id`) and starts a new attempt with new ids.
+An uncertain create says "Setup is not confirmed yet", since losing its
+response does not prove that nothing was stored. Confirmed progress explains
+that the game appears in Continue only when setup finishes.
 
-Leaving the wizard mid-setup aborts the in-flight request, never
-redirects, and discards the unfinished game the same way. The delete is
-`keepalive` so it outlives the page. A finished attempt is cleared before
-the redirect, so a successful setup is never discarded.
+## Validation and human acceptance
 
-If a later step answers 404, the session this attempt built is gone
-(deleted elsewhere). Nothing it confirmed can be trusted, so the failure is
-`session-lost` and the next retry starts fresh.
+Unit tests cover required payloads, malformed/failed responses, exact replay,
+first-conflict retries, cancellation after final token JSON, duplicate presses
+and late navigation. Real handlers use isolated SQLite tests for owner mismatch,
+changed plans, partial-save visibility, cancellation-before-create across DB
+reopening, cancellation during signing, foreign session preservation and lost
+completion response. Regular API behavior remains covered separately.
 
-## The error state
+The real browser harness uses Chromium, actual wizard controls and actual Next
+setup routes against a new temporary database. Only world, config and other
+non-session APIs are mocked; external requests and WebSockets are blocked.
+It records the first submitted API bodies and owner, tests failure/retry through
+the real storage, and navigates Home before a delayed create reaches the server.
 
-The notice says which step failed, why in one fixed category, what is
-already saved, and offers **Try again**. The player's choices stay in the
-wizard. Categories: `network` (no response), `server` (5xx), `rejected`
-(4xx), `malformed`, `session-lost` and `unexpected` (a fault in the wizard
-itself). A failed companion also offers leaving them out of the party —
-which counts as changed choices, so it starts a fresh game.
+```bash
+# Node 22, after frozen dependency install and package builds
+pnpm --filter @mythxengine/web setup:regression
+# Optional installed Chromium binary; fresh isolated browser context only:
+CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  pnpm --filter @mythxengine/web setup:regression
+```
 
-It sits above the footer, outside the scrolling step body: on the party
-step the player has usually scrolled down, and a notice at the top of the
-list would appear off-screen while the button quietly reset. Dismissing it
-keeps the attempt; the next "Start Adventure" still resumes.
-
-The server's own error text is never shown. None of the copy mentions
-quota or suggests that signing in again will help — the rule
-[#671](https://github.com/protoLabsAI/mythxengine/issues/671) sets for
-provider errors (see [Safe Provider Failures](./provider-failures.md)),
-and here neither would even be true: these are the app's own local routes.
-A small diagnostic line (`companion · server · HTTP 500`) gives a safe
-string to quote when reporting a problem.
-
-## What this does not cover
-
-- **Closing or reloading the tab mid-setup.** React doesn't unmount on
-  unload, so nothing is discarded. The unfinished game stays in the
-  session list.
-- **A session create still in flight when abandoned.** The abort is
-  client-side. If the delete reaches the server before the create, the
-  delete misses (404) and the create lands afterwards.
-- **A route change into play that hangs.** The wizard stays on
-  "Starting..."; the game is complete and listed under Continue. A route
-  change that _fails_ is not this case: Next falls back to a full page
-  load.
-- **Name suggestions.** They are optional here. Their request volume and
-  cancellation belong to
-  [#722](https://github.com/protoLabsAI/mythxengine/issues/722).
-
-## Tests
-
-- `apps/web/src/components/solo-wizard/__tests__/setup.test.ts` — every
-  required operation's payload, response validation, resume, lost-response
-  adoption, abort, discard, and the copy rules.
-- `apps/web/src/app/(frontend)/solo/new/__tests__/NewSoloClient.setup.test.tsx`
-  — the wizard end to end against a recording fake of the routes: token,
-  malformed and companion failures, retry, changed choices, unmount,
-  double submit, and a press after success while play loads.
-- `apps/web/src/app/api/sessions/__tests__/setup-routes.test.ts` — the
-  real route handlers on a temp SQLite database: exclusive creation, and
-  whole attempts (including a lost response) landing through them.
+The harness launches/stops its own loopback Next process with temporary data and
+no inherited provider configuration. On failure it retains a temporary Next log;
+on success it removes its temporary database. It does not invoke a model or open
+normal profiles. Automated coverage does not clear #714's **human UX gate**:
+review setup/error copy, notice placement on short screens, retained choices,
+companion removal, and late navigation behavior in the actual product. Keep
+PR #733 draft until that review is complete. Native-provider gates are unchanged.

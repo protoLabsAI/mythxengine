@@ -24,6 +24,17 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS idx_sessions_world_pack_id ON sessions(world_pack_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_updated_at ON sessions(updated_at);
 
+-- Solo setup drafts and cancellation tombstones deliberately outlive sessions.
+-- Publishing the session and completing its setup share one transaction.
+CREATE TABLE IF NOT EXISTS session_setups (
+  session_id TEXT PRIMARY KEY,
+  owner_hash TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'canceled', 'completed')),
+  plan TEXT,
+  state TEXT,
+  created_at TEXT NOT NULL
+);
+
 -- World Packs: generated world content.
 -- compiled_version: monotonically incremented on every compiled-blob
 -- write. Drives optimistic concurrency on entity CRUD: clients capture

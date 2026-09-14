@@ -232,6 +232,7 @@ describe("NewSoloClient — setup failures", () => {
       sessionId: expect.any(String),
       name: "Aria's Adventure",
       worldPackId: "ashen-reach",
+      setupCharacters: expect.any(Array),
     });
     expect(character.path).toBe(`/api/sessions/${session.body?.sessionId}/characters`);
     expect(character.body).toEqual({
@@ -270,7 +271,7 @@ describe("NewSoloClient — setup failures", () => {
 
     expect(within(alert).getByText("Couldn't add Brakka to your party")).toBeInTheDocument();
     expect(alert).toHaveTextContent("Or leave Brakka out of your party.");
-    expect(alert).toHaveTextContent("Already saved: the game session, your character.");
+    expect(alert).toHaveTextContent("Setup progress saved: the game session, your character.");
     expect(server.requestsFor("companion")[0].body).toEqual({
       characterId: expect.any(String),
       name: "Brakka",
@@ -393,7 +394,7 @@ describe("NewSoloClient — setup failures", () => {
     await waitFor(() => expect(nav.push).toHaveBeenCalledTimes(1));
 
     const deletes = server.requests.filter((r) => r.method === "DELETE");
-    expect(deletes.map((r) => r.path)).toEqual([`/api/sessions/${abandonedId}`]);
+    expect(deletes.map((r) => r.path)).toEqual([`/api/sessions/${abandonedId}/setup`]);
     const freshId = server.requestsFor("session")[1].body?.sessionId as string;
     expect(freshId).not.toBe(abandonedId);
     expect(nav.push).toHaveBeenCalledWith(sessionPlayHref(freshId));
@@ -422,7 +423,7 @@ describe("NewSoloClient — setup failures", () => {
 
     await waitFor(() =>
       expect(server.requests.filter((r) => r.method === "DELETE")).toEqual([
-        expect.objectContaining({ path: `/api/sessions/${sessionId}`, keepalive: true }),
+        expect.objectContaining({ path: `/api/sessions/${sessionId}/setup`, keepalive: true }),
       ])
     );
     expect(inFlight.signal?.aborted).toBe(true);
@@ -480,4 +481,26 @@ describe("NewSoloClient — setup failures", () => {
     expect([...server.sessions.keys()]).toEqual([sessionId]);
     expect(stored()[0].characters).toHaveLength(2);
   });
+});
+
+it("does not navigate when unmount races the final successful token JSON", async () => {
+  const view = await reachPartyStep();
+  const real = server.fetch;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const response = await real(input, init);
+    if (String(input).endsWith("/token")) {
+      const json = response.json.bind(response);
+      response.json = async () => {
+        const body = await json();
+        view.unmount();
+        return body;
+      };
+    }
+    return response;
+  });
+  fireEvent.click(button(/start adventure/i));
+  await waitFor(() => expect(server.requestsFor("token")).toHaveLength(1));
+  await settle();
+  expect(nav.push).not.toHaveBeenCalled();
+  expect(server.sessions.size).toBe(1); // committed completion survives late cleanup
 });

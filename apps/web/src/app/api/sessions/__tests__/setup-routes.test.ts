@@ -49,6 +49,7 @@ async function loadRoutes() {
     sessions: await import("@/app/api/sessions/route"),
     session: await import("@/app/api/sessions/[sessionId]/route"),
     characters: await import("@/app/api/sessions/[sessionId]/characters/route"),
+    setup: await import("@/app/api/sessions/[sessionId]/setup/route"),
     token: await import("@/app/api/sessions/[sessionId]/token/route"),
   };
 }
@@ -67,9 +68,11 @@ function routeFetch(routes: Routes): typeof fetch {
     if (url.pathname === "/api/sessions" && request.method === "POST") {
       return routes.sessions.POST(request);
     }
-    const match = url.pathname.match(/^\/api\/sessions\/([^/]+)(?:\/(characters|token))?$/);
+    const match = url.pathname.match(/^\/api\/sessions\/([^/]+)(?:\/(characters|token|setup))?$/);
     if (match) {
       const ctx = { params: Promise.resolve({ sessionId: match[1] }) };
+      if (match[2] === "setup" && request.method === "DELETE")
+        return routes.setup.DELETE(request, ctx);
       if (!match[2] && request.method === "DELETE") return routes.session.DELETE(request, ctx);
       if (match[2] === "characters" && request.method === "POST") {
         return routes.characters.POST(request, ctx);
@@ -228,7 +231,7 @@ describe("setup routes — runSoloSetup through the real handlers", () => {
     const real = routeFetch(routes);
     const attempt = startSoloSetupAttempt(plan);
     const failCompanion: typeof fetch = async (input, init) =>
-      String(init?.body).includes('"isPlayer":false')
+      String(input).endsWith("/characters") && String(init?.body).includes('"isPlayer":false')
         ? new Response(JSON.stringify({ error: "Injected" }), { status: 500 })
         : real(input, init);
 
@@ -244,4 +247,202 @@ describe("setup routes — runSoloSetup through the real handlers", () => {
       reason: "session-lost",
     });
   });
+});
+
+/** Capture exactly the initial plan the production runner submits. */
+async function prepared() {
+  const routes = await loadRoutes();
+  const attempt = startSoloSetupAttempt(plan);
+  const real = routeFetch(routes);
+  const calls: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
+  const transport: typeof fetch = async (input, init) => {
+    calls.push({ input, init });
+    if (String(input).endsWith("/token")) return new Response("{}", { status: 503 });
+    return real(input, init);
+  };
+  await expect(runSoloSetup(attempt, { fetch: transport })).rejects.toBeInstanceOf(SoloSetupError);
+  return { routes, attempt, real, calls };
+}
+
+async function visible() {
+  const { getSessionManager } = await import("@/lib/sqlite-tool-context");
+  return getSessionManager().list();
+}
+
+describe("owned setup publication and cancellation", () => {
+  it("keeps partial sessions out of Continue and publishes every planned character together", async () => {
+    const { attempt, real } = await prepared();
+    expect(await visible()).toEqual([]);
+    await runSoloSetup(attempt, { fetch: real });
+    expect(await visible()).toEqual([attempt.sessionId]);
+    expect(await listCharacters(attempt.sessionId)).toHaveLength(2);
+    await discardSoloSetup(attempt, { fetch: real });
+    expect(await visible()).toEqual([attempt.sessionId]);
+  });
+
+  it("records cancellation before create and survives reopening the database", async () => {
+    const { attempt, calls } = await prepared();
+    const freshId = crypto.randomUUID();
+    const create = JSON.parse(String(calls[0].init?.body));
+    create.sessionId = freshId;
+    const headers = calls[0].init?.headers;
+    const routes = await loadRoutes();
+    expect(
+      (
+        await routes.setup.DELETE(
+          new Request(`http://localhost/api/sessions/${freshId}/setup`, {
+            method: "DELETE",
+            headers,
+          }),
+          { params: Promise.resolve({ sessionId: freshId }) }
+        )
+      ).status
+    ).toBe(200);
+    const { closeSqliteConnections } = await import("@mythxengine/storage");
+    closeSqliteConnections();
+    const response = await routes.sessions.POST(
+      new Request("http://localhost/api/sessions", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(create),
+      })
+    );
+    expect(response.status).toBe(404);
+    expect(await visible()).toEqual([]);
+    expect(attempt.sessionId).not.toBe(freshId);
+  });
+
+  it("rejects a different owner for create, character, token and cancel", async () => {
+    const { attempt, real, calls } = await prepared();
+    for (const call of calls) {
+      const headers = new Headers(call.init?.headers);
+      headers.set("x-mythx-setup-owner", crypto.randomUUID());
+      expect((await real(call.input, { ...call.init, headers })).status).toBe(409);
+    }
+    expect(
+      (
+        await real(`/api/sessions/${attempt.sessionId}/setup`, {
+          method: "DELETE",
+          headers: { "x-mythx-setup-owner": crypto.randomUUID() },
+        })
+      ).status
+    ).toBe(409);
+    await runSoloSetup(attempt, { fetch: real });
+    expect(await visible()).toEqual([attempt.sessionId]);
+  });
+
+  it("rejects changed plan and character payloads even for the owner", async () => {
+    const { calls, real } = await prepared();
+    for (const call of calls.slice(0, -1)) {
+      const body = { ...JSON.parse(String(call.init?.body)), name: "Changed" };
+      expect((await real(call.input, { ...call.init, body: JSON.stringify(body) })).status).toBe(
+        409
+      );
+    }
+    expect(await visible()).toEqual([]);
+  });
+
+  it("never adopts or deletes an unrelated session after repeated first-step conflicts", async () => {
+    const { routes, calls, attempt, real } = await prepared();
+    // A normal API caller can independently use the same ID while a draft is pending.
+    expect(
+      (
+        await routes.sessions.POST(
+          post("/api/sessions", {
+            sessionId: attempt.sessionId,
+            name: "Foreign",
+            worldPackId: "elsewhere",
+          })
+        )
+      ).status
+    ).toBe(200);
+    await expect(runSoloSetup(attempt, { fetch: real })).rejects.toBeInstanceOf(SoloSetupError);
+    await expect(runSoloSetup(attempt, { fetch: real })).rejects.toBeInstanceOf(SoloSetupError);
+    await discardSoloSetup(attempt, { fetch: real });
+    expect(await visible()).toEqual([attempt.sessionId]);
+    expect(await listCharacters(attempt.sessionId)).toEqual([]);
+    const foreignOwner = new Headers(calls[0].init?.headers);
+    foreignOwner.set("x-mythx-setup-owner", crypto.randomUUID());
+    expect((await real(calls[0].input, { ...calls[0].init, headers: foreignOwner })).status).toBe(
+      409
+    );
+  });
+
+  it("cancellation wins while token signing is pending and no cookie or session escapes", async () => {
+    const { attempt, real } = await prepared();
+    const tokens = await import("@/lib/session-token");
+    let release!: (token: string) => void;
+    const sign = vi.spyOn(tokens, "issueSessionToken").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        })
+    );
+    const finish = runSoloSetup(attempt, { fetch: real });
+    await vi.waitFor(() => expect(sign).toHaveBeenCalledTimes(1));
+    await discardSoloSetup(attempt, { fetch: real });
+    release("synthetic-token");
+    await expect(finish).rejects.toBeInstanceOf(SoloSetupError);
+    expect(await visible()).toEqual([]);
+  });
+
+  it("lost completion response retries without republishing or deleting the finished game", async () => {
+    const { attempt, real } = await prepared();
+    const lossy: typeof fetch = async (input, init) => {
+      await real(input, init);
+      throw new TypeError("Lost");
+    };
+    await expect(runSoloSetup(attempt, { fetch: lossy })).rejects.toBeInstanceOf(SoloSetupError);
+    await discardSoloSetup(attempt, { fetch: real });
+    await runSoloSetup(attempt, { fetch: real });
+    expect(await visible()).toEqual([attempt.sessionId]);
+    expect(await listCharacters(attempt.sessionId)).toHaveLength(2);
+  });
+});
+
+it("does not replay completed authority into a deleted and recreated session ID", async () => {
+  const { routes, attempt, real } = await prepared();
+  await runSoloSetup(attempt, { fetch: real });
+  await routes.session.DELETE(
+    new Request(`http://localhost/api/sessions/${attempt.sessionId}`, { method: "DELETE" }),
+    { params: Promise.resolve({ sessionId: attempt.sessionId }) }
+  );
+  await routes.sessions.POST(
+    post("/api/sessions", {
+      sessionId: attempt.sessionId,
+      name: "Replacement",
+      worldPackId: "elsewhere",
+    })
+  );
+  const replay = await real(`/api/sessions/${attempt.sessionId}/token`, {
+    method: "POST",
+    headers: { "x-mythx-setup-owner": attempt.ownerId },
+    body: JSON.stringify({ playerId: attempt.characterId }),
+  });
+  expect(replay.status).toBe(404);
+  expect(replay.headers.get("set-cookie")).toBeNull();
+  await discardSoloSetup(attempt, { fetch: real });
+  expect(await visible()).toEqual([attempt.sessionId]);
+  expect(await listCharacters(attempt.sessionId)).toEqual([]);
+});
+
+it("refuses repeated initial collisions and scoped cleanup without touching a foreign game", async () => {
+  const { routes, calls, real } = await prepared();
+  const id = crypto.randomUUID();
+  await routes.sessions.POST(
+    post("/api/sessions", { sessionId: id, name: "Foreign", worldPackId: "elsewhere" })
+  );
+  const first = calls[0];
+  const body = { ...JSON.parse(String(first.init?.body)), sessionId: id };
+  for (let i = 0; i < 2; i++) {
+    expect((await real(first.input, { ...first.init, body: JSON.stringify(body) })).status).toBe(
+      409
+    );
+  }
+  expect(
+    (await real(`/api/sessions/${id}/setup`, { method: "DELETE", headers: first.init?.headers }))
+      .status
+  ).toBe(409);
+  expect(await visible()).toEqual([id]);
+  expect(await listCharacters(id)).toEqual([]);
 });

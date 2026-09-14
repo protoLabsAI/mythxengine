@@ -12,6 +12,7 @@
     "type-check": "tsgo --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "setup:regression": "node scripts/check-solo-setup.mjs",
     "frame:regression": "node scripts/check-frame-controls.mjs",
     "migrate": "tsx src/scripts/migrate-files-to-sqlite.ts"
   },
