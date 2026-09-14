@@ -1,0 +1,173 @@
+/** Characterization golden for the active API implementation of HostGMTurnPort. */
+
+import { describe, expect, it } from "vitest";
+import { MockLanguageModelV3 } from "ai/test";
+import { z } from "zod";
+import type { ToolContext } from "@mythxengine/types";
+import type { DispatchableSharedTool } from "../../../lib/guarded-tool-dispatch";
+import { createApiSdkGMTurnPort } from "../api-sdk-turn";
+
+type StreamPart =
+  Awaited<ReturnType<MockLanguageModelV3["doStream"]>>["stream"] extends ReadableStream<infer Part>
+    ? Part
+    : never;
+
+interface ScriptStep {
+  text?: string;
+  call?: { id: string; name: string; input: Record<string, unknown> };
+}
+
+function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
+  let index = 0;
+  return new MockLanguageModelV3({
+    doStream: async () => {
+      const next = script[index++];
+      if (!next) throw new Error("Unexpected extra model step");
+      const parts: StreamPart[] = [{ type: "stream-start", warnings: [] }];
+      if (next.text) {
+        parts.push(
+          { type: "text-start", id: "text" },
+          { type: "text-delta", id: "text", delta: next.text },
+          { type: "text-end", id: "text" }
+        );
+      }
+      if (next.call) {
+        parts.push({
+          type: "tool-call",
+          toolCallId: next.call.id,
+          toolName: next.call.name,
+          input: JSON.stringify(next.call.input),
+        });
+      }
+      parts.push({
+        type: "finish",
+        finishReason: {
+          unified: next.call ? "tool-calls" : "stop",
+          raw: next.call ? "tool_calls" : "stop",
+        },
+        usage: {
+          inputTokens: { total: 5, noCache: 5, cacheRead: 0, cacheWrite: 0 },
+          outputTokens: { total: 5, text: 5, reasoning: 0 },
+        },
+      });
+      return {
+        stream: new ReadableStream<StreamPart>({
+          start(controller) {
+            for (const part of parts) controller.enqueue(part);
+            controller.close();
+          },
+        }),
+      };
+    },
+  });
+}
+
+const echoTool: DispatchableSharedTool = {
+  name: "host_echo",
+  description: "Echo a fixture value",
+  inputSchema: z.object({ sessionId: z.string(), value: z.number() }),
+  async handler(input) {
+    const parsed = input as { sessionId: string; value: number };
+    return { sessionId: parsed.sessionId, doubled: parsed.value * 2 };
+  },
+};
+
+function promptShape(model: MockLanguageModelV3) {
+  return model.doStreamCalls.map((call) => ({
+    toolChoice: call.toolChoice,
+    toolNames: call.tools?.map((tool) => tool.name),
+    messages: call.prompt.map((message) => ({
+      role: message.role,
+      content:
+        typeof message.content === "string"
+          ? message.content
+          : message.content.map((part) =>
+              "text" in part
+                ? { type: part.type, text: part.text }
+                : "toolName" in part
+                  ? { type: part.type, toolName: part.toolName, toolCallId: part.toolCallId }
+                  : { type: part.type }
+            ),
+    })),
+  }));
+}
+
+describe("API SDK host GM-turn port", () => {
+  it("matches the recorded prompt, history, tool, narration, and result contract", async () => {
+    const model = scriptedModel([
+      {
+        text: "I will inspect the hidden ledger before answering.",
+        call: { id: "call-1", name: "host_echo", input: { sessionId: "model-made", value: 4 } },
+      },
+      { text: "The ledger snaps shut beneath your hand." },
+    ]);
+    const streamed: string[] = [];
+    let flushes = 0;
+
+    const result = await createApiSdkGMTurnPort(model).run({
+      system: "Fixture system prompt",
+      messages: [
+        { role: "user", content: "Earlier intent" },
+        { role: "assistant", content: "Earlier narration" },
+        { role: "user", content: "Open the ledger" },
+      ],
+      tools: [echoTool],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stepCap: 4,
+      stream: {
+        delta: (chunk) => streamed.push(chunk),
+        flush: () => {
+          flushes += 1;
+        },
+      },
+    });
+
+    const observed = {
+      transport: createApiSdkGMTurnPort(model).transport,
+      result,
+      streamed,
+      flushes,
+      providerCalls: promptShape(model),
+    };
+    await expect(`${JSON.stringify(observed, null, 2)}\n`).toMatchFileSnapshot(
+      "./__goldens__/api-sdk-turn.json"
+    );
+
+    // These remain direct assertions so updating a golden cannot bless the
+    // two highest-risk regressions: leaking tool preamble or trusting a model
+    // supplied session id.
+    expect(streamed.join("")).not.toContain("hidden ledger");
+    expect(result.steps[0].toolResults[0].output).toEqual({
+      sessionId: "session-owned",
+      doubled: 8,
+    });
+  });
+
+  it("keeps cap metadata while recovering tool-only narration without tools", async () => {
+    const model = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
+      { call: { id: "call-2", name: "host_echo", input: { sessionId: "wrong", value: 2 } } },
+      { text: "Two brass counters settle on the table." },
+    ]);
+    const streamed: string[] = [];
+
+    const result = await createApiSdkGMTurnPort(model).run({
+      system: "Fixture system prompt",
+      messages: [{ role: "user", content: "Count them" }],
+      tools: [echoTool],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stepCap: 2,
+      stream: { delta: (chunk) => streamed.push(chunk), flush: () => {} },
+    });
+
+    expect(result).toMatchObject({
+      outcome: "capped",
+      finishReason: "tool-calls",
+      narration: "Two brass counters settle on the table.",
+      toolsUsed: ["host_echo", "host_echo"],
+    });
+    expect(model.doStreamCalls).toHaveLength(3);
+    expect(model.doStreamCalls[2].toolChoice).toEqual({ type: "none" });
+    expect(streamed.join("")).toBe("Two brass counters settle on the table.");
+  });
+});

@@ -277,3 +277,12 @@ export function getActiveTools(allTools: ToolSet, phase: GamePhase): ToolSet {
 export function getActiveToolNames(phase: GamePhase): string[] {
   return [...CORE_TOOLS, ...PHASE_TOOLS[phase]];
 }
+
+/** Select transport-neutral host tool definitions with the same phase policy. */
+export function getActiveToolDefinitions<T extends { name: string }>(
+  allTools: readonly T[],
+  phase: GamePhase
+): T[] {
+  const allowedNames = new Set(getActiveToolNames(phase));
+  return allTools.filter((definition) => allowedNames.has(definition.name));
+}

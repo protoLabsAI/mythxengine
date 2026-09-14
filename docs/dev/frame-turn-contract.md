@@ -48,8 +48,8 @@ tool mutation. The last case deliberately asserts that no new frame is saved
 while the tool mutation remains. Failure is not rollback, and rerunning a
 mutating turn is not guaranteed safe. Durable operation recovery, cancellation,
 and deduplication remain [#665](https://github.com/protoLabsAI/mythxengine/issues/665).
-The broader shared turn-port extraction remains
-[#664](https://github.com/protoLabsAI/mythxengine/issues/664).
+The provider boundary and its API characterization are documented in the
+[host-owned GM turn port](./host-gm-turn-port.md).
 
 ```bash
 pnpm --filter @mythxengine/web exec vitest run \

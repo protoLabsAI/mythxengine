@@ -19,7 +19,6 @@
  */
 
 import { randomUUID } from "crypto";
-import { streamText, stepCountIs, type ModelMessage } from "ai";
 import { allSharedTools } from "@mythxengine/tools";
 import type { BrowseShopOutput, FrameSceneOutput } from "@mythxengine/tools";
 import { buildSystemPromptParts } from "@mythxengine/agents/system-prompt";
@@ -34,9 +33,7 @@ import type {
 import { GM_MOVE_DESCRIPTIONS, type GMMove } from "@mythxengine/types";
 import { getEventBus, createEvent } from "../eventBus";
 import { getModel } from "../../lib/ai-provider";
-import { toAISDKTools } from "../../lib/tool-adapter";
-import { channelMarkerTransform } from "../../lib/chat/channel-marker-filter";
-import { getActiveTools, type GamePhase } from "../../lib/active-tools";
+import { getActiveToolDefinitions, type GamePhase } from "../../lib/active-tools";
 import { createSqliteToolContext, getActManager } from "../../lib/sqlite-tool-context";
 import {
   runOnSessionStart,
@@ -47,6 +44,8 @@ import { buildGameSnapshot } from "../game-loop/sync";
 import { getWorldSummary } from "../world-summary";
 import { buildGMTurnPromptInputs } from "../gm-turn/prompt-inputs";
 import { startTrainingTurn, type TrainingTurnHandle } from "../gm-turn/training-events";
+import { createApiSdkGMTurnPort } from "../gm-turn/api-sdk-turn";
+import type { HostGMTurnMessage, HostGMTurnPort, HostGMTurnStep } from "../gm-turn/host-turn";
 import { FRAME_REPLAY_WINDOW } from "./memory";
 import { projectGameFrame } from "./project";
 import { requestSceneArt } from "./scene-art";
@@ -58,7 +57,7 @@ import {
   type FrameTurnStartedPayload,
 } from "./stream-events";
 
-const STEP_CAP = 12;
+export const FRAME_GM_STEP_CAP = 12;
 
 /** Max frames kept in worldState.frameHistory — oldest dropped first. */
 const FRAME_HISTORY_CAP = 100;
@@ -69,6 +68,11 @@ const DELTA_FLUSH_INTERVAL_MS = 100;
 export interface FrameTurnInput {
   /** Player intent — free text, or a suggested-action label. */
   text: string;
+}
+
+export interface FrameTurnOptions {
+  /** Internal provider seam. The HTTP route omits this and remains on API SDK. */
+  turnPort?: HostGMTurnPort;
 }
 
 export interface ToolResultLike {
@@ -132,8 +136,8 @@ function resistableOf(
   return undefined;
 }
 
-function resultsOf(steps: Array<{ toolResults?: unknown[] }>): ToolResultLike[] {
-  return steps.flatMap((s) => (s.toolResults ?? []) as ToolResultLike[]);
+function resultsOf(steps: HostGMTurnStep[]): ToolResultLike[] {
+  return steps.flatMap((step) => step.toolResults);
 }
 
 function outputOf<T>(results: ToolResultLike[], toolName: string): T | undefined {
@@ -347,7 +351,11 @@ async function openActiveAct(sessionId: string): Promise<number | undefined> {
  * Throws on unknown session ("Session not found: …") and on credential
  * resolution failures (surface as 503 in the route).
  */
-export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Promise<GameFrame> {
+export async function runFrameTurn(
+  sessionId: string,
+  input: FrameTurnInput,
+  options: FrameTurnOptions = {}
+): Promise<GameFrame> {
   // `sessionId` on the context: the AI SDK tool adapter overrides every
   // tool input's sessionId with it (kills fabricated placeholder ids),
   // and the onSessionStart hook requires it.
@@ -416,7 +424,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
   const worldState = (session.worldState ?? {}) as Record<string, unknown>;
   const turn = (typeof worldState.frameTurn === "number" ? worldState.frameTurn : 0) + 1;
 
-  const model = getModel(undefined, "orchestrator");
+  const turnPort = options.turnPort ?? createApiSdkGMTurnPort(getModel(undefined, "orchestrator"));
 
   // ── Prompt kit (mirrors /api/chat's assembly) ───────────────────────
   // Without these the dynamic prompt slab renders empty and the GM is
@@ -521,7 +529,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
   const priorFrames = Array.isArray(worldState.frameHistory)
     ? (worldState.frameHistory as GameFrame[]).slice(-FRAME_REPLAY_WINDOW)
     : [];
-  const messages: ModelMessage[] = [];
+  const messages: HostGMTurnMessage[] = [];
   for (const past of priorFrames) {
     if (!past.narration) continue;
     messages.push({ role: "user", content: past.playerInput ?? "(the player acts)" });
@@ -533,9 +541,8 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
   }
   messages.push({ role: "user", content: input.text });
 
-  const allAITools = toAISDKTools(allSharedTools, ctx);
   const toolPhase: GamePhase = session.combat?.active ? "combat" : "exploration";
-  const tools = getActiveTools(allAITools, toolPhase);
+  const tools = getActiveToolDefinitions(allSharedTools, toolPhase);
 
   // ── Streaming plumbing ───────────────────────────────────────────────
   // Narration deltas go out on the session chat channel as they arrive,
@@ -583,44 +590,6 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
     else flushTimer = setTimeout(flushDelta, DELTA_FLUSH_INTERVAL_MS - elapsed);
   };
 
-  // Nothing reaches the player until the step it came from is known to
-  // be prose rather than working-out.
-  //
-  // A step that ends in tool calls carries the model reasoning about the
-  // lookups it is about to make, and that reasoning names things players
-  // are not supposed to know — which clock it is checking, which NPC's
-  // disposition, what it is about to reveal. Streaming text as it
-  // arrived put all of it on screen; the text-first, tool-calls-last
-  // ordering means it was always on screen before anything could know it
-  // was preamble.
-  //
-  // So each step's text is buffered and released only at `finish-step`,
-  // and only when the step made no tool calls. During a lookup the
-  // player sees the pending indicator, not the GM's homework. This
-  // matches the persisted narration exactly (see the assembly below),
-  // so what streams is what ends up in the frame.
-  //
-  // The model habitually emits whitespace-only fragments ("\n\n") around
-  // tool calls — those are suppressed so the page's "streaming" state
-  // never turns on for text the player can't see (which rendered as a
-  // bare blinking cursor).
-  let visibleStreamed = false;
-  let stepBreakPending = false;
-  let stepBuffer = "";
-  let stepUsedTools = false;
-
-  const queueNarrationChunk = (chunk: string): void => {
-    let text = chunk;
-    if (!visibleStreamed || stepBreakPending) {
-      text = text.replace(/^\s+/, "");
-      if (!text) return;
-      if (stepBreakPending) queueDelta("\n\n");
-      stepBreakPending = false;
-      visibleStreamed = true;
-    }
-    queueDelta(text);
-  };
-
   publishStreamEvent<FrameTurnStartedPayload>(FrameStreamEventTypes.TURN_STARTED, {
     turnToken,
     turn,
@@ -651,110 +620,18 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       ...(worldPackId ? { "chat.world_pack_id": worldPackId } : {}),
     });
 
-    const result = streamText({
-      model,
+    // This is the only active turn transport. The fixed API adapter preserves
+    // current behavior while exposing the host-owned port that #666 can later
+    // implement after #665 adds request identity and cancellation.
+    const turnResult = await turnPort.run({
       system: `${staticPart}\n\n${dynamicPart}${frameInstruction}`,
       messages,
       tools,
-      stopWhen: stepCountIs(STEP_CAP),
-      // gpt-oss-family models (and some quantized local builds) leak
-      // tokenizer tokens like `<|channel>thought<channel|>` into visible
-      // output. /api/chat has always stripped these; the frame path never
-      // did, so they reached the narration panel verbatim — and, worse,
-      // got persisted into frameHistory and replayed as memory on every
-      // later turn.
-      experimental_transform: channelMarkerTransform(),
+      toolContext: ctx,
+      stepCap: FRAME_GM_STEP_CAP,
+      stream: { delta: queueDelta, flush: flushDelta },
     });
-
-    // Consume the full stream as it arrives. Every step's prose is kept
-    // (append-only) — a step boundary just queues a paragraph break for
-    // the next visible text instead of discarding what already streamed.
-    let streamError: unknown;
-    for await (const part of result.fullStream) {
-      if (part.type === "text-delta") {
-        stepBuffer += part.text;
-      } else if (part.type === "tool-call") {
-        // Whatever this step said, it said it on the way to a tool call.
-        stepUsedTools = true;
-      } else if (part.type === "finish-step") {
-        if (!stepUsedTools && stepBuffer.trim()) queueNarrationChunk(stepBuffer);
-        stepBuffer = "";
-        stepUsedTools = false;
-      } else if (part.type === "start-step") {
-        if (visibleStreamed) stepBreakPending = true;
-      } else if (part.type === "error") {
-        streamError = part.error;
-      }
-    }
-    flushDelta();
-
-    if (streamError !== undefined) {
-      throw streamError instanceof Error ? streamError : new Error(String(streamError));
-    }
-
-    // The result's awaitable promises read from internal buffers — the
-    // stream above is already fully consumed (see dispatch.ts for the
-    // same pattern).
-    const steps = await result.steps;
-    const finishReason = await result.finishReason;
-    const toolsUsed = steps.flatMap((step) => step.toolCalls.map((call) => call.toolName));
-    const outcome = finishReason === "tool-calls" && steps.length >= STEP_CAP ? "capped" : "ok";
-
-    // The turn's narration is the prose of the steps that ENDED in prose.
-    //
-    // A step that ends in tool calls carries the model talking about the
-    // calls it is about to make — "Let me look up the opening scene
-    // location…". That is working-out, not narration, and joining every
-    // step's text put it on the screen as the GM's own words. It read
-    // worst exactly where it mattered most: the first frame of a new
-    // game, where the opening beat needs the most lookups.
-    //
-    // Steps with no tool calls are still all included, so prose written
-    // mid-turn survives — which is why this cannot just use the SDK's
-    // `result.text` (only the LAST step). If the filter leaves nothing,
-    // the recovery pass below writes the beat explicitly.
-    let narration = steps
-      .filter((s) => s.toolCalls.length === 0)
-      .map((s) => (s.text ?? "").trim())
-      .filter((t) => t.length > 0)
-      .join("\n\n");
-
-    // Recovery pass: if the whole turn produced zero prose (e.g. the
-    // model burned every step on tool calls and hit the step cap), run
-    // one tool-disabled continuation so the player still gets a real
-    // narration beat. Its deltas stream on the same turn token. Best
-    // effort — on failure the static fallback below ships.
-    if (!narration) {
-      try {
-        const response = await result.response;
-        const followupMessages: ModelMessage[] = [
-          ...messages,
-          ...response.messages,
-          {
-            role: "user",
-            content:
-              "Write the narration beat for what just happened: 2–5 sentences " +
-              "of pure prose, second person, present tense. No tool calls, no " +
-              "headings, no questions.",
-          },
-        ];
-        const followup = streamText({
-          model,
-          experimental_transform: channelMarkerTransform(),
-          system: `${staticPart}\n\n${dynamicPart}${frameInstruction}`,
-          messages: followupMessages,
-          tools,
-          toolChoice: "none",
-        });
-        for await (const part of followup.fullStream) {
-          if (part.type === "text-delta") queueNarrationChunk(part.text);
-        }
-        flushDelta();
-        narration = (await followup.text).trim();
-      } catch (err) {
-        console.warn("[frame-executor] narration recovery pass failed:", err);
-      }
-    }
+    const { steps, narration, finishReason, outcome, toolsUsed } = turnResult;
 
     // ── Merge turn artifacts onto the state projection ────────────────
     const frame = await projectGameFrame(sessionId, { turn });
@@ -762,7 +639,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       throw new Error(`Session disappeared during turn: ${sessionId}`);
     }
 
-    const results = resultsOf(steps as Array<{ toolResults?: unknown[] }>);
+    const results = resultsOf(steps);
 
     // Persisted combat is authoritative even when this turn also produced
     // dialogue, shop, or rest output. Otherwise replay successful scene
@@ -930,7 +807,7 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
       outcome,
       finishReason,
       stepCount: steps.length,
-      stepCap: STEP_CAP,
+      stepCap: FRAME_GM_STEP_CAP,
       toolsUsed,
     });
     turnSpan?.span.setAttributes({
