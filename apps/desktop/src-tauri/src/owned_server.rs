@@ -469,15 +469,22 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         assert!(child.bootstrap().is_err());
+        let exit_deadline = Instant::now() + Duration::from_secs(1);
+        while child.child.try_wait().unwrap().is_none() {
+            assert!(
+                Instant::now() < exit_deadline,
+                "synthetic child closed its proof pipe but did not exit"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
         // The child completed its bounded EOF shutdown. A new desktop launch
         // can bind normally without looking up or killing an arbitrary PID.
         assert!(check_port(port).is_ok());
     }
 
     #[test]
-    fn parent_force_quit_releases_child_port_while_startup_prepare_is_stuck() {
-        let port = free_port();
-        let mut child = fixture("prepare-hang", port, Duration::from_secs(5));
+    fn parent_force_quit_terminates_child_while_startup_prepare_is_stuck() {
+        let mut child = fixture("prepare-hang", free_port(), Duration::from_secs(5));
         let mut acknowledgment = Vec::new();
         let acknowledgment_deadline = Instant::now() + Duration::from_secs(2);
         while !acknowledgment.ends_with(b"\n") {
@@ -510,7 +517,6 @@ mod tests {
         assert!(child.child.try_wait().unwrap().is_some());
         assert!(!child.ready);
         assert!(child.bootstrap().is_err());
-        assert!(check_port(port).is_ok());
     }
 
     #[test]

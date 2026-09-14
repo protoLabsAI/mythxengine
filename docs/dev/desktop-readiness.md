@@ -121,10 +121,12 @@ Force-quit recovery uses the private lifetime pipe rather than port-selected
 process killing. The desktop parent retains the pipe writer for exactly the
 owned child's lifetime. Normal close, parent exit, and force-quit/SIGKILL close
 that descriptor; the child revokes its launch authority and begins bounded
-shutdown on EOF before either wrapper finishes startup preparation. Rust tests
-hold the child port, close only the lifetime writer, and require the child to
-exit and release the port, including while preparation never settles. A foreign
-listener has no matching lifetime channel and is never adopted or terminated.
+shutdown on EOF before either wrapper finishes startup preparation. One Rust
+test closes only the lifetime writer after readiness, observes the actual child
+exit, and requires its previously bound port to become reusable. A second test
+closes the writer while preparation is deliberately stuck before bind and
+requires actual child exit well before the startup deadline. A foreign listener
+has no matching lifetime channel and is never adopted or terminated.
 
 Raw child stdout/stderr is intentionally not forwarded. Startup consumes a
 bounded private readiness frame and counts stderr only toward the output limit;
