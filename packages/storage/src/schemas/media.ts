@@ -8,7 +8,7 @@ export const MediaEntrySchema = z.object({
   /** Unique media ID */
   id: z.string(),
 
-  /** Filename on disk (within the media/ directory) */
+  /** Immutable asset filename within media/. Retained after selection is removed. */
   filename: z.string(),
 
   /** MIME type */

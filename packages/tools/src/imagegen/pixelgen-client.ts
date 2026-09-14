@@ -169,7 +169,7 @@ export async function generateAndSave(
 
   const mediaId = randomUUID();
   const prefix = params.filenamePrefix || "gen";
-  const filename = `${prefix}_${mediaId.slice(0, 8)}_${result.seed}.png`;
+  const filename = `${prefix}_${mediaId}.png`;
 
   const entry = {
     id: mediaId,

@@ -13,7 +13,7 @@
  *   - 404 when world/entity doesn't exist
  *   - Successful upload writes file under world media dir, returns
  *     `{ imageUrl, role, sizeBytes }`, deduped via the manifest
- *   - Re-upload replaces same-role image (file count + manifest stay at 1)
+ *   - Re-upload replaces same-role selection and retains immutable files
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -231,7 +231,7 @@ describe("POST /api/worlds/[worldId]/entity-image/upload", () => {
     expect(body.role).toBe("portrait");
     expect(body.sizeBytes).toBe(FAKE_PNG_BYTES.length);
     expect(body.imageUrl).toMatch(
-      new RegExp(`^/api/media/world/${WORLD_ID}/npc_captain-ravens_portrait_[a-f0-9]+\\.png$`)
+      new RegExp(`^/api/media/world/${WORLD_ID}/npc_captain-ravens_portrait_[a-f0-9-]{36}\\.png$`)
     );
 
     // File landed on disk under the world's media dir.
@@ -255,7 +255,7 @@ describe("POST /api/worlds/[worldId]/entity-image/upload", () => {
     expect(body.imageUrl).toMatch(/\.jpg$/);
   });
 
-  it("re-upload replaces the same-role image (file + manifest dedupe)", async () => {
+  it("re-upload replaces current selection and retains both immutable files", async () => {
     const { POST } = await import("../route");
     const url = `http://t/api/worlds/${WORLD_ID}/entity-image/upload?type=npcs&entityId=captain-ravens`;
 
@@ -271,7 +271,7 @@ describe("POST /api/worlds/[worldId]/entity-image/upload", () => {
     const portraits = listMediaFiles(WORLD_ID).filter((f) =>
       f.startsWith("npc_captain-ravens_portrait_")
     );
-    expect(portraits.length).toBe(1);
+    expect(portraits.length).toBe(2);
 
     const { getWorldMediaManager } = await import("@/lib/sqlite-tool-context");
     const manifestEntries = await getWorldMediaManager().listByEntity(

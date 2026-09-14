@@ -169,7 +169,7 @@ describe("POST /api/worlds/[worldId]/entity-image/pending", () => {
     expect(body.promoted).toBe(false);
   });
 
-  it("promotes pending into canonical and sweeps the prior canonical file", async () => {
+  it("promotes pending into canonical and retains the prior canonical file", async () => {
     const seeded = await seedCanonicalAndPending();
     const { POST } = await import("../route");
     const res = await POST(
@@ -186,9 +186,9 @@ describe("POST /api/worlds/[worldId]/entity-image/pending", () => {
     expect(body.imageUrl).toBe(`/api/media/world/${WORLD_ID}/${seeded.pendingFilename}`);
     expect(body.role).toBe("portrait");
 
-    // Disk: only the promoted file remains.
+    // Disk: both immutable URLs remain readable.
     const pngs = listMediaFiles(WORLD_ID).filter((f) => f.endsWith(".png"));
-    expect(pngs).toEqual([seeded.pendingFilename]);
+    expect(pngs.sort()).toEqual([seeded.canonicalFilename, seeded.pendingFilename].sort());
 
     // Manifest: default listing now shows the promoted entry as canonical
     // (no pending flag).
@@ -229,9 +229,9 @@ describe("DELETE /api/worlds/[worldId]/entity-image/pending", () => {
     const body = await res.json();
     expect(body.discarded).toBe(true);
 
-    // Pending file gone, canonical remains.
+    // Discard removes selection; immutable files remain retained.
     const pngs = listMediaFiles(WORLD_ID).filter((f) => f.endsWith(".png"));
-    expect(pngs).toEqual([seeded.canonicalFilename]);
+    expect(pngs.sort()).toEqual([seeded.canonicalFilename, seeded.pendingFilename].sort());
 
     const { getWorldMediaManager } = await import("@/lib/sqlite-tool-context");
     const all = await getWorldMediaManager().listByEntity(WORLD_ID, "npc", "captain-ravens", {

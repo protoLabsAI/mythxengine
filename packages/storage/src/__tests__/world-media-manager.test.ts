@@ -158,7 +158,7 @@ describe("WorldMediaManager", () => {
       });
     }
 
-    it("persists the new entry and sweeps prior same-role entries (manifest + files)", async () => {
+    it("persists the new entry and replaces same-role selection and retains both immutable files", async () => {
       await manager.save(
         "pack-1",
         entryWithRole("old-1", "npc_captain-ravens_portrait_111.png", "portrait"),
@@ -175,14 +175,15 @@ describe("WorldMediaManager", () => {
       expect(portraits).toHaveLength(1);
       expect(portraits[0].id).toBe("new");
 
-      // The old file should be gone too — runtime reads via the manifest
-      // but a leftover file would clutter the media dir.
+      // Historical URLs retain their original files.
       const { readdir } = await import("fs/promises");
       const files = (await readdir(join(tempDir, "worlds", "pack-1", "media"))).filter((f) =>
         f.endsWith(".png")
       );
-      expect(files).toHaveLength(1);
-      expect(files[0]).toBe("npc_captain-ravens_portrait_222.png");
+      expect(files.sort()).toEqual([
+        "npc_captain-ravens_portrait_111.png",
+        "npc_captain-ravens_portrait_222.png",
+      ]);
     });
 
     it("preserves entries with the same entity but a different role", async () => {
@@ -221,17 +222,8 @@ describe("WorldMediaManager", () => {
       expect(ids).toEqual(["a-portrait", "captain-portrait"]);
     });
 
-    it("serializes concurrent same-role writes — exactly one entry AND one file on disk", async () => {
-      // The race CodeRabbit flagged: two replaceByRole calls land at
-      // the same time. Without the lock, both snapshot a manifest with
-      // 0 same-role entries, both append, the second write overwrites
-      // the first. With the lock, one runs to completion before the
-      // other starts and the final state has the LATER entry only.
-      //
-      // Asserts both manifest AND on-disk state — manifest alone
-      // doesn't prove serialization (the file sweep could leak both
-      // PNGs even with a clean manifest). The dir check makes this
-      // test fail if the lock is removed.
+    it("serializes concurrent same-role writes — one selected entry and both immutable files", async () => {
+      // Concurrent selection updates choose one image; both URLs retain bytes.
       const callA = manager.replaceByRole(
         "pack-1",
         entryWithRole("first", "first.png", "portrait"),
@@ -255,8 +247,7 @@ describe("WorldMediaManager", () => {
       const files = (await readdir(join(tempDir, "worlds", "pack-1", "media"))).filter((f) =>
         f.endsWith(".png")
       );
-      // Exactly one PNG on disk and it matches the surviving manifest entry.
-      expect(files).toEqual([portraits[0].filename]);
+      expect(files.sort()).toEqual(["first.png", "second.png"]);
     });
 
     it("a non-conflicting save() can interleave between two replaceByRole calls", async () => {
@@ -302,7 +293,7 @@ describe("WorldMediaManager", () => {
       const files = (await readdir(join(tempDir, "worlds", "pack-1", "media"))).filter((f) =>
         f.endsWith(".png")
       );
-      expect(files).toEqual(["live.png"]);
+      expect(files.sort()).toEqual(["live.png", "preview.png"]);
     });
   });
 
@@ -376,7 +367,7 @@ describe("WorldMediaManager", () => {
       const files = (await readdir(join(tempDir, "worlds", "pack-1", "media"))).filter((f) =>
         f.endsWith(".png")
       );
-      expect(files).toEqual(["second.png"]);
+      expect(files.sort()).toEqual(["first.png", "second.png"]);
     });
 
     it("saveAsPending leaves an existing canonical untouched", async () => {
@@ -391,7 +382,7 @@ describe("WorldMediaManager", () => {
       expect(list.map((e) => e.id)).toEqual(["live"]);
     });
 
-    it("promotePending swaps pending into canonical and sweeps prior canonical", async () => {
+    it("promotePending swaps pending into canonical and retains prior bytes", async () => {
       await manager.save(
         "pack-1",
         entryWithRole("live-old", "live-old.png", "portrait"),
@@ -415,7 +406,7 @@ describe("WorldMediaManager", () => {
       const files = (await readdir(join(tempDir, "worlds", "pack-1", "media"))).filter((f) =>
         f.endsWith(".png")
       );
-      expect(files).toEqual(["preview.png"]);
+      expect(files.sort()).toEqual(["live-old.png", "preview.png"]);
     });
 
     it("promotePending returns null when no pending exists", async () => {
@@ -423,7 +414,7 @@ describe("WorldMediaManager", () => {
       expect(result).toBeNull();
     });
 
-    it("discardPending removes the manifest entry and the file", async () => {
+    it("discardPending removes selection while retaining the immutable file", async () => {
       await manager.save("pack-1", entryWithRole("live", "live.png", "portrait"), testBuffer);
       await manager.saveAsPending(
         "pack-1",
@@ -442,7 +433,7 @@ describe("WorldMediaManager", () => {
       const files = (await readdir(join(tempDir, "worlds", "pack-1", "media"))).filter((f) =>
         f.endsWith(".png")
       );
-      expect(files).toEqual(["live.png"]);
+      expect(files.sort()).toEqual(["live.png", "preview.png"]);
     });
 
     it("discardPending returns false when there is no pending", async () => {

@@ -8,7 +8,7 @@
  *   - 404 when the world or entity doesn't exist
  *   - Successful generation persists media to WorldMediaManager and
  *     returns a `/api/media/world/...` URL
- *   - Same-role re-generation replaces the prior file (doesn't accumulate)
+ *   - Same-role generation replaces selection and retains historical asset bytes
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -201,7 +201,7 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     const body = await res.json();
     expect(body.role).toBe("portrait");
     expect(body.imageUrl).toMatch(
-      new RegExp(`^/api/media/world/${WORLD_ID}/npc_captain-ravens_portrait_\\d+\\.png$`)
+      new RegExp(`^/api/media/world/${WORLD_ID}/npc_captain-ravens_portrait_[a-f0-9-]{36}\\.png$`)
     );
     expect(body.seed).toBe(12345);
     // Prompt was assembled with the world's visualStyle + NPC's appearance.
@@ -256,10 +256,7 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     expect(pixelgenCall?.body.height).toBe(640);
   });
 
-  it("re-generation replaces the same-role image (with distinct seeds → distinct filenames)", async () => {
-    // Use distinct seeds for the two runs so the filenames differ. If
-    // the delete-old-same-role step is broken, the second file will
-    // accumulate alongside the first; the assertion catches that.
+  it("re-generation replaces current selection and retains historical filenames", async () => {
     let callCount = 0;
     const FAKE_PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     vi.stubGlobal(
@@ -283,9 +280,7 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     const portraits = listMediaFiles(WORLD_ID).filter((f) =>
       f.startsWith("npc_captain-ravens_portrait_")
     );
-    expect(portraits.length).toBe(1);
-    // The surviving file is the second one (seed=22222), not the first.
-    expect(portraits[0]).toContain("_22222.png");
+    expect(portraits.length).toBe(2);
 
     // Also assert manifest dedupe — runtime code reads media via the
     // manifest, not the filesystem. A stale manifest entry pointing at
@@ -476,21 +471,19 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     const pendingBody = await pendingRes.json();
     expect(pendingBody.pending).toBe(true);
     expect(pendingBody.mediaId).toBeTruthy();
-    // Distinct seed → distinct filename for the preview.
-    expect(pendingBody.imageUrl).toContain("_99999.png");
+    expect(pendingBody.imageUrl).not.toBe(canonicalBody.imageUrl);
 
     // Both files exist on disk: canonical (11111) + pending (99999).
     const pngs = listMediaFiles(WORLD_ID).filter((f) => f.endsWith(".png"));
-    expect(pngs.sort()).toEqual([
-      "npc_captain-ravens_portrait_11111.png",
-      "npc_captain-ravens_portrait_99999.png",
-    ]);
+    expect(pngs.sort()).toEqual(
+      [canonicalBody.imageUrl.split("/").at(-1), pendingBody.imageUrl.split("/").at(-1)].sort()
+    );
 
     // Default listByEntity (no includePending) only sees canonical.
     const { getWorldMediaManager } = await import("@/lib/sqlite-tool-context");
     const visible = await getWorldMediaManager().listByEntity(WORLD_ID, "npc", "captain-ravens");
     expect(visible).toHaveLength(1);
-    expect(visible[0].filename).toBe("npc_captain-ravens_portrait_11111.png");
+    expect(visible[0].filename).toBe(canonicalBody.imageUrl.split("/").at(-1));
 
     // includePending sees both.
     const all = await getWorldMediaManager().listByEntity(WORLD_ID, "npc", "captain-ravens", {
