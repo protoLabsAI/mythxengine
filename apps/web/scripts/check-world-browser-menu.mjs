@@ -23,10 +23,12 @@ try {
         {
           id: "fixture",
           name: "Fixture",
-          kind: "openai",
+          kind: "openai-compatible",
           baseUrl: "http://127.0.0.1:9",
           apiKey: "fixture",
-          models: [],
+          availableModels: [],
+          modelCapabilities: {},
+          enabled: true,
         },
       ],
       assignment: { tiers: {}, roles: {} },
@@ -114,6 +116,8 @@ try {
     // PixelDialog must receive focus, contain Tab, and return focus when
     // Cancel closes it.
     await page.goto(`${origin}/worlds`);
+    const settingsOpener = page.getByRole("button", { name: "New Empty", exact: true });
+    await settingsOpener.focus();
     await page.keyboard.press("Control+,");
     const settingsDialog = page.getByRole("dialog", { name: "Settings", exact: true });
     await settingsDialog.waitFor();
@@ -129,8 +133,42 @@ try {
       true,
       "Tab from the final Settings control must remain inside the modal"
     );
+
+    // A nested PixelDialog owns Escape exclusively. The Add Connection
+    // layer closes, Settings remains, and its trigger receives focus again.
+    await settingsDialog.getByRole("tab", { name: "CONNECTIONS", exact: true }).click();
+    const addConnection = settingsDialog.getByRole("button", {
+      name: /Add Connection/i,
+    });
+    await addConnection.click();
+    const addDialog = page.getByRole("dialog", { name: "Add connection", exact: true });
+    await addDialog.waitFor();
+    assert.equal(
+      await page.locator('[aria-modal="true"]:visible').count(),
+      2,
+      "Settings and Add Connection must form two modal layers"
+    );
+    await page.keyboard.press("Escape");
+    await addDialog.waitFor({ state: "detached" });
+    assert.equal(
+      await page.locator('[aria-modal="true"]:visible').count(),
+      1,
+      "Escape must close only the topmost Add Connection layer"
+    );
+    assert.equal(await settingsDialog.isVisible(), true, "Settings must survive the nested Escape");
+    assert.equal(
+      await addConnection.evaluate((button) => document.activeElement === button),
+      true,
+      "Closing Add Connection must restore focus to its trigger"
+    );
+
     await settingsDialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await settingsDialog.waitFor({ state: "detached" });
+    assert.equal(
+      await settingsOpener.evaluate((button) => document.activeElement === button),
+      true,
+      "Closing Settings must restore focus to its opener"
+    );
 
     // A held Escape emits an initial trusted keydown followed by trusted
     // auto-repeat keydowns. The first closes the creation dialog; the

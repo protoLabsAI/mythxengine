@@ -72,8 +72,14 @@ const trapStack: object[] = [];
 export function useFocusTrap(
   containerRef: React.RefObject<HTMLElement | null>,
   active: boolean,
-  initialFocusRef?: React.RefObject<HTMLElement | null>
+  initialFocusRef?: React.RefObject<HTMLElement | null>,
+  onEscape?: () => void
 ) {
+  // Keep the registration stable across renders while letting Escape call
+  // the latest consumer handler (which may close over changing form state).
+  const onEscapeRef = React.useRef(onEscape);
+  onEscapeRef.current = onEscape;
+
   React.useEffect(() => {
     if (!active) return;
     const container = containerRef.current;
@@ -93,7 +99,7 @@ export function useFocusTrap(
     const initial = initialFocusRef?.current ?? getFocusable()[0] ?? container;
     initial.focus();
 
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const handleTab = (e: KeyboardEvent) => {
       // Suspended while covered by a newer trap — the topmost owns Tab.
       if (trapStack[trapStack.length - 1] !== token) return;
       if (e.key !== "Tab") return;
@@ -117,9 +123,23 @@ export function useFocusTrap(
       }
     };
 
-    document.addEventListener("keydown", handleKeyDown, true);
+    const handleEscape = (e: KeyboardEvent) => {
+      // Escape follows the same stack as Tab: a nested modal owns the
+      // press exclusively, leaving every covered modal mounted. Bubble
+      // phase is intentional so a combobox/popover inside the dialog can
+      // consume Escape first.
+      if (trapStack[trapStack.length - 1] !== token) return;
+      if (e.key !== "Escape" || !onEscapeRef.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onEscapeRef.current();
+    };
+
+    document.addEventListener("keydown", handleTab, true);
+    document.addEventListener("keydown", handleEscape);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown, true);
+      document.removeEventListener("keydown", handleTab, true);
+      document.removeEventListener("keydown", handleEscape);
       // Remove by identity (not pop) — traps may deactivate out of order.
       const index = trapStack.indexOf(token);
       if (index !== -1) trapStack.splice(index, 1);

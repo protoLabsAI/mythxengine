@@ -70,6 +70,52 @@ describe("PixelDialog focus management", () => {
     expect(document.activeElement).toBe(screen.getByRole("dialog", { name: "Status" }));
   });
 
+  it("gives Escape to only the topmost dialog and restores each opener", async () => {
+    const user = userEvent.setup();
+
+    function Harness() {
+      const [parentOpen, setParentOpen] = React.useState(false);
+      const [childOpen, setChildOpen] = React.useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setParentOpen(true)}>
+            Open settings
+          </button>
+          <PixelDialog open={parentOpen} onClose={() => setParentOpen(false)} aria-label="Settings">
+            <button type="button" onClick={() => setChildOpen(true)}>
+              Add connection
+            </button>
+            <PixelDialog
+              open={childOpen}
+              onClose={() => setChildOpen(false)}
+              aria-label="Add connection"
+            >
+              <button type="button">Child action</button>
+            </PixelDialog>
+          </PixelDialog>
+        </>
+      );
+    }
+
+    render(<Harness />);
+    const settingsOpener = screen.getByRole("button", { name: "Open settings" });
+    await user.click(settingsOpener);
+    const childOpener = screen.getByRole("button", { name: "Add connection" });
+    await user.click(childOpener);
+    expect(screen.getAllByRole("dialog")).toHaveLength(2);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Add connection" })).toBeNull()
+    );
+    expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
+    expect(document.activeElement).toBe(childOpener);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull());
+    expect(document.activeElement).toBe(settingsOpener);
+  });
+
   it("does not move focus for an overlay-less PixelAlert", () => {
     render(
       <>

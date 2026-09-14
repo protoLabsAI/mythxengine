@@ -104,9 +104,6 @@ export function SettingsHotkeyProvider({
   // Register hotkey
   useHotkey({ ...hotkey, enabled: !disabled && !isOpen, ignoreRepeat: true }, openSettings);
 
-  // Escape to close (handled in SettingsOverlay, but also here for safety)
-  useHotkey({ key: "Escape", enabled: isOpen }, closeSettings);
-
   // Escape on non-home pages opens the settings overlay — gives the
   // user a quick "pause menu" affordance from anywhere in the app.
   // Home page intentionally skips this so ESC doesn't fight the title

@@ -12,6 +12,8 @@ import {
 import { useReducedMotion } from "../hooks/useReducedMotion.js";
 import { useFocusTrap } from "../../components/focus-trap.js";
 
+const noop = () => {};
+
 /**
  * Props for PixelDialog component
  */
@@ -31,6 +33,8 @@ export interface PixelDialogProps extends Omit<HTMLMotionProps<"div">, "variants
   showOverlay?: boolean;
   /** Whether clicking overlay closes the dialog */
   closeOnOverlayClick?: boolean;
+  /** Whether Escape closes the dialog (default true) */
+  closeOnEscape?: boolean;
   /** Children */
   children?: React.ReactNode;
 }
@@ -57,6 +61,7 @@ export function PixelDialog({
   variant = "scale",
   showOverlay = true,
   closeOnOverlayClick = true,
+  closeOnEscape = true,
   children,
   className,
   style,
@@ -70,7 +75,12 @@ export function PixelDialog({
   // match the aria-modal contract: move focus inside, contain Tab, and
   // restore focus when it closes. Overlay-less surfaces such as
   // PixelAlert remain ordinary animated panels.
-  useFocusTrap(surfaceRef, open && showOverlay);
+  useFocusTrap(
+    surfaceRef,
+    open && showOverlay,
+    undefined,
+    closeOnEscape ? (onClose ?? noop) : undefined
+  );
 
   const handleOverlayClick = () => {
     if (closeOnOverlayClick && onClose) {

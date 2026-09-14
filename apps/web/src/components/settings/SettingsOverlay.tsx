@@ -164,17 +164,6 @@ export function SettingsOverlay({
     }
   }, [open, safeInitialTab]);
 
-  // Handle ESC key
-  React.useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && open) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
-
   const handleSave = () => {
     onSave?.(localSettings);
     onClose();
