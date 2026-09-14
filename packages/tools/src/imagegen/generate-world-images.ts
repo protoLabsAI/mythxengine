@@ -245,6 +245,11 @@ export const generateWorldImagesTool = defineSharedTool({
           );
         }
 
+        // Provider absence is one request-level configuration error, not one
+        // generation failure per entity. Cached entities above remain usable
+        // without a provider; the first uncached entity fails the tool once.
+        if (!ctx.imageGen) throw new ImageGenUnavailableError();
+
         // 2. Build prompt and generate
         try {
           // For locations, prefer atmosphere over description when no visualDescription
@@ -267,9 +272,6 @@ export const generateWorldImagesTool = defineSharedTool({
 
           // 3. Generate
           const seed = Math.floor(Math.random() * 2 ** 31);
-          // Inside the per-entity try: with no provider every entity is
-          // counted as failed, and cached ones above still report cached.
-          if (!ctx.imageGen) throw new ImageGenUnavailableError();
           const result = await callPixelgen(
             {
               prompt,
@@ -298,6 +300,9 @@ export const generateWorldImagesTool = defineSharedTool({
                 entityId,
                 role: config.imageRole,
                 sizeBytes: imageBuffer.byteLength,
+                width: result.width,
+                height: result.height,
+                generation: result.provenance,
                 createdAt: new Date().toISOString(),
               },
               imageBuffer

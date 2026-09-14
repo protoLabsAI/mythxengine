@@ -60,8 +60,6 @@ export interface ImageGenSettings {
   steps: number;
   /** Classifier-free guidance scale */
   cfgScale: number;
-  /** Quality mode */
-  quality: "lightning" | "standard" | "high";
   /** Enable pixel-cleanup post-processing */
   pixelCleanup: boolean;
   /** Nearest-neighbor upscale factor */
@@ -165,7 +163,6 @@ export const defaultImageGenSettings: ImageGenSettings = {
   pixelgenUrl: "",
   steps: 4,
   cfgScale: 1.5,
-  quality: "lightning",
   pixelCleanup: true,
   upscaleFactor: 4,
 };
@@ -193,6 +190,30 @@ export const defaultSettings: SettingsState = {
 
 const STORAGE_KEY = "rpg-mcp-settings";
 
+function readImageGenSettingsSlice(value: unknown): ImageGenSettings {
+  const candidate = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const upscaleFactor = candidate.upscaleFactor;
+  return {
+    pixelgenUrl:
+      typeof candidate.pixelgenUrl === "string"
+        ? candidate.pixelgenUrl
+        : defaultImageGenSettings.pixelgenUrl,
+    steps: typeof candidate.steps === "number" ? candidate.steps : defaultImageGenSettings.steps,
+    cfgScale:
+      typeof candidate.cfgScale === "number"
+        ? candidate.cfgScale
+        : defaultImageGenSettings.cfgScale,
+    pixelCleanup:
+      typeof candidate.pixelCleanup === "boolean"
+        ? candidate.pixelCleanup
+        : defaultImageGenSettings.pixelCleanup,
+    upscaleFactor:
+      upscaleFactor === 1 || upscaleFactor === 2 || upscaleFactor === 4 || upscaleFactor === 8
+        ? upscaleFactor
+        : defaultImageGenSettings.upscaleFactor,
+  };
+}
+
 function loadFromStorage(): SettingsState | null {
   if (typeof window === "undefined") return null;
 
@@ -207,7 +228,7 @@ function loadFromStorage(): SettingsState | null {
     return {
       display: { ...defaultDisplaySettings, ...parsed.display },
       audio: { ...defaultAudioSettings, ...parsed.audio },
-      imageGen: { ...defaultImageGenSettings, ...parsed.imageGen },
+      imageGen: readImageGenSettingsSlice(parsed.imageGen),
       dev: { ...defaultDevSettings, ...parsed.dev },
       llm: {
         connections: parsed.llm?.connections ?? defaultLLMSettings.connections,
@@ -453,7 +474,7 @@ export function SettingsProvider({
       const validated: SettingsState = {
         display: { ...defaultDisplaySettings, ...parsed.display },
         audio: { ...defaultAudioSettings, ...parsed.audio },
-        imageGen: { ...defaultImageGenSettings, ...parsed.imageGen },
+        imageGen: readImageGenSettingsSlice(parsed.imageGen),
         dev: { ...defaultDevSettings, ...parsed.dev },
         llm: {
           connections: parsed.llm?.connections ?? defaultLLMSettings.connections,

@@ -29,6 +29,7 @@ import {
   resolveImageGenConfig,
   type ImageGenSettings,
 } from "@mythxengine/tools";
+import type { ImageGenProviderCapabilities } from "@mythxengine/types";
 import { DATA_DIR } from "../lib/data-paths";
 
 export { ImageGenSettingsSchema, DEFAULT_IMAGE_GEN_SETTINGS } from "@mythxengine/tools";
@@ -48,4 +49,48 @@ export async function saveImageGenSettings(settings: ImageGenSettings): Promise<
 
 export function getRuntimeImageGenConfig() {
   return resolveImageGenConfig(readImageGenSettings());
+}
+
+const unsupportedControls: ImageGenProviderCapabilities["controls"] = {
+  negativePrompt: false,
+  seed: false,
+  steps: false,
+  cfgScale: false,
+  pixelCleanup: false,
+  reducePalette: false,
+  maxColors: false,
+  pixelUpscale: false,
+  img2img: false,
+};
+
+/** Public runtime identity and controls, without provider URLs or credentials. */
+export function getRuntimeImageGenCapabilities(
+  settings = readImageGenSettings()
+): ImageGenProviderCapabilities {
+  const config = resolveImageGenConfig(settings);
+  if (config.imagesApi) {
+    return {
+      provider: "images-api",
+      model: config.imagesApi.model,
+      controls: { ...unsupportedControls },
+    };
+  }
+  if (config.pixelgenUrl) {
+    return {
+      provider: "pixelgen",
+      model: null,
+      controls: {
+        negativePrompt: true,
+        seed: true,
+        steps: true,
+        cfgScale: true,
+        pixelCleanup: true,
+        reducePalette: true,
+        maxColors: true,
+        pixelUpscale: true,
+        img2img: true,
+      },
+    };
+  }
+  return { provider: null, model: null, controls: { ...unsupportedControls } };
 }

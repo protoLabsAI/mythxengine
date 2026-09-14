@@ -24,6 +24,7 @@ import type {
 
 export const DIMENSIONS = [512, 768, 1024] as const;
 export const QUALITY_OPTIONS = ["lightning", "fast", "standard", "highest"] as const;
+type Quality = (typeof QUALITY_OPTIONS)[number];
 
 /** Preset configurations - auto-applied when quality changes */
 export const QUALITY_PRESETS = {
@@ -32,18 +33,6 @@ export const QUALITY_PRESETS = {
   standard: { steps: 30, cfgScale: 7.5 },
   highest: { steps: 40, cfgScale: 7.5 },
 } as const;
-
-/** Available style LoRAs */
-export const STYLE_LORAS = [
-  { id: "none", label: "None", name: null, weight: 0 },
-  { id: "characters", label: "Characters (Pixel Art)", name: "pixel-art-xl", weight: 0.9 },
-  {
-    id: "landscapes",
-    label: "Landscapes (16-bit)",
-    name: "16bit-pixel-backgrounds-v2",
-    weight: 0.9,
-  },
-] as const;
 
 export const PHASE_LABELS: Record<ImageGenProgress["phase"], string> = {
   idle: "READY",
@@ -150,14 +139,13 @@ export function ImageGenerator({
   const [prompt, setPrompt] = React.useState(
     "A brave warrior in shining armor, fantasy art style, detailed"
   );
-  const [quality, setQuality] = React.useState<"lightning">("lightning");
+  const [quality, setQuality] = React.useState<Quality>("lightning");
 
   // Settings tab state
   const [negativePrompt, setNegativePrompt] = React.useState("blurry, low quality, deformed");
   const [promptSuffix, setPromptSuffix] = React.useState("pixel art style, 16-bit");
   const [width, setWidth] = React.useState<512 | 768 | 1024>(512);
   const [height, setHeight] = React.useState<512 | 768 | 1024>(512);
-  const [selectedStyle, setSelectedStyle] = React.useState<string>("characters");
   const [seed, setSeed] = React.useState<number | undefined>(undefined);
   const [pixelCleanup, setPixelCleanup] = React.useState(false);
   const [pixelUpscale, setPixelUpscale] = React.useState<number>(4);
@@ -180,13 +168,6 @@ export function ImageGenerator({
   }, [result, onImageGenerated]);
 
   const handleGenerate = () => {
-    // Build LoRA config from selected style
-    const styleConfig = STYLE_LORAS.find((s) => s.id === selectedStyle);
-    const loras =
-      styleConfig && styleConfig.name
-        ? [{ name: styleConfig.name, weight: styleConfig.weight }]
-        : undefined;
-
     // Build final prompt with suffix appended
     const finalPrompt = promptSuffix.trim() ? `${prompt.trim()}, ${promptSuffix.trim()}` : prompt;
 
@@ -198,8 +179,6 @@ export function ImageGenerator({
       steps,
       cfgScale,
       seed,
-      quality,
-      loras,
       entityContext,
       pixelCleanup,
       pixelUpscale: pixelCleanup ? pixelUpscale : undefined,
@@ -274,7 +253,7 @@ export function ImageGenerator({
                   {result.width}x{result.height}
                 </span>
                 <span className="font-pixel text-[var(--foreground-muted)]">
-                  SEED {result.seed}
+                  SEED {result.seed ?? "UNKNOWN"}
                 </span>
               </div>
               <Button variant="secondary" pixelFont size="sm" onClick={onReset}>
@@ -352,7 +331,7 @@ export function ImageGenerator({
           <Select
             variant="pixel"
             value={quality}
-            onChange={(e) => setQuality(e.target.value as "lightning")}
+            onChange={(e) => setQuality(e.target.value as Quality)}
             className="w-32"
           >
             {QUALITY_OPTIONS.map((q) => (
@@ -460,22 +439,6 @@ export function ImageGenerator({
             </Select>
           </SettingsRow>
         </div>
-
-        {/* Style LoRA */}
-        <SettingsRow label="Style">
-          <Select
-            variant="pixel"
-            value={selectedStyle}
-            onChange={(e) => setSelectedStyle(e.target.value)}
-            className="w-40"
-          >
-            {STYLE_LORAS.map((style) => (
-              <option key={style.id} value={style.id}>
-                {style.label}
-              </option>
-            ))}
-          </Select>
-        </SettingsRow>
 
         {/* Seed */}
         <SettingsRow label="Seed">

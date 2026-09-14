@@ -6,6 +6,7 @@ import { MemoryEventBusProvider } from "../../eventBus/providers/memory";
 import type { BusEvent } from "../../eventBus";
 import { startImageGenHandler } from "../handler";
 import { ImageGenJobStore } from "../job-store";
+import type { MediaEntry } from "@mythxengine/storage";
 
 const SESSION_ID = "image-session";
 
@@ -52,14 +53,23 @@ function commandEvent(
 }
 
 function pngResponse(): Response {
-  return new Response(new Uint8Array([137, 80, 78, 71]), {
+  const png = Buffer.alloc(24);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+  png.write("IHDR", 12, "ascii");
+  png.writeUInt32BE(96, 16);
+  png.writeUInt32BE(48, 20);
+  return new Response(png, {
     status: 200,
     headers: {
       "Content-Type": "image/png",
       "X-Seed": "42",
+      // Deliberately stale: decoded bytes are authoritative after cleanup.
       "X-Width": "64",
       "X-Height": "64",
       "X-Generation-Time-Ms": "12",
+      "X-Model": "stabilityai/sdxl",
+      "X-Native-Size": "24x12",
+      "X-Palette-Colors": "16",
     },
   });
 }
@@ -94,13 +104,19 @@ function harness(
   const directory = mkdtempSync(join(tmpdir(), "mythx-image-jobs-"));
   const store = new ImageGenJobStore(join(directory, "jobs.sqlite"));
   const bus = new MemoryEventBusProvider();
-  const mediaManager = { save: vi.fn(async () => {}) };
-  const worldMediaManager = { save: vi.fn(async () => {}) };
+  const mediaManager = {
+    save: vi.fn(async (_ownerId: string, _entry: MediaEntry, _data: Buffer) => {}),
+  };
+  const worldMediaManager = {
+    save: vi.fn(async (_ownerId: string, _entry: MediaEntry, _data: Buffer) => {}),
+  };
+  const readFile = vi.fn(async (_path: string) => Buffer.from("reference-image"));
   const stop = startImageGenHandler(bus, {
     jobStore: store,
     fetch: fetchImpl,
     mediaManager,
     worldMediaManager,
+    readFile,
     deadlineMs,
     randomUUID: () => "00000000-0000-4000-8000-000000000042",
     resolveWorldPackId,
@@ -120,10 +136,73 @@ function harness(
     void bus.close();
     rmSync(directory, { recursive: true, force: true });
   });
-  return { bus, store, mediaManager, worldMediaManager, stop, directory };
+  return { bus, store, mediaManager, worldMediaManager, readFile, stop, directory };
 }
 
 describe("standalone image job lifecycle", () => {
+  it("rejects out-of-range generation controls before provider work starts", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, store } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "oversized-request");
+    const request = requestEvent("oversized-request");
+    request.payload = { ...(request.payload as object), width: 100_000, steps: 10_000 };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "oversized-request",
+      error: "Invalid image generation request",
+      code: "INVALID_PARAMS",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(store.get("oversized-request", SESSION_ID)).toBeNull();
+  });
+
+  it("rejects remote img2img references without making a network request", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, readFile } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "remote-reference");
+    const request = requestEvent("remote-reference");
+    request.payload = {
+      ...(request.payload as object),
+      mode: "img2img",
+      initImageUrl: "http://169.254.169.254/latest/meta-data/",
+      strength: 0.5,
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "remote-reference",
+      error: "Invalid image generation request",
+      code: "INVALID_PARAMS",
+    });
+    expect(readFile).not.toHaveBeenCalled();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("loads an owned img2img reference from local media storage", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, readFile } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "owned-reference");
+    const request = requestEvent("owned-reference");
+    request.payload = {
+      ...(request.payload as object),
+      mode: "img2img",
+      initImageUrl: `/api/media/${SESSION_ID}/reference.png`,
+      strength: 0.5,
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).type).toBe("IMAGEGEN_COMPLETE");
+    expect(readFile).toHaveBeenCalledWith(
+      expect.stringMatching(/sessions[/\\]image-session[/\\]media[/\\]reference\.png$/)
+    );
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(vi.mocked(fetchImpl).mock.calls[0]?.[0]).toBe("http://pixelgen.test/generate/img2img");
+  });
+
   it("isolates active cancellation when two sessions reuse a request ID", async () => {
     const signals: AbortSignal[] = [];
     const fetchImpl = vi.fn(
@@ -174,12 +253,72 @@ describe("standalone image job lifecycle", () => {
     const result = await terminal;
     expect(result.payload).toMatchObject({
       imageUrl: "/api/media/session-a/gen_00000000-0000-4000-8000-000000000042.png",
+      width: 96,
+      height: 48,
+      seed: 42,
+      requestedSeed: null,
+      provenance: {
+        provider: "pixelgen",
+        model: "stabilityai/sdxl",
+        requestedDimensions: { width: 64, height: 64 },
+        outputDimensions: { width: 96, height: 48 },
+      },
     });
     expect(mediaManager.save).toHaveBeenCalledWith(
       "session-a",
       expect.any(Object),
       expect.any(Buffer)
     );
+    expect(mediaManager.save.mock.calls[0][1]).toMatchObject({
+      width: 96,
+      height: 48,
+      generation: {
+        requestedSeed: null,
+        seed: 42,
+        controls: {
+          steps: 4,
+          cfgScale: 1.5,
+          pixelCleanup: true,
+          reducePalette: true,
+          maxColors: 64,
+          pixelUpscale: 4,
+        },
+      },
+    });
+  });
+
+  it("keeps an unavailable actual seed explicitly unknown", async () => {
+    const response = pngResponse();
+    response.headers.delete("X-Seed");
+    const fetchImpl = vi.fn(async () => response) as typeof fetch;
+    const { bus, store } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "unknown-seed");
+    const request = requestEvent("unknown-seed");
+    request.payload = { ...(request.payload as object), seed: 77 };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({ seed: null, requestedSeed: 77 });
+    expect(store.get("unknown-seed", SESSION_ID)?.result?.provenance).toMatchObject({
+      seed: null,
+      requestedSeed: 77,
+    });
+  });
+
+  it("drops negative provider metrics before saving durable provenance", async () => {
+    const response = pngResponse();
+    response.headers.set("X-Generation-Time-Ms", "-12");
+    response.headers.set("X-Cleanup-Time-Ms", "-3.5");
+    response.headers.set("X-Palette-Colors", "-16");
+    response.headers.delete("X-Native-Size");
+    const fetchImpl = vi.fn(async () => response) as typeof fetch;
+    const { bus, mediaManager } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "invalid-metrics");
+
+    bus.publish("imagegen:requests", requestEvent("invalid-metrics"));
+
+    expect((await terminal).payload).toMatchObject({ generationTimeMs: 0 });
+    expect(mediaManager.save.mock.calls[0][1].generation?.providerMetadata).toBeUndefined();
   });
 
   it("does not let a session job write into a client-selected world pack", async () => {

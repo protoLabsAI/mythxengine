@@ -171,7 +171,6 @@ export function ImageGenCompact({
       steps: advSteps,
       cfgScale: advCfg,
       seed: genSeed,
-      quality: "lightning",
       pixelCleanup,
       reducePalette,
       maxColors,
@@ -238,7 +237,7 @@ export function ImageGenCompact({
                   {(result.generationTimeMs / 1000).toFixed(1)}s
                 </span>
                 <span className={cn(typo.secondary, "text-[var(--foreground-muted)]")}>
-                  Seed: {result.seed}
+                  Seed: {result.seed ?? "unknown"}
                 </span>
               </div>
             </div>

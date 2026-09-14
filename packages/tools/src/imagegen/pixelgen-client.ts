@@ -14,7 +14,19 @@
  */
 
 import { randomUUID } from "crypto";
-import type { IWorldMediaManager, ISessionMediaManager, ImageGenConfig } from "@mythxengine/types";
+import type {
+  IWorldMediaManager,
+  ISessionMediaManager,
+  ImageGenConfig,
+  ImageGenerationProvenance,
+} from "@mythxengine/types";
+import { readImageDimensions } from "./image-dimensions.js";
+import {
+  optionalDimensions,
+  optionalInteger,
+  optionalNonNegativeInteger,
+  optionalNonNegativeNumber,
+} from "./provider-metadata.js";
 
 /** No image provider is configured — distinct from a provider that failed. */
 export class ImageGenUnavailableError extends Error {
@@ -50,13 +62,19 @@ export interface PixelgenParams {
   cfgScale?: number;
   seed?: number;
   pixelCleanup?: boolean;
+  reducePalette?: boolean;
+  maxColors?: number;
   pixelUpscale?: number;
 }
 
 export interface PixelgenResult {
   imageBuffer: Buffer;
-  seed: number;
+  width: number;
+  height: number;
+  seed: number | null;
+  requestedSeed: number | null;
   generationTimeMs: number;
+  provenance: ImageGenerationProvenance;
 }
 
 /**
@@ -102,9 +120,38 @@ export async function callPixelgen(
         throw new ImageGenHttpError(response.status, text);
       }
 
-      const data = (await response.json()) as { data: Array<{ b64_json: string }> };
-      const imageBuffer = Buffer.from(data.data[0].b64_json, "base64");
-      return { imageBuffer, seed: params.seed || 0, generationTimeMs: 0 };
+      const data = (await response.json()) as {
+        created?: number;
+        data: Array<{ b64_json: string; revised_prompt?: string }>;
+      };
+      const image = data.data[0];
+      if (!image?.b64_json) throw new Error("Images API returned no image data");
+      const imageBuffer = Buffer.from(image.b64_json, "base64");
+      const outputDimensions = readImageDimensions(imageBuffer);
+      const requestedSeed = params.seed ?? null;
+      const provenance: ImageGenerationProvenance = {
+        provider: "images-api",
+        model: api.model,
+        prompt: image.revised_prompt ?? params.prompt,
+        requestedSeed,
+        // OpenAI-compatible image responses do not define seed metadata.
+        seed: null,
+        requestedDimensions: { width: params.width, height: params.height },
+        outputDimensions,
+        // This protocol call only sends prompt, model, count, size, and response format.
+        controls: {},
+        ...(Number.isSafeInteger(data.created) && data.created! >= 0
+          ? { providerMetadata: { providerCreatedAt: data.created } }
+          : {}),
+      };
+      return {
+        imageBuffer,
+        ...outputDimensions,
+        seed: null,
+        requestedSeed,
+        generationTimeMs: 0,
+        provenance,
+      };
     }
 
     // Direct pixelgen path
@@ -119,8 +166,9 @@ export async function callPixelgen(
         height: params.height,
         steps: params.steps ?? config.steps,
         cfg_scale: params.cfgScale ?? config.cfgScale,
-        quality: config.quality,
         pixel_cleanup: params.pixelCleanup ?? config.pixelCleanup,
+        reduce_palette: params.reducePalette ?? true,
+        max_colors: params.maxColors ?? 64,
         upscale_factor: params.pixelUpscale ?? config.upscaleFactor,
         seed: params.seed,
       }),
@@ -132,11 +180,63 @@ export async function callPixelgen(
       throw new ImageGenHttpError(response.status, text);
     }
 
-    const seed = parseInt(response.headers.get("X-Seed") || String(params.seed || 0), 10);
-    const generationTimeMs = parseInt(response.headers.get("X-Generation-Time-Ms") || "0", 10);
+    const seed = optionalInteger(response.headers.get("X-Seed"));
+    const reportedGenerationTimeMs = optionalNonNegativeNumber(
+      response.headers.get("X-Generation-Time-Ms")
+    );
+    const generationTimeMs = reportedGenerationTimeMs ?? 0;
     const imageBuffer = Buffer.from(await response.arrayBuffer());
+    const outputDimensions = readImageDimensions(imageBuffer);
+    const requestedSeed = params.seed ?? null;
+    const nativeDimensions = optionalDimensions(response.headers.get("X-Native-Size"));
+    const paletteColors = optionalNonNegativeInteger(response.headers.get("X-Palette-Colors"));
+    const cleanupTimeMs = optionalNonNegativeNumber(response.headers.get("X-Cleanup-Time-Ms"));
+    const provenance: ImageGenerationProvenance = {
+      provider: "pixelgen",
+      model: response.headers.get("X-Model"),
+      prompt: params.prompt,
+      requestedSeed,
+      seed,
+      requestedDimensions: { width: params.width, height: params.height },
+      outputDimensions,
+      controls: {
+        negativePrompt: params.negativePrompt ?? "",
+        steps: params.steps ?? config.steps,
+        cfgScale: params.cfgScale ?? config.cfgScale,
+        pixelCleanup: params.pixelCleanup ?? config.pixelCleanup,
+        ...((params.pixelCleanup ?? config.pixelCleanup)
+          ? {
+              reducePalette: params.reducePalette ?? true,
+              maxColors: params.maxColors ?? 64,
+              pixelUpscale: params.pixelUpscale ?? config.upscaleFactor,
+            }
+          : {}),
+      },
+      ...(nativeDimensions ||
+      paletteColors !== undefined ||
+      cleanupTimeMs !== undefined ||
+      reportedGenerationTimeMs !== undefined
+        ? {
+            providerMetadata: {
+              ...(nativeDimensions ? { nativeDimensions } : {}),
+              ...(paletteColors !== undefined ? { paletteColors } : {}),
+              ...(cleanupTimeMs !== undefined ? { cleanupTimeMs } : {}),
+              ...(reportedGenerationTimeMs !== undefined
+                ? { generationTimeMs: reportedGenerationTimeMs }
+                : {}),
+            },
+          }
+        : {}),
+    };
 
-    return { imageBuffer, seed, generationTimeMs };
+    return {
+      imageBuffer,
+      ...outputDimensions,
+      seed,
+      requestedSeed,
+      generationTimeMs,
+      provenance,
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -163,7 +263,15 @@ export async function generateAndSave(
     /** The provider, resolved now — see `ToolContext.imageGen`. */
     imageGen?: () => ImageGenConfig;
   }
-): Promise<{ imageUrl?: string; seed: number; generationTimeMs: number }> {
+): Promise<{
+  imageUrl?: string;
+  width: number;
+  height: number;
+  seed: number | null;
+  requestedSeed: number | null;
+  generationTimeMs: number;
+  provenance: ImageGenerationProvenance;
+}> {
   if (!ctx.imageGen) throw new ImageGenUnavailableError();
   const result = await callPixelgen(params, ctx.imageGen());
 
@@ -179,6 +287,9 @@ export async function generateAndSave(
     entityId: params.entityId,
     role: params.imageRole,
     sizeBytes: result.imageBuffer.length,
+    width: result.width,
+    height: result.height,
+    generation: result.provenance,
     createdAt: new Date().toISOString(),
   };
 
@@ -188,8 +299,7 @@ export async function generateAndSave(
     await ctx.worldMedia.save(params.worldPackId!, entry, result.imageBuffer);
     return {
       imageUrl: `/api/media/world/${params.worldPackId}/${filename}`,
-      seed: result.seed,
-      generationTimeMs: result.generationTimeMs,
+      ...resultMetadata(result),
     };
   }
 
@@ -198,14 +308,23 @@ export async function generateAndSave(
     await ctx.sessionMedia.save(params.sessionId, entry, result.imageBuffer);
     return {
       imageUrl: `/api/media/${params.sessionId}/${filename}`,
-      seed: result.seed,
-      generationTimeMs: result.generationTimeMs,
+      ...resultMetadata(result),
     };
   }
 
   // No storage available — return without imageUrl (callers handle gracefully)
   return {
+    ...resultMetadata(result),
+  };
+}
+
+function resultMetadata(result: PixelgenResult) {
+  return {
+    width: result.width,
+    height: result.height,
     seed: result.seed,
+    requestedSeed: result.requestedSeed,
     generationTimeMs: result.generationTimeMs,
+    provenance: result.provenance,
   };
 }

@@ -238,6 +238,9 @@ export interface IWorldMediaManager {
       entityId?: string;
       role?: string;
       sizeBytes?: number;
+      width?: number;
+      height?: number;
+      generation?: ImageGenerationProvenance;
       createdAt: string;
     },
     data: Buffer
@@ -290,9 +293,58 @@ export interface ImageGenConfig {
   pixelgenUrl: string | null;
   steps: number;
   cfgScale: number;
-  quality: string;
   pixelCleanup: boolean;
   upscaleFactor: number;
+}
+
+export interface ImageGenProviderCapabilities {
+  provider: "pixelgen" | "images-api" | null;
+  model: string | null;
+  controls: {
+    negativePrompt: boolean;
+    seed: boolean;
+    steps: boolean;
+    cfgScale: boolean;
+    pixelCleanup: boolean;
+    reducePalette: boolean;
+    maxColors: boolean;
+    pixelUpscale: boolean;
+    img2img: boolean;
+  };
+}
+
+export interface ImageDimensions {
+  width: number;
+  height: number;
+}
+
+/** Facts that explain a generated image after it has been persisted and reloaded. */
+export interface ImageGenerationProvenance {
+  provider: "pixelgen" | "images-api";
+  model: string | null;
+  prompt: string;
+  requestedSeed: number | null;
+  seed: number | null;
+  requestedDimensions: ImageDimensions;
+  outputDimensions: ImageDimensions;
+  /** Contains only controls supported and sent by the selected provider protocol. */
+  controls: {
+    negativePrompt?: string;
+    steps?: number;
+    cfgScale?: number;
+    pixelCleanup?: boolean;
+    reducePalette?: boolean;
+    maxColors?: number;
+    pixelUpscale?: number;
+    strength?: number;
+  };
+  providerMetadata?: {
+    nativeDimensions?: ImageDimensions;
+    paletteColors?: number;
+    cleanupTimeMs?: number;
+    generationTimeMs?: number;
+    providerCreatedAt?: number;
+  };
 }
 
 /**
@@ -416,7 +468,7 @@ export interface ToolContext {
     negativePrompt: string;
     entityId?: string;
     generationTimeMs?: number;
-    seed?: number;
+    seed?: number | null;
   }) => void;
 }
 
@@ -437,6 +489,9 @@ export interface ISessionMediaManager {
       entityId?: string;
       role?: string;
       sizeBytes?: number;
+      width?: number;
+      height?: number;
+      generation?: ImageGenerationProvenance;
       createdAt: string;
     },
     data: Buffer

@@ -18,7 +18,6 @@ const fixture = await vi.hoisted(async () => {
       pixelgenUrl: null as string | null,
       steps: 6,
       cfgScale: 2,
-      quality: "standard" as const,
       pixelCleanup: false,
       upscaleFactor: 2,
     },
@@ -46,6 +45,17 @@ let serial = 0;
 let worldId: string;
 let sessionId: string;
 let generated: Buffer[];
+
+function fakePng(serial: number, width = 64, height = 64): Buffer {
+  const data = Buffer.alloc(25);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(data);
+  data.write("IHDR", 12, "ascii");
+  data.writeUInt32BE(width, 16);
+  data.writeUInt32BE(height, 20);
+  data[24] = serial;
+  return data;
+}
+
 beforeEach(async () => {
   worldId = `world-${++serial}`;
   sessionId = `session-${serial}`;
@@ -54,9 +64,9 @@ beforeEach(async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => {
-      const bytes = Buffer.from(`image-${generated.length}`);
+      const bytes = fakePng(generated.length);
       generated.push(bytes);
-      // Images API responses contain no seed; the real client reports 0.
+      // Images API responses contain no effective seed metadata.
       return Response.json({ data: [{ b64_json: bytes.toString("base64") }] });
     })
   );
@@ -103,7 +113,7 @@ async function readRemembered() {
 }
 
 describe("immutable image URLs through real generation, SQLite history, and HTTP reads", () => {
-  it("retains seed-0 accepted bytes across preview replacement, discard, promote, upload, and deletion", async () => {
+  it("retains seed-unknown accepted bytes across preview replacement, discard, promote, upload, and deletion", async () => {
     const worldMedia = getWorldMediaManager();
     const input = {
       worldId,
@@ -115,7 +125,7 @@ describe("immutable image URLs through real generation, SQLite history, and HTTP
     const accepted = await generateEntityImage(input);
     await remember(accepted.imageUrl);
     const preview = await generateEntityImage({ ...input, pending: true });
-    expect([accepted.seed, preview.seed]).toEqual([0, 0]);
+    expect([accepted.seed, preview.seed]).toEqual([null, null]);
     expect(preview.imageUrl).not.toBe(accepted.imageUrl);
     expect(await readPublic(accepted.imageUrl)).toEqual(generated[0]);
     expect(await readPublic(preview.imageUrl)).toEqual(generated[1]);
@@ -154,7 +164,7 @@ describe("immutable image URLs through real generation, SQLite history, and HTTP
   });
 
   it.each([false, true])(
-    "shared generation keeps seed-0 URLs immutable (world=%s)",
+    "shared generation keeps seed-unknown URLs immutable (world=%s)",
     async (world) => {
       const params = {
         sessionId,
@@ -212,9 +222,11 @@ describe("immutable image URLs through real generation, SQLite history, and HTTP
       vi.stubGlobal(
         "fetch",
         vi.fn(async () => {
-          const bytes = Buffer.from(`image-${generated.length}`);
+          const bytes = fakePng(generated.length);
           generated.push(bytes);
-          return new Response(bytes, { headers: { "X-Seed": "0", "Content-Type": "image/png" } });
+          return new Response(new Uint8Array(bytes), {
+            headers: { "X-Seed": "0", "Content-Type": "image/png" },
+          });
         })
       );
       const bus = new MemoryEventBusProvider();

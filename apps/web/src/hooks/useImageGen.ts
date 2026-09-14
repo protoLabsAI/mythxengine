@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocalStorage } from "@uidotdev/usehooks";
 import { z } from "zod";
 import { generateUUID } from "@/lib/utils";
+import type { ImageGenerationProvenance } from "@mythxengine/types";
 
 /**
  * Image generation progress state
@@ -34,8 +35,10 @@ export interface ImageGenResult {
   mediaId: string;
   width: number;
   height: number;
-  seed: number;
+  seed: number | null;
+  requestedSeed?: number | null;
   generationTimeMs: number;
+  provenance?: ImageGenerationProvenance;
 }
 
 /**
@@ -45,14 +48,6 @@ export interface ImageGenError {
   requestId: string;
   error: string;
   code: "QUEUE_FULL" | "INVALID_PARAMS" | "GPU_ERROR" | "TIMEOUT" | "CANCELLED";
-}
-
-/**
- * LoRA configuration
- */
-export interface LoraConfig {
-  name: string;
-  weight: number;
 }
 
 /**
@@ -99,8 +94,6 @@ export interface ImageGenOptions {
   steps?: number;
   cfgScale?: number;
   seed?: number;
-  quality?: "lightning";
-  loras?: LoraConfig[];
   initImageUrl?: string;
   strength?: number;
   sessionId?: string;
@@ -144,14 +137,50 @@ const ImageGenProgressPayloadSchema = z.object({
   eta: z.number().optional(),
 });
 
+const ImageDimensionsPayloadSchema = z.object({
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+
+const ImageGenerationProvenancePayloadSchema = z.object({
+  provider: z.enum(["pixelgen", "images-api"]),
+  model: z.string().nullable(),
+  prompt: z.string(),
+  requestedSeed: z.number().int().nullable(),
+  seed: z.number().int().nullable(),
+  requestedDimensions: ImageDimensionsPayloadSchema,
+  outputDimensions: ImageDimensionsPayloadSchema,
+  controls: z.object({
+    negativePrompt: z.string().optional(),
+    steps: z.number().int().positive().optional(),
+    cfgScale: z.number().nonnegative().optional(),
+    pixelCleanup: z.boolean().optional(),
+    reducePalette: z.boolean().optional(),
+    maxColors: z.number().int().positive().optional(),
+    pixelUpscale: z.number().int().positive().optional(),
+    strength: z.number().min(0).max(1).optional(),
+  }),
+  providerMetadata: z
+    .object({
+      nativeDimensions: ImageDimensionsPayloadSchema.optional(),
+      paletteColors: z.number().int().nonnegative().optional(),
+      cleanupTimeMs: z.number().nonnegative().optional(),
+      generationTimeMs: z.number().nonnegative().optional(),
+      providerCreatedAt: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
+}) satisfies z.ZodType<ImageGenerationProvenance>;
+
 const ImageGenCompletePayloadSchema = z.object({
   requestId: z.string(),
   imageUrl: z.string(),
   mediaId: z.string(),
   width: z.number(),
   height: z.number(),
-  seed: z.number(),
+  seed: z.number().nullable(),
+  requestedSeed: z.number().nullable().optional(),
   generationTimeMs: z.number(),
+  provenance: ImageGenerationProvenancePayloadSchema.optional(),
 });
 
 const ImageGenErrorPayloadSchema = z.object({
@@ -193,7 +222,6 @@ const CLIENT_REQUEST_DEADLINE = 2 * 60 * 1000 + STATUS_RESPONSE_GRACE;
  *   const handleGenerate = () => {
  *     generate({
  *       prompt: 'A fantasy warrior in shining armor',
- *       quality: 'standard',
  *     })
  *   }
  *
@@ -444,7 +472,9 @@ export function useImageGen(sessionId: string) {
                 width: payload.width,
                 height: payload.height,
                 seed: payload.seed,
+                requestedSeed: payload.requestedSeed,
                 generationTimeMs: payload.generationTimeMs,
+                provenance: payload.provenance,
               },
               isGenerating: false,
             }));
@@ -667,8 +697,6 @@ export function useImageGen(sessionId: string) {
           steps: options.steps || 4, // Lightning default
           cfgScale: options.cfgScale || 1.5, // Lightning default
           seed: options.seed,
-          quality: options.quality || "lightning",
-          loras: options.loras,
           initImageUrl: options.initImageUrl,
           strength: options.strength,
           sessionId: options.sessionId || sessionId,

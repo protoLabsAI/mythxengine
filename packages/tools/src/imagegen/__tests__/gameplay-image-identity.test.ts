@@ -10,7 +10,11 @@ import { GenerateItemArtInputSchema, generateItemArtTool } from "../generate-ite
 import { GeneratePortraitInputSchema, generatePortraitTool } from "../generate-portrait.js";
 import { GenerateSceneImageInputSchema, generateSceneImageTool } from "../generate-scene-image.js";
 
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+const PNG = Buffer.alloc(24);
+Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(PNG);
+PNG.write("IHDR", 12, "ascii");
+PNG.writeUInt32BE(64, 16);
+PNG.writeUInt32BE(64, 20);
 
 function imageConfig() {
   return {
@@ -18,7 +22,6 @@ function imageConfig() {
     pixelgenUrl: "http://pixelgen:7863",
     steps: 4,
     cfgScale: 1.5,
-    quality: "lightning" as const,
     pixelCleanup: true,
     upscaleFactor: 4,
   };

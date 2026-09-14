@@ -3,7 +3,11 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 import type { ImageGenConfig } from "@mythxengine/types";
 
-/** What the Settings tab stores and POSTs, validated strictly. */
+/**
+ * What the Settings tab stores and POSTs, validated strictly.
+ * CLAUDE.md's greenfield rule explicitly requires removed flags to be rejected
+ * rather than retained through migration or legacy-tolerance code.
+ */
 export const ImageGenSettingsSchema = z
   .object({
     /** Empty means "not set here": fall through to the environment. */
@@ -13,7 +17,6 @@ export const ImageGenSettingsSchema = z
       .pipe(z.union([z.literal(""), z.string().url()])),
     steps: z.number().int().positive(),
     cfgScale: z.number().nonnegative(),
-    quality: z.enum(["lightning", "standard", "high"]),
     pixelCleanup: z.boolean(),
     upscaleFactor: z.number().int().positive(),
   })
@@ -25,7 +28,6 @@ export const DEFAULT_IMAGE_GEN_SETTINGS: ImageGenSettings = {
   pixelgenUrl: "",
   steps: 4,
   cfgScale: 1.5,
-  quality: "lightning",
   pixelCleanup: true,
   upscaleFactor: 4,
 };
@@ -55,7 +57,6 @@ export function resolveImageGenConfig(
   const generation = {
     steps: settings.steps,
     cfgScale: settings.cfgScale,
-    quality: settings.quality,
     pixelCleanup: settings.pixelCleanup,
     upscaleFactor: settings.upscaleFactor,
   };

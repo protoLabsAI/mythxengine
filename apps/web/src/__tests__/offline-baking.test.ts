@@ -29,7 +29,11 @@ const pack = {
   archetypes: { scout: { id: "scout", name: "Scout", description: "A hooded scout." } },
   locations: { harbor: { id: "harbor", name: "Harbor", description: "A quiet harbor." } },
 };
-const png = Buffer.from("synthetic image");
+const png = Buffer.alloc(24);
+Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+png.write("IHDR", 12, "ascii");
+png.writeUInt32BE(64, 16);
+png.writeUInt32BE(64, 20);
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -90,7 +94,6 @@ async function settings() {
       pixelgenUrl: "http://settings-fixture:7863",
       steps: 7,
       cfgScale: 2,
-      quality: "standard",
       pixelCleanup: false,
       upscaleFactor: 2,
     })
@@ -108,7 +111,6 @@ describe("offline image baking provider contract", () => {
     expect(JSON.parse(String(init?.body))).toMatchObject({
       steps: 7,
       cfg_scale: 2,
-      quality: "standard",
       pixel_cleanup: false,
       upscale_factor: 2,
     });

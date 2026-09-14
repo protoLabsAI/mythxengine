@@ -76,6 +76,9 @@ def _build_image_response(
     headers = {
         "X-Seed": str(seed),
         "X-Generation-Time-Ms": f"{gen_time_ms:.1f}",
+        "X-Width": str(image.width),
+        "X-Height": str(image.height),
+        "X-Model": pipeline.MODEL_ID,
     }
 
     cleanup_time_ms = 0.0
@@ -97,6 +100,9 @@ def _build_image_response(
     headers["X-Cleanup-Time-Ms"] = f"{cleanup_time_ms:.1f}"
     headers["X-Native-Size"] = native_size
     headers["X-Palette-Colors"] = str(palette_colors)
+    # Cleanup may change the result size; report the final encoded image.
+    headers["X-Width"] = str(image.width)
+    headers["X-Height"] = str(image.height)
 
     return Response(
         content=_image_to_png_bytes(image),

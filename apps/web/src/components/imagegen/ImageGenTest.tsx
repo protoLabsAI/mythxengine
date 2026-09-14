@@ -45,6 +45,7 @@ export interface ImageGenTestProps {
 
 const DIMENSIONS = [512, 768, 1024] as const;
 const QUALITY_OPTIONS = ["lightning", "fast", "standard", "highest"] as const;
+type Quality = (typeof QUALITY_OPTIONS)[number];
 
 // Preset configurations - auto-applied when quality changes
 const QUALITY_PRESETS = {
@@ -54,17 +55,6 @@ const QUALITY_PRESETS = {
   highest: { steps: 40, cfgScale: 7.5 },
 } as const;
 
-// Available style LoRAs
-const STYLE_LORAS = [
-  { id: "none", label: "None", name: null, weight: 0 },
-  { id: "characters", label: "Characters (Pixel Art)", name: "pixel-art-xl", weight: 0.9 },
-  {
-    id: "landscapes",
-    label: "Landscapes (16-bit)",
-    name: "16bit-pixel-backgrounds-v2",
-    weight: 0.9,
-  },
-] as const;
 const ENTITY_TYPES: ImageEntityType[] = [
   "world",
   "archetype",
@@ -129,7 +119,7 @@ export function ImageGenTest({
   const [steps, setSteps] = React.useState(4); // Lightning default
   const [cfgScale, setCfgScale] = React.useState(1.5);
   const [seed, setSeed] = React.useState<number | undefined>(undefined);
-  const [quality, setQuality] = React.useState<"lightning">("lightning");
+  const [quality, setQuality] = React.useState<Quality>("lightning");
 
   // Auto-update steps and CFG when quality preset changes
   const handleQualityChange = (newQuality: typeof quality) => {
@@ -150,54 +140,11 @@ export function ImageGenTest({
   const [mode, setMode] = React.useState<"txt2img" | "img2img">("txt2img");
   const [initImageUrl, setInitImageUrl] = React.useState("");
   const [strength, setStrength] = React.useState(0.5);
-  const [isUploading, setIsUploading] = React.useState(false);
-  const [uploadError, setUploadError] = React.useState<string | null>(null);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsUploading(true);
-    setUploadError(null);
-
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("alt", "img2img reference");
-
-      const res = await fetch("/api/media", { method: "POST", body: formData });
-      if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
-
-      const data = await res.json();
-      // Payload returns the doc with url field
-      const mediaUrl = data.doc?.url || data.url;
-      if (!mediaUrl) throw new Error("No URL in upload response");
-
-      setInitImageUrl(mediaUrl);
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setIsUploading(false);
-      // Reset file input so the same file can be re-selected
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  };
-
-  // LoRA state - simplified with preset dropdown
-  const [selectedStyle, setSelectedStyle] = React.useState<string>("characters");
   // Pixel art cleanup
   const [pixelCleanup, setPixelCleanup] = React.useState(true);
   const [pixelUpscale, setPixelUpscale] = React.useState<number>(4);
 
   const handleGenerate = () => {
-    // Build LoRA config from selected style
-    const styleConfig = STYLE_LORAS.find((s) => s.id === selectedStyle);
-    const loras =
-      styleConfig && styleConfig.name
-        ? [{ name: styleConfig.name, weight: styleConfig.weight }]
-        : undefined;
-
     const options: ImageGenOptions = {
       prompt,
       negativePrompt,
@@ -206,8 +153,6 @@ export function ImageGenTest({
       steps,
       cfgScale,
       seed,
-      quality,
-      loras,
       mode,
       initImageUrl: mode === "img2img" ? initImageUrl : undefined,
       strength: mode === "img2img" ? strength : undefined,
@@ -322,7 +267,7 @@ export function ImageGenTest({
                 <Select
                   variant="pixel"
                   value={quality}
-                  onChange={(e) => handleQualityChange(e.target.value as "lightning")}
+                  onChange={(e) => handleQualityChange(e.target.value as Quality)}
                 >
                   {QUALITY_OPTIONS.map((q) => (
                     <option key={q} value={q}>
@@ -386,26 +331,8 @@ export function ImageGenTest({
             </div>
           </PixelWindow>
 
-          {/* Style LoRA */}
-          <PixelWindow title="STYLE">
+          <PixelWindow title="PIXEL CLEANUP">
             <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-1">
-                <label className="font-pixel text-[length:var(--typo-body)] uppercase tracking-wider text-[var(--foreground-secondary)]">
-                  PIXEL ART STYLE
-                </label>
-                <Select
-                  variant="pixel"
-                  value={selectedStyle}
-                  onChange={(e) => setSelectedStyle(e.target.value)}
-                >
-                  {STYLE_LORAS.map((style) => (
-                    <option key={style.id} value={style.id}>
-                      {style.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -461,24 +388,6 @@ export function ImageGenTest({
                       SOURCE IMAGE
                     </label>
                     <div className="flex gap-2">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileUpload}
-                        className="hidden"
-                      />
-                      <Button
-                        variant="pixel"
-                        pixelFont
-                        size="sm"
-                        className="flex-1"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={isUploading}
-                        type="button"
-                      >
-                        {isUploading ? "UPLOADING..." : "UPLOAD FILE"}
-                      </Button>
                       {result && (
                         <Button
                           variant="pixel"
@@ -492,14 +401,10 @@ export function ImageGenTest({
                         </Button>
                       )}
                     </div>
-                    <Input
-                      variant="pixel"
-                      value={initImageUrl}
-                      onChange={(e) => setInitImageUrl(e.target.value)}
-                      placeholder="Or paste URL..."
-                    />
-                    {uploadError && (
-                      <p className="font-pixel text-[8px] text-[var(--error)]">{uploadError}</p>
+                    {!result && (
+                      <p className="font-pixel text-[8px] text-[var(--foreground-muted)]">
+                        GENERATE AN IMAGE FIRST, THEN USE IT AS THE REFERENCE.
+                      </p>
                     )}
                   </div>
 
@@ -717,7 +622,9 @@ export function ImageGenTest({
                   </div>
                   <div className="p-2 bg-[var(--surface-elevated)] border-2 border-[var(--foreground-muted)]/30">
                     <span className="font-pixel text-[var(--foreground-muted)]">SEED: </span>
-                    <span className="font-pixel text-[var(--foreground)]">{result.seed}</span>
+                    <span className="font-pixel text-[var(--foreground)]">
+                      {result.seed ?? "UNKNOWN"}
+                    </span>
                   </div>
                   <div className="p-2 bg-[var(--surface-elevated)] border-2 border-[var(--foreground-muted)]/30 col-span-2">
                     <span className="font-pixel text-[var(--foreground-muted)]">TIME: </span>

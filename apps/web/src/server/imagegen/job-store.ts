@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { createDatabase, type Database } from "@mythxengine/storage";
+import type { ImageGenerationProvenance } from "@mythxengine/types";
 
 export type ImageGenErrorCode =
   | "QUEUE_FULL"
@@ -15,8 +16,10 @@ export interface ImageGenJobResult {
   mediaId: string;
   width: number;
   height: number;
-  seed: number;
+  seed: number | null;
+  requestedSeed: number | null;
   generationTimeMs: number;
+  provenance: ImageGenerationProvenance;
 }
 
 export interface ImageGenJobError {
