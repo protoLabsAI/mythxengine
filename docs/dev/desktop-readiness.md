@@ -11,8 +11,10 @@ review gate: this change stays draft until that review is complete.
 The launcher checks whether `127.0.0.1:3571` can bind before extraction or spawn.
 A collision leaves the existing listener untouched and displays a fixed local
 error. It no longer runs `lsof`, `kill`, or `curl`, nor trusts an arbitrary HTTP
-status as readiness. An orphan is not adopted or automatically killed; the
-operator must close the other server before reopening the app.
+status as readiness. A foreign or legacy orphan is not adopted or automatically
+killed; the operator must close that server before reopening the app. A V2 child
+from this launcher exits when its private lifetime pipe closes, including when
+the desktop parent is force-quit.
 
 Tauri still resolves the bundled Bun executable to an absolute path. The launcher
 converts that resolved command to an owned Rust `Child` so exit status can be
@@ -114,3 +116,18 @@ inventing release resources. It does **not**
 verify a signed app bundle, shipping Bun version, or visible startup/error UX.
 Human review should check normal load, port collision, child timeout/death, and
 close/reopen wording in a built app before marking the PR ready.
+
+Force-quit recovery uses the private lifetime pipe rather than port-selected
+process killing. The desktop parent retains the pipe writer for exactly the
+owned child's lifetime. Normal close, parent exit, and force-quit/SIGKILL close
+that descriptor; the child revokes its launch authority and begins bounded
+shutdown on EOF before either wrapper finishes startup preparation. Rust tests
+hold the child port, close only the lifetime writer, and require the child to
+exit and release the port, including while preparation never settles. A foreign
+listener has no matching lifetime channel and is never adopted or terminated.
+
+Raw child stdout/stderr is intentionally not forwarded. Startup consumes a
+bounded private readiness frame and counts stderr only toward the output limit;
+the desktop logs a fixed failure category (`Spawn`, `Proof`, `OutputLimit`,
+`Deadline`, or `Exited`). This preserves actionable lifecycle diagnostics
+without copying prompts, tokens, paths, or provider output into a parent log.

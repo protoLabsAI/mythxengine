@@ -50,5 +50,5 @@ async function main(): Promise<void> {
 }
 void main().catch(() => {
   process.exitCode = 1;
-  process.stderr.write("Native dev stopped: startup-failed.\n", () => {});
+  process.stderr.write("Native dev stopped: startup-failed.\n");
 });

@@ -436,7 +436,7 @@ mod tests {
     }
 
     #[test]
-    fn bootstrap_requires_live_readiness_and_lifetime_eof_revokes() {
+    fn parent_force_quit_closes_lifetime_pipe_and_releases_child_port() {
         let port = free_port();
         let mut child = fixture("ready", port, Duration::from_secs(3));
         assert!(child.bootstrap().is_err());
@@ -469,11 +469,15 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         assert!(child.bootstrap().is_err());
+        // The child completed its bounded EOF shutdown. A new desktop launch
+        // can bind normally without looking up or killing an arbitrary PID.
+        assert!(check_port(port).is_ok());
     }
 
     #[test]
-    fn lifetime_eof_terminates_child_even_when_startup_prepare_never_settles() {
-        let mut child = fixture("prepare-hang", free_port(), Duration::from_secs(5));
+    fn parent_force_quit_releases_child_port_while_startup_prepare_is_stuck() {
+        let port = free_port();
+        let mut child = fixture("prepare-hang", port, Duration::from_secs(5));
         let mut acknowledgment = Vec::new();
         let acknowledgment_deadline = Instant::now() + Duration::from_secs(2);
         while !acknowledgment.ends_with(b"\n") {
@@ -506,6 +510,7 @@ mod tests {
         assert!(child.child.try_wait().unwrap().is_some());
         assert!(!child.ready);
         assert!(child.bootstrap().is_err());
+        assert!(check_port(port).is_ok());
     }
 
     #[test]
