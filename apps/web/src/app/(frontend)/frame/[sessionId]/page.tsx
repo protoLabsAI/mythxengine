@@ -30,6 +30,7 @@
  * wherever the frame is held.
  */
 
+import { SCENE_ART_PENDING_TIMEOUT_MS } from "@/lib/frame-art";
 import React from "react";
 import { useParams } from "next/navigation";
 import type { GameFrame } from "@mythxengine/types";
@@ -139,6 +140,40 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // ahead of the POST response carrying that frame. Every frame the page
   // takes in passes through `settleArt`, so an early outcome still lands.
   const artOutcomesRef = React.useRef(new Map<string, GameFrame["image"]>());
+  const artDeadlinesRef = React.useRef(new Map<string, number>());
+
+  // Storage failures or a missed WebSocket event must not pulse forever.
+  // Retain each frame's original deadline across pushes and history updates.
+  React.useEffect(() => {
+    const deadlines = artDeadlinesRef.current;
+    const frames = new Map(history.map((f) => [f.id, f]));
+    if (frame) frames.set(frame.id, frame);
+    for (const id of deadlines.keys()) {
+      if (frames.get(id)?.image.status !== "pending") deadlines.delete(id);
+    }
+    for (const f of frames.values()) {
+      if (f.image.status === "pending" && !deadlines.has(f.id)) {
+        deadlines.set(f.id, Date.now() + SCENE_ART_PENDING_TIMEOUT_MS);
+      }
+    }
+    if (!deadlines.size) return;
+    const timer = setTimeout(
+      () => {
+        const outcomes = artOutcomesRef.current;
+        for (const [id, deadline] of deadlines) {
+          if (deadline <= Date.now()) {
+            if (outcomes.get(id)?.status !== "ready")
+              outcomes.set(id, { url: null, status: "none" });
+            deadlines.delete(id);
+          }
+        }
+        setFrame((f) => (f ? settleArt(f, outcomes) : f));
+        setHistory((frames) => frames.map((f) => settleArt(f, outcomes)));
+      },
+      Math.max(0, Math.min(...deadlines.values()) - Date.now())
+    );
+    return () => clearTimeout(timer);
+  }, [frame, history]);
 
   React.useEffect(() => {
     if (!sessionId) return;
@@ -365,7 +400,15 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       const d = (await r.json()) as { frame?: GameFrame; error?: string };
       if (lifetime.signal.aborted || request.signal.aborted) return;
       if (!r.ok || !d.frame) throw new Error(d.error ?? `HTTP ${r.status}`);
-      const next = settleArt(d.frame, artOutcomesRef.current);
+      // Push changes resolution, not a settled local art slot. A restart may
+      // make the server return none while this page still has the ready image.
+      const incoming =
+        d.frame.id === frame.id &&
+        d.frame.image.status !== "ready" &&
+        frame.image.status !== "pending"
+          ? { ...d.frame, image: frame.image }
+          : d.frame;
+      const next = settleArt(incoming, artOutcomesRef.current);
       setInstantNarration(true);
       setFrame(next);
       setHistory((h) => h.map((f) => (f.id === next.id ? next : f)));

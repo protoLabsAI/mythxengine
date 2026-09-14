@@ -112,12 +112,14 @@ Pipeline:
    stored frame and on the session chat channel, **by frame id**:
    `FRAME_IMAGE_READY` swaps the art in; `FRAME_IMAGE_UNAVAILABLE`
    (unreachable or disabled provider, failed or timed-out generation, no
-   image) settles the slot to `none` and the viewport collapses. After a
-   failure, frames ship `none` outright for five minutes instead of
+   image) settles the slot to `none` and the viewport collapses. After two consecutive
+   failures in a session, its frames ship `none` outright for five minutes instead of
    pulsing for art that won't come. A reload never serves `pending`,
    because a restart can cut a generation off: `/frame` and
    `/frame/history` read it back as `none`, and art that lands later
-   still swaps in by id. Narration never waits on art, and a failed
+   still swaps in by id. Push responses also sanitize stored pending; the page
+   settles missed outcomes after 60 seconds, beyond the server's 45-second bound.
+   Narration never waits on art, and a failed
    generation is never an error.
 5. **Page** — `/frame/[sessionId]` renders `FrameSurface`
    (`apps/web/src/components/frame/`, layout A "Crawler" — scene art as
