@@ -176,6 +176,8 @@ interface PendingRequest {
 }
 
 const PENDING_REQUEST_TIMEOUT = 5 * 60 * 1000; // 5 minutes max generation time
+const STATUS_RESPONSE_GRACE = 5 * 1000;
+const CLIENT_REQUEST_DEADLINE = 2 * 60 * 1000 + STATUS_RESPONSE_GRACE;
 
 /**
  * Hook to request image generation and track progress
@@ -237,6 +239,9 @@ export function useImageGen(sessionId: string) {
   const wsRef = useRef<WebSocket | null>(null);
   const currentRequestIdRef = useRef<string | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const requestTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const statusTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const cancelRequestedRef = useRef(false);
   const reconnectAttemptRef = useRef(0);
   const hasRestoredPendingRef = useRef(false); // Track if we've already restored pending request
   const maxReconnectAttempts = 5;
@@ -254,6 +259,76 @@ export function useImageGen(sessionId: string) {
       reconnectTimeoutRef.current = null;
     }
   }, []);
+
+  const clearRequestTimeouts = useCallback(() => {
+    if (requestTimeoutRef.current) clearTimeout(requestTimeoutRef.current);
+    if (statusTimeoutRef.current) clearTimeout(statusTimeoutRef.current);
+    requestTimeoutRef.current = null;
+    statusTimeoutRef.current = null;
+  }, []);
+
+  const failLostRequest = useCallback((requestId: string) => {
+    if (currentRequestIdRef.current !== requestId) return;
+    currentRequestIdRef.current = null;
+    cancelRequestedRef.current = false;
+    setPendingRequestRef.current(null);
+    setState((prev) => ({
+      ...prev,
+      progress: {
+        phase: "error",
+        step: 0,
+        totalSteps: prev.progress.totalSteps,
+        progress: 0,
+        message: "Image generation timed out; retry the request",
+      },
+      error: {
+        requestId,
+        error: "Image generation timed out; retry the request",
+        code: "TIMEOUT",
+      },
+      isGenerating: false,
+    }));
+  }, []);
+
+  const requestStatus = useCallback((requestId: string) => {
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    ws.send(
+      JSON.stringify({
+        type: "IMAGEGEN_STATUS",
+        channel: "imagegen:requests",
+        payload: { requestId },
+      })
+    );
+    return true;
+  }, []);
+
+  const scheduleRequestTimeout = useCallback(
+    (requestId: string, startedAt: number) => {
+      clearRequestTimeouts();
+      const delay = Math.max(
+        0,
+        Math.min(startedAt + PENDING_REQUEST_TIMEOUT, startedAt + CLIENT_REQUEST_DEADLINE) -
+          Date.now()
+      );
+      requestTimeoutRef.current = setTimeout(() => {
+        if (currentRequestIdRef.current !== requestId) return;
+        if (!requestStatus(requestId)) {
+          failLostRequest(requestId);
+          return;
+        }
+        setState((prev) => ({
+          ...prev,
+          progress: { ...prev.progress, message: "Checking generation status..." },
+        }));
+        statusTimeoutRef.current = setTimeout(
+          () => failLostRequest(requestId),
+          STATUS_RESPONSE_GRACE
+        );
+      }, delay);
+    },
+    [clearRequestTimeouts, failLostRequest, requestStatus]
+  );
 
   // Connect to WebSocket with reconnection support
   const connect = useCallback(() => {
@@ -286,6 +361,20 @@ export function useImageGen(sessionId: string) {
       }
       reconnectAttemptRef.current = 0;
       setState((prev) => ({ ...prev, connectionState: "connected" }));
+      const requestId = currentRequestIdRef.current;
+      if (requestId) {
+        if (cancelRequestedRef.current) {
+          ws.send(
+            JSON.stringify({
+              type: "IMAGEGEN_CANCEL",
+              channel: "imagegen:requests",
+              payload: { requestId },
+            })
+          );
+        } else {
+          requestStatus(requestId);
+        }
+      }
     };
 
     ws.onmessage = (event) => {
@@ -360,7 +449,9 @@ export function useImageGen(sessionId: string) {
               isGenerating: false,
             }));
             currentRequestIdRef.current = null;
+            cancelRequestedRef.current = false;
             setPendingRequestRef.current(null);
+            clearRequestTimeouts();
             break;
           }
 
@@ -390,7 +481,9 @@ export function useImageGen(sessionId: string) {
               isGenerating: false,
             }));
             currentRequestIdRef.current = null;
+            cancelRequestedRef.current = false;
             setPendingRequestRef.current(null);
+            clearRequestTimeouts();
             break;
           }
         }
@@ -441,7 +534,7 @@ export function useImageGen(sessionId: string) {
         setState((prev) => ({ ...prev, connectionState: "error" }));
       }
     };
-  }, [sessionId, clearReconnectTimeout]);
+  }, [sessionId, clearReconnectTimeout, clearRequestTimeouts, requestStatus]);
 
   // Connect on mount and restore pending request if any
   useEffect(() => {
@@ -449,8 +542,6 @@ export function useImageGen(sessionId: string) {
 
     // Reset reconnect counter on fresh mount
     reconnectAttemptRef.current = 0;
-
-    let restoredRequestTimeout: NodeJS.Timeout | null = null;
 
     // Only restore pending request once on mount
     if (!hasRestoredPendingRef.current) {
@@ -487,28 +578,7 @@ export function useImageGen(sessionId: string) {
           },
           isGenerating: true,
         }));
-
-        // Set a timeout - if we don't hear anything within 30s after reconnecting,
-        // assume the request is lost and clear it
-        const pendingRequestId = storedPending.requestId;
-        restoredRequestTimeout = setTimeout(() => {
-          if (currentRequestIdRef.current === pendingRequestId) {
-            console.log("[useImageGen] Restored request timed out, clearing");
-            currentRequestIdRef.current = null;
-            setPendingRequestRef.current(null);
-            setState((prev) => ({
-              ...prev,
-              progress: {
-                phase: "idle",
-                step: 0,
-                totalSteps: 4, // Lightning default
-                progress: 0,
-                message: "Previous generation lost (timeout)",
-              },
-              isGenerating: false,
-            }));
-          }
-        }, 30000);
+        scheduleRequestTimeout(storedPending.requestId, storedPending.startedAt);
       } else if (storedPending) {
         // Clear expired or wrong-session pending request
         setPendingRequestRef.current(null);
@@ -518,10 +588,8 @@ export function useImageGen(sessionId: string) {
     connect();
 
     return () => {
-      if (restoredRequestTimeout) {
-        clearTimeout(restoredRequestTimeout);
-      }
       clearReconnectTimeout();
+      clearRequestTimeouts();
       // Close the current WebSocket if it exists and is open
       const ws = wsRef.current;
       if (ws) {
@@ -536,7 +604,7 @@ export function useImageGen(sessionId: string) {
         }
       }
     };
-  }, [sessionId, connect, clearReconnectTimeout]);
+  }, [sessionId, connect, clearReconnectTimeout, clearRequestTimeouts, scheduleRequestTimeout]);
 
   const generate = useCallback(
     (options: ImageGenOptions) => {
@@ -552,19 +620,23 @@ export function useImageGen(sessionId: string) {
         }));
         return null;
       }
+      if (currentRequestIdRef.current) return null;
 
       // Generate request ID
       const requestId = generateUUID();
       currentRequestIdRef.current = requestId;
+      cancelRequestedRef.current = false;
 
       // Save pending request for reconnection
       const totalSteps = options.steps || 4; // Lightning default
+      const startedAt = Date.now();
       setPendingRequestRef.current({
         requestId,
         sessionId,
-        startedAt: Date.now(),
+        startedAt,
         totalSteps,
       });
+      scheduleRequestTimeout(requestId, startedAt);
 
       // Reset state
       setState((prev) => ({
@@ -618,14 +690,13 @@ export function useImageGen(sessionId: string) {
 
       return requestId;
     },
-    [sessionId]
+    [sessionId, scheduleRequestTimeout]
   );
 
   const cancel = useCallback(() => {
     const requestId = currentRequestIdRef.current;
-    if (!requestId || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
-      return;
-    }
+    if (!requestId) return;
+    cancelRequestedRef.current = true;
 
     const message = {
       type: "IMAGEGEN_CANCEL",
@@ -633,13 +704,20 @@ export function useImageGen(sessionId: string) {
       payload: { requestId },
     };
 
-    wsRef.current.send(JSON.stringify(message));
-    setPendingRequestRef.current(null);
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify(message));
+    }
+    setState((prev) => ({
+      ...prev,
+      progress: { ...prev.progress, message: "Cancelling..." },
+    }));
   }, []);
 
   const reset = useCallback(() => {
     currentRequestIdRef.current = null;
+    cancelRequestedRef.current = false;
     setPendingRequestRef.current(null);
+    clearRequestTimeouts();
     setState((prev) => ({
       ...prev,
       progress: {
@@ -653,7 +731,7 @@ export function useImageGen(sessionId: string) {
       error: null,
       isGenerating: false,
     }));
-  }, []);
+  }, [clearRequestTimeouts]);
 
   return {
     ...state,

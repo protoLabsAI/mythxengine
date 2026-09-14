@@ -1,0 +1,375 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MemoryEventBusProvider } from "../../eventBus/providers/memory";
+import type { BusEvent } from "../../eventBus";
+import { startImageGenHandler } from "../handler";
+import { ImageGenJobStore } from "../job-store";
+
+const SESSION_ID = "image-session";
+
+function requestEvent(
+  requestId: string,
+  ownerSessionId = SESSION_ID,
+  payloadSessionId = ownerSessionId
+): BusEvent {
+  return {
+    id: `event-${requestId}`,
+    type: "IMAGEGEN_REQUEST",
+    channel: "imagegen:requests",
+    timestamp: Date.now(),
+    source: { type: "client", role: "player" },
+    sessionId: ownerSessionId,
+    payload: {
+      requestId,
+      mode: "txt2img",
+      prompt: "a lantern in rain",
+      width: 64,
+      height: 64,
+      steps: 4,
+      cfgScale: 1.5,
+      quality: "lightning",
+      sessionId: payloadSessionId,
+    },
+  };
+}
+
+function commandEvent(
+  type: "IMAGEGEN_CANCEL" | "IMAGEGEN_STATUS",
+  requestId: string,
+  sessionId = SESSION_ID
+): BusEvent {
+  return {
+    id: `${type}-${requestId}`,
+    type,
+    channel: "imagegen:requests",
+    timestamp: Date.now(),
+    source: { type: "client", role: "player" },
+    sessionId,
+    payload: { requestId },
+  };
+}
+
+function pngResponse(): Response {
+  return new Response(new Uint8Array([137, 80, 78, 71]), {
+    status: 200,
+    headers: {
+      "Content-Type": "image/png",
+      "X-Seed": "42",
+      "X-Width": "64",
+      "X-Height": "64",
+      "X-Generation-Time-Ms": "12",
+    },
+  });
+}
+
+function waitForTerminal(
+  bus: MemoryEventBusProvider,
+  requestId: string,
+  sessionId = SESSION_ID
+): Promise<BusEvent> {
+  return new Promise((resolve) => {
+    const unsubscribe = bus.subscribe(`imagegen:${requestId}:progress`, (event) => {
+      if (event.sessionId !== sessionId) return;
+      if (event.type !== "IMAGEGEN_COMPLETE" && event.type !== "IMAGEGEN_ERROR") return;
+      unsubscribe();
+      resolve(event);
+    });
+  });
+}
+
+const cleanups: Array<() => void> = [];
+
+afterEach(async () => {
+  while (cleanups.length) cleanups.pop()?.();
+});
+
+function harness(fetchImpl: typeof fetch, deadlineMs = 1_000) {
+  const directory = mkdtempSync(join(tmpdir(), "mythx-image-jobs-"));
+  const store = new ImageGenJobStore(join(directory, "jobs.sqlite"));
+  const bus = new MemoryEventBusProvider();
+  const mediaManager = { save: vi.fn(async () => {}) };
+  const worldMediaManager = { save: vi.fn(async () => {}) };
+  const stop = startImageGenHandler(bus, {
+    jobStore: store,
+    fetch: fetchImpl,
+    mediaManager,
+    worldMediaManager,
+    deadlineMs,
+    randomUUID: () => "00000000-0000-4000-8000-000000000042",
+    getConfig: () => ({
+      imagesApi: null,
+      pixelgenUrl: "http://pixelgen.test",
+      steps: 4,
+      cfgScale: 1.5,
+      quality: "lightning",
+      pixelCleanup: true,
+      upscaleFactor: 4,
+    }),
+  });
+  cleanups.push(() => {
+    stop();
+    store.close();
+    void bus.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  return { bus, store, mediaManager, worldMediaManager, stop, directory };
+}
+
+describe("standalone image job lifecycle", () => {
+  it("isolates active cancellation when two sessions reuse a request ID", async () => {
+    const signals: AbortSignal[] = [];
+    const fetchImpl = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = init?.signal;
+          if (signal) {
+            signals.push(signal);
+            signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+          }
+        })
+    ) as typeof fetch;
+    const { bus, store } = harness(fetchImpl);
+    const cancelled = waitForTerminal(bus, "shared-request", "session-a");
+
+    bus.publish("imagegen:requests", requestEvent("shared-request", "session-a"));
+    bus.publish("imagegen:requests", requestEvent("shared-request", "session-b"));
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2));
+    bus.publish(
+      "imagegen:requests",
+      commandEvent("IMAGEGEN_CANCEL", "shared-request", "session-a")
+    );
+
+    expect((await cancelled).payload).toMatchObject({ code: "CANCELLED" });
+    expect(signals[0]?.aborted).toBe(true);
+    expect(signals[1]?.aborted).toBe(false);
+    expect(store.get("shared-request", "session-a")?.status).toBe("cancelled");
+    expect(store.get("shared-request", "session-b")?.status).toBe("running");
+
+    const cancelledB = waitForTerminal(bus, "shared-request", "session-b");
+    bus.publish(
+      "imagegen:requests",
+      commandEvent("IMAGEGEN_CANCEL", "shared-request", "session-b")
+    );
+    expect((await cancelledB).payload).toMatchObject({ code: "CANCELLED" });
+  });
+
+  it("uses the authoritative WebSocket session for session media writes", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, mediaManager } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "owned-path", "session-a");
+
+    bus.publish(
+      "imagegen:requests",
+      requestEvent("owned-path", "session-a", "attacker-controlled-session")
+    );
+
+    const result = await terminal;
+    expect(result.payload).toMatchObject({
+      imageUrl: "/api/media/session-a/gen_00000000-0000-4000-8000-000000000042.png",
+    });
+    expect(mediaManager.save).toHaveBeenCalledWith(
+      "session-a",
+      expect.any(Object),
+      expect.any(Buffer)
+    );
+  });
+
+  it("does not let a session job write into a client-selected world pack", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, mediaManager, worldMediaManager } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "cross-pack", "session-a");
+    const request = requestEvent("cross-pack", "session-a");
+    request.payload = {
+      ...(request.payload as Record<string, unknown>),
+      worldPackId: "world-b",
+      entityId: "npc-b",
+      entityType: "npc",
+      imageRole: "portrait",
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      imageUrl: "/api/media/session-a/gen_00000000-0000-4000-8000-000000000042.png",
+    });
+    expect(mediaManager.save).toHaveBeenCalledOnce();
+    expect(worldMediaManager.save).not.toHaveBeenCalled();
+  });
+
+  it("aborts provider work and never saves after cancellation is accepted", async () => {
+    let observedSignal: AbortSignal | undefined;
+    const fetchImpl = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          observedSignal = init?.signal ?? undefined;
+          observedSignal?.addEventListener("abort", () => reject(new Error("aborted")), {
+            once: true,
+          });
+        })
+    ) as typeof fetch;
+    const { bus, store, mediaManager } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "cancel-me");
+
+    bus.publish("imagegen:requests", requestEvent("cancel-me"));
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledOnce());
+    bus.publish("imagegen:requests", commandEvent("IMAGEGEN_CANCEL", "cancel-me"));
+
+    const event = await terminal;
+    expect(event.type).toBe("IMAGEGEN_ERROR");
+    expect(event.payload).toMatchObject({ requestId: "cancel-me", code: "CANCELLED" });
+    expect(observedSignal?.aborted).toBe(true);
+    expect(mediaManager.save).not.toHaveBeenCalled();
+    expect(store.get("cancel-me", SESSION_ID)?.status).toBe("cancelled");
+  });
+
+  it("lets completion win once the media commit has started", async () => {
+    let releaseSave!: () => void;
+    const saveBarrier = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, store, mediaManager } = harness(fetchImpl);
+    mediaManager.save.mockImplementationOnce(() => saveBarrier);
+    const events: BusEvent[] = [];
+    bus.subscribe("imagegen:commit-wins:progress", (event) => {
+      events.push(event);
+    });
+    const terminal = waitForTerminal(bus, "commit-wins");
+
+    bus.publish("imagegen:requests", requestEvent("commit-wins"));
+    await vi.waitFor(() => expect(mediaManager.save).toHaveBeenCalledOnce());
+    expect(store.get("commit-wins", SESSION_ID)?.status).toBe("committing");
+    bus.publish("imagegen:requests", commandEvent("IMAGEGEN_CANCEL", "commit-wins"));
+    expect(store.get("commit-wins", SESSION_ID)?.status).toBe("committing");
+    releaseSave();
+
+    expect((await terminal).type).toBe("IMAGEGEN_COMPLETE");
+    expect(store.get("commit-wins", SESSION_ID)?.status).toBe("complete");
+    expect(events.some((event) => (event.payload as { code?: string }).code === "CANCELLED")).toBe(
+      false
+    );
+  });
+
+  it("times out a provider that never settles and clears it without saving", async () => {
+    const fetchImpl = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("aborted")), {
+            once: true,
+          });
+        })
+    ) as typeof fetch;
+    const { bus, store, mediaManager } = harness(fetchImpl, 20);
+    const terminal = waitForTerminal(bus, "stuck");
+
+    bus.publish("imagegen:requests", requestEvent("stuck"));
+
+    const event = await terminal;
+    expect(event.payload).toMatchObject({ requestId: "stuck", code: "TIMEOUT" });
+    expect(store.get("stuck", SESSION_ID)?.status).toBe("error");
+    expect(mediaManager.save).not.toHaveBeenCalled();
+  });
+
+  it("cannot save or complete after shutdown when a provider ignores abort", async () => {
+    let release!: (response: Response) => void;
+    const fetchImpl = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        })
+    ) as typeof fetch;
+    const { bus, store, mediaManager, stop } = harness(fetchImpl, 10_000);
+    const events: BusEvent[] = [];
+    bus.subscribe("imagegen:shutdown-running:progress", (event) => {
+      events.push(event);
+    });
+    const interrupted = waitForTerminal(bus, "shutdown-running");
+
+    bus.publish("imagegen:requests", requestEvent("shutdown-running"));
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledOnce());
+    stop();
+
+    expect((await interrupted).payload).toMatchObject({ code: "TIMEOUT" });
+    expect(store.get("shutdown-running", SESSION_ID)?.status).toBe("error");
+    release(pngResponse());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mediaManager.save).not.toHaveBeenCalled();
+    expect(store.get("shutdown-running", SESSION_ID)?.status).toBe("error");
+    expect(events.at(-1)?.type).toBe("IMAGEGEN_ERROR");
+  });
+
+  it("recovers a missed completion from durable status after handler restart", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, stop, directory } = harness(fetchImpl);
+    const firstTerminal = waitForTerminal(bus, "recover-me");
+    bus.publish("imagegen:requests", requestEvent("recover-me"));
+    expect((await firstTerminal).type).toBe("IMAGEGEN_COMPLETE");
+
+    stop();
+    const reopened = new ImageGenJobStore(join(directory, "jobs.sqlite"));
+    const stopReopened = startImageGenHandler(bus, {
+      jobStore: reopened,
+      fetch: fetchImpl,
+      mediaManager: { save: vi.fn(async () => {}) },
+      worldMediaManager: { save: vi.fn(async () => {}) },
+      getConfig: () => ({
+        imagesApi: null,
+        pixelgenUrl: "http://pixelgen.test",
+        steps: 4,
+        cfgScale: 1.5,
+        quality: "lightning",
+        pixelCleanup: true,
+        upscaleFactor: 4,
+      }),
+    });
+    const recovered = waitForTerminal(bus, "recover-me");
+    bus.publish("imagegen:requests", commandEvent("IMAGEGEN_STATUS", "recover-me"));
+
+    expect((await recovered).payload).toMatchObject({
+      requestId: "recover-me",
+      imageUrl: "/api/media/image-session/gen_00000000-0000-4000-8000-000000000042.png",
+    });
+    stopReopened();
+    reopened.close();
+  });
+
+  it("turns work interrupted by a server restart into a retryable timeout", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "mythx-image-jobs-restart-"));
+    const path = join(directory, "jobs.sqlite");
+    const beforeRestart = new ImageGenJobStore(path);
+    beforeRestart.start("interrupted", SESSION_ID, 100, 200);
+    beforeRestart.close();
+
+    const store = new ImageGenJobStore(path);
+    const bus = new MemoryEventBusProvider();
+    const stop = startImageGenHandler(bus, {
+      jobStore: store,
+      fetch: vi.fn() as typeof fetch,
+      mediaManager: { save: vi.fn(async () => {}) },
+      worldMediaManager: { save: vi.fn(async () => {}) },
+      now: () => 300,
+      getConfig: () => ({
+        imagesApi: null,
+        pixelgenUrl: "http://pixelgen.test",
+        steps: 4,
+        cfgScale: 1.5,
+        quality: "lightning",
+        pixelCleanup: true,
+        upscaleFactor: 4,
+      }),
+    });
+    const recovered = waitForTerminal(bus, "interrupted");
+    bus.publish("imagegen:requests", commandEvent("IMAGEGEN_STATUS", "interrupted"));
+
+    expect((await recovered).payload).toMatchObject({
+      requestId: "interrupted",
+      code: "TIMEOUT",
+    });
+    stop();
+    store.close();
+    await bus.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+});

@@ -207,7 +207,7 @@ describe("immutable image URLs through real generation, SQLite history, and HTTP
   });
 
   it.each([false, true])(
-    "event-bus generation uses fresh assets when a request ID repeats (world=%s)",
+    "event-bus generation uses fresh assets for distinct jobs (world=%s)",
     async (world) => {
       fixture.config.pixelgenUrl = "http://pixelgen.test";
       vi.stubGlobal(
@@ -220,8 +220,9 @@ describe("immutable image URLs through real generation, SQLite history, and HTTP
       );
       const bus = new MemoryEventBusProvider();
       const unsubscribe = startImageGenHandler(bus);
+      let requestNumber = 0;
       async function request() {
-        const requestId = "same-request-id";
+        const requestId = `immutable-media-${world ? "world" : "session"}-${requestNumber++}`;
         const result = new Promise<string>((resolve, reject) => {
           const stop = bus.subscribe(`imagegen:${requestId}:progress`, (event) => {
             if (event.type === "IMAGEGEN_COMPLETE") {
@@ -239,6 +240,7 @@ describe("immutable image URLs through real generation, SQLite history, and HTTP
           channel: "imagegen:requests",
           timestamp: Date.now(),
           source: { type: "client", role: "player" },
+          sessionId,
           payload: {
             requestId,
             sessionId,

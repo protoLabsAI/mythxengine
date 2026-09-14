@@ -18,6 +18,7 @@ import "dotenv/config";
 // under Node ≥22.13 (`tsx server.ts` dev, `start`). No shims needed.
 
 import { createServer, IncomingMessage } from "http";
+import { randomUUID } from "crypto";
 import { mkdirSync } from "fs";
 import { parse } from "url";
 import next from "next";
@@ -31,6 +32,11 @@ import {
 } from "@mythxengine/storage";
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startImageGenHandler } from "./src/server/imagegen/handler";
+import {
+  ImageGenServiceCorrelation,
+  isImageGenClientCommand,
+  isImageGenEventForSession,
+} from "./src/server/imagegen/ws-routing";
 import { verifySessionToken } from "./src/lib/session-token";
 import { rejectNativeUpgrade, resolveServerBinding } from "./src/server/native/request-guard";
 import { readNativeBootstrap, publishNativeReadiness } from "./src/server/native/bootstrap";
@@ -92,6 +98,7 @@ const sessionConnections = new Map<string, SessionConnections>();
 
 // Track service WebSocket connections
 const serviceConnections = new Map<string, ExtendedWebSocket>();
+const imageGenServiceCorrelation = new ImageGenServiceCorrelation(randomUUID);
 
 /**
  * Validate service authentication token from request
@@ -280,8 +287,11 @@ async function main() {
     const requestChannel = `${serviceId}:requests`;
     const unsubRequests = eventBus.subscribe(requestChannel, (event) => {
       if (ws.readyState === WebSocket.OPEN) {
+        const serviceEvent =
+          serviceId === "imagegen" ? imageGenServiceCorrelation.toService(event) : event;
+        if (!serviceEvent) return;
         console.log(`[Service-WS] Forwarding request to ${serviceId}:`, event.type);
-        ws.send(JSON.stringify(event));
+        ws.send(JSON.stringify(serviceEvent));
       }
     });
 
@@ -293,14 +303,19 @@ async function main() {
 
         // Forward to appropriate channel (e.g., imagegen:abc123:progress)
         if (parsed.channel) {
-          eventBus.publish(parsed.channel, {
+          const serviceEvent: BusEvent = {
             id: `${parsed.type.toLowerCase()}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
             type: parsed.type,
             channel: parsed.channel,
             timestamp: Date.now(),
             source: { type: "service" as const, id: serviceId },
             payload: parsed.payload,
-          });
+          };
+          const clientEvent =
+            serviceId === "imagegen"
+              ? imageGenServiceCorrelation.fromService(serviceEvent)
+              : serviceEvent;
+          if (clientEvent) eventBus.publish(clientEvent.channel, clientEvent);
         }
       } catch (err) {
         console.error("[Service-WS] Message handling error:", err);
@@ -425,10 +440,10 @@ async function main() {
       eventBus.subscribe(Channels.connection(sessionId), forwardToWs),
     ];
 
-    // Subscribe to image generation progress events using pattern matching
-    // Pattern: imagegen:*:progress - forward all events, client filters by requestId
+    // Image request IDs are client-generated and can collide across sessions.
+    // Forward only events stamped with this socket's authoritative session.
     const unsubImageGen = eventBus.psubscribe("imagegen:*:progress", (_channel, event) => {
-      if (ws.readyState === WebSocket.OPEN) {
+      if (isImageGenEventForSession(event, sessionId) && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify(event));
       }
     });
@@ -454,9 +469,10 @@ async function main() {
             Channels.chat(sessionId),
             `session:${sessionId}:interrupt`,
             `session:${sessionId}:action`,
-            Channels.imageGenRequests(), // Allow image generation requests
           ];
-          const isAllowed = allowedChannels.includes(message.channel);
+          const isAllowed =
+            allowedChannels.includes(message.channel) ||
+            isImageGenClientCommand(message.type, message.channel);
 
           if (!isAllowed) {
             console.warn(`[Game-WS] Blocked publish to unauthorized channel: ${message.channel}`);
