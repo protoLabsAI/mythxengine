@@ -77,7 +77,33 @@ If the draft needs work, you can edit it directly — it's just JSON. Or regener
 pnpm tsx scripts/bake-pack.ts --slug <slug>
 ```
 
-Requires pixelgen running (default: `http://ava:7863`). Override with `PIXELGEN_URL`.
+Requires an explicit image provider. Both baking scripts use the shared tools
+resolver, with the same precedence as Settings → Image Gen:
+
+1. `imagegen-config.json` in `RPG_MCP_DATA_DIR` (or `<repo>/data`) supplies
+   the saved pixelgen URL and generation settings. A nonempty saved URL wins.
+2. `IMAGE_API_URL` selects an OpenAI-compatible `/v1/images/generations`
+   endpoint; `IMAGE_API_KEY` and `IMAGE_MODEL` supply its key/model (defaults
+   `none` and `pixel-art`).
+3. `PIXELGEN_URL` selects a direct pixelgen server.
+
+Shell variables take precedence over optional `apps/web/.env` entries. There
+is no default host. Missing configuration stops before image calls, pack
+publication, or the bundled generator's model workflow. `--dry-run` and
+`--skip-images` do not require image configuration. Provider settings are
+reread for each image, so a settings change applies to the next request.
+
+For example, set `PIXELGEN_URL` to your running server, or configure
+`IMAGE_API_URL`, `IMAGE_API_KEY`, and `IMAGE_MODEL` for your gateway before
+running the command. `MYTHX_DB_PATH` optionally overrides the bundled
+pipeline's SQLite path; otherwise it uses `<data-directory>/mythx.db`.
+
+`scripts/generate-bundled-packs.ts --slug <slug>` also bakes by default. Its
+direct `generate_world_images` call parses the tool schema to populate all
+six entity types and supplies the complete tool context, including the
+provider accessor. The script saves the workflow result to SQLite before
+the image tool reads it. That pipeline writes images to world media; use the
+staging `bake-pack.ts` flow above for embedded, portable pack images.
 
 This generates images for all entity types (archetypes, NPCs, monsters, locations, items, factions), embeds them as base64 data URIs in the JSON, and writes the finished pack to:
 
@@ -155,3 +181,13 @@ pnpm tsx scripts/bake-pack.ts --slug <slug>
 1. Delete `packs/<slug>.world.json`
 2. Remove the entry from `manifest.json` by hand
 3. Optionally archive the seed file (don't delete it — it's source-of-truth)
+
+## Offline smoke coverage
+
+The web CI suite includes `src/__tests__/offline-baking.test.ts`. It calls
+both script entry points with temporary manifests/drafts and a mocked world
+workflow, then runs real provider clients, the bulk image tool, and SQLite
+against a mocked HTTP boundary. It verifies settings and environment routing,
+bulk schema defaults, saved bytes, missing-provider preflight, and no-image
+flags without GPU or paid model calls. Script/helper paths are included in
+the web test and typecheck Turbo inputs.

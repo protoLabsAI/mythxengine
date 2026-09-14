@@ -9,6 +9,8 @@ CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
 
 ### Runtime Maintenance
 
+- **[Offline Pack Baking](../bundled-pack-workflow.md#step-3--bake-images)** - Explicit image provider configuration and smoke coverage
+
 - **[Frame Client Controls](./frame-controls.md)** - Reliable action delivery, session lifetime, and modal keyboard handling
 
 - **[Frame Request Admission](./frame-admission.md)** - Reject overlapping and obsolete frame mutations; recovery boundaries
