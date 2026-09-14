@@ -190,10 +190,28 @@ export const defaultSettings: SettingsState = {
 
 const STORAGE_KEY = "rpg-mcp-settings";
 
-function mergeImageGenSettings(value: unknown): ImageGenSettings {
-  const stored = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-  const { quality: _legacyQuality, ...current } = stored;
-  return { ...defaultImageGenSettings, ...current } as ImageGenSettings;
+function readImageGenSettingsSlice(value: unknown): ImageGenSettings {
+  const candidate = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const upscaleFactor = candidate.upscaleFactor;
+  return {
+    pixelgenUrl:
+      typeof candidate.pixelgenUrl === "string"
+        ? candidate.pixelgenUrl
+        : defaultImageGenSettings.pixelgenUrl,
+    steps: typeof candidate.steps === "number" ? candidate.steps : defaultImageGenSettings.steps,
+    cfgScale:
+      typeof candidate.cfgScale === "number"
+        ? candidate.cfgScale
+        : defaultImageGenSettings.cfgScale,
+    pixelCleanup:
+      typeof candidate.pixelCleanup === "boolean"
+        ? candidate.pixelCleanup
+        : defaultImageGenSettings.pixelCleanup,
+    upscaleFactor:
+      upscaleFactor === 1 || upscaleFactor === 2 || upscaleFactor === 4 || upscaleFactor === 8
+        ? upscaleFactor
+        : defaultImageGenSettings.upscaleFactor,
+  };
 }
 
 function loadFromStorage(): SettingsState | null {
@@ -210,7 +228,7 @@ function loadFromStorage(): SettingsState | null {
     return {
       display: { ...defaultDisplaySettings, ...parsed.display },
       audio: { ...defaultAudioSettings, ...parsed.audio },
-      imageGen: mergeImageGenSettings(parsed.imageGen),
+      imageGen: readImageGenSettingsSlice(parsed.imageGen),
       dev: { ...defaultDevSettings, ...parsed.dev },
       llm: {
         connections: parsed.llm?.connections ?? defaultLLMSettings.connections,
@@ -456,7 +474,7 @@ export function SettingsProvider({
       const validated: SettingsState = {
         display: { ...defaultDisplaySettings, ...parsed.display },
         audio: { ...defaultAudioSettings, ...parsed.audio },
-        imageGen: mergeImageGenSettings(parsed.imageGen),
+        imageGen: readImageGenSettingsSlice(parsed.imageGen),
         dev: { ...defaultDevSettings, ...parsed.dev },
         llm: {
           connections: parsed.llm?.connections ?? defaultLLMSettings.connections,

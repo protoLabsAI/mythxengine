@@ -69,12 +69,11 @@ describe("image generation settings", () => {
     expect(getRuntimeImageGenConfig().pixelgenUrl).toBe("http://player-box:7863");
   });
 
-  it("accepts and strips the retired quality preset from saved settings", async () => {
+  it("rejects the retired quality preset instead of retaining a dead setting", async () => {
     writeFileSync(file(), JSON.stringify({ ...SETTINGS, quality: "standard" }));
-    const { readImageGenSettings, getRuntimeImageGenConfig } = await load();
+    const { readImageGenSettings } = await load();
 
-    expect(readImageGenSettings()).toEqual(SETTINGS);
-    expect(getRuntimeImageGenConfig()).not.toHaveProperty("quality");
+    expect(() => readImageGenSettings()).toThrow();
   });
 
   it("lets the player's Settings URL win over the environment", async () => {

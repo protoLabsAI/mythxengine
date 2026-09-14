@@ -81,4 +81,18 @@ describe("ImageGenTab provider capabilities", () => {
       screen.getByText(/does not apply Steps, CFG, seed, negative prompt/)
     ).toBeInTheDocument();
   });
+
+  it("keeps editable controls visible when capability lookup fails", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({}, { status: 503 }))
+    );
+
+    render(<ImageGenTab settings={defaultImageGenSettings} onChange={() => {}} />);
+
+    expect(screen.getByText("Steps")).toBeInTheDocument();
+    expect(screen.getByText("CFG scale")).toBeInTheDocument();
+    expect(screen.getByText("Pixel cleanup")).toBeInTheDocument();
+    expect(screen.getByText("Upscale factor")).toBeInTheDocument();
+  });
 });

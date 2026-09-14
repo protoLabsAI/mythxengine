@@ -82,9 +82,12 @@ export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps)
         : "No image provider is configured; image generation is off."
     : "Checking the active image provider…";
 
-  const hasGenerationControls = runtime?.controls.steps || runtime?.controls.cfgScale;
-  const hasPostProcessingControls =
-    runtime?.controls.pixelCleanup || runtime?.controls.pixelUpscale;
+  const hasGenerationControls = runtime
+    ? runtime.controls.steps || runtime.controls.cfgScale
+    : true;
+  const hasPostProcessingControls = runtime
+    ? runtime.controls.pixelCleanup || runtime.controls.pixelUpscale
+    : true;
 
   return (
     <div className={cn("space-y-6", className)}>
@@ -110,7 +113,7 @@ export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps)
       {/* Generation */}
       {hasGenerationControls && (
         <SettingsSection icon="⚙️" title="Generation">
-          {runtime.controls.steps && (
+          {(runtime?.controls.steps ?? true) && (
             <SettingsRow label="Steps">
               <Input
                 type="number"
@@ -127,7 +130,7 @@ export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps)
             </SettingsRow>
           )}
 
-          {runtime.controls.cfgScale && (
+          {(runtime?.controls.cfgScale ?? true) && (
             <SettingsRow label="CFG scale">
               <Input
                 type="number"
@@ -155,7 +158,7 @@ export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps)
       {/* Post-processing */}
       {hasPostProcessingControls && (
         <SettingsSection icon="🎨" title="Post-processing">
-          {runtime.controls.pixelCleanup && (
+          {(runtime?.controls.pixelCleanup ?? true) && (
             <SettingsRow label="Pixel cleanup">
               <Select
                 variant="pixel"
@@ -169,7 +172,7 @@ export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps)
             </SettingsRow>
           )}
 
-          {runtime.controls.pixelUpscale && (
+          {(runtime?.controls.pixelUpscale ?? true) && (
             <SettingsRow label="Upscale factor">
               <Select
                 variant="pixel"

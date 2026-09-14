@@ -13,14 +13,10 @@ export const ImageGenSettingsSchema = z
       .pipe(z.union([z.literal(""), z.string().url()])),
     steps: z.number().int().positive(),
     cfgScale: z.number().nonnegative(),
-    // Accepted only to migrate settings written before provider capabilities
-    // replaced the quality preset. The transform strips it from current data.
-    quality: z.enum(["lightning", "standard", "high"]).optional(),
     pixelCleanup: z.boolean(),
     upscaleFactor: z.number().int().positive(),
   })
-  .strict()
-  .transform(({ quality: _legacyQuality, ...settings }) => settings);
+  .strict();
 
 export type ImageGenSettings = z.infer<typeof ImageGenSettingsSchema>;
 
