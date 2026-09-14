@@ -1,3 +1,4 @@
+import { resolveWorldImage } from "@mythxengine/worlds";
 import { NextResponse } from "next/server";
 import { getDb, getWorldCompiled, WorldMediaManager } from "@mythxengine/storage";
 
@@ -60,6 +61,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
           description?: string;
           playstyle?: string;
           background?: string;
+          images?: unknown;
           starting?: {
             abilities?: { STR?: number; AGI?: number; WIT?: number; CON?: number };
             hp?: number;
@@ -98,6 +100,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
         tagline: archetype.tagline ?? "",
         description: archetype.description ?? "",
         playstyle: archetype.playstyle ?? "",
+        imageUrl: resolveWorldImage({ images: archetype.images, role: "portrait" })?.image.url,
         starting: {
           abilities: {
             STR: abilities.STR ?? 0,
@@ -124,12 +127,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
     try {
       const allMedia = await worldMedia.list(worldId);
       for (const arch of archetypes) {
-        const img = allMedia.find(
-          (m) => m.entityType === "archetype" && m.entityId === arch.id && m.role === "portrait"
-        );
-        if (img) {
-          arch.imageUrl = `/api/media/world/${worldId}/${img.filename}`;
-        }
+        const img = resolveWorldImage({
+          worldId,
+          media: allMedia.filter((m) => m.entityType === "archetype" && m.entityId === arch.id),
+          role: "portrait",
+          alt: arch.name,
+        });
+        if (img) arch.imageUrl = img.image.url;
       }
     } catch (err) {
       console.warn(`[/api/worlds/${worldId}/archetypes] media lookup failed:`, err);

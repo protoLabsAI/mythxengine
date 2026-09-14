@@ -88,7 +88,10 @@ describe("useLocationScene", () => {
             atmosphere: "Salt spray and creaking timber.",
             connections: ["old-town", "the-docks"],
             images: {
-              scene: { url: "/api/media/world/world-1/location_harbor-district_scene_42.png" },
+              scene: {
+                url: "/api/media/world/world-1/location_harbor-district_scene_42.png",
+                alt: "Harbor District",
+              },
             },
           },
           "old-town": { id: "old-town", name: "Old Town" },
@@ -109,6 +112,28 @@ describe("useLocationScene", () => {
     expect(result.current.scene.description).toBe("A bustling waterfront.");
     expect(result.current.scene.atmosphere).toBe("Salt spray and creaking timber.");
     expect(result.current.scene.connections).toEqual(["old-town", "the-docks"]);
+  });
+
+  it("uses the canonical scene role fallback order", async () => {
+    setupFetch(async () =>
+      jsonResponse({
+        entities: {
+          harbor: {
+            id: "harbor",
+            name: "Harbor",
+            images: {
+              banner: { url: "/harbor-banner.png", alt: "Harbor banner" },
+              portrait: { url: "/harbor-portrait.png", alt: "Harbor portrait" },
+            },
+          },
+        },
+      })
+    );
+
+    const { result } = renderHook(() => useLocationScene("world-1", "harbor"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.scene.imageUrl).toBe("/harbor-banner.png");
   });
 
   it("returns empty when location id is missing from the pack (stale id)", async () => {

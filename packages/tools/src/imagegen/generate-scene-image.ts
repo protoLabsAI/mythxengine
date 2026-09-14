@@ -6,6 +6,7 @@
  * an IMAGEGEN_REQUEST event for the SDXL service to process.
  */
 
+import { resolveWorldImage } from "@mythxengine/worlds";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
@@ -108,16 +109,25 @@ export const generateSceneImageTool = defineSharedTool({
 
     // Check world pack media cache
     const worldPackId = session.worldPackId;
-    if (worldPackId && input.locationId && ctx.worldMedia) {
-      const cached = await ctx.worldMedia.listByEntity(worldPackId, "location", input.locationId);
-      const match = cached.find((e) => e.role === "scene");
+    const worldPack = worldPackId ? await ctx.worldPacks.get(worldPackId) : null;
+    if (worldPackId && input.locationId) {
+      const cached = ctx.worldMedia
+        ? await ctx.worldMedia.listByEntity(worldPackId, "location", input.locationId)
+        : [];
+      const match = resolveWorldImage({
+        worldId: worldPackId,
+        media: cached,
+        images: (worldPack as { locations?: Record<string, { images?: unknown }> } | null)
+          ?.locations?.[input.locationId]?.images,
+        role: "scene",
+      });
       if (match) {
         return {
           requestId: randomUUID(),
           prompt: "(cached)",
           quality: "lightning",
           message: `Image already cached.`,
-          imageUrl: `/api/media/world/${worldPackId}/${match.filename}`,
+          imageUrl: match.image.url,
         };
       }
     }
@@ -126,7 +136,6 @@ export const generateSceneImageTool = defineSharedTool({
     let worldVisualStyle: string | undefined;
     let worldTone: string | undefined;
     if (worldPackId) {
-      const worldPack = await ctx.worldPacks.get(worldPackId);
       const aesthetic = (
         worldPack as { meta?: { aesthetic?: { visualStyle?: string; tone?: string } } } | null
       )?.meta?.aesthetic;

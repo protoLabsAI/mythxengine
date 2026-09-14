@@ -24,6 +24,7 @@
  * we write the flag retroactively and return.
  */
 
+import { resolveWorldImage, type WorldImageCandidate } from "@mythxengine/worlds";
 import type { ToolContext } from "@mythxengine/types";
 import type { SessionState, ActiveClock, GameTime } from "@mythxengine/types";
 import { EventTypes } from "@mythxengine/tools";
@@ -201,9 +202,9 @@ const TIME_DETAILS: Record<string, string> = {
  * `tool-frame_scene` part — no model call needed for the card.
  *
  * Image URL is best-effort: we ask the world-media manager for any
- * media attached to this location and prefer a `scene` role, then
- * fall back to `banner` or the first available. A pack without media
- * still gets a card (the UI renders a placeholder).
+ * accepted media attached to this location before its bundled image, using the
+ * shared scene → banner → portrait role preference. A pack without media still
+ * gets a card (the UI renders a placeholder).
  */
 async function buildSceneCardInner(
   ctx: ToolContext,
@@ -222,19 +223,21 @@ async function buildSceneCardInner(
   }
   if (TIME_DETAILS[timeOfDay]) sensory.push(`Time: ${TIME_DETAILS[timeOfDay]}`);
 
-  let imageUrl: string | undefined;
+  let media: WorldImageCandidate[] = [];
   if (ctx.worldMedia) {
     try {
-      const media = await ctx.worldMedia.listByEntity(packId, "location", locationId);
-      const scene =
-        media.find((m) => m.role === "scene") ?? media.find((m) => m.role === "banner") ?? media[0];
-      if (scene) {
-        imageUrl = `/api/media/world/${packId}/${scene.filename}`;
-      }
+      media = await ctx.worldMedia.listByEntity(packId, "location", locationId);
     } catch {
-      // Best-effort — a media-lookup failure just leaves the card without an image.
+      // Best effort: retain the bundled fallback if the manifest cannot be read.
     }
   }
+  const imageUrl = resolveWorldImage({
+    worldId: packId,
+    media,
+    images: locationEntry?.images,
+    role: "scene",
+    alt: locationName,
+  })?.image.url;
 
   return {
     framing: {

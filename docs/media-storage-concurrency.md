@@ -62,8 +62,9 @@ or whole-session deletion remains destructive and is outside asset replacement;
 stop writers before directory maintenance as described above.
 
 Canonical image resolution across compiled packs and the selected manifest
-entry is separate work (#746). Retained files never appear as archived records
-in `listByEntity`, so retention cannot accidentally select an older image.
+entry follows the [shared accepted-image policy](./accepted-world-images.md).
+Retained files never appear as archived records in `listByEntity`, so retention
+cannot accidentally select an older image.
 
 ## Verification
 

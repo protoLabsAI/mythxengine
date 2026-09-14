@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * useLocationScene — fetch the current location's pack-bundled scene data.
+ * useLocationScene — fetch the current location's canonical scene data.
  *
  * Reads from `/api/worlds/[worldId]/entities?type=locations` (which already
  * hydrates `entity.images[role].url` from the WorldMediaManager manifest)
@@ -19,12 +19,13 @@
  * for one-or-two consumers in the persistent scene UI.
  */
 
+import { resolveWorldImage } from "@mythxengine/worlds";
 import { useEffect, useRef, useState } from "react";
 
 export interface LocationScene {
   /** Location display name from the pack */
   name: string | null;
-  /** Pack-bundled scene image URL — `/api/media/world/<id>/<filename>` */
+  /** Accepted media or bundled fallback URL. */
   imageUrl: string | null;
   /** Long-form location description from the pack */
   description: string | null;
@@ -44,7 +45,7 @@ const EMPTY_SCENE: LocationScene = {
 
 /**
  * Minimal shape of what we read off a location entity. The hydrated
- * `images.scene.url` comes from the entity-list route's media merge.
+ * Canonical image fields come from the entity-list route's media merge.
  */
 interface LocationEntity {
   id?: string;
@@ -53,7 +54,9 @@ interface LocationEntity {
   atmosphere?: string;
   connections?: string[];
   images?: {
-    scene?: { url?: string };
+    scene?: { url?: string; alt: string };
+    banner?: { url?: string; alt: string };
+    portrait?: { url?: string; alt: string };
   };
 }
 
@@ -117,7 +120,7 @@ export function useLocationScene(
         }
         setScene({
           name: typeof entity.name === "string" ? entity.name : null,
-          imageUrl: typeof entity.images?.scene?.url === "string" ? entity.images.scene.url : null,
+          imageUrl: resolveWorldImage({ images: entity.images, role: "scene" })?.image.url ?? null,
           description: typeof entity.description === "string" ? entity.description : null,
           atmosphere: typeof entity.atmosphere === "string" ? entity.atmosphere : null,
           connections: Array.isArray(entity.connections)

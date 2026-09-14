@@ -15,6 +15,7 @@
  * frame surface treats that as "HUD refresh", not a new beat.
  */
 
+import { resolveWorldImage, type WorldImageCandidate } from "@mythxengine/worlds";
 import { randomUUID } from "node:crypto";
 import { getDb, getSessionState, getWorldCompiled } from "@mythxengine/storage";
 import {
@@ -53,22 +54,14 @@ interface CompiledPackForFrames {
   locations?: Record<string, CompiledLocation>;
 }
 
-/**
- * Art role preference, shared by both lookup sources. Bundled packs ship
- * location art under `portrait` only; without the fallback their frames
- * render imageless despite having pack art.
- */
-const SCENE_ROLES = ["scene", "banner", "portrait"] as const;
-
 async function resolveLocation(
   worldPackId: string | null,
   locationId: string | null
-): Promise<{ name: string | null; sceneUrl: string | null; caption?: string }> {
+): Promise<{ name: string | null; sceneUrl: string | null; caption?: string; accepted?: boolean }> {
   if (!worldPackId || !locationId) return { name: null, sceneUrl: null };
 
   let name: string | null = null;
-  let sceneUrl: string | null = null;
-  let caption: string | undefined;
+  let images: CompiledLocation["images"];
 
   try {
     const db = getDb(DB_PATH);
@@ -81,46 +74,32 @@ async function resolveLocation(
       const loc = pack.locations?.[locationId];
       if (loc) {
         name = loc.name ?? null;
-        for (const role of SCENE_ROLES) {
-          const img = loc.images?.[role];
-          if (img?.url) {
-            sceneUrl = img.url;
-            caption = img.alt;
-            break;
-          }
-        }
+        images = loc.images;
       }
     }
   } catch (err) {
     console.error("[Frames] compiled location lookup failed", { worldPackId, locationId }, err);
   }
 
-  // Second source: the world-media manifest. Art generated AFTER the pack
-  // was compiled (the entity image endpoints, `generate_scene_image`)
-  // lands here and never makes it into the compiled JSON `images` field.
-  // The chat path's scene card always read this store, so the same pack
-  // showed art in chat and `status: "none"` on the frame — the source
-  // divergence called out in docs/frame-loop-audit.md §3.
-  if (!sceneUrl) {
-    try {
-      const entries = await getWorldMediaManager().listByEntity(
-        worldPackId,
-        "location",
-        locationId
-      );
-      const match =
-        SCENE_ROLES.map((role) => entries.find((e) => e.role === role)).find(Boolean) ?? entries[0];
-      if (match) {
-        // MediaEntry carries no alt text, so the caption stays whatever
-        // the compiled pack supplied (usually nothing on this path).
-        sceneUrl = `/api/media/world/${worldPackId}/${match.filename}`;
-      }
-    } catch (err) {
-      console.error("[Frames] world-media lookup failed", { worldPackId, locationId }, err);
-    }
+  let media: WorldImageCandidate[] = [];
+  try {
+    media = await getWorldMediaManager().listByEntity(worldPackId, "location", locationId);
+  } catch (err) {
+    console.error("[Frames] world-media lookup failed", { worldPackId, locationId }, err);
   }
-
-  return { name, sceneUrl, ...(caption ? { caption } : {}) };
+  const resolved = resolveWorldImage({
+    worldId: worldPackId,
+    media,
+    images,
+    role: "scene",
+    alt: name ?? locationId,
+  });
+  return {
+    name,
+    sceneUrl: resolved?.image.url ?? null,
+    ...(resolved?.image.alt ? { caption: resolved.image.alt } : {}),
+    accepted: resolved?.source === "accepted",
+  };
 }
 
 /**
@@ -224,7 +203,9 @@ export async function projectGameFrame(
       // Only stored art with a URL is re-served. Anything else re-resolves
       // from pack and world media above. That includes a `pending` slot,
       // which a reload has no way to wait on (see the history route).
-      if (last.image.url) frame.image = last.image;
+      // Current accepted edits apply to the live frame on reload. History
+      // retains the immutable URL stored with each original beat.
+      if (last.image.url && !location.accepted) frame.image = last.image;
       // Live combat (from current state) outranks stored bands.
       if (!combat) {
         // An out-of-band end_combat may leave a stored combat frame.

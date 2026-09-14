@@ -188,7 +188,9 @@ Both invoke `WorldMediaManager.replaceByRole()` to atomically save and select
 new art. The manager serializes mutations across managers and local processes.
 Every attempt gets a fresh UUID URL independent of provider seed. Replaced,
 promoted, and discarded images retain their immutable bytes for saved frame
-and chat URLs; only current/pending selections remain in the manifest. See
+and chat URLs; only current/pending selections remain in the manifest. Normal
+entity and archetype reads exclude previews and prefer accepted same-role images
+over bundled defaults; see the [shared resolver policy](./accepted-world-images.md). See
 [media storage concurrency and retention](./media-storage-concurrency.md).
 
 ### Error codes

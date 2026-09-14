@@ -8,6 +8,7 @@
  * Run after assemble_world_pack.
  */
 
+import { resolveWorldImage, type ImageRole } from "@mythxengine/worlds";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
@@ -78,11 +79,12 @@ const RARITY_EFFECTS: Record<string, string> = {
  * Config for each supported entity type
  */
 interface EntityConfig {
-  imageRole: string;
+  imageRole: ImageRole;
   template: ImageType;
   resolution: keyof typeof RESOLUTION_PRESETS;
   filenamePrefix: string;
   getEntities: (p: WorldPackShape) => Array<{
+    images?: unknown;
     id: string;
     name: string;
     description?: string;
@@ -216,26 +218,31 @@ export const generateWorldImagesTool = defineSharedTool({
         const entityId = entity.id;
 
         // 1. Check cache
-        if (ctx.worldMedia) {
-          try {
-            const existing = await ctx.worldMedia.listByEntity(input.packId, entityType, entityId);
-            const match = existing.find((e) => e.role === config.imageRole);
-            if (match) {
-              cached++;
-              details.push({
-                entityType,
-                entityId,
-                status: "cached",
-                imageUrl: `/api/media/world/${input.packId}/${match.filename}`,
-              });
-              continue;
-            }
-          } catch (err) {
-            console.debug(
-              `generate_world_images: cache check failed for ${entityType}/${entityId}:`,
-              err instanceof Error ? err.message : String(err)
-            );
+        try {
+          const existing = ctx.worldMedia
+            ? await ctx.worldMedia.listByEntity(input.packId, entityType, entityId)
+            : [];
+          const match = resolveWorldImage({
+            worldId: input.packId,
+            media: existing,
+            images: entity.images,
+            role: config.imageRole,
+          });
+          if (match) {
+            cached++;
+            details.push({
+              entityType,
+              entityId,
+              status: "cached",
+              imageUrl: match.image.url,
+            });
+            continue;
           }
+        } catch (err) {
+          console.debug(
+            `generate_world_images: cache check failed for ${entityType}/${entityId}:`,
+            err instanceof Error ? err.message : String(err)
+          );
         }
 
         // 2. Build prompt and generate
