@@ -277,7 +277,7 @@ export const generateWorldImagesTool = defineSharedTool({
 
           // 4. Save
           const mediaId = randomUUID();
-          const filename = `${config.filenamePrefix}_${entityId.slice(0, 16)}_${seed}.png`;
+          const filename = `${config.filenamePrefix}_${mediaId}.png`;
           let imageUrl: string | undefined;
 
           if (ctx.worldMedia) {

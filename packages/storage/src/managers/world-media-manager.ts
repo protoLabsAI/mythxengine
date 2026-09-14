@@ -8,10 +8,11 @@
  * local processes. See docs/media-storage-concurrency.md for the boundary.
  */
 
-import { readFile, writeFile, rm } from "fs/promises";
+import { readFile } from "fs/promises";
 import { join } from "path";
 import type { MediaEntry, MediaManifest } from "../schemas/media.js";
 import { atomicWriteJSON } from "../utils/atomic-write.js";
+import { writeImmutableMedia } from "../utils/immutable-media.js";
 import { withMediaLock } from "../utils/media-lock.js";
 import { ensureDir } from "../utils/ensure-dir.js";
 
@@ -56,8 +57,7 @@ export class WorldMediaManager {
     return this.withPackLock(packId, async () => {
       const dir = this.mediaDir(packId);
       await ensureDir(dir);
-      const filePath = join(dir, entry.filename);
-      await writeFile(filePath, data);
+      const filePath = await writeImmutableMedia(dir, entry.filename, data);
 
       const manifest = await this.readManifest(packId);
       // Upsert by id — remove existing entry with same id before adding
@@ -72,7 +72,7 @@ export class WorldMediaManager {
   /**
    * Atomic save + same-role sweep. Persists `entry` and removes every
    * other manifest entry for the same (entityType, entityId, role)
-   * tuple — including their backing files — under a single manifest
+   * tuple — while retaining their immutable files — under a single manifest
    * lock. Replaces the previous list/save/delete sequence in callers
    * that produced same-role accumulation under concurrent regenerate/upload
    * requests.
@@ -86,11 +86,7 @@ export class WorldMediaManager {
     return this.withPackLock(packId, async () => {
       const dir = this.mediaDir(packId);
       await ensureDir(dir);
-      const filePath = join(dir, entry.filename);
-      // Write the new file FIRST so a crash between this and the
-      // manifest update leaves a stray file (which hydration ignores)
-      // rather than a manifest pointing at a non-existent file.
-      await writeFile(filePath, data);
+      const filePath = await writeImmutableMedia(dir, entry.filename, data);
 
       const manifest = await this.readManifest(packId);
 
@@ -113,21 +109,6 @@ export class WorldMediaManager {
       manifest.entries.push(entry);
       await this.writeManifest(packId, manifest);
 
-      // Manifest is published; sweep orphaned files, preserving any filename
-      // still referenced by a surviving entry (including the newly saved one).
-      // Best effort: leftover unreferenced files are safe to clean up later.
-      await Promise.all(
-        removed
-          .filter((old) => !manifest.entries.some((live) => live.filename === old.filename))
-          .map(async (old) => {
-            try {
-              await rm(join(dir, old.filename), { force: true });
-            } catch {
-              // ignore — orphan file stays on disk, hydration won't see it
-            }
-          })
-      );
-
       return filePath;
     });
   }
@@ -148,8 +129,7 @@ export class WorldMediaManager {
     return this.withPackLock(packId, async () => {
       const dir = this.mediaDir(packId);
       await ensureDir(dir);
-      const filePath = join(dir, entry.filename);
-      await writeFile(filePath, data);
+      const filePath = await writeImmutableMedia(dir, entry.filename, data);
 
       const pendingEntry: MediaEntry = { ...entry, pending: true };
       const manifest = await this.readManifest(packId);
@@ -169,18 +149,6 @@ export class WorldMediaManager {
       manifest.entries = manifest.entries.filter((e) => !removed.includes(e));
       manifest.entries.push(pendingEntry);
       await this.writeManifest(packId, manifest);
-
-      await Promise.all(
-        removed
-          .filter((old) => !manifest.entries.some((live) => live.filename === old.filename))
-          .map(async (old) => {
-            try {
-              await rm(join(dir, old.filename), { force: true });
-            } catch {
-              // ignore — orphan file stays on disk
-            }
-          })
-      );
 
       return filePath;
     });
@@ -211,7 +179,7 @@ export class WorldMediaManager {
   /**
    * Promote the pending entry for the given role tuple into the
    * canonical slot. Atomic: under the manifest lock, drops the
-   * pending flag, replaces any existing canonical (sweeping its file),
+   * pending flag, replaces any existing canonical selection (retaining its file),
    * keeping the pending entry's file in place as the new canonical.
    * Returns the promoted entry, or null if there was no pending.
    */
@@ -222,7 +190,6 @@ export class WorldMediaManager {
     role: string
   ): Promise<MediaEntry | null> {
     return this.withPackLock(packId, async () => {
-      const dir = this.mediaDir(packId);
       const manifest = await this.readManifest(packId);
 
       const pending = manifest.entries.find(
@@ -235,7 +202,7 @@ export class WorldMediaManager {
       if (!pending) return null;
 
       // Strip the pending flag — the entry stays in the manifest as
-      // the new canonical. Sweep any prior canonical with the same
+      // the new canonical. Remove any prior canonical selection with the same
       // role tuple (and any peer with the same id, defensive).
       const promoted: MediaEntry = { ...pending, pending: false };
       const removed = manifest.entries.filter(
@@ -252,25 +219,13 @@ export class WorldMediaManager {
       manifest.entries.push(promoted);
       await this.writeManifest(packId, manifest);
 
-      await Promise.all(
-        removed
-          .filter((old) => !manifest.entries.some((live) => live.filename === old.filename))
-          .map(async (old) => {
-            try {
-              await rm(join(dir, old.filename), { force: true });
-            } catch {
-              // ignore
-            }
-          })
-      );
-
       return promoted;
     });
   }
 
   /**
    * Discard the pending entry for the given role tuple. Atomic:
-   * drops the manifest entry under the lock, then sweeps the file.
+   * drops the manifest entry under the lock, retaining immutable bytes.
    * Canonical entries are untouched. Returns true if a pending was
    * discarded, false if there was nothing to discard.
    */
@@ -281,7 +236,6 @@ export class WorldMediaManager {
     role: string
   ): Promise<boolean> {
     return this.withPackLock(packId, async () => {
-      const dir = this.mediaDir(packId);
       const manifest = await this.readManifest(packId);
 
       const pending = manifest.entries.find(
@@ -295,14 +249,6 @@ export class WorldMediaManager {
 
       manifest.entries = manifest.entries.filter((e) => e !== pending);
       await this.writeManifest(packId, manifest);
-
-      try {
-        if (!manifest.entries.some((live) => live.filename === pending.filename)) {
-          await rm(join(dir, pending.filename), { force: true });
-        }
-      } catch {
-        // ignore — orphan file stays on disk
-      }
 
       return true;
     });
@@ -343,21 +289,10 @@ export class WorldMediaManager {
       const entry = manifest.entries.find((e) => e.id === mediaId);
       if (!entry) return;
 
-      // Make the manifest update authoritative: rewrite first, then
-      // sweep the file. If we removed the file first and the manifest
-      // write failed, the entry would point at a missing file and
-      // hydration would 404. Reversing the order leaves at worst an
-      // orphan file (dead weight, not a correctness bug).
+      // Remove current selection only. Retain bytes for frame/history URLs;
+      // asset reclamation requires a separate reference-aware policy.
       manifest.entries = manifest.entries.filter((e) => e.id !== mediaId);
       await this.writeManifest(packId, manifest);
-
-      try {
-        if (!manifest.entries.some((live) => live.filename === entry.filename)) {
-          await rm(join(this.mediaDir(packId), entry.filename), { force: true });
-        }
-      } catch {
-        // ignore — orphan file stays on disk, hydration won't see it
-      }
     });
   }
 }

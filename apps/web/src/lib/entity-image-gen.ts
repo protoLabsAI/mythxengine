@@ -146,7 +146,7 @@ export const SUPPORTED_ENTITY_IMAGE_TYPES: readonly EntityType[] = Object.keys(
  * server-generated slug or UUID in normal flows, but defense in depth
  * against any path-traversal characters that might slip through (eg.
  * `..`, `/`, `\`, leading dot, control chars) lets us safely stitch
- * the value into `<type>_<id>_<role>_<seed>.png` and pass it to
+ * the value into `<type>_<id>_<role>_<mediaId>.png` and pass it to
  * WorldMediaManager.save which joins it into a directory path.
  */
 function sanitizeForFilename(value: string): string {
@@ -322,17 +322,15 @@ export async function generateEntityImage(
   const { seed, imageBuffer } = generated;
   const mediaId = randomUUID();
   const singular = singularOf(entityType);
-  // Filename includes the role so the same entity can carry multiple
-  // role-tagged images later (eg. portrait + token for an NPC) without
-  // overwriting. Truncate the entity-id slice so even very long ids
-  // produce a sensible filename length.
+  // The full UUID gives every attempt its own URL, independent of seed.
+  // Role and shortened entity id are descriptive, not asset identity.
   // Sanitize entityId before stitching into the filename. Server flows
   // produce slug or UUID ids that are already safe, but a malformed
   // pack JSON (or a future code path that loosens the id constraint)
   // could carry path-traversal characters. This keeps WorldMediaManager
   // from writing under an unintended path.
   const safeEntityId = sanitizeForFilename(entityId);
-  const filename = `${singular}_${safeEntityId}_${config.role}_${seed}.png`;
+  const filename = `${singular}_${safeEntityId}_${config.role}_${mediaId}.png`;
 
   const entry = {
     id: mediaId,
@@ -356,7 +354,7 @@ export async function generateEntityImage(
     // and either promote (commit) or discard (revert).
     await worldMedia.saveAsPending(worldId, entry, imageBuffer);
   } else {
-    // Atomic save+sweep under WorldMediaManager's per-pack manifest lock.
+    // Atomic save+selection under WorldMediaManager's per-pack manifest lock.
     // Replaces the prior list/save/delete sequence which could leave
     // duplicate same-role entries under concurrent regen requests
     // (CodeRabbit feedback on #278, follow-up audit task).
@@ -483,9 +481,8 @@ export interface UploadEntityImageResult {
 
 /**
  * Persist an uploaded image as the canonical role image for an entity.
- * Mirrors the generate path's save+sweep: same role replacement, same
- * filename pattern (with a UUID slice instead of pixelgen seed), same
- * world-pack validation. Returns INVALID_UPLOAD on bad mime/size/empty
+ * Mirrors the generate path: same role selection, immutable UUID filename,
+ * and world-pack validation. Returns INVALID_UPLOAD on bad mime/size/empty
  * payload so the route can map directly to a 400.
  */
 export async function uploadEntityImage(
@@ -562,11 +559,8 @@ export async function uploadEntityImage(
   const singular = singularOf(entityType);
   const safeEntityId = sanitizeForFilename(entityId);
   const ext = MIME_TO_EXTENSION[mimeType as (typeof ALLOWED_UPLOAD_MIME_TYPES)[number]];
-  // Filename uses a UUID slice in the seed slot. The generate path uses
-  // pixelgen's deterministic seed; uploads have no equivalent so a UUID
-  // gives us collision-free filenames without leaking timing info.
-  const uniq = mediaId.slice(0, 8);
-  const filename = `${singular}_${safeEntityId}_${config.role}_${uniq}.${ext}`;
+  // Asset identity is independent of provider seeds and request IDs.
+  const filename = `${singular}_${safeEntityId}_${config.role}_${mediaId}.${ext}`;
 
   const entry = {
     id: mediaId,
@@ -582,7 +576,7 @@ export async function uploadEntityImage(
   if (pending) {
     await worldMedia.saveAsPending(worldId, entry, imageBuffer);
   } else {
-    // Atomic save+sweep — see generateEntityImage() for the rationale.
+    // Atomic save+selection — see generateEntityImage() for the rationale.
     await worldMedia.replaceByRole(worldId, entry, imageBuffer);
   }
 

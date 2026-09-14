@@ -184,10 +184,12 @@ swap between them without restructuring.
   JPEG / WebP only (SVG excluded — XSS surface). 8 MB cap. Returns
   `{ imageUrl, role, sizeBytes }` on success.
 
-Both invoke `WorldMediaManager.replaceByRole()` — atomic save+sweep
-under a per-pack manifest mutex. The manager serializes all
-read-modify-write manifest operations per pack so concurrent
-regenerate/upload requests can't leave duplicate same-role entries.
+Both invoke `WorldMediaManager.replaceByRole()` to atomically save and select
+new art. The manager serializes mutations across managers and local processes.
+Every attempt gets a fresh UUID URL independent of provider seed. Replaced,
+promoted, and discarded images retain their immutable bytes for saved frame
+and chat URLs; only current/pending selections remain in the manifest. See
+[media storage concurrency and retention](./media-storage-concurrency.md).
 
 ### Error codes
 

@@ -25,8 +25,8 @@ const QuerySchema = z.object({
  * POST /api/worlds/[worldId]/entity-image/pending?type=npcs&entityId=ravens
  *
  * Promote the staged pending image for (type, entityId, role) into the
- * canonical slot. Atomic: drops the previous canonical (if any) and its
- * file under the manifest lock. Returns `{ promoted: true, mediaId,
+ * canonical slot. Atomic: replaces the previous selection under the
+ * manifest lock, retaining its immutable file for history. Returns `{ promoted: true, mediaId,
  * imageUrl, role }` on success, `{ promoted: false }` (HTTP 404) when
  * there's nothing pending for that tuple.
  *

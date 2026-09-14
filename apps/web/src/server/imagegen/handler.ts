@@ -205,7 +205,7 @@ async function processRequest(eventBus: EventBusProvider, payload: ImageGenPaylo
 
     const imageBuffer = Buffer.from(await response.arrayBuffer());
     const mediaId = randomUUID();
-    const filename = `gen_${requestId.slice(0, 8)}_${seed}.png`;
+    const filename = `gen_${mediaId}.png`;
 
     const entry: MediaEntry = {
       id: mediaId,

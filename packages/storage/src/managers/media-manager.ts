@@ -5,10 +5,11 @@
  * Manifest at sessions/<id>/media/manifest.json
  */
 
-import { readFile, writeFile, rm } from "fs/promises";
+import { readFile } from "fs/promises";
 import { join } from "path";
 import type { MediaEntry, MediaManifest } from "../schemas/media.js";
 import { atomicWriteJSON } from "../utils/atomic-write.js";
+import { writeImmutableMedia } from "../utils/immutable-media.js";
 import { withMediaLock } from "../utils/media-lock.js";
 import { ensureDir } from "../utils/ensure-dir.js";
 
@@ -48,8 +49,7 @@ export class FileMediaManager {
   async save(sessionId: string, entry: MediaEntry, data: Buffer): Promise<string> {
     return withMediaLock(this.mediaDir(sessionId), async () => {
       const dir = this.mediaDir(sessionId);
-      const filePath = join(dir, entry.filename);
-      await writeFile(filePath, data);
+      const filePath = await writeImmutableMedia(dir, entry.filename, data);
 
       const manifest = await this.readManifest(sessionId);
       manifest.entries.push(entry);
@@ -88,20 +88,10 @@ export class FileMediaManager {
       const removed = manifest.entries.filter((entry) => entry.id === mediaId);
       if (!removed.length) return;
 
-      // Commit metadata first. A failed manifest write must not remove files
-      // that the existing manifest still references.
+      // Delete current metadata only; immutable URLs may still be referenced
+      // by persisted frames or chat history.
       manifest.entries = manifest.entries.filter((entry) => entry.id !== mediaId);
       await this.writeManifest(sessionId, manifest);
-      await Promise.all(
-        removed.map(async (entry) => {
-          if (manifest.entries.some((live) => live.filename === entry.filename)) return;
-          try {
-            await rm(join(this.mediaDir(sessionId), entry.filename), { force: true });
-          } catch {
-            // An unreferenced orphan is safe to clean up later.
-          }
-        })
-      );
     });
   }
 }
