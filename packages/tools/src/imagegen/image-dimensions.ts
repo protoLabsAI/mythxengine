@@ -27,6 +27,7 @@ export function readImageDimensions(data: Buffer): ImageDimensions {
   ) {
     const kind = data.toString("ascii", 12, 16);
     if (kind === "VP8X") {
+      // VP8X payload: flags (20), reserved (21..23), width (24..26), height (27..29).
       return dimensions(readUInt24LE(data, 24) + 1, readUInt24LE(data, 27) + 1);
     }
     if (kind === "VP8L" && data[20] === 0x2f) {
@@ -36,6 +37,8 @@ export function readImageDimensions(data: Buffer): ImageDimensions {
     if (
       kind === "VP8 " &&
       data.length >= 30 &&
+      // VP8 payload starts with a 3-byte frame tag (20..22), followed by
+      // the start code (23..25) and little-endian dimensions (26..29).
       data[23] === 0x9d &&
       data[24] === 0x01 &&
       data[25] === 0x2a

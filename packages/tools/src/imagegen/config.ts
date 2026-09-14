@@ -3,7 +3,11 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 import type { ImageGenConfig } from "@mythxengine/types";
 
-/** What the Settings tab stores and POSTs, validated strictly. */
+/**
+ * What the Settings tab stores and POSTs, validated strictly.
+ * CLAUDE.md's greenfield rule explicitly requires removed flags to be rejected
+ * rather than retained through migration or legacy-tolerance code.
+ */
 export const ImageGenSettingsSchema = z
   .object({
     /** Empty means "not set here": fall through to the environment. */
