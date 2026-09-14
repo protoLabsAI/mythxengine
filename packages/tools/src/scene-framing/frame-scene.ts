@@ -216,7 +216,6 @@ export const frameSceneTool = defineSharedTool({
         {
           sessionId: input.sessionId,
           locationId: input.locationId,
-          quality: "lightning",
         },
         ctx
       );

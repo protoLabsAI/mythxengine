@@ -208,7 +208,7 @@ describe("accepted image reads through real world/session storage", () => {
     }
     await stage("preview");
     const result = await generateSceneImageTool.handler(
-      { sessionId, locationId: "harbor", quality: "lightning" },
+      { sessionId, locationId: "harbor" },
       createSqliteToolContext()
     );
     expect(result.imageUrl).toBe(`/api/media/world/${worldId}/new.png`);

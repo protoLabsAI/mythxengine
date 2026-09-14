@@ -422,6 +422,11 @@ export interface ToolContext {
 
 /** Session media manager interface for runtime image storage */
 export interface ISessionMediaManager {
+  listByEntity?(
+    sessionId: string,
+    entityType: string,
+    entityId: string
+  ): Promise<Array<{ id: string; filename: string; role?: string; createdAt?: string }>>;
   save(
     sessionId: string,
     entry: {

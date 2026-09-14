@@ -33,11 +33,6 @@ export const GenerateSceneImageInputSchema = z.object({
     .string()
     .optional()
     .describe("Visual style hint (e.g. '16-bit pixel art', 'watercolor')"),
-  quality: z
-    .enum(["lightning"])
-    .optional()
-    .default("lightning")
-    .describe("Image quality preset (lightning only — ~0.25s via pixelgen)"),
   caption: z.string().optional().describe("Caption to display with the image"),
 });
 
@@ -49,7 +44,6 @@ export type GenerateSceneImageInput = z.infer<typeof GenerateSceneImageInputSche
 export interface GenerateSceneImageOutput {
   requestId: string;
   prompt: string;
-  quality: string;
   message: string;
   imageUrl?: string;
 }
@@ -110,6 +104,23 @@ export const generateSceneImageTool = defineSharedTool({
     // Check world pack media cache
     const worldPackId = session.worldPackId;
     const worldPack = worldPackId ? await ctx.worldPacks.get(worldPackId) : null;
+    const compiledLocation = input.locationId
+      ? (
+          worldPack as {
+            locations?: Record<
+              string,
+              {
+                name: string;
+                description: string;
+                visualDescription?: string;
+                atmosphere: string;
+                features: string[];
+                images?: unknown;
+              }
+            >;
+          } | null
+        )?.locations?.[input.locationId]
+      : undefined;
     if (worldPackId && input.locationId) {
       const cached = ctx.worldMedia
         ? await ctx.worldMedia.listByEntity(worldPackId, "location", input.locationId)
@@ -125,7 +136,6 @@ export const generateSceneImageTool = defineSharedTool({
         return {
           requestId: randomUUID(),
           prompt: "(cached)",
-          quality: "lightning",
           message: `Image already cached.`,
           imageUrl: match.image.url,
         };
@@ -153,11 +163,15 @@ export const generateSceneImageTool = defineSharedTool({
       let descParts = "";
 
       if (input.locationId) {
-        const location = getLocation(session, input.locationId);
+        const location = compiledLocation ?? getLocation(session, input.locationId);
         if (location) {
           locationName = location.name;
           descParts = [
-            extractVisualDescription(location.description),
+            extractVisualDescription(
+              "visualDescription" in location
+                ? location.visualDescription || location.description
+                : location.description
+            ),
             location.atmosphere ? `${location.atmosphere} atmosphere` : "",
             location.features?.slice(0, 3).join(", ") || "",
           ]
@@ -178,7 +192,6 @@ export const generateSceneImageTool = defineSharedTool({
     }
 
     const requestId = randomUUID();
-    const quality = input.quality || "lightning";
     const negativePrompt = getImageNegativePrompt("scene");
 
     // Call pixelgen directly and save the result
@@ -211,7 +224,6 @@ export const generateSceneImageTool = defineSharedTool({
       return {
         requestId,
         prompt: imagePrompt,
-        quality,
         message: `Scene image generated.`,
         imageUrl: result.imageUrl,
       };
@@ -230,7 +242,6 @@ export const generateSceneImageTool = defineSharedTool({
       return {
         requestId,
         prompt: imagePrompt,
-        quality,
         message: `Scene image generation failed — continuing without image.`,
       };
     }

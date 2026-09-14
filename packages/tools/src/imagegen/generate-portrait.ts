@@ -43,15 +43,10 @@ export const GeneratePortraitInputSchema = z
       .optional()
       .describe("Custom portrait prompt (overrides auto-generated prompt)"),
     style: z.string().optional().describe("Visual style hint (e.g. '16-bit pixel art portrait')"),
-    quality: z
-      .enum(["lightning"])
-      .optional()
-      .default("lightning")
-      .describe("Image quality preset (lightning only — ~0.25s via pixelgen)"),
   })
   // Mutually exclusive: passing both meant the prompt path used `npcId`
   // (and runtime-NPC routing) while `entityType`/`entityId` flipped to
-  // archetype, leaving the response misreporting which entity got the
+  // character, leaving the response misreporting which entity got the
   // image. Reject the combo at the boundary instead of carrying the
   // ambiguity into the handler.
   .superRefine((value, ctx) => {
@@ -72,8 +67,7 @@ export type GeneratePortraitInput = z.infer<typeof GeneratePortraitInputSchema>;
 export interface GeneratePortraitOutput {
   requestId: string;
   prompt: string;
-  quality: string;
-  entityType: "npc" | "archetype";
+  entityType: "npc" | "character";
   entityId?: string;
   entityName?: string;
   message: string;
@@ -133,14 +127,8 @@ export const generatePortraitTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
-    // Determine entity type and ID
-    let entityType: "npc" | "archetype" = "npc";
-    let entityId = input.npcId;
-
-    if (input.characterId) {
-      entityType = "archetype";
-      entityId = input.characterId;
-    }
+    const entityType: "npc" | "character" = input.characterId ? "character" : "npc";
+    const entityId = input.characterId ?? input.npcId;
 
     // Runtime NPCs (registered via `add_npc`) live on `session.npcs`
     // rather than the world pack. We must NOT save their portraits to
@@ -152,59 +140,85 @@ export const generatePortraitTool = defineSharedTool({
       ((session.npcs as Record<string, NPC> | undefined)?.[input.npcId]?.runtime ?? false)
         ? (session.npcs as Record<string, NPC>)[input.npcId]
         : null;
+    const sessionCharacter = input.characterId
+      ? (session.characters as Record<string, Character> | undefined)?.[input.characterId]
+      : undefined;
+    const worldPackId = session.worldPackId;
+    const worldPack = worldPackId ? await ctx.worldPacks.get(worldPackId) : null;
+    const compiledNpc = input.npcId
+      ? (
+          worldPack as {
+            npcs?: Record<
+              string,
+              {
+                name: string;
+                description: string;
+                visualDescription?: string;
+                narrativeRole: string;
+                images?: unknown;
+              }
+            >;
+          } | null
+        )?.npcs?.[input.npcId]
+      : undefined;
+    const legacyNpc = input.npcId ? getNPC(session, input.npcId) : null;
+    const isWorldNpc = Boolean(input.npcId && compiledNpc && !runtimeNpc);
 
     // Resolve display name once — used by every return path so the
     // server-display card has a label without needing the agent to
     // remember a follow-up `showPortrait` call.
-    let entityName: string | undefined = input.name;
-    if (!entityName) {
-      if (input.npcId) {
-        entityName = runtimeNpc?.name ?? getNPC(session, input.npcId)?.name;
-      } else if (input.characterId) {
-        const chars = session.characters as Record<string, Character> | undefined;
-        entityName = chars?.[input.characterId]?.name;
+    const entityName = input.npcId
+      ? (runtimeNpc?.name ?? compiledNpc?.name ?? legacyNpc?.name ?? input.name)
+      : (sessionCharacter?.name ?? input.name);
+
+    // Session-owned actors use the session manifest as their canonical
+    // cache. Including the session ID in both lookup and URL keeps
+    // identical actor IDs isolated across sessions.
+    const inlinePortrait = runtimeNpc?.images?.portrait ?? sessionCharacter?.images?.portrait;
+    if (!isWorldNpc && entityId) {
+      let cached: Array<{ id: string; filename: string; role?: string }> = [];
+      if (ctx.sessionMedia?.listByEntity) {
+        try {
+          cached = await ctx.sessionMedia.listByEntity(input.sessionId, entityType, entityId);
+        } catch {
+          // An inline session snapshot remains a valid fallback when its
+          // media manifest is temporarily unavailable or malformed.
+        }
+      }
+      const portrait = [...cached]
+        .reverse()
+        .find((entry) => !entry.role || entry.role === "portrait");
+      const imageUrl = portrait
+        ? `/api/media/${input.sessionId}/${portrait.filename}`
+        : inlinePortrait?.url;
+      if (imageUrl) {
+        return {
+          requestId: randomUUID(),
+          prompt: "(cached)",
+          entityType,
+          entityId,
+          entityName,
+          message: `Portrait already cached for session actor.`,
+          imageUrl,
+        };
       }
     }
 
-    // If a runtime NPC already has a portrait URL, return it directly —
-    // no regeneration. The agent re-calls generate_portrait when the
-    // NPC is referenced again; we serve the cached session-media URL.
-    if (runtimeNpc?.images?.portrait?.url) {
-      return {
-        requestId: randomUUID(),
-        prompt: "(cached)",
-        quality: "lightning",
-        entityType,
-        entityId,
-        entityName,
-        message: `Portrait already cached for runtime NPC.`,
-        imageUrl: runtimeNpc.images.portrait.url,
-      };
-    }
-
-    // Check world pack media cache (only for non-runtime entities).
-    const worldPackId = session.worldPackId;
-    const worldPack = worldPackId ? await ctx.worldPacks.get(worldPackId) : null;
-    if (!runtimeNpc && worldPackId && entityId) {
+    // Only an NPC present in the compiled pack can use world media.
+    if (isWorldNpc && worldPackId && input.npcId) {
       const cached = ctx.worldMedia
-        ? await ctx.worldMedia.listByEntity(worldPackId, entityType, entityId)
+        ? await ctx.worldMedia.listByEntity(worldPackId, "npc", input.npcId)
         : [];
       const match = resolveWorldImage({
         worldId: worldPackId,
         media: cached,
-        images: (
-          worldPack as {
-            npcs?: Record<string, { images?: unknown }>;
-            archetypes?: Record<string, { images?: unknown }>;
-          } | null
-        )?.[entityType === "archetype" ? "archetypes" : "npcs"]?.[entityId]?.images,
+        images: compiledNpc?.images,
         role: "portrait",
       });
       if (match) {
         return {
           requestId: randomUUID(),
           prompt: "(cached)",
-          quality: "lightning",
           entityType,
           entityId,
           entityName,
@@ -240,20 +254,16 @@ export const generatePortraitTool = defineSharedTool({
         name = runtimeNpc.name;
         description = runtimeNpc.description || description;
         role = runtimeNpc.narrativeRole;
-      } else if (input.npcId) {
-        const npc = getNPC(session, input.npcId);
-        if (npc) {
-          name = npc.name;
-          description = npc.description;
-          role = npc.role;
-        }
-      } else if (input.characterId) {
-        // Look up player character from session (name is on Character, visual description via input)
-        const chars = session.characters as Record<string, Character> | undefined;
-        const char = chars?.[input.characterId];
-        if (char) {
-          name = char.name;
-        }
+      } else if (compiledNpc) {
+        name = compiledNpc.name;
+        description = compiledNpc.visualDescription || compiledNpc.description;
+        role = compiledNpc.narrativeRole;
+      } else if (legacyNpc) {
+        name = legacyNpc.name;
+        description = legacyNpc.description;
+        role = legacyNpc.role;
+      } else if (sessionCharacter) {
+        name = sessionCharacter.name;
       }
 
       const stylePrefix = resolveStylePrefix(input.style, worldVisualStyle);
@@ -268,7 +278,6 @@ export const generatePortraitTool = defineSharedTool({
     }
 
     const requestId = randomUUID();
-    const quality = input.quality || "lightning";
     const negativePrompt = getImageNegativePrompt("portrait");
 
     try {
@@ -278,10 +287,7 @@ export const generatePortraitTool = defineSharedTool({
           negativePrompt,
           width: RESOLUTION_PRESETS.portrait.width,
           height: RESOLUTION_PRESETS.portrait.height,
-          // Runtime NPCs route to session media (the world pack is
-          // intentionally read-only at runtime). Passing `undefined`
-          // here bypasses the world-entity branch in generateAndSave.
-          worldPackId: runtimeNpc ? undefined : worldPackId || undefined,
+          worldPackId: isWorldNpc ? worldPackId || undefined : undefined,
           sessionId: input.sessionId,
           entityType,
           entityId,
@@ -291,13 +297,16 @@ export const generatePortraitTool = defineSharedTool({
         { worldMedia: ctx.worldMedia, sessionMedia: ctx.sessionMedia, imageGen: ctx.imageGen }
       );
 
-      // Persist the URL back onto the runtime NPC record so
-      // subsequent dialogue/portrait lookups find it without
-      // re-querying media storage.
       if (runtimeNpc && result.imageUrl) {
         runtimeNpc.images = {
           ...(runtimeNpc.images ?? {}),
           portrait: { url: result.imageUrl, alt: runtimeNpc.name },
+        };
+        await ctx.sessions.save(session);
+      } else if (sessionCharacter && result.imageUrl) {
+        sessionCharacter.images = {
+          ...(sessionCharacter.images ?? {}),
+          portrait: { url: result.imageUrl, alt: sessionCharacter.name },
         };
         await ctx.sessions.save(session);
       }
@@ -314,7 +323,6 @@ export const generatePortraitTool = defineSharedTool({
       return {
         requestId,
         prompt: imagePrompt,
-        quality,
         entityType,
         entityId,
         entityName,
@@ -329,7 +337,6 @@ export const generatePortraitTool = defineSharedTool({
       return {
         requestId,
         prompt: imagePrompt,
-        quality,
         entityType,
         entityId,
         entityName,
