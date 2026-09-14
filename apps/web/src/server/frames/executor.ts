@@ -21,7 +21,7 @@
 import { randomUUID } from "crypto";
 import { streamText, stepCountIs, type ModelMessage } from "ai";
 import { allSharedTools } from "@mythxengine/tools";
-import type { FrameSceneOutput } from "@mythxengine/tools";
+import type { BrowseShopOutput, FrameSceneOutput } from "@mythxengine/tools";
 import { buildSystemPromptParts } from "@mythxengine/agents/system-prompt";
 import { startChatTurnSpan, endChatTurnSpan } from "@mythxengine/agents";
 import type {
@@ -764,65 +764,76 @@ export async function runFrameTurn(sessionId: string, input: FrameTurnInput): Pr
 
     const results = resultsOf(steps as Array<{ toolResults?: unknown[] }>);
 
-    const dialogueOut = outputOf<{
-      npcId: string;
-      npcName: string;
-      greeting: string;
-      responses: string[];
-      portrait?: string;
-    }>(results, "start_dialogue");
-    if (dialogueOut && Array.isArray(dialogueOut.responses)) {
-      const dialogue: FrameDialogue = {
-        npcId: dialogueOut.npcId,
-        npcName: dialogueOut.npcName,
-        npcPortraitUrl: dialogueOut.portrait ?? null,
-        text: dialogueOut.greeting,
-        responses: dialogueOut.responses.map((text, i) => ({ id: `r${i + 1}`, text })),
-      };
-      frame.dialogue = dialogue;
-      frame.sceneType = "dialogue";
-    }
+    // Persisted combat is authoritative even when this turn also produced
+    // dialogue, shop, or rest output. Otherwise replay successful scene
+    // changes in tool order, so an earlier band cannot hide a later one.
+    const clearSceneBands = () => {
+      delete frame.dialogue;
+      delete frame.shop;
+      delete frame.rest;
+      frame.sceneType = "exploration";
+    };
+    for (const result of frame.combat ? [] : results) {
+      const combatStart = outputOf<{ outcome?: string }>([result], "start_combat");
+      const combatEnd = outputOf<{ outcome?: string }>([result], "end_combat");
+      if (
+        combatStart?.outcome === "combat_started" ||
+        (combatEnd && ["victory", "defeat", "fled"].includes(combatEnd.outcome ?? ""))
+      ) {
+        clearSceneBands();
+      }
+      const dialogueOut = outputOf<{
+        npcId: string;
+        npcName: string;
+        greeting: string;
+        responses: string[];
+        portrait?: string;
+      }>([result], "start_dialogue");
+      if (dialogueOut && Array.isArray(dialogueOut.responses)) {
+        const dialogue: FrameDialogue = {
+          npcId: dialogueOut.npcId,
+          npcName: dialogueOut.npcName,
+          npcPortraitUrl: dialogueOut.portrait ?? null,
+          text: dialogueOut.greeting,
+          responses: dialogueOut.responses.map((text, i) => ({ id: `r${i + 1}`, text })),
+        };
+        clearSceneBands();
+        frame.dialogue = dialogue;
+        frame.sceneType = "dialogue";
+      }
 
-    const shopOut = outputOf<{
-      shopName: string;
-      shopkeeperName?: string;
-      playerGold: number;
-      items: Array<{
-        id?: string;
-        name: string;
-        price?: number;
-        rarity?: string;
-        description?: string;
-      }>;
-    }>(results, "browse_shop");
-    if (shopOut && Array.isArray(shopOut.items)) {
-      const shop: FrameShop = {
-        shopName: shopOut.shopName,
-        keeperName: shopOut.shopkeeperName ?? "Shopkeeper",
-        keeperPortraitUrl: null,
-        playerGold: shopOut.playerGold,
-        flavor: "",
-        items: shopOut.items.map((it, i) => ({
-          id: it.id ?? `item-${i + 1}`,
-          name: it.name,
-          price: it.price ?? 0,
-          rarity: (it.rarity ?? "common") as FrameShop["items"][number]["rarity"],
-          blurb: it.description ?? "",
-        })),
-      };
-      frame.shop = shop;
-      frame.sceneType = "shop";
-    }
+      const shopOut = outputOf<BrowseShopOutput>([result], "browse_shop");
+      if (shopOut && Array.isArray(shopOut.items)) {
+        const shop: FrameShop = {
+          shopName: shopOut.shopName,
+          keeperName: shopOut.shopkeeperName ?? "Shopkeeper",
+          keeperPortraitUrl: null,
+          playerGold: shopOut.playerGold,
+          flavor: "",
+          items: shopOut.items.map((it) => ({
+            id: it.itemId,
+            name: it.name,
+            price: it.price ?? 0,
+            rarity: (it.rarity ?? "common") as FrameShop["items"][number]["rarity"],
+            blurb: it.description ?? "",
+          })),
+        };
+        clearSceneBands();
+        frame.shop = shop;
+        frame.sceneType = "shop";
+      }
 
-    const restOut = outputOf<{ summary: string }>(results, "take_rest");
-    if (restOut && typeof restOut.summary === "string") {
-      const rest: FrameRest = {
-        haven: frame.location ?? "Camp",
-        options: [],
-        campEvent: restOut.summary,
-      };
-      frame.rest = rest;
-      frame.sceneType = "rest";
+      const restOut = outputOf<{ summary: string }>([result], "take_rest");
+      if (restOut && typeof restOut.summary === "string") {
+        const rest: FrameRest = {
+          haven: frame.location ?? "Camp",
+          options: [],
+          campEvent: restOut.summary,
+        };
+        clearSceneBands();
+        frame.rest = rest;
+        frame.sceneType = "rest";
+      }
     }
 
     const resolution = resolutionOf(results, frame.party);

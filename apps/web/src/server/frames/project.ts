@@ -218,7 +218,7 @@ export async function projectGameFrame(
       // a still-open push offer) must not vanish between turns.
       frame.resolution = last.resolution;
       frame.hints = last.hints;
-      frame.actions = last.actions;
+      frame.actions = !combat && last.sceneType === "combat" ? [] : last.actions;
       frame.allowFreeText = last.allowFreeText;
       frame.location = last.location ?? frame.location;
       // Only stored art with a URL is re-served. Anything else re-resolves
@@ -227,7 +227,9 @@ export async function projectGameFrame(
       if (last.image.url) frame.image = last.image;
       // Live combat (from current state) outranks stored bands.
       if (!combat) {
-        frame.sceneType = last.sceneType;
+        // An out-of-band end_combat may leave a stored combat frame.
+        // Keep its narration, but never resurrect combat without live state.
+        frame.sceneType = last.sceneType === "combat" ? "exploration" : last.sceneType;
         frame.dialogue = last.dialogue;
         frame.shop = last.shop;
         frame.rest = last.rest;

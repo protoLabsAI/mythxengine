@@ -45,9 +45,12 @@ vi.mock("../../eventBus", async (original) => ({
   getEventBus: () => ({ publish: fixture.publish }),
 }));
 
-const { getSessionManager } = await import("../../../lib/sqlite-tool-context");
+const { getSessionManager, getWorldPackManager, createSqliteToolContext } =
+  await import("../../../lib/sqlite-tool-context");
 const { runFrameTurn } = await import("../executor");
 const { requestSceneArt } = await import("../scene-art");
+const { projectGameFrame } = await import("../project");
+const { endCombatTool } = await import("@mythxengine/tools");
 
 type StreamPart =
   Awaited<ReturnType<MockLanguageModelV3["doStream"]>>["stream"] extends ReadableStream<infer Part>
@@ -151,6 +154,173 @@ function finished() {
 }
 
 describe("runFrameTurn with the real SDK, tools, and persisted projection", () => {
+  function loadFlows(): ScriptStep {
+    return { call: { name: "load_skill", input: { name: "engine-flows" } } };
+  }
+
+  function loadCombat(): ScriptStep {
+    return { call: { name: "load_skill", input: { name: "combat-runner" } } };
+  }
+
+  function startCombat(): ScriptStep {
+    return {
+      call: {
+        name: "start_combat",
+        input: { sessionId, characterIds: ["hero"], enemies: [{ id: "bandit", name: "Bandit" }] },
+      },
+    };
+  }
+
+  function sceneCall(scene: string): ScriptStep {
+    if (scene === "dialogue") {
+      return {
+        call: {
+          name: "start_dialogue",
+          input: { sessionId, npcId: "merchant", greeting: "Hello", responses: ["Trade"] },
+        },
+      };
+    }
+    if (scene === "shop") {
+      return {
+        call: {
+          name: "browse_shop",
+          input: { sessionId, characterId: "hero", shopName: "Supplies" },
+        },
+      };
+    }
+    return { call: { name: "take_rest", input: { sessionId, restType: "short" } } };
+  }
+
+  it("preserves a real shop item's identity through a purchase and SQLite inventory", async () => {
+    const session = stored();
+    session.worldPackId = `shop-${sessionId}`;
+    await getWorldPackManager().save(session.worldPackId, {
+      meta: { name: "Supplies" },
+      npcs: { merchant: { id: "merchant", name: "Trader" } },
+      items: { rope: { id: "hemp-rope", name: "Rope", value: 5, kind: "misc" } },
+    });
+    await getSessionManager().save(session);
+    scriptedModel([
+      loadFlows(),
+      {
+        call: { name: "browse_shop", input: { sessionId, characterId: "hero", npcId: "merchant" } },
+      },
+      { text: "The trader displays a coil of rope." },
+    ]);
+    const frame = await runFrameTurn(sessionId, { text: "Browse wares" });
+    expect(frame.sceneType).toBe("shop");
+    const item = frame.shop!.items[0];
+    expect(item.id).toBe("hemp-rope");
+    expect((await projectGameFrame(sessionId))?.shop?.items[0].id).toBe("hemp-rope");
+
+    const model = scriptedModel([
+      loadFlows(),
+      {
+        call: {
+          name: "buy_item",
+          input: {
+            sessionId,
+            characterId: "hero",
+            itemId: item.id,
+            itemName: item.name,
+            price: item.price,
+          },
+        },
+      },
+      { text: "You buy the rope." },
+    ]);
+    // This is the frame page's selected-item intent format (covered by page.test.tsx).
+    await runFrameTurn(sessionId, { text: `Buy (item: ${item.name} [${item.id}])` });
+    expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain("Buy (item: Rope [hemp-rope])");
+    expect(stored().characters.hero.inventory?.gold).toBe(5);
+    expect(stored().characters.hero.inventory?.items).toEqual([
+      expect.objectContaining({ templateId: "hemp-rope", name: "Rope" }),
+    ]);
+  });
+
+  it.each(
+    ["dialogue", "shop", "rest"].flatMap((scene) => [
+      { scene, combatFirst: false },
+      { scene, combatFirst: true },
+    ])
+  )(
+    "keeps combat targetable with $scene (combatFirst=$combatFirst)",
+    async ({ scene, combatFirst }) => {
+      const calls = combatFirst
+        ? [startCombat(), sceneCall(scene)]
+        : [sceneCall(scene), startCombat()];
+      const model = scriptedModel([
+        loadFlows(),
+        loadCombat(),
+        ...calls,
+        { text: "The bandit attacks." },
+      ]);
+      const frame = await runFrameTurn(sessionId, { text: "Continue" });
+      expect(stored().combat?.active).toBe(true);
+      expect(frame.sceneType).toBe("combat");
+      expect(frame.combat?.enemies).toEqual([expect.objectContaining({ id: "bandit" })]);
+      expect(frame.actions.length).toBeGreaterThan(0);
+      expect(frame.dialogue).toBeUndefined();
+      expect(frame.shop).toBeUndefined();
+      expect(frame.rest).toBeUndefined();
+      expect((await projectGameFrame(sessionId))?.sceneType).toBe("combat");
+      if (scene === "rest" && combatFirst) {
+        expect(JSON.stringify(model.doStreamCalls.at(-1)?.prompt)).toContain(
+          "resting mid-fight is not allowed"
+        );
+      }
+    }
+  );
+
+  it.each([
+    ["dialogue", "shop"],
+    ["shop", "dialogue"],
+    ["rest", "shop"],
+    ["shop", "rest"],
+  ])("shows the last successful noncombat scene: %s then %s", async (first, last) => {
+    scriptedModel([loadFlows(), sceneCall(first), sceneCall(last), { text: "You continue." }]);
+    const frame = await runFrameTurn(sessionId, { text: "Continue" });
+    expect(frame.sceneType).toBe(last);
+    expect(frame[first as "dialogue" | "shop" | "rest"]).toBeUndefined();
+  });
+
+  it.each([undefined, "dialogue", "shop", "rest"])(
+    "ends combat coherently before %s",
+    async (next) => {
+      scriptedModel([loadCombat(), startCombat(), { text: "The bandit attacks." }]);
+      await runFrameTurn(sessionId, { text: "Fight" });
+      scriptedModel([
+        loadFlows(),
+        loadCombat(),
+        { call: { name: "end_combat", input: { sessionId, outcome: "victory" } } },
+        { text: "The fight is over." },
+      ]);
+      const frame = await runFrameTurn(sessionId, { text: "Resolve the encounter" });
+      expect(stored().combat).toBeNull();
+      expect(frame.sceneType).toBe("exploration");
+      expect(frame.combat).toBeUndefined();
+      expect((await projectGameFrame(sessionId))?.sceneType).toBe("exploration");
+      if (next) {
+        scriptedModel([loadFlows(), sceneCall(next), { text: "You continue." }]);
+        const following = await runFrameTurn(sessionId, { text: "Continue" });
+        expect(following.sceneType).toBe(next);
+        expect(following.combat).toBeUndefined();
+        expect((await projectGameFrame(sessionId))?.sceneType).toBe(next);
+      }
+    }
+  );
+
+  it("does not restore a stale combat band after combat ends outside the frame turn", async () => {
+    scriptedModel([loadCombat(), startCombat(), { text: "The bandit attacks." }]);
+    const frame = await runFrameTurn(sessionId, { text: "Fight" });
+    await endCombatTool.handler({ sessionId, outcome: "fled" }, createSqliteToolContext());
+    const refreshed = await projectGameFrame(sessionId);
+    expect(refreshed?.id).toBe(frame.id);
+    expect(refreshed?.sceneType).toBe("exploration");
+    expect(refreshed?.combat).toBeUndefined();
+    expect(refreshed?.actions).toEqual([]);
+  });
+
   it("exposes the inventory reward flow through the production registry", async () => {
     const reward = { name: "modify_gold", input: { sessionId, characterId: "hero", amount: 5 } };
     const model = scriptedModel([
