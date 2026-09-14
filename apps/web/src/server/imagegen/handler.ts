@@ -13,6 +13,8 @@ import { randomUUID } from "crypto";
 import { join } from "node:path";
 import { FileMediaManager, WorldMediaManager } from "@mythxengine/storage";
 import type { MediaEntry } from "@mythxengine/storage";
+import { readImageDimensions } from "@mythxengine/tools";
+import type { ImageGenerationProvenance } from "@mythxengine/types";
 import { type EventBusProvider, type BusEvent } from "../eventBus";
 import { DATA_DIR } from "../../lib/data-paths";
 import { getSessionManager } from "../../lib/sqlite-tool-context";
@@ -73,7 +75,6 @@ interface ImageGenPayload {
   steps: number;
   cfgScale: number;
   seed?: number;
-  quality: string;
   sessionId?: string;
   characterId?: string;
   worldPackId?: string;
@@ -86,6 +87,26 @@ interface ImageGenPayload {
   pixelUpscale?: number;
   initImageUrl?: string;
   strength?: number;
+}
+
+function optionalInteger(value: string | null): number | null {
+  if (value === null || value.trim() === "") return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+function optionalNumber(value: string | null): number | undefined {
+  if (value === null || value.trim() === "") return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function optionalDimensions(value: string | null) {
+  const match = value?.match(/^(\d+)x(\d+)$/);
+  if (!match) return undefined;
+  const width = Number(match[1]);
+  const height = Number(match[2]);
+  return width > 0 && height > 0 ? { width, height } : undefined;
 }
 
 function publishProgress(
@@ -247,7 +268,6 @@ async function processRequest(
         steps: payload.steps,
         cfg_scale: payload.cfgScale,
         seed: payload.seed,
-        quality: payload.quality || "lightning",
         pixel_cleanup: payload.pixelCleanup ?? true,
         upscale_factor: payload.pixelUpscale ?? 4,
       };
@@ -272,11 +292,56 @@ async function processRequest(
       throw new Error(`pixelgen returned ${response.status}: ${text}`);
     }
 
-    // 3. Extract metadata from headers
-    const seed = parseInt(response.headers.get("X-Seed") || String(payload.seed || 0), 10);
-    const generationTimeMs = parseInt(response.headers.get("X-Generation-Time-Ms") || "0", 10);
-
+    // 3. Decode the returned bytes before committing. Cleanup can resize the
+    // image, so requested dimensions and optional response headers are not
+    // authoritative.
     const imageBuffer = Buffer.from(await response.arrayBuffer());
+    const outputDimensions = readImageDimensions(imageBuffer);
+    const seed = optionalInteger(response.headers.get("X-Seed"));
+    const requestedSeed = payload.seed ?? null;
+    const reportedGenerationTimeMs = optionalNumber(response.headers.get("X-Generation-Time-Ms"));
+    const generationTimeMs = reportedGenerationTimeMs ?? 0;
+    const nativeDimensions = optionalDimensions(response.headers.get("X-Native-Size"));
+    const paletteColors = optionalInteger(response.headers.get("X-Palette-Colors"));
+    const cleanupTimeMs = optionalNumber(response.headers.get("X-Cleanup-Time-Ms"));
+    const provenance: ImageGenerationProvenance = {
+      provider: "pixelgen",
+      model: response.headers.get("X-Model"),
+      prompt: payload.prompt,
+      requestedSeed,
+      seed,
+      requestedDimensions: { width: payload.width, height: payload.height },
+      outputDimensions,
+      controls: {
+        negativePrompt: payload.negativePrompt ?? "",
+        steps: payload.steps,
+        cfgScale: payload.cfgScale,
+        pixelCleanup: payload.pixelCleanup ?? true,
+        ...((payload.pixelCleanup ?? true)
+          ? {
+              reducePalette: payload.reducePalette ?? true,
+              maxColors: payload.maxColors ?? 64,
+              pixelUpscale: payload.pixelUpscale ?? 4,
+            }
+          : {}),
+        ...(payload.mode === "img2img" ? { strength: payload.strength ?? 0.5 } : {}),
+      },
+      ...(nativeDimensions ||
+      paletteColors !== null ||
+      cleanupTimeMs !== undefined ||
+      reportedGenerationTimeMs !== undefined
+        ? {
+            providerMetadata: {
+              ...(nativeDimensions ? { nativeDimensions } : {}),
+              ...(paletteColors !== null ? { paletteColors } : {}),
+              ...(cleanupTimeMs !== undefined ? { cleanupTimeMs } : {}),
+              ...(reportedGenerationTimeMs !== undefined
+                ? { generationTimeMs: reportedGenerationTimeMs }
+                : {}),
+            },
+          }
+        : {}),
+    };
     if (!runtime.jobStore.beginCommit(requestId, ownerSessionId, runtime.now())) return;
 
     // 4. Save to local filesystem via FileMediaManager. Publish this only
@@ -307,6 +372,9 @@ async function processRequest(
       entityId: payload.entityId,
       role: payload.imageRole,
       sizeBytes: imageBuffer.length,
+      width: outputDimensions.width,
+      height: outputDimensions.height,
+      generation: provenance,
       createdAt: new Date().toISOString(),
     };
 
@@ -331,26 +399,26 @@ async function processRequest(
       imageUrl = `/api/media/${sessionId}/${filename}`;
     }
 
-    // 5. Get image dimensions from pixelgen response headers or payload
-    const width = parseInt(response.headers.get("X-Width") || String(payload.width), 10);
-    const height = parseInt(response.headers.get("X-Height") || String(payload.height), 10);
-
-    // 6. Publish completion
+    // 5. Publish completion
     const result: ImageGenJobResult = {
       requestId,
       imageUrl,
       mediaId,
-      width,
-      height,
+      width: outputDimensions.width,
+      height: outputDimensions.height,
       seed,
+      requestedSeed,
       generationTimeMs,
+      provenance,
     };
     if (!runtime.jobStore.complete(result, ownerSessionId, runtime.now())) {
       throw new Error("Image generation completion could not be committed");
     }
     publishComplete(eventBus, ownerSessionId, result);
 
-    console.log(`[ImageGen] Completed ${requestId}: ${width}x${height} in ${generationTimeMs}ms`);
+    console.log(
+      `[ImageGen] Completed ${requestId}: ${outputDimensions.width}x${outputDimensions.height} in ${generationTimeMs}ms`
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     const error: ImageGenJobError = { requestId, error: message, code: "GPU_ERROR" };

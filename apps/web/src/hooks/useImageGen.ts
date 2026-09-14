@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocalStorage } from "@uidotdev/usehooks";
 import { z } from "zod";
 import { generateUUID } from "@/lib/utils";
+import type { ImageGenerationProvenance } from "@mythxengine/types";
 
 /**
  * Image generation progress state
@@ -34,8 +35,10 @@ export interface ImageGenResult {
   mediaId: string;
   width: number;
   height: number;
-  seed: number;
+  seed: number | null;
+  requestedSeed?: number | null;
   generationTimeMs: number;
+  provenance?: ImageGenerationProvenance;
 }
 
 /**
@@ -45,14 +48,6 @@ export interface ImageGenError {
   requestId: string;
   error: string;
   code: "QUEUE_FULL" | "INVALID_PARAMS" | "GPU_ERROR" | "TIMEOUT" | "CANCELLED";
-}
-
-/**
- * LoRA configuration
- */
-export interface LoraConfig {
-  name: string;
-  weight: number;
 }
 
 /**
@@ -100,7 +95,6 @@ export interface ImageGenOptions {
   cfgScale?: number;
   seed?: number;
   quality?: "lightning";
-  loras?: LoraConfig[];
   initImageUrl?: string;
   strength?: number;
   sessionId?: string;
@@ -150,8 +144,17 @@ const ImageGenCompletePayloadSchema = z.object({
   mediaId: z.string(),
   width: z.number(),
   height: z.number(),
-  seed: z.number(),
+  seed: z.number().nullable(),
+  requestedSeed: z.number().nullable().optional(),
   generationTimeMs: z.number(),
+  provenance: z
+    .object({
+      provider: z.enum(["pixelgen", "images-api"]),
+      model: z.string().nullable(),
+      prompt: z.string(),
+    })
+    .passthrough()
+    .optional(),
 });
 
 const ImageGenErrorPayloadSchema = z.object({
@@ -667,8 +670,6 @@ export function useImageGen(sessionId: string) {
           steps: options.steps || 4, // Lightning default
           cfgScale: options.cfgScale || 1.5, // Lightning default
           seed: options.seed,
-          quality: options.quality || "lightning",
-          loras: options.loras,
           initImageUrl: options.initImageUrl,
           strength: options.strength,
           sessionId: options.sessionId || sessionId,

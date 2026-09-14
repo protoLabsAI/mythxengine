@@ -33,18 +33,6 @@ export const QUALITY_PRESETS = {
   highest: { steps: 40, cfgScale: 7.5 },
 } as const;
 
-/** Available style LoRAs */
-export const STYLE_LORAS = [
-  { id: "none", label: "None", name: null, weight: 0 },
-  { id: "characters", label: "Characters (Pixel Art)", name: "pixel-art-xl", weight: 0.9 },
-  {
-    id: "landscapes",
-    label: "Landscapes (16-bit)",
-    name: "16bit-pixel-backgrounds-v2",
-    weight: 0.9,
-  },
-] as const;
-
 export const PHASE_LABELS: Record<ImageGenProgress["phase"], string> = {
   idle: "READY",
   queued: "QUEUED",
@@ -157,7 +145,6 @@ export function ImageGenerator({
   const [promptSuffix, setPromptSuffix] = React.useState("pixel art style, 16-bit");
   const [width, setWidth] = React.useState<512 | 768 | 1024>(512);
   const [height, setHeight] = React.useState<512 | 768 | 1024>(512);
-  const [selectedStyle, setSelectedStyle] = React.useState<string>("characters");
   const [seed, setSeed] = React.useState<number | undefined>(undefined);
   const [pixelCleanup, setPixelCleanup] = React.useState(false);
   const [pixelUpscale, setPixelUpscale] = React.useState<number>(4);
@@ -180,13 +167,6 @@ export function ImageGenerator({
   }, [result, onImageGenerated]);
 
   const handleGenerate = () => {
-    // Build LoRA config from selected style
-    const styleConfig = STYLE_LORAS.find((s) => s.id === selectedStyle);
-    const loras =
-      styleConfig && styleConfig.name
-        ? [{ name: styleConfig.name, weight: styleConfig.weight }]
-        : undefined;
-
     // Build final prompt with suffix appended
     const finalPrompt = promptSuffix.trim() ? `${prompt.trim()}, ${promptSuffix.trim()}` : prompt;
 
@@ -199,7 +179,6 @@ export function ImageGenerator({
       cfgScale,
       seed,
       quality,
-      loras,
       entityContext,
       pixelCleanup,
       pixelUpscale: pixelCleanup ? pixelUpscale : undefined,
@@ -274,7 +253,7 @@ export function ImageGenerator({
                   {result.width}x{result.height}
                 </span>
                 <span className="font-pixel text-[var(--foreground-muted)]">
-                  SEED {result.seed}
+                  SEED {result.seed ?? "UNKNOWN"}
                 </span>
               </div>
               <Button variant="secondary" pixelFont size="sm" onClick={onReset}>
@@ -460,22 +439,6 @@ export function ImageGenerator({
             </Select>
           </SettingsRow>
         </div>
-
-        {/* Style LoRA */}
-        <SettingsRow label="Style">
-          <Select
-            variant="pixel"
-            value={selectedStyle}
-            onChange={(e) => setSelectedStyle(e.target.value)}
-            className="w-40"
-          >
-            {STYLE_LORAS.map((style) => (
-              <option key={style.id} value={style.id}>
-                {style.label}
-              </option>
-            ))}
-          </Select>
-        </SettingsRow>
 
         {/* Seed */}
         <SettingsRow label="Seed">

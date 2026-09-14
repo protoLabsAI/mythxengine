@@ -8,6 +8,7 @@
 // entity images) — one provider answer everywhere (#735).
 export { callPixelgen, ImageGenHttpError, ImageGenUnavailableError } from "./pixelgen-client.js";
 export type { PixelgenParams, PixelgenResult } from "./pixelgen-client.js";
+export { readImageDimensions } from "./image-dimensions.js";
 
 export { generateSceneImageTool, GenerateSceneImageInputSchema } from "./generate-scene-image.js";
 export type { GenerateSceneImageInput, GenerateSceneImageOutput } from "./generate-scene-image.js";

@@ -43,7 +43,7 @@ const QuerySchema = z.object({
  * factions. Other types (encounters, conditions, situations, arcs)
  * return 400 — they have no canonical art role.
  *
- * Returns `{ imageUrl, seed, prompt, role }` on success.
+ * Returns measured dimensions and generation provenance with the media URL.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ worldId: string }> }) {
   // License gate — image generation is a paid feature.

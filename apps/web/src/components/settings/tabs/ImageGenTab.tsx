@@ -48,19 +48,6 @@ export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps)
 
       {/* Generation */}
       <SettingsSection icon="⚙️" title="Generation">
-        <SettingsRow label="Quality mode">
-          <Select
-            variant="pixel"
-            value={settings.quality}
-            onChange={(e) => update("quality", e.target.value as ImageGenSettings["quality"])}
-            className="w-36"
-          >
-            <option value="lightning">Lightning (4 steps)</option>
-            <option value="standard">Standard</option>
-            <option value="high">High</option>
-          </Select>
-        </SettingsRow>
-
         <SettingsRow label="Steps">
           <Input
             type="number"
@@ -93,8 +80,8 @@ export function ImageGenTab({ settings, onChange, className }: ImageGenTabProps)
         </SettingsRow>
 
         <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
-          Lightning mode uses 4 steps + CFG 1.5 for fast generation. Raise steps and CFG for higher
-          fidelity at the cost of speed.
+          Pixelgen applies these values directly. Use 4 steps + CFG 1.5 for fast Lightning-style
+          generation, or raise them for higher fidelity at the cost of speed.
         </p>
       </SettingsSection>
 

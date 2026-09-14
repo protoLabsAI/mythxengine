@@ -14,7 +14,16 @@ import {
   ImageGenUnavailableError,
 } from "../pixelgen-client.js";
 
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+function png(width: number, height: number): Buffer {
+  const data = Buffer.alloc(24);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(data);
+  data.write("IHDR", 12, "ascii");
+  data.writeUInt32BE(width, 16);
+  data.writeUInt32BE(height, 20);
+  return data;
+}
+
+const PNG = png(96, 64);
 
 function config(overrides: Partial<ImageGenConfig> = {}): ImageGenConfig {
   return {
@@ -47,9 +56,21 @@ beforeEach(() => {
         headers: init.headers as Record<string, string>,
       });
       if (String(url).endsWith("/v1/images/generations")) {
-        return Response.json({ data: [{ b64_json: PNG.toString("base64") }] });
+        return Response.json({
+          created: 1_725_000_000,
+          data: [{ b64_json: PNG.toString("base64") }],
+        });
       }
-      return new Response(PNG, { headers: { "X-Seed": "42", "X-Generation-Time-Ms": "250" } });
+      return new Response(PNG, {
+        headers: {
+          "X-Seed": "42",
+          "X-Generation-Time-Ms": "250",
+          "X-Model": "stabilityai/sdxl",
+          "X-Native-Size": "24x16",
+          "X-Palette-Colors": "32",
+          "X-Cleanup-Time-Ms": "4.5",
+        },
+      });
     })
   );
 });
@@ -70,11 +91,22 @@ describe("callPixelgen", () => {
     expect(calls[0].body).toMatchObject({
       steps: 6,
       cfg_scale: 2,
-      quality: "standard",
       pixel_cleanup: false,
       upscale_factor: 2,
     });
     expect(result.seed).toBe(42);
+    expect(result).toMatchObject({ width: 96, height: 64, requestedSeed: null });
+    expect(result.provenance).toMatchObject({
+      provider: "pixelgen",
+      model: "stabilityai/sdxl",
+      requestedDimensions: { width: 64, height: 64 },
+      outputDimensions: { width: 96, height: 64 },
+      providerMetadata: {
+        nativeDimensions: { width: 24, height: 16 },
+        paletteColors: 32,
+        cleanupTimeMs: 4.5,
+      },
+    });
   });
 
   it("lets a per-call param override the configured setting", async () => {
@@ -83,15 +115,36 @@ describe("callPixelgen", () => {
     expect(calls[0].body).toMatchObject({ steps: 10, upscale_factor: 8, cfg_scale: 2 });
   });
 
-  it("prefers an images API endpoint when one is configured", async () => {
-    await callPixelgen(
-      params,
+  it("reports Images API seed metadata as unknown and omits unsupported controls", async () => {
+    const result = await callPixelgen(
+      {
+        ...params,
+        seed: 123,
+        negativePrompt: "fog",
+        steps: 20,
+        cfgScale: 7,
+        pixelCleanup: true,
+        reducePalette: true,
+        maxColors: 16,
+        pixelUpscale: 4,
+      },
       config({ imagesApi: { url: "http://gateway", apiKey: "sk-test", model: "pixel-xl" } })
     );
 
     expect(calls[0].url).toBe("http://gateway/v1/images/generations");
     expect(calls[0].headers.Authorization).toBe("Bearer sk-test");
     expect(calls[0].body).toMatchObject({ model: "pixel-xl", size: "64x64" });
+    expect(calls[0].body).not.toHaveProperty("seed");
+    expect(calls[0].body).not.toHaveProperty("negative_prompt");
+    expect(result).toMatchObject({ seed: null, requestedSeed: 123, width: 96, height: 64 });
+    expect(result.provenance).toMatchObject({
+      provider: "images-api",
+      model: "pixel-xl",
+      requestedSeed: 123,
+      seed: null,
+      controls: {},
+      providerMetadata: { providerCreatedAt: 1_725_000_000 },
+    });
   });
 
   it("refuses to guess a host when nothing is configured", async () => {
@@ -163,5 +216,37 @@ describe("generateAndSave", () => {
       "http://second:2/generate",
     ]);
     expect(imageGen).toHaveBeenCalledTimes(2);
+  });
+
+  it("persists measured dimensions and full provenance in a schema-valid manifest entry", async () => {
+    const save = vi.fn(async (_sessionId: string, _entry: unknown, _data: Buffer) => "saved");
+
+    const result = await generateAndSave(
+      {
+        ...params,
+        sessionId: "s",
+        seed: 77,
+        negativePrompt: "blur",
+        entityType: "npc",
+        entityId: "captain",
+        imageRole: "portrait",
+      },
+      { imageGen: () => config(), sessionMedia: { save } }
+    );
+
+    expect(result).toMatchObject({ width: 96, height: 64, seed: 42, requestedSeed: 77 });
+    const entry = save.mock.calls[0][1];
+    expect(entry).toMatchObject({
+      width: 96,
+      height: 64,
+      generation: {
+        provider: "pixelgen",
+        prompt: params.prompt,
+        requestedSeed: 77,
+        seed: 42,
+        requestedDimensions: { width: 64, height: 64 },
+        outputDimensions: { width: 96, height: 64 },
+      },
+    });
   });
 });

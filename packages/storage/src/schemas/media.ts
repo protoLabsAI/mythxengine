@@ -1,5 +1,44 @@
 import { z } from "zod";
 
+const ImageDimensionsSchema = z.object({
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+
+/** Provider facts captured at generation time, not inferred during reload. */
+export const ImageGenerationProvenanceSchema = z.object({
+  provider: z.enum(["pixelgen", "images-api"]),
+  model: z.string().nullable(),
+  prompt: z.string(),
+  requestedSeed: z.number().int().nullable(),
+  seed: z.number().int().nullable(),
+  requestedDimensions: ImageDimensionsSchema,
+  outputDimensions: ImageDimensionsSchema,
+  /** Only controls the selected provider protocol actually accepted. */
+  controls: z.object({
+    negativePrompt: z.string().optional(),
+    steps: z.number().int().positive().optional(),
+    cfgScale: z.number().nonnegative().optional(),
+    pixelCleanup: z.boolean().optional(),
+    reducePalette: z.boolean().optional(),
+    maxColors: z.number().int().positive().optional(),
+    pixelUpscale: z.number().int().positive().optional(),
+    strength: z.number().min(0).max(1).optional(),
+  }),
+  /** Optional facts reported by the provider after processing. */
+  providerMetadata: z
+    .object({
+      nativeDimensions: ImageDimensionsSchema.optional(),
+      paletteColors: z.number().int().nonnegative().optional(),
+      cleanupTimeMs: z.number().nonnegative().optional(),
+      generationTimeMs: z.number().nonnegative().optional(),
+      providerCreatedAt: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
+});
+
+export type ImageGenerationProvenance = z.infer<typeof ImageGenerationProvenanceSchema>;
+
 /**
  * Media manifest entry schema
  * Stored in sessions/<id>/media/manifest.json
@@ -27,6 +66,13 @@ export const MediaEntrySchema = z.object({
 
   /** File size in bytes */
   sizeBytes: z.number().optional(),
+
+  /** Dimensions decoded from the persisted image bytes. */
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+
+  /** Reproducibility and provider facts for generated media. */
+  generation: ImageGenerationProvenanceSchema.optional(),
 
   /** ISO timestamp */
   createdAt: z.string(),

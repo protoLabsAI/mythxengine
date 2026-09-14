@@ -60,7 +60,7 @@ export interface ImageGenSettings {
   steps: number;
   /** Classifier-free guidance scale */
   cfgScale: number;
-  /** Quality mode */
+  /** Legacy persisted preset name; generation uses the explicit steps and CFG values. */
   quality: "lightning" | "standard" | "high";
   /** Enable pixel-cleanup post-processing */
   pixelCleanup: boolean;

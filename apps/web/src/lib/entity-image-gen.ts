@@ -19,6 +19,7 @@ import { randomUUID } from "crypto";
 import { z } from "zod";
 import type { Database } from "@mythxengine/storage";
 import type { WorldMediaManager } from "@mythxengine/storage";
+import type { ImageGenerationProvenance } from "@mythxengine/types";
 import { getWorldCompiled } from "@mythxengine/storage";
 import {
   callPixelgen,
@@ -177,7 +178,11 @@ export interface GenerateEntityImageInput {
 
 export interface GenerateEntityImageResult {
   imageUrl: string;
-  seed: number;
+  width: number;
+  height: number;
+  seed: number | null;
+  requestedSeed: number | null;
+  generation: ImageGenerationProvenance;
   prompt: string;
   role: EntityImageConfig["role"];
   mediaId: string;
@@ -345,6 +350,9 @@ export async function generateEntityImage(
     entityId,
     role: config.role,
     sizeBytes: imageBuffer.length,
+    width: generated.width,
+    height: generated.height,
+    generation: generated.provenance,
     createdAt: new Date().toISOString(),
   };
 
@@ -363,7 +371,11 @@ export async function generateEntityImage(
 
   return {
     imageUrl: `/api/media/world/${worldId}/${filename}`,
+    width: generated.width,
+    height: generated.height,
     seed,
+    requestedSeed: generated.requestedSeed,
+    generation: generated.provenance,
     prompt,
     role: config.role,
     mediaId,

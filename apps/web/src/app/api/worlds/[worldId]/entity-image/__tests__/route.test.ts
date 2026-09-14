@@ -24,6 +24,15 @@ let db: Database;
 
 const WORLD_ID = "test-world";
 
+function fakePng(width = 1, height = 1): Buffer {
+  const data = Buffer.alloc(24);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(data);
+  data.write("IHDR", 12, "ascii");
+  data.writeUInt32BE(width, 16);
+  data.writeUInt32BE(height, 20);
+  return data;
+}
+
 // License-header fixture — every gated request needs `X-MythX-License`
 // or it 402s. The fixture's makeRequest auto-attaches the header.
 const license = setupLicenseTestFixture();
@@ -72,21 +81,12 @@ beforeEach(async () => {
   ).run(WORLD_ID, "Test World", "tagline", "medium", "draft", compiled, "now", "now");
 
   // Mock the pixelgen call. Returns a 1x1 PNG with seed in headers.
-  const FAKE_PNG = new Uint8Array([
-    0x89,
-    0x50,
-    0x4e,
-    0x47,
-    0x0d,
-    0x0a,
-    0x1a,
-    0x0a, // PNG magic
-  ]);
+  const FAKE_PNG = fakePng();
   vi.stubGlobal(
     "fetch",
     vi.fn(
       async () =>
-        new Response(FAKE_PNG, {
+        new Response(new Uint8Array(FAKE_PNG), {
           status: 200,
           headers: { "X-Seed": "12345", "Content-Type": "image/png" },
         })
@@ -204,6 +204,16 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
       new RegExp(`^/api/media/world/${WORLD_ID}/npc_captain-ravens_portrait_[a-f0-9-]{36}\\.png$`)
     );
     expect(body.seed).toBe(12345);
+    expect(body).toMatchObject({
+      width: 1,
+      height: 1,
+      requestedSeed: null,
+      generation: {
+        provider: "pixelgen",
+        requestedDimensions: { width: 768, height: 768 },
+        outputDimensions: { width: 1, height: 1 },
+      },
+    });
     // Prompt was assembled with the world's visualStyle + NPC's appearance.
     expect(body.prompt).toContain("watercolor fantasy");
     expect(body.prompt).toContain("Captain Ravens");
@@ -211,6 +221,9 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     // Media file landed on disk.
     const files = listMediaFiles(WORLD_ID);
     expect(files.some((f) => f.startsWith("npc_captain-ravens_portrait_"))).toBe(true);
+    const { getWorldMediaManager } = await import("@/lib/sqlite-tool-context");
+    const [saved] = await getWorldMediaManager().listByEntity(WORLD_ID, "npc", "captain-ravens");
+    expect(saved).toMatchObject({ width: 1, height: 1, generation: body.generation });
   });
 
   it("generates a scene for a location with the right role + dimensions hint", async () => {
@@ -219,14 +232,14 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     // dimensions" but only checks the returned role label, which
     // wouldn't catch a regression that swapped 1024x640 → 768x768.
     const calls: { url: string; body: Record<string, unknown> }[] = [];
-    const FAKE_PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const FAKE_PNG = fakePng(1024, 640);
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
         const u = typeof url === "string" ? url : url.toString();
         const body = init?.body ? JSON.parse(init.body as string) : {};
         calls.push({ url: u, body });
-        return new Response(FAKE_PNG, {
+        return new Response(new Uint8Array(FAKE_PNG), {
           status: 200,
           headers: { "X-Seed": "12345", "Content-Type": "image/png" },
         });
@@ -258,13 +271,13 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
 
   it("re-generation replaces current selection and retains historical filenames", async () => {
     let callCount = 0;
-    const FAKE_PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const FAKE_PNG = fakePng();
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
         callCount += 1;
         const seed = callCount === 1 ? "11111" : "22222";
-        return new Response(FAKE_PNG, {
+        return new Response(new Uint8Array(FAKE_PNG), {
           status: 200,
           headers: { "X-Seed": seed, "Content-Type": "image/png" },
         });
@@ -350,7 +363,7 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     vi.stubEnv("PIXELGEN_URL", "");
     vi.stubEnv("IMAGE_API_URL", "http://images.test");
     const fetchSpy = vi.fn(async () =>
-      Response.json({ data: [{ b64_json: Buffer.from([0x89, 0x50]).toString("base64") }] })
+      Response.json({ data: [{ b64_json: fakePng().toString("base64") }] })
     );
     vi.stubGlobal("fetch", fetchSpy);
 
@@ -441,13 +454,13 @@ describe("POST /api/worlds/[worldId]/entity-image", () => {
     const url = `http://t/api/worlds/${WORLD_ID}/entity-image?type=npcs&entityId=captain-ravens`;
 
     let callCount = 0;
-    const FAKE_PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const FAKE_PNG = fakePng();
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
         callCount += 1;
         const seed = callCount === 1 ? "11111" : "99999";
-        return new Response(FAKE_PNG, {
+        return new Response(new Uint8Array(FAKE_PNG), {
           status: 200,
           headers: { "X-Seed": seed, "Content-Type": "image/png" },
         });

@@ -298,6 +298,9 @@ export const generateWorldImagesTool = defineSharedTool({
                 entityId,
                 role: config.imageRole,
                 sizeBytes: imageBuffer.byteLength,
+                width: result.width,
+                height: result.height,
+                generation: result.provenance,
                 createdAt: new Date().toISOString(),
               },
               imageBuffer
