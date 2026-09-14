@@ -231,6 +231,40 @@ describe("FrameSurface — scene viewport", () => {
     expect(screen.getByText(/The fog rolls in off the harbor/, { exact: false })).toBeDefined();
   });
 
+  it("retries a broken image once, then shows a recoverable fallback without hiding narration", () => {
+    const withBrokenArt: GameFrame = {
+      ...baseFrame,
+      image: { url: "/missing.png", status: "ready", caption: "Missing harbor" },
+    };
+    render(<FrameSurface frame={withBrokenArt} instantNarration />);
+
+    fireEvent.error(screen.getByAltText("Missing harbor"));
+    expect(screen.getByAltText("Missing harbor").getAttribute("src")).toBe(
+      "/missing.png?scene_retry=1"
+    );
+
+    fireEvent.error(screen.getByAltText("Missing harbor"));
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("SCENE SIGNAL LOST");
+    expect(screen.getByText(/The fog rolls in off the harbor/, { exact: false })).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "RETRY IMAGE" }));
+    expect(screen.getByAltText("Missing harbor").getAttribute("src")).toBe(
+      "/missing.png?scene_retry=2"
+    );
+  });
+
+  it("gives a later frame with the same scene URL a fresh bounded attempt", () => {
+    const broken: GameFrame = { ...baseFrame, image: { url: "/shared.png", status: "ready" } };
+    const { rerender } = render(<FrameSurface frame={broken} instantNarration />);
+    fireEvent.error(screen.getByRole("img"));
+    fireEvent.error(screen.getByRole("img"));
+    expect(screen.queryByRole("img")).toBeNull();
+
+    rerender(<FrameSurface frame={{ ...broken, id: "next-frame", turn: 3 }} instantNarration />);
+    expect(screen.getByRole("img").getAttribute("src")).toBe("/shared.png");
+  });
+
   it("collapses the viewport with no art but keeps location and turn visible", () => {
     // baseFrame is status:"none". The location/turn line normally lives on
     // the art — it must move into the narration panel, not vanish with it.

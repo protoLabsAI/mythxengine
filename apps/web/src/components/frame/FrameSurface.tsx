@@ -113,6 +113,13 @@ export interface FrameSurfaceProps {
   className?: string;
 }
 
+function withSceneRetry(url: string, attempt: number): string {
+  const hashAt = url.indexOf("#");
+  const base = hashAt >= 0 ? url.slice(0, hashAt) : url;
+  const hash = hashAt >= 0 ? url.slice(hashAt) : "";
+  return `${base}${base.includes("?") ? "&" : "?"}scene_retry=${attempt}${hash}`;
+}
+
 /**
  * The hero slot. Returns null on `status: "none"` so the caller's flex
  * column hands the height to narration instead.
@@ -130,7 +137,25 @@ function SceneViewport({
   turn: number;
   children?: React.ReactNode;
 }) {
+  const [retryAttempt, setRetryAttempt] = React.useState(0);
+  const [failed, setFailed] = React.useState(false);
   if (image.status === "none") return null;
+
+  const imageUrl =
+    image.status === "ready" && image.url && retryAttempt > 0
+      ? withSceneRetry(image.url, retryAttempt)
+      : image.url;
+
+  const handleImageError = () => {
+    if (retryAttempt === 0) {
+      // One automatic cache-busting retry covers stale browser/CDN failures.
+      // A second failure settles into a visible fallback until the player
+      // explicitly retries or a different frame/image remounts the viewport.
+      setRetryAttempt(1);
+    } else {
+      setFailed(true);
+    }
+  };
 
   return (
     // The viewport is the slot that yields when the window gets short: it
@@ -138,13 +163,33 @@ function SceneViewport({
     // first — letting the art take what it wants crushed the prose to a
     // single line at the smallest window.
     <div className="relative min-h-[140px] flex-[1.35] border-pixel border-[var(--primary)] bg-[var(--surface)]">
-      {image.status === "ready" && image.url ? (
+      {image.status === "ready" && imageUrl && !failed ? (
         <img
-          src={image.url}
+          src={imageUrl}
           alt={image.caption ?? location ?? "Scene"}
+          onError={handleImageError}
           className="h-full w-full object-cover"
           style={{ imageRendering: "pixelated" }}
         />
+      ) : image.status === "ready" && image.url ? (
+        <div
+          role="status"
+          className="flex h-full w-full flex-col items-center justify-center gap-3 px-4 text-center"
+        >
+          <span className="font-pixel text-[10px] tracking-widest text-[var(--foreground-muted)]">
+            ◆ SCENE SIGNAL LOST ◆
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setFailed(false);
+              setRetryAttempt((attempt) => attempt + 1);
+            }}
+            className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-3 py-1 font-pixel text-[9px] tracking-widest text-[var(--primary)]"
+          >
+            RETRY IMAGE
+          </button>
+        </div>
       ) : (
         <div className="flex h-full w-full items-center justify-center">
           <span className="animate-pulse font-pixel text-[10px] tracking-widest text-[var(--accent)]">
@@ -309,6 +354,7 @@ export function FrameSurface({
           both so they cannot squeeze narration into an unreadable strip. */}
       <div className="flex min-w-0 flex-col gap-2 md:min-h-0">
         <SceneViewport
+          key={`${frame.id}:${frame.image.status}:${frame.image.url ?? ""}`}
           image={frame.image}
           location={frame.location}
           time={frame.time}
