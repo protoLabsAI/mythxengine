@@ -15,6 +15,7 @@ import { FileMediaManager, WorldMediaManager } from "@mythxengine/storage";
 import type { MediaEntry } from "@mythxengine/storage";
 import { type EventBusProvider, type BusEvent } from "../eventBus";
 import { DATA_DIR } from "../../lib/data-paths";
+import { getSessionManager } from "../../lib/sqlite-tool-context";
 import { getRuntimeImageGenConfig } from "../imagegen-config";
 import {
   ImageGenJobStore,
@@ -42,6 +43,7 @@ export interface ImageGenHandlerOptions {
   now?: () => number;
   randomUUID?: () => string;
   getConfig?: typeof getRuntimeImageGenConfig;
+  resolveWorldPackId?: (sessionId: string) => Promise<string | null | undefined>;
 }
 
 interface ImageGenRuntime {
@@ -53,6 +55,7 @@ interface ImageGenRuntime {
   now: () => number;
   randomUUID: () => string;
   getConfig: typeof getRuntimeImageGenConfig;
+  resolveWorldPackId: (sessionId: string) => Promise<string | null | undefined>;
   active: Map<string, { controller: AbortController; requestId: string; sessionId: string }>;
 }
 
@@ -309,9 +312,16 @@ async function processRequest(
 
     let imageUrl: string;
 
-    // A socket may write world media only when it is itself scoped to that
-    // world pack. Gameplay sessions and standalone jobs remain session-owned.
-    const isWorldEntity = payload.entityId && payload.worldPackId === ownerSessionId;
+    // Accept a world-media destination only when the socket owns the world
+    // directly or its authoritative gameplay session belongs to that world.
+    const ownedWorldPackId =
+      payload.entityId && payload.worldPackId
+        ? payload.worldPackId === ownerSessionId
+          ? ownerSessionId
+          : await runtime.resolveWorldPackId(ownerSessionId)
+        : undefined;
+    const isWorldEntity =
+      payload.entityId && payload.worldPackId && payload.worldPackId === ownedWorldPackId;
 
     if (isWorldEntity) {
       await runtime.worldMediaManager.save(payload.worldPackId!, entry, imageBuffer);
@@ -375,6 +385,9 @@ export function startImageGenHandler(
     now,
     randomUUID: options.randomUUID ?? randomUUID,
     getConfig: options.getConfig ?? getRuntimeImageGenConfig,
+    resolveWorldPackId:
+      options.resolveWorldPackId ??
+      (async (sessionId) => (await getSessionManager().get(sessionId))?.worldPackId),
     active: new Map(),
   };
   jobStore.recoverInterrupted(now());

@@ -85,7 +85,12 @@ afterEach(async () => {
   while (cleanups.length) cleanups.pop()?.();
 });
 
-function harness(fetchImpl: typeof fetch, deadlineMs = 1_000) {
+function harness(
+  fetchImpl: typeof fetch,
+  deadlineMs = 1_000,
+  resolveWorldPackId: (sessionId: string) => Promise<string | null | undefined> = async () =>
+    undefined
+) {
   const directory = mkdtempSync(join(tmpdir(), "mythx-image-jobs-"));
   const store = new ImageGenJobStore(join(directory, "jobs.sqlite"));
   const bus = new MemoryEventBusProvider();
@@ -98,6 +103,7 @@ function harness(fetchImpl: typeof fetch, deadlineMs = 1_000) {
     worldMediaManager,
     deadlineMs,
     randomUUID: () => "00000000-0000-4000-8000-000000000042",
+    resolveWorldPackId,
     getConfig: () => ({
       imagesApi: null,
       pixelgenUrl: "http://pixelgen.test",
@@ -196,6 +202,34 @@ describe("standalone image job lifecycle", () => {
     });
     expect(mediaManager.save).toHaveBeenCalledOnce();
     expect(worldMediaManager.save).not.toHaveBeenCalled();
+  });
+
+  it("writes an entity into the world pack owned by the gameplay session", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const resolveWorldPackId = vi.fn(async () => "world-b");
+    const { bus, mediaManager, worldMediaManager } = harness(fetchImpl, 1_000, resolveWorldPackId);
+    const terminal = waitForTerminal(bus, "owned-world", "session-a");
+    const request = requestEvent("owned-world", "session-a");
+    request.payload = {
+      ...(request.payload as Record<string, unknown>),
+      worldPackId: "world-b",
+      entityId: "npc-b",
+      entityType: "npc",
+      imageRole: "portrait",
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      imageUrl: "/api/media/world/world-b/gen_00000000-0000-4000-8000-000000000042.png",
+    });
+    expect(resolveWorldPackId).toHaveBeenCalledWith("session-a");
+    expect(worldMediaManager.save).toHaveBeenCalledWith(
+      "world-b",
+      expect.any(Object),
+      expect.any(Buffer)
+    );
+    expect(mediaManager.save).not.toHaveBeenCalled();
   });
 
   it("aborts provider work and never saves after cancellation is accepted", async () => {
