@@ -6,6 +6,31 @@ PRs, and 13 open Beads records. GitHub main was `5b77ab66`; source checks used
 This is planning and source review; no implementation or live acceptance was
 performed. Scores and estimates below are planning judgments.
 
+## Active delivery update — 2026-09-14
+
+The sections below preserve the original 49-issue planning snapshot and its
+two-engineer capacity recommendation. After that snapshot, the user selected
+reliability first and explicitly expanded the authorized delivery scope to
+include the reliability follow-ups and existing pull requests. That direction
+supersedes “commit to seven” and “stretch/next sprint” as execution guidance;
+the original estimates remain useful only as historical planning context.
+
+The active delivery set is:
+
+- the original setup, gameplay identity, snapshot, and ordered media work;
+- scene-art settlement, gameplay image identity, cancellable image jobs,
+  dialog focus, responsive frame layout, provenance, offline baking, dialogue
+  portraits, broken-image recovery, and name-suggestion reliability;
+- the reliability runtime sequence #664 → #665 → #713, coordinated with #711;
+- ownership of existing PRs #733, #686, and #687 through their automated and
+  human acceptance gates.
+
+Implementation PRs are intentionally stacked where one contract depends on
+another. The Beads epic `mythxengine-14` and its children carry the current
+exact heads, review results, dependency gates, and human acceptance status.
+Native provider rollout beyond the existing PRs remains outside this
+reliability delivery set.
+
 ## Recommended outcome and capacity
 
 A player can finish setup, buy the selected item, target enemies during mixed
