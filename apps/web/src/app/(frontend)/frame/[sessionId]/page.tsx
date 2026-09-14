@@ -1013,7 +1013,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       if (!lifetime.signal.aborted && !request.signal.aborted) {
         await refreshAuthoritative();
         const hold = await inspectSessionRecovery();
-        if (!hold)
+        if (hold === null)
           setRecovery({
             kind: "committed",
             message: "PUSH STATUS RECONCILED — CURRENT STATE RESTORED",

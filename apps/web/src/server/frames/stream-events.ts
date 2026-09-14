@@ -112,7 +112,6 @@ export function isFrameTurnQueuedPayload(p: unknown): p is FrameTurnQueuedPayloa
   return (
     typeof p === "object" &&
     p !== null &&
-    typeof (p as FrameNarrationDeltaPayload).requestId === "string" &&
     typeof (p as FrameTurnQueuedPayload).requestId === "string" &&
     typeof (p as FrameTurnQueuedPayload).position === "number"
   );

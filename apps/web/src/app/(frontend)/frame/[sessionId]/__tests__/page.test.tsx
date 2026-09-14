@@ -814,6 +814,57 @@ it("keeps the push decision modal and admits only one push", async () => {
   await act(async () => pending.resolve(response({ frame: frame(2) })));
 });
 
+it("keeps recovery unknown when a failed push cannot inspect the durable hold", async () => {
+  let recoveryReads = 0;
+  const live = frame(2, {
+    party: [
+      {
+        id: "pc",
+        name: "Mara",
+        hp: 10,
+        maxHp: 10,
+        conditions: [],
+        isPlayer: true,
+        stress: { current: 0, max: 9 },
+      },
+    ],
+    resolution: {
+      tier: "failure",
+      summary: "Failed",
+      roll: { natural: 3, total: 3, margin: -3 },
+      position: "risky",
+      effect: "standard",
+      gmMoves: [],
+      clocksTicked: [],
+      pushAvailable: true,
+      actorId: "pc",
+    },
+  });
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) {
+      recoveryReads++;
+      return Promise.resolve(
+        recoveryReads === 1
+          ? response({ recoveryRequired: false })
+          : response({ error: "unavailable" }, 503)
+      );
+    }
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [live] }));
+    if (url.endsWith("/push") && init.method === "POST") {
+      return Promise.reject(new Error("connection lost"));
+    }
+    return Promise.resolve(response({ frame: live }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  fireEvent.click(await screen.findByRole("button", { name: /PUSH \(2 STRESS\)/ }));
+
+  expect(await screen.findByText(/RECOVERY STATUS COULD NOT BE CONFIRMED/)).toBeInTheDocument();
+  expect(screen.queryByText(/PUSH STATUS RECONCILED/)).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox", { hidden: true })).toBeDisabled();
+});
+
 it("ignores late load and turn responses from a previous session", async () => {
   const oldTurn = deferred<Response>();
   const oldHistory = deferred<Response>();
