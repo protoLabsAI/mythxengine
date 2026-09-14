@@ -25,6 +25,7 @@ import type {
   WorldSelectionStepProps,
 } from "@/components/solo-wizard";
 import NewSoloClient from "../NewSoloClient";
+import { FakeSetupServer } from "@/components/solo-wizard/__tests__/helpers/fake-setup-server";
 
 const ids = vi.hoisted(() => ({
   world: "amber-coast",
@@ -104,11 +105,20 @@ interface NameRequest {
   respond: (response: Response) => void;
 }
 
-/** Name-suggestion requests stay pending until a test answers them. */
+/**
+ * Name-suggestion requests stay pending until a test answers them.
+ *
+ * Every setup request goes to the same realistic fake the setup tests
+ * use. Setup validates each required response — the session and every
+ * character must echo the ids the client sent — so answering them with
+ * `{}` or an invented id is refused, as it should be, and play is never
+ * reached.
+ */
 function mockServer() {
   const nameRequests: NameRequest[] = [];
   const characters: Array<Record<string, unknown>> = [];
   const mutations: string[] = [];
+  const setup = new FakeSetupServer();
   vi.stubGlobal(
     "fetch",
     vi.fn((input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -125,11 +135,10 @@ function mockServer() {
         });
       }
       if (init.method === "POST") mutations.push(url.pathname);
-      if (url.pathname.endsWith("/characters")) {
+      if (url.pathname.endsWith("/characters") && init.method === "POST") {
         characters.push(JSON.parse(String(init.body)));
-        return Promise.resolve(json({ characterId: `char-${characters.length}` }));
       }
-      return Promise.resolve(json({}));
+      return setup.fetch(input, init);
     })
   );
   return { nameRequests, characters, mutations };

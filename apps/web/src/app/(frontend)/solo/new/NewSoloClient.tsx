@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
-import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { AppShell, AppBar } from "@/components/layouts";
 import { PixelWindow } from "@/components/fantasy";
 import { ScrollArea } from "@/components/ui";
@@ -17,9 +16,17 @@ import {
   ArchetypeSelectionStep,
   CharacterNameStep,
   PartyConfigStep,
+  SetupFailureNotice,
   wizardReducer,
   initialWizardState,
   canProceed,
+  canResumeSoloSetup,
+  discardSoloSetup,
+  planSoloSetup,
+  runSoloSetup,
+  soloSetupFailureFrom,
+  startSoloSetupAttempt,
+  type SoloSetupAttempt,
   useNameSuggestions,
   type WizardStep,
   type PlaystyleOption,
@@ -39,6 +46,13 @@ const LOCAL_COMPANION_NAMES = ["Rook", "Jinx", "Dutch", "Vex", "Sparks", "Thorn"
  * Name suggestions are a model call each, so the wizard owns the one
  * request per (world, archetype) and step 3 only renders it; the submit
  * fills blank names from that same request instead of asking again.
+ *
+ * "Start Adventure" runs the required setup operations (session, character,
+ * companions, host token) and redirects into play only once every one is
+ * confirmed, staying locked until the play page replaces it. A failure
+ * keeps the choices and the partial attempt, so "Try again" finishes it
+ * without creating anything twice — see components/solo-wizard/setup.ts
+ * and docs/dev/new-game-setup.md.
  */
 export default function NewSoloClient() {
   const router = useRouter();
@@ -53,6 +67,27 @@ export default function NewSoloClient() {
     archetypeId: state.archetypeId,
     enabled: state.step === 3,
   });
+
+  // The setup attempt awaiting completion — kept across a failure so a
+  // retry replays the same ids instead of creating a second game.
+  const attemptRef = useRef<SoloSetupAttempt | null>(null);
+  // Set while a submit owns the wizard — in flight, or finished and on its
+  // way into play. Released only when setup fails, so Try again can run.
+  // Aborting it cancels a submit still in flight.
+  const submitRef = useRef<AbortController | null>(null);
+
+  // Leaving the wizard abandons any unfinished attempt: stop its requests,
+  // never redirect, and discard the partial game so it doesn't linger as
+  // a broken save. A finished attempt is cleared before the redirect.
+  useEffect(() => {
+    return () => {
+      submitRef.current?.abort();
+      submitRef.current = null;
+      const abandoned = attemptRef.current;
+      attemptRef.current = null;
+      if (abandoned) void discardSoloSetup(abandoned);
+    };
+  }, []);
 
   // Pre-select world from query param (e.g., /solo/new?worldId=abc)
   const preselectedRef = useRef(false);
@@ -133,12 +168,17 @@ export default function NewSoloClient() {
 
   // Submit handler
   const handleSubmit = useCallback(async () => {
-    if (!state.worldId || !state.archetypeId) {
+    if (!state.worldId || !state.archetypeId || submitRef.current) {
       return;
     }
+    const worldPackId = state.worldId;
+    const playerArchetypeId = state.archetypeId;
+    const submit = new AbortController();
+    submitRef.current = submit;
 
     dispatch({ type: "SUBMIT_START" });
 
+    let attempt: SoloSetupAttempt;
     try {
       // Fill blank names from the name step's suggestions. This waits for
       // a request still in flight but never starts one — every request is
@@ -174,7 +214,6 @@ export default function NewSoloClient() {
           takenNames.add(playerName.toLowerCase());
         }
       }
-
       // Resolve companion names without mutating reducer state. Suggestions
       // are preferred, followed by stable local names; a player who changes
       // class and jumps straight to Party must not create a companion whose
@@ -194,106 +233,81 @@ export default function NewSoloClient() {
         takenNames.add(name.toLowerCase());
         partyNames.set(member.archetypeId, name);
       }
-      // Generate session ID with fallback for older browsers
-      let sessionId: string;
-      try {
-        sessionId = crypto.randomUUID();
-      } catch {
-        // Fallback: generate a simple UUID v4
-        sessionId = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-          const r = (Math.random() * 16) | 0;
-          const v = c === "x" ? r : (r & 0x3) | 0x8;
-          return v.toString(16);
-        });
-      }
+      // Left the wizard while names were being suggested: create nothing.
+      if (submit.signal.aborted) return;
 
-      // Create session (skip if already exists from world gen)
-      const sessionResponse = await fetch("/api/sessions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sessionId,
-          name: `${playerName}'s Adventure`,
-          worldPackId: state.worldId,
-        }),
+      const plan = planSoloSetup({
+        worldPackId,
+        playerName,
+        playerArchetypeId,
+        party: {
+          ...state.aiParty,
+          members: state.aiParty.members.map((member) => ({
+            ...member,
+            customName: partyNames.get(member.archetypeId) ?? member.customName,
+          })),
+        },
       });
 
-      if (!sessionResponse.ok) {
-        const errorData = await sessionResponse.json().catch(() => ({}));
-        // Session may already exist from world gen — that's fine
-        if (!errorData.error?.includes("already exists")) {
-          throw new Error(errorData.error || "Failed to create session");
-        }
+      // Show the names setup is about to use — generated ones included —
+      // so a retry replays them rather than rolling new ones.
+      if (plan.player.name !== state.characterName) {
+        dispatch({ type: "SET_NAME", name: plan.player.name });
       }
-
-      // Character creates MUST be serial. The /characters POST handler
-      // does read-modify-write on session.characters, and concurrent
-      // requests would last-write-wins each other's records — the
-      // wizard would silently land in the session with only one of N
-      // characters present.
-      const playerResult = await fetch(`/api/sessions/${sessionId}/characters`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: playerName,
-          archetypeId: state.archetypeId,
-          isPlayer: true,
-        }),
-      });
-      if (!playerResult.ok) {
-        const errorData = await playerResult.json().catch(() => ({}));
-        throw new Error(errorData.error || "Failed to create character");
-      }
-
-      const partyResults: Array<{ ok: boolean; member: { archetypeName: string } }> = [];
-      if (state.aiParty.enabled && state.aiParty.members.length > 0) {
-        for (const member of state.aiParty.members) {
-          const aiName = partyNames.get(member.archetypeId) ?? "Companion";
-          const res = await fetch(`/api/sessions/${sessionId}/characters`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              name: aiName,
-              archetypeId: member.archetypeId,
-              isPlayer: false,
-              playstyle: member.playstyle || "tactical",
-            }),
+      plan.companions.forEach((companion) => {
+        const member = state.aiParty.members.find((m) => m.archetypeId === companion.archetypeId);
+        if (member && member.customName !== companion.name) {
+          dispatch({
+            type: "SET_PARTY_MEMBER_NAME",
+            archetypeId: companion.archetypeId,
+            name: companion.name,
           });
-          partyResults.push({ ok: res.ok, member });
         }
-      }
-
-      // Mint a session cookie so the session page knows we're the host
-      const playerData = await playerResult.json().catch(() => null);
-      if (playerData?.characterId) {
-        // Issue server-side session token (httpOnly cookie)
-        await fetch(`/api/sessions/${sessionId}/token`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ playerId: playerData.characterId }),
-        });
-        // Keep sessionStorage as non-critical display cache
-        sessionStorage.setItem(`session:${sessionId}:displayName`, playerName || "Adventurer");
-      }
-
-      for (const r of partyResults) {
-        if (!r.ok) {
-          console.error(`Failed to create party member ${r.member.archetypeName}`);
-        }
-      }
-
-      dispatch({ type: "SUBMIT_SUCCESS" });
-
-      // Redirect to the new session
-      // Frame loop flag on → the wizard lands on the new play surface.
-      router.push(sessionPlayHref(sessionId));
-    } catch (err) {
-      console.error("[NewSoloClient] Submit error:", err);
-      dispatch({
-        type: "SUBMIT_ERROR",
-        error: err instanceof Error ? err.message : "Failed to start session",
       });
+
+      // The same plan picks up where the last attempt stopped. A different
+      // one is a different game, so the unfinished one is discarded.
+      const unfinished = attemptRef.current;
+      if (unfinished && canResumeSoloSetup(unfinished, plan)) {
+        attempt = unfinished;
+      } else {
+        if (unfinished) void discardSoloSetup(unfinished);
+        attempt = startSoloSetupAttempt(plan);
+        attemptRef.current = attempt;
+      }
+
+      await runSoloSetup(attempt, { signal: submit.signal });
+    } catch (err) {
+      // Setup stopped short: release the wizard so Try again can run.
+      if (submitRef.current === submit) submitRef.current = null;
+      // Unmounted: the cleanup already abandoned the attempt.
+      if (submit.signal.aborted) return;
+      console.error("[NewSoloClient] Setup failed:", err);
+      dispatch({ type: "SUBMIT_ERROR", failure: soloSetupFailureFrom(err, attemptRef.current) });
+      return;
     }
+
+    // Fetch cancellation does not retract a response already delivered. A
+    // final response continuation must still belong to this mounted wizard.
+    if (submit.signal.aborted || submitRef.current !== submit || attemptRef.current !== attempt)
+      return;
+
+    // Every required operation is confirmed; the game is the player's now,
+    // so leaving can no longer discard it.
+    attemptRef.current = null;
+    try {
+      // Optional display cache for the legacy chat surface.
+      sessionStorage.setItem(`session:${attempt.sessionId}:displayName`, attempt.plan.player.name);
+    } catch {
+      // Storage unavailable (private mode, quota) — nothing depends on it.
+    }
+
+    // Frame loop flag on → the wizard lands on the new play surface. It
+    // stays locked (guard held, isSubmitting still true) until that page
+    // replaces it: push returns before the page is ready, and a press in
+    // between — a slow double-click, or any click while Next dev compiles
+    // /frame/[id] — would otherwise build a second game.
+    router.push(sessionPlayHref(attempt.sessionId));
   }, [state, router, settledNameSuggestions]);
 
   // Determine if we can proceed
@@ -342,34 +356,6 @@ export default function NewSoloClient() {
           >
             <ScrollArea variant="pixel" className="h-full -m-4">
               <div className="p-4 pb-6">
-                {/* Error display */}
-                {state.error && (
-                  <div
-                    className={cn(
-                      pixelSurface,
-                      "rounded-none p-4 mb-4",
-                      "border-(--destructive) bg-(--destructive)/10"
-                    )}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Icon name="ui-close" size="md" className="text-(--destructive)" />
-                      <div className="flex-1">
-                        <p className="font-pixel text-[length:var(--typo-heading)] text-(--destructive)">
-                          {state.error}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => dispatch({ type: "CLEAR_ERROR" })}
-                        className="text-(--destructive) hover:text-(--destructive)/70"
-                        aria-label="Dismiss error"
-                      >
-                        <Icon name="ui-close" size="sm" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
                 {/* Step content */}
                 {state.step === 1 && (
                   <WorldSelectionStep
@@ -413,6 +399,18 @@ export default function NewSoloClient() {
               </div>
             </ScrollArea>
           </PixelWindow>
+
+          {/* Setup failure — what failed, what's kept, how to recover. Outside
+            the scrolling step body, next to the button that was pressed, so
+            it can't land off-screen above a scrolled party list. */}
+          {state.error && (
+            <SetupFailureNotice
+              failure={state.error}
+              onRetry={handleSubmit}
+              onDismiss={() => dispatch({ type: "CLEAR_ERROR" })}
+              className="flex-shrink-0"
+            />
+          )}
 
           {/* Navigation Footer */}
           <PixelWindow variant="simple" className="flex-shrink-0">

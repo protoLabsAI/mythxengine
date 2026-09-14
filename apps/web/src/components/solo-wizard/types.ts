@@ -4,6 +4,8 @@
  * Type definitions and state management for the solo session creation wizard.
  */
 
+import type { SoloSetupFailure } from "./setup";
+
 /**
  * Archetype data from API
  */
@@ -100,10 +102,19 @@ export interface WizardState {
     enabled: boolean;
     members: PartyMember[];
   };
-  /** Submission state */
+  /**
+   * From "Start Adventure" until setup fails. There is no way back once
+   * setup succeeds: the wizard is on its way into play and stays locked
+   * until that page replaces it, so a press while it loads can't start a
+   * second game.
+   */
   isSubmitting: boolean;
-  /** Error message */
-  error: string | null;
+  /**
+   * Why the last "Start Adventure" didn't reach play. Cleared by any
+   * edit or navigation; the setup attempt it describes is kept for a
+   * retry until the choices change (see ./setup.ts).
+   */
+  error: SoloSetupFailure | null;
 }
 
 /**
@@ -122,8 +133,7 @@ export type WizardAction =
   | { type: "BACK" }
   | { type: "GO_TO_STEP"; step: WizardStep }
   | { type: "SUBMIT_START" }
-  | { type: "SUBMIT_SUCCESS" }
-  | { type: "SUBMIT_ERROR"; error: string }
+  | { type: "SUBMIT_ERROR"; failure: SoloSetupFailure }
   | { type: "CLEAR_ERROR" };
 
 /**
@@ -291,18 +301,11 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         error: null,
       };
 
-    case "SUBMIT_SUCCESS":
-      return {
-        ...state,
-        isSubmitting: false,
-        error: null,
-      };
-
     case "SUBMIT_ERROR":
       return {
         ...state,
         isSubmitting: false,
-        error: action.error,
+        error: action.failure,
       };
 
     case "CLEAR_ERROR":
