@@ -8,6 +8,7 @@ import {
 } from "@mythxengine/types";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
 import { rmSync } from "node:fs";
+import type { HostGMTurnPort, HostGMTurnRequest } from "../../gm-turn/host-turn";
 
 const fixture = await vi.hoisted(async () => {
   const { mkdtempSync } = await import("node:fs");
@@ -192,7 +193,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
   }
 
   it("preserves a real shop item's identity through a purchase and SQLite inventory", async () => {
-    const session = stored();
+    const session = (await getSessionManager().get(sessionId))!;
     session.worldPackId = `shop-${sessionId}`;
     await getWorldPackManager().save(session.worldPackId, {
       meta: { name: "Supplies" },
@@ -319,6 +320,80 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     expect(refreshed?.sceneType).toBe("exploration");
     expect(refreshed?.combat).toBeUndefined();
     expect(refreshed?.actions).toEqual([]);
+  });
+
+  it("runs a host-supplied turn port through prompt, events, projection, and persistence", async () => {
+    let request: HostGMTurnRequest | undefined;
+    const turnPort: HostGMTurnPort = {
+      transport: "native",
+      async run(received) {
+        request = received;
+        received.stream.delta("A brass hatch opens in the floor.");
+        received.stream.flush();
+        return {
+          narration: "A brass hatch opens in the floor.",
+          finishReason: "stop",
+          outcome: "ok",
+          toolsUsed: ["start_dialogue", "suggest_actions"],
+          steps: [
+            {
+              text: "A brass hatch opens in the floor.",
+              toolCalls: [
+                { toolCallId: "dialogue-1", toolName: "start_dialogue" },
+                { toolCallId: "actions-1", toolName: "suggest_actions" },
+              ],
+              toolResults: [
+                {
+                  toolCallId: "dialogue-1",
+                  toolName: "start_dialogue",
+                  output: {
+                    npcId: "keeper",
+                    npcName: "The Keeper",
+                    greeting: "Mind the last step.",
+                    responses: ["Who are you?"],
+                  },
+                },
+                {
+                  toolCallId: "actions-1",
+                  toolName: "suggest_actions",
+                  output: {
+                    actions: [
+                      {
+                        id: "descend",
+                        label: "Descend",
+                        kind: "custom",
+                        disabled: false,
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        };
+      },
+    };
+
+    const frame = await runFrameTurn(sessionId, { text: "Open the hatch" }, { turnPort });
+
+    expect(request?.system).toContain("## FRAME TURN MODE");
+    expect(request?.messages.at(-1)).toEqual({ role: "user", content: "Open the hatch" });
+    expect(request?.tools.map((tool) => tool.name)).toEqual(
+      expect.arrayContaining(["start_dialogue", "suggest_actions", "load_skill"])
+    );
+    expect(request?.toolContext.sessionId).toBe(sessionId);
+    expect(frame).toMatchObject({
+      sceneType: "dialogue",
+      narration: "A brass hatch opens in the floor.",
+      dialogue: { npcId: "keeper", text: "Mind the last step." },
+      actions: [{ id: "descend", label: "Descend" }],
+    });
+    expect(stored().worldState).toMatchObject({ frameTurn: 1, lastFrame: frame });
+    expect(finished()[0].payload).toMatchObject({
+      outcome: "ok",
+      finishReason: "stop",
+      toolsUsed: ["start_dialogue", "suggest_actions"],
+    });
   });
 
   it("exposes the inventory reward flow through the production registry", async () => {

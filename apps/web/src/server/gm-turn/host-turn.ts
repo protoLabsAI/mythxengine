@@ -1,0 +1,67 @@
+/**
+ * Provider-neutral boundary for one host-owned GM turn.
+ *
+ * Mythx owns the prompt, history, trusted tool allowlist, tool context and
+ * narration sink. A transport owns only the provider loop that turns those
+ * inputs into normalized steps. Keeping this contract free of AI SDK types is
+ * what lets a future native runner implement it without masquerading as an SDK
+ * model or executing host tools twice.
+ */
+
+import type { ToolContext } from "@mythxengine/types";
+import type { DispatchableSharedTool } from "../../lib/guarded-tool-dispatch";
+
+export type HostGMTurnMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export interface HostGMTurnToolCall {
+  toolCallId: string;
+  toolName: string;
+  input?: unknown;
+}
+
+export interface HostGMTurnToolResult {
+  toolCallId?: string;
+  toolName: string;
+  output?: unknown;
+  result?: unknown;
+}
+
+export interface HostGMTurnStep {
+  text: string;
+  toolCalls: HostGMTurnToolCall[];
+  toolResults: HostGMTurnToolResult[];
+}
+
+export interface HostGMTurnStreamSink {
+  /** A player-safe narration fragment, after tool-step preambles are removed. */
+  delta(chunk: string): void;
+  /** Deliver pending fragments now, including immediately before a failure. */
+  flush(): void;
+}
+
+export interface HostGMTurnRequest {
+  system: string;
+  messages: HostGMTurnMessage[];
+  /** Host-selected definitions; the transport must not expand this allowlist. */
+  tools: readonly DispatchableSharedTool[];
+  /** Trusted host context used when a selected tool executes. */
+  toolContext: ToolContext;
+  stepCap: number;
+  stream: HostGMTurnStreamSink;
+}
+
+export interface HostGMTurnResult {
+  steps: HostGMTurnStep[];
+  narration: string;
+  finishReason: string;
+  outcome: "ok" | "capped";
+  toolsUsed: string[];
+}
+
+export interface HostGMTurnPort {
+  readonly transport: "api-sdk" | "native";
+  run(request: HostGMTurnRequest): Promise<HostGMTurnResult>;
+}

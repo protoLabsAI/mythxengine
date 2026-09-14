@@ -1,0 +1,153 @@
+{
+  "transport": "api-sdk",
+  "result": {
+    "steps": [
+      {
+        "text": "I will inspect the hidden ledger before answering.",
+        "toolCalls": [
+          {
+            "toolCallId": "call-1",
+            "toolName": "host_echo",
+            "input": {
+              "sessionId": "session-owned",
+              "value": 4
+            }
+          }
+        ],
+        "toolResults": [
+          {
+            "toolCallId": "call-1",
+            "toolName": "host_echo",
+            "output": {
+              "sessionId": "session-owned",
+              "doubled": 8
+            }
+          }
+        ]
+      },
+      {
+        "text": "The ledger snaps shut beneath your hand.",
+        "toolCalls": [],
+        "toolResults": []
+      }
+    ],
+    "narration": "The ledger snaps shut beneath your hand.",
+    "finishReason": "stop",
+    "outcome": "ok",
+    "toolsUsed": [
+      "host_echo"
+    ]
+  },
+  "streamed": [
+    "The ledger snaps shut beneath your hand."
+  ],
+  "flushes": 1,
+  "providerCalls": [
+    {
+      "toolChoice": {
+        "type": "auto"
+      },
+      "toolNames": [
+        "host_echo"
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "Fixture system prompt"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Earlier intent"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Earlier narration"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Open the ledger"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "toolChoice": {
+        "type": "auto"
+      },
+      "toolNames": [
+        "host_echo"
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "Fixture system prompt"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Earlier intent"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Earlier narration"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Open the ledger"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I will inspect the hidden ledger before answering."
+            },
+            {
+              "type": "tool-call",
+              "toolName": "host_echo",
+              "toolCallId": "call-1"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": [
+            {
+              "type": "tool-result",
+              "toolName": "host_echo",
+              "toolCallId": "call-1"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
