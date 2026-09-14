@@ -7,7 +7,7 @@
 
 import * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { PixelAlert, PixelDialog } from "../motion/components/PixelDialog.js";
 
@@ -70,7 +70,7 @@ describe("PixelDialog focus management", () => {
     expect(document.activeElement).toBe(screen.getByRole("dialog", { name: "Status" }));
   });
 
-  it("gives Escape to only the topmost dialog and restores each opener", async () => {
+  it("gives held Escape to one dialog layer and restores each opener", async () => {
     const user = userEvent.setup();
 
     function Harness() {
@@ -110,6 +110,13 @@ describe("PixelDialog focus management", () => {
     );
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
     expect(document.activeElement).toBe(childOpener);
+
+    // A physical held key sends repeat keydowns after React has removed the
+    // child. The newly topmost parent must consume that repeat without close.
+    fireEvent.keyDown(childOpener, { key: "Escape", repeat: true });
+    expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
+    expect(document.activeElement).toBe(childOpener);
+    fireEvent.keyUp(childOpener, { key: "Escape" });
 
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull());

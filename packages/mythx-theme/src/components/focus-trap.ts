@@ -132,6 +132,10 @@ export function useFocusTrap(
       if (e.key !== "Escape" || !onEscapeRef.current) return;
       e.preventDefault();
       e.stopPropagation();
+      // A held key emits a new keydown after the child dialog has closed.
+      // Consume that repeat at the newly exposed parent without closing a
+      // second modal layer from the same physical keypress.
+      if (e.repeat) return;
       onEscapeRef.current();
     };
 

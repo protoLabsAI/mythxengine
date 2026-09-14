@@ -148,8 +148,21 @@ try {
       2,
       "Settings and Add Connection must form two modal layers"
     );
-    await page.keyboard.press("Escape");
+    const cdp = await context.newCDPSession(page);
+    const escape = {
+      key: "Escape",
+      code: "Escape",
+      windowsVirtualKeyCode: 27,
+      nativeVirtualKeyCode: 27,
+    };
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape });
     await addDialog.waitFor({ state: "detached" });
+    // Let React commit the child cleanup and expose Settings as the top layer
+    // before sending the repeat a held physical key produces.
+    await page.waitForTimeout(80);
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", autoRepeat: true, ...escape });
+    await page.waitForTimeout(80);
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape });
     assert.equal(
       await page.locator('[aria-modal="true"]:visible').count(),
       1,
@@ -176,13 +189,6 @@ try {
     await page.getByRole("button", { name: "New Empty", exact: true }).click();
     const heldCreateTitle = page.getByRole("heading", { name: "New World", exact: true });
     await heldCreateTitle.waitFor();
-    const cdp = await context.newCDPSession(page);
-    const escape = {
-      key: "Escape",
-      code: "Escape",
-      windowsVirtualKeyCode: 27,
-      nativeVirtualKeyCode: 27,
-    };
     await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape });
     await heldCreateTitle.waitFor({ state: "detached" });
     await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", autoRepeat: true, ...escape });
