@@ -222,7 +222,6 @@ const CLIENT_REQUEST_DEADLINE = 2 * 60 * 1000 + STATUS_RESPONSE_GRACE;
  *   const handleGenerate = () => {
  *     generate({
  *       prompt: 'A fantasy warrior in shining armor',
- *       quality: 'standard',
  *     })
  *   }
  *

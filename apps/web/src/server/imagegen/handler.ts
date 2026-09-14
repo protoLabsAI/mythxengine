@@ -13,7 +13,13 @@ import { randomUUID } from "crypto";
 import { join } from "node:path";
 import { FileMediaManager, WorldMediaManager } from "@mythxengine/storage";
 import type { MediaEntry } from "@mythxengine/storage";
-import { readImageDimensions } from "@mythxengine/tools";
+import {
+  optionalDimensions,
+  optionalInteger,
+  optionalNonNegativeInteger,
+  optionalNonNegativeNumber,
+  readImageDimensions,
+} from "@mythxengine/tools";
 import type { ImageGenerationProvenance } from "@mythxengine/types";
 import { type EventBusProvider, type BusEvent } from "../eventBus";
 import { DATA_DIR } from "../../lib/data-paths";
@@ -87,31 +93,6 @@ interface ImageGenPayload {
   pixelUpscale?: number;
   initImageUrl?: string;
   strength?: number;
-}
-
-function optionalInteger(value: string | null): number | null {
-  if (value === null || value.trim() === "") return null;
-  const parsed = Number(value);
-  return Number.isSafeInteger(parsed) ? parsed : null;
-}
-
-function optionalNonNegativeNumber(value: string | null): number | undefined {
-  if (value === null || value.trim() === "") return undefined;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
-}
-
-function optionalNonNegativeInteger(value: string | null): number | undefined {
-  const parsed = optionalInteger(value);
-  return parsed !== null && parsed >= 0 ? parsed : undefined;
-}
-
-function optionalDimensions(value: string | null) {
-  const match = value?.match(/^(\d+)x(\d+)$/);
-  if (!match) return undefined;
-  const width = Number(match[1]);
-  const height = Number(match[2]);
-  return width > 0 && height > 0 ? { width, height } : undefined;
 }
 
 function publishProgress(
