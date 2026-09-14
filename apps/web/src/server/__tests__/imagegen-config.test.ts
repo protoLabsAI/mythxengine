@@ -37,7 +37,6 @@ const SETTINGS = {
   pixelgenUrl: "http://player-box:7863",
   steps: 6,
   cfgScale: 2,
-  quality: "standard",
   pixelCleanup: false,
   upscaleFactor: 2,
 } as const;
@@ -58,7 +57,6 @@ describe("image generation settings", () => {
     expect(reader.getRuntimeImageGenConfig()).toMatchObject({
       pixelgenUrl: "http://player-box:7863",
       steps: 6,
-      quality: "standard",
     });
   });
 
@@ -69,6 +67,14 @@ describe("image generation settings", () => {
     writeFileSync(file(), JSON.stringify(SETTINGS));
 
     expect(getRuntimeImageGenConfig().pixelgenUrl).toBe("http://player-box:7863");
+  });
+
+  it("accepts and strips the retired quality preset from saved settings", async () => {
+    writeFileSync(file(), JSON.stringify({ ...SETTINGS, quality: "standard" }));
+    const { readImageGenSettings, getRuntimeImageGenConfig } = await load();
+
+    expect(readImageGenSettings()).toEqual(SETTINGS);
+    expect(getRuntimeImageGenConfig()).not.toHaveProperty("quality");
   });
 
   it("lets the player's Settings URL win over the environment", async () => {

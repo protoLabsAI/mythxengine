@@ -293,7 +293,6 @@ export interface ImageGenConfig {
   pixelgenUrl: string | null;
   steps: number;
   cfgScale: number;
-  quality: string;
   pixelCleanup: boolean;
   upscaleFactor: number;
 }

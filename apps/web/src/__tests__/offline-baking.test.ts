@@ -94,7 +94,6 @@ async function settings() {
       pixelgenUrl: "http://settings-fixture:7863",
       steps: 7,
       cfgScale: 2,
-      quality: "standard",
       pixelCleanup: false,
       upscaleFactor: 2,
     })

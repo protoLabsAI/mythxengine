@@ -13,11 +13,14 @@ export const ImageGenSettingsSchema = z
       .pipe(z.union([z.literal(""), z.string().url()])),
     steps: z.number().int().positive(),
     cfgScale: z.number().nonnegative(),
-    quality: z.enum(["lightning", "standard", "high"]),
+    // Accepted only to migrate settings written before provider capabilities
+    // replaced the quality preset. The transform strips it from current data.
+    quality: z.enum(["lightning", "standard", "high"]).optional(),
     pixelCleanup: z.boolean(),
     upscaleFactor: z.number().int().positive(),
   })
-  .strict();
+  .strict()
+  .transform(({ quality: _legacyQuality, ...settings }) => settings);
 
 export type ImageGenSettings = z.infer<typeof ImageGenSettingsSchema>;
 
@@ -25,7 +28,6 @@ export const DEFAULT_IMAGE_GEN_SETTINGS: ImageGenSettings = {
   pixelgenUrl: "",
   steps: 4,
   cfgScale: 1.5,
-  quality: "lightning",
   pixelCleanup: true,
   upscaleFactor: 4,
 };
@@ -55,7 +57,6 @@ export function resolveImageGenConfig(
   const generation = {
     steps: settings.steps,
     cfgScale: settings.cfgScale,
-    quality: settings.quality,
     pixelCleanup: settings.pixelCleanup,
     upscaleFactor: settings.upscaleFactor,
   };

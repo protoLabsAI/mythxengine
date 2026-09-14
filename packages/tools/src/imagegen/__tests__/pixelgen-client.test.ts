@@ -31,7 +31,6 @@ function config(overrides: Partial<ImageGenConfig> = {}): ImageGenConfig {
     pixelgenUrl: "http://settings-host:7863",
     steps: 6,
     cfgScale: 2,
-    quality: "standard",
     pixelCleanup: false,
     upscaleFactor: 2,
     ...overrides,

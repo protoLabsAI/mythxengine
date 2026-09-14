@@ -60,8 +60,6 @@ export interface ImageGenSettings {
   steps: number;
   /** Classifier-free guidance scale */
   cfgScale: number;
-  /** Retained in the shared strict settings payload so existing saved settings remain readable. */
-  quality: "lightning" | "standard" | "high";
   /** Enable pixel-cleanup post-processing */
   pixelCleanup: boolean;
   /** Nearest-neighbor upscale factor */
@@ -165,7 +163,6 @@ export const defaultImageGenSettings: ImageGenSettings = {
   pixelgenUrl: "",
   steps: 4,
   cfgScale: 1.5,
-  quality: "lightning",
   pixelCleanup: true,
   upscaleFactor: 4,
 };
@@ -193,6 +190,12 @@ export const defaultSettings: SettingsState = {
 
 const STORAGE_KEY = "rpg-mcp-settings";
 
+function mergeImageGenSettings(value: unknown): ImageGenSettings {
+  const stored = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const { quality: _legacyQuality, ...current } = stored;
+  return { ...defaultImageGenSettings, ...current } as ImageGenSettings;
+}
+
 function loadFromStorage(): SettingsState | null {
   if (typeof window === "undefined") return null;
 
@@ -207,7 +210,7 @@ function loadFromStorage(): SettingsState | null {
     return {
       display: { ...defaultDisplaySettings, ...parsed.display },
       audio: { ...defaultAudioSettings, ...parsed.audio },
-      imageGen: { ...defaultImageGenSettings, ...parsed.imageGen },
+      imageGen: mergeImageGenSettings(parsed.imageGen),
       dev: { ...defaultDevSettings, ...parsed.dev },
       llm: {
         connections: parsed.llm?.connections ?? defaultLLMSettings.connections,
@@ -453,7 +456,7 @@ export function SettingsProvider({
       const validated: SettingsState = {
         display: { ...defaultDisplaySettings, ...parsed.display },
         audio: { ...defaultAudioSettings, ...parsed.audio },
-        imageGen: { ...defaultImageGenSettings, ...parsed.imageGen },
+        imageGen: mergeImageGenSettings(parsed.imageGen),
         dev: { ...defaultDevSettings, ...parsed.dev },
         llm: {
           connections: parsed.llm?.connections ?? defaultLLMSettings.connections,

@@ -18,7 +18,6 @@ const fixture = await vi.hoisted(async () => {
       pixelgenUrl: null as string | null,
       steps: 6,
       cfgScale: 2,
-      quality: "standard" as const,
       pixelCleanup: false,
       upscaleFactor: 2,
     },
