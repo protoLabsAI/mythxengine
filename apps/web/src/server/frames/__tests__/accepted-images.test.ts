@@ -268,7 +268,7 @@ describe("shared role and source precedence", () => {
     ).toBeUndefined();
   });
 
-  it("keeps legacy URL-only references while dropping invalid URLs", () => {
+  it("preserves legacy bundled URLs without alt through the compatibility parser", () => {
     const malformed = {
       scene: { url: "/missing-alt.png" },
       banner: { url: 42, alt: "Wrong URL type" },
@@ -276,9 +276,10 @@ describe("shared role and source precedence", () => {
       custom: { url: "/unknown-role.png", alt: "Unknown" },
     };
 
-    expect(resolveWorldImage({ images: malformed, role: "scene", alt: "Harbor" })?.image).toEqual({
-      url: "/missing-alt.png",
-      alt: "Harbor",
+    expect(resolveWorldImage({ images: malformed, role: "scene", alt: "Harbor" })).toEqual({
+      source: "bundled",
+      role: "scene",
+      image: { url: "/missing-alt.png", alt: "Harbor" },
     });
     expect(resolveWorldImages({ images: malformed })).toEqual({
       scene: { url: "/missing-alt.png", alt: "" },
