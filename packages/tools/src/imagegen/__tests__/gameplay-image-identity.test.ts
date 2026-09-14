@@ -252,4 +252,27 @@ describe("canonical gameplay image identity", () => {
     expect(secondOut.imageUrl).toBe("/api/media/session-two/two.png");
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it("keeps an inline runtime portrait when the session manifest cannot be read", async () => {
+    const session = createEmptySession("runtime-fallback", "Runtime fallback");
+    session.npcs.guide = {
+      id: "guide",
+      name: "Mara Vale",
+      runtime: true,
+      images: { portrait: { url: "/api/media/runtime-fallback/known.png" } },
+    } as NPC;
+    const { ctx, sessionMediaList } = makeContext(session);
+    sessionMediaList.mockRejectedValue(new Error("manifest unavailable"));
+
+    const out = await generatePortraitTool.handler(
+      GeneratePortraitInputSchema.parse({
+        sessionId: session.metadata.id,
+        npcId: "guide",
+      }),
+      ctx
+    );
+
+    expect(out.imageUrl).toBe("/api/media/runtime-fallback/known.png");
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });

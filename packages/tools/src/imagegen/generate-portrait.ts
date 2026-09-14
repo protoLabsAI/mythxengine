@@ -182,9 +182,15 @@ export const generatePortraitTool = defineSharedTool({
     // identical actor IDs isolated across sessions.
     const inlinePortrait = runtimeNpc?.images?.portrait ?? sessionCharacter?.images?.portrait;
     if (!isWorldNpc && entityId) {
-      const cached = ctx.sessionMedia?.listByEntity
-        ? await ctx.sessionMedia.listByEntity(input.sessionId, entityType, entityId)
-        : [];
+      let cached: Array<{ id: string; filename: string; role?: string }> = [];
+      if (ctx.sessionMedia?.listByEntity) {
+        try {
+          cached = await ctx.sessionMedia.listByEntity(input.sessionId, entityType, entityId);
+        } catch {
+          // An inline session snapshot remains a valid fallback when its
+          // media manifest is temporarily unavailable or malformed.
+        }
+      }
       const portrait = [...cached]
         .reverse()
         .find((entry) => !entry.role || entry.role === "portrait");
