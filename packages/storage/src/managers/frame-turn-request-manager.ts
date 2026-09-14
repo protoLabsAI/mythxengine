@@ -31,6 +31,18 @@ export interface FrameTurnRequestInspection {
   queuePosition?: number;
 }
 
+/** Internal durable hold details. HTTP callers must project this safely. */
+export interface FrameSessionRecoveryHold {
+  sessionId: string;
+  operationId: string;
+  operationType: "turn" | "push";
+  errorCode?: string;
+  errorMessage?: string;
+  effectsMayHaveCommitted: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type FrameTurnRegisterResult =
   | { kind: "created"; request: FrameTurnRequestRecord }
   | { kind: "duplicate"; request: FrameTurnRequestRecord };
@@ -319,6 +331,60 @@ export class FrameTurnRequestManager {
         .prepare("SELECT COUNT(*) AS count FROM frame_session_locks WHERE session_id = ?")
         .get(sessionId) as { count: number };
       return { request, queuePosition: active.count + earlier.count + 1 };
+    });
+    return run();
+  }
+
+  /** Expire stale ownership and return any durable session recovery hold. */
+  async inspectSessionRecovery(sessionId: string): Promise<FrameSessionRecoveryHold | null> {
+    const run = this.#db.transaction((): FrameSessionRecoveryHold | null => {
+      this.#expireAbandoned(sessionId);
+      const row = this.#db
+        .prepare(
+          `SELECT session_id, operation_id, operation_type, error_code, error_message,
+                  effects_may_have_committed, created_at, heartbeat_at
+           FROM frame_session_locks
+           WHERE session_id = ? AND status = 'recovery_required'`
+        )
+        .get(sessionId) as
+        | {
+            session_id: string;
+            operation_id: string;
+            operation_type: "turn" | "push";
+            error_code: string | null;
+            error_message: string | null;
+            effects_may_have_committed: number;
+            created_at: string;
+            heartbeat_at: string;
+          }
+        | null
+        | undefined;
+      if (!row) return null;
+      return {
+        sessionId: row.session_id,
+        operationId: row.operation_id,
+        operationType: row.operation_type,
+        errorCode: row.error_code ?? undefined,
+        errorMessage: row.error_message ?? undefined,
+        effectsMayHaveCommitted: row.effects_may_have_committed === 1,
+        createdAt: row.created_at,
+        updatedAt: row.heartbeat_at,
+      };
+    });
+    return run();
+  }
+
+  /** Clear a recovery hold only after the client has deliberately reviewed state. */
+  async resolveSessionRecovery(sessionId: string, recoveryId: string): Promise<boolean> {
+    const run = this.#db.transaction(() => {
+      this.#expireAbandoned(sessionId);
+      const result = this.#db
+        .prepare(
+          `DELETE FROM frame_session_locks
+           WHERE session_id = ? AND operation_id = ? AND status = 'recovery_required'`
+        )
+        .run(sessionId, recoveryId);
+      return Number(result.changes) === 1;
     });
     return run();
   }

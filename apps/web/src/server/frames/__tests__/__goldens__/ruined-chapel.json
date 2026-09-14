@@ -125,6 +125,7 @@
         "channel": "session:<session>:chat",
         "type": "FRAME_TURN_STARTED",
         "payload": {
+          "requestId": "<requestId>",
           "turnToken": "<turnToken>",
           "turn": 1
         }
@@ -145,6 +146,7 @@
         "channel": "session:<session>:chat",
         "type": "FRAME_NARRATION_DELTA",
         "payload": {
+          "requestId": "<requestId>",
           "turnToken": "<turnToken>",
           "delta": "Rain finds the holes in the roof. Something moves behind the altar."
         }
@@ -153,6 +155,7 @@
         "channel": "session:<session>:chat",
         "type": "FRAME_TURN_FINISHED",
         "payload": {
+          "requestId": "<requestId>",
           "turnToken": "<turnToken>",
           "turn": 1,
           "status": "ok"
@@ -300,6 +303,7 @@
         "channel": "session:<session>:chat",
         "type": "FRAME_TURN_STARTED",
         "payload": {
+          "requestId": "<requestId>",
           "turnToken": "<turnToken>",
           "turn": 2
         }
@@ -340,6 +344,7 @@
         "channel": "session:<session>:chat",
         "type": "FRAME_NARRATION_DELTA",
         "payload": {
+          "requestId": "<requestId>",
           "turnToken": "<turnToken>",
           "delta": "It catches you across the ribs before you drive it back."
         }
@@ -348,6 +353,7 @@
         "channel": "session:<session>:chat",
         "type": "FRAME_TURN_FINISHED",
         "payload": {
+          "requestId": "<requestId>",
           "turnToken": "<turnToken>",
           "turn": 2,
           "status": "ok"
@@ -500,6 +506,7 @@
         "channel": "session:<session>:chat",
         "type": "FRAME_TURN_STARTED",
         "payload": {
+          "requestId": "<requestId>",
           "turnToken": "<turnToken>",
           "turn": 3
         }
@@ -531,6 +538,7 @@
         "channel": "session:<session>:chat",
         "type": "FRAME_NARRATION_DELTA",
         "payload": {
+          "requestId": "<requestId>",
           "turnToken": "<turnToken>",
           "delta": "Five coins, tarnished, beneath the altar stone."
         }
@@ -539,6 +547,7 @@
         "channel": "session:<session>:chat",
         "type": "FRAME_TURN_FINISHED",
         "payload": {
+          "requestId": "<requestId>",
           "turnToken": "<turnToken>",
           "turn": 3,
           "status": "ok"
@@ -691,6 +700,7 @@
         "channel": "session:<session>:chat",
         "type": "FRAME_TURN_STARTED",
         "payload": {
+          "requestId": "<requestId>",
           "turnToken": "<turnToken>",
           "turn": 4
         }
@@ -711,6 +721,7 @@
         "channel": "session:<session>:chat",
         "type": "FRAME_NARRATION_DELTA",
         "payload": {
+          "requestId": "<requestId>",
           "turnToken": "<turnToken>",
           "delta": "Your fingers find only grit. The altar has given what it will."
         }
@@ -719,6 +730,7 @@
         "channel": "session:<session>:chat",
         "type": "FRAME_TURN_FINISHED",
         "payload": {
+          "requestId": "<requestId>",
           "turnToken": "<turnToken>",
           "turn": 4,
           "status": "ok"

@@ -129,6 +129,12 @@ type RecoveryNotice = {
   retryText?: string;
 };
 
+type SessionRecoveryHold = {
+  recoveryId: string;
+  operationType: "turn" | "push";
+  effectsMayHaveCommitted: boolean;
+};
+
 const pendingKey = (sessionId: string) => `mythxengine:frame-pending:${sessionId}`;
 const draftKey = (sessionId: string) => `mythxengine:frame-draft:${sessionId}`;
 
@@ -176,11 +182,32 @@ function parseRequestStatus(value: unknown): RequestStatus | null {
   return candidate;
 }
 
+function parseSessionRecovery(value: unknown): SessionRecoveryHold | null | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const candidate = value as Record<string, unknown>;
+  if (candidate.recoveryRequired === false) return null;
+  if (
+    candidate.recoveryRequired !== true ||
+    typeof candidate.recoveryId !== "string" ||
+    (candidate.operationType !== "turn" && candidate.operationType !== "push") ||
+    typeof candidate.effectsMayHaveCommitted !== "boolean"
+  )
+    return undefined;
+  return {
+    recoveryId: candidate.recoveryId,
+    operationType: candidate.operationType,
+    effectsMayHaveCommitted: candidate.effectsMayHaveCommitted,
+  };
+}
+
+function responseCode(body: unknown): string {
+  return body && typeof body === "object" && typeof (body as { code?: unknown }).code === "string"
+    ? (body as { code: string }).code
+    : "";
+}
+
 function responseMessage(status: number, body: unknown): string {
-  const code =
-    body && typeof body === "object" && typeof (body as { code?: unknown }).code === "string"
-      ? (body as { code: string }).code
-      : "";
+  const code = responseCode(body);
   if (code === "FRAME_STALE") return "THE GAME ADVANCED ELSEWHERE — CURRENT STATE RESTORED";
   if (code === "FRAME_BUSY") return "ANOTHER FRAME CHANGE IS STILL IN PROGRESS";
   if (status === 404) return "THIS RUN IS NO LONGER AVAILABLE";
@@ -202,6 +229,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const [draft, setDraft] = React.useState("");
   const [pendingTurn, setPendingTurn] = React.useState<PendingTurn | null>(null);
   const [recovery, setRecovery] = React.useState<RecoveryNotice | null>(null);
+  const [recoveryHold, setRecoveryHold] = React.useState<SessionRecoveryHold | null>(null);
+  const [recoveryChecked, setRecoveryChecked] = React.useState(false);
+  const [resolvingRecovery, setResolvingRecovery] = React.useState(false);
 
   // Turn history: played frames oldest→newest (server-capped at 100).
   // `viewIndex` indexes into `pastFrames` below; null = live frame.
@@ -226,7 +256,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const refreshRef = React.useRef<AbortController | null>(null);
   const statusTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const statusRequestRef = React.useRef<AbortController | null>(null);
+  const recoveryRequestRef = React.useRef<AbortController | null>(null);
   const pendingTurnRef = React.useRef<PendingTurn | null>(null);
+  const recoveryHoldRef = React.useRef<SessionRecoveryHold | null>(null);
   const inspectPendingRef = React.useRef<(pending: PendingTurn) => Promise<void>>(async () => {});
   const connectedOnceRef = React.useRef(false);
   const connectionLostRef = React.useRef(false);
@@ -432,6 +464,56 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     [sessionId]
   );
 
+  const inspectSessionRecovery = React.useCallback(async (): Promise<
+    SessionRecoveryHold | null | undefined
+  > => {
+    const lifetime = lifetimeRef.current;
+    if (!lifetime || lifetime.signal.aborted) return recoveryHoldRef.current;
+    recoveryRequestRef.current?.abort();
+    const request = new AbortController();
+    recoveryRequestRef.current = request;
+    setRecoveryChecked(false);
+    try {
+      const response = await fetch(`/api/sessions/${sessionId}/frame/recovery`, {
+        signal: request.signal,
+        cache: "no-store",
+      });
+      const body = (await response.json().catch(() => null)) as unknown;
+      const hold = response.ok ? parseSessionRecovery(body) : undefined;
+      if (hold === undefined) throw new Error("RECOVERY STATUS IS UNAVAILABLE");
+      if (request.signal.aborted || recoveryRequestRef.current !== request) {
+        return recoveryHoldRef.current;
+      }
+      recoveryRequestRef.current = null;
+      recoveryHoldRef.current = hold;
+      setRecoveryHold(hold);
+      setRecoveryChecked(true);
+      if (hold) {
+        setRecovery({
+          kind: "unknown",
+          message:
+            hold.operationType === "push"
+              ? "PUSH OUTCOME REQUIRES REVIEW — CHECK THE CURRENT FRAME BEFORE CONTINUING"
+              : "TURN OUTCOME REQUIRES REVIEW — CHECK THE CURRENT FRAME BEFORE CONTINUING",
+        });
+      } else if (!pendingTurnRef.current) {
+        setRecovery((current) => (current?.kind === "unknown" ? null : current));
+      }
+      return hold;
+    } catch {
+      if (lifetime.signal.aborted || request.signal.aborted) return recoveryHoldRef.current;
+      recoveryRequestRef.current = null;
+      recoveryHoldRef.current = null;
+      setRecoveryHold(null);
+      setRecoveryChecked(true);
+      setRecovery({
+        kind: "unknown",
+        message: "RECOVERY STATUS COULD NOT BE CONFIRMED — REFRESH THE CURRENT STATE",
+      });
+      return undefined;
+    }
+  }, [sessionId]);
+
   const inspectPending = React.useCallback(
     async (pending: PendingTurn): Promise<void> => {
       const lifetime = lifetimeRef.current;
@@ -493,16 +575,20 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
 
         await refreshAuthoritative();
         if (pendingTurnRef.current?.requestId !== pending.requestId) return;
+        const hold = await inspectSessionRecovery();
+        if (pendingTurnRef.current?.requestId !== pending.requestId) return;
         if (status.outcome === "unknown") {
-          setRecovery({
-            kind: "unknown",
-            message: "TURN OUTCOME IS UNCERTAIN — REVIEW THE CURRENT FRAME BEFORE RETRYING",
-          });
+          if (hold === null)
+            setRecovery({
+              kind: "unknown",
+              message: "TURN OUTCOME IS UNCERTAIN — REVIEW THE CURRENT FRAME BEFORE CONTINUING",
+            });
           return;
         }
 
         persistPendingTurn(null);
         requestIdRef.current = null;
+        if (hold !== null) return;
         setRecovery({
           kind: "failed",
           message: "TURN DID NOT COMMIT — YOUR ACTION IS READY TO RETRY",
@@ -520,13 +606,23 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         setBusy(false);
         setPendingPlayerLine(null);
         resetStream();
-        setRecovery({
-          kind: "unknown",
-          message: "TURN STATUS COULD NOT BE CONFIRMED — RETRY THE STATUS CHECK",
-        });
+        await refreshAuthoritative();
+        const hold = await inspectSessionRecovery();
+        if (hold === null)
+          setRecovery({
+            kind: "unknown",
+            message: "TURN STATUS COULD NOT BE CONFIRMED — RETRY THE STATUS CHECK",
+          });
       }
     },
-    [persistPendingTurn, refreshAuthoritative, resetStream, sessionId, updateDraft]
+    [
+      inspectSessionRecovery,
+      persistPendingTurn,
+      refreshAuthoritative,
+      resetStream,
+      sessionId,
+      updateDraft,
+    ]
   );
   inspectPendingRef.current = inspectPending;
 
@@ -546,15 +642,20 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       setDraft(draftRef.current);
     }
     void refreshAuthoritative("initial");
+    // Hold inspection is independent of the optional history read. Starting
+    // it now keeps a slow history response from disabling an otherwise ready
+    // current frame, while mutations remain blocked until this check settles.
+    void inspectSessionRecovery();
     if (pending) void inspectPending(pending);
     return () => {
       lifetime.abort();
       refreshRef.current?.abort();
       statusRequestRef.current?.abort();
+      recoveryRequestRef.current?.abort();
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
       requestRef.current?.abort();
     };
-  }, [inspectPending, persistPendingTurn, refreshAuthoritative, sessionId]);
+  }, [inspectPending, inspectSessionRecovery, persistPendingTurn, refreshAuthoritative, sessionId]);
 
   // Frame stream events ride the session chat channel — the same WS
   // transport (/ws/game/:id) the chat and game views already use.
@@ -623,13 +724,14 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     }
     if (connectedOnceRef.current || connectionLostRef.current) {
       void refreshAuthoritative().then(() => {
+        void inspectSessionRecovery();
         const pending = pendingTurnRef.current;
         if (pending) void inspectPending(pending);
       });
     }
     connectedOnceRef.current = true;
     connectionLostRef.current = false;
-  }, [connectionState, inspectPending, refreshAuthoritative]);
+  }, [connectionState, inspectPending, inspectSessionRecovery, refreshAuthoritative]);
 
   const submitTurn = React.useCallback(
     async (text: string, opts?: { echo?: boolean; draft?: string }) => {
@@ -639,7 +741,10 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         !lifetime ||
         lifetime.signal.aborted ||
         requestRef.current ||
-        pushDecisionRef.current
+        pushDecisionRef.current ||
+        !recoveryChecked ||
+        recoveryHoldRef.current ||
+        recovery?.kind === "unknown"
       )
         return false;
       const request = new AbortController();
@@ -669,6 +774,24 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         });
         const body = (await r.json().catch(() => null)) as unknown;
         if (lifetime.signal.aborted || request.signal.aborted) return false;
+        if (
+          !r.ok &&
+          (responseCode(body) === "SESSION_RECOVERY_REQUIRED" ||
+            responseCode(body) === "FRAME_RECOVERY_REQUIRED" ||
+            (body &&
+              typeof body === "object" &&
+              (body as { recoveryRequired?: unknown }).recoveryRequired === true))
+        ) {
+          busyRef.current = false;
+          setBusy(false);
+          setPendingPlayerLine(null);
+          resetStream();
+          persistPendingTurn(null);
+          requestIdRef.current = null;
+          await refreshAuthoritative();
+          await inspectSessionRecovery();
+          return false;
+        }
         const parsed = GameFrameSchema.safeParse(
           body && typeof body === "object" ? (body as { frame?: unknown }).frame : undefined
         );
@@ -707,14 +830,33 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         if (requestRef.current === request) requestRef.current = null;
       }
     },
-    [frame, inspectPending, persistPendingTurn, resetStream, sessionId, updateDraft]
+    [
+      frame,
+      inspectPending,
+      inspectSessionRecovery,
+      persistPendingTurn,
+      recovery?.kind,
+      recoveryChecked,
+      refreshAuthoritative,
+      resetStream,
+      sessionId,
+      updateDraft,
+    ]
   );
 
   // Auto-run the opening turn: a fresh session projects turn 0 with no
   // narration — the GM should frame the opening scene unprompted.
   const introStartedRef = React.useRef(false);
   React.useEffect(() => {
-    if (!frame || pendingTurnRef.current || recovery || introStartedRef.current) return;
+    if (
+      !frame ||
+      !recoveryChecked ||
+      recoveryHoldRef.current ||
+      pendingTurnRef.current ||
+      recovery ||
+      introStartedRef.current
+    )
+      return;
     if (frame.turn === 0 && frame.narration === "") {
       introStartedRef.current = true;
       void submitTurn(
@@ -722,7 +864,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         { echo: false, draft: "" }
       );
     }
-  }, [frame, recovery, submitTurn]);
+  }, [frame, recovery, recoveryChecked, submitTurn]);
 
   const onSubmit = React.useCallback(
     (s: ParserSubmission) => {
@@ -771,6 +913,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const showPushOverlay = Boolean(
     frame &&
     !busy &&
+    recoveryChecked &&
+    !recoveryHold &&
+    recovery?.kind !== "unknown" &&
     pushActor &&
     frame.resolution &&
     !frame.resolution.pushed &&
@@ -781,7 +926,16 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
 
   const onPush = React.useCallback(async () => {
     const lifetime = lifetimeRef.current;
-    if (!frame || !lifetime || lifetime.signal.aborted || requestRef.current) return;
+    if (
+      !frame ||
+      !lifetime ||
+      lifetime.signal.aborted ||
+      requestRef.current ||
+      !recoveryChecked ||
+      recoveryHoldRef.current ||
+      recovery?.kind === "unknown"
+    )
+      return;
     const request = new AbortController();
     requestRef.current = request;
     setPushBusy(true);
@@ -793,17 +947,34 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         body: JSON.stringify({ frameId: frame.id }),
         signal: request.signal,
       });
-      const d = (await r.json()) as { frame?: GameFrame; error?: string };
+      const d = (await r.json().catch(() => null)) as unknown;
       if (lifetime.signal.aborted || request.signal.aborted) return;
-      if (!r.ok || !d.frame) throw new Error(d.error ?? `HTTP ${r.status}`);
+      if (!r.ok) {
+        const recoveryRequired =
+          d &&
+          typeof d === "object" &&
+          (d as { recoveryRequired?: unknown }).recoveryRequired === true;
+        if (recoveryRequired) {
+          await refreshAuthoritative();
+          await inspectSessionRecovery();
+        } else {
+          setError(responseMessage(r.status, d));
+        }
+        setPushDismissedFor(frame.id);
+        return;
+      }
+      const parsed = GameFrameSchema.safeParse(
+        d && typeof d === "object" ? (d as { frame?: unknown }).frame : undefined
+      );
+      if (!parsed.success) throw new Error("INVALID_PUSH_RESPONSE");
       // Push changes resolution, not a settled local art slot. A restart may
       // make the server return none while this page still has the ready image.
       const incoming =
-        d.frame.id === frame.id &&
-        d.frame.image.status !== "ready" &&
+        parsed.data.id === frame.id &&
+        parsed.data.image.status !== "ready" &&
         frame.image.status !== "pending"
-          ? { ...d.frame, image: frame.image }
-          : d.frame;
+          ? { ...parsed.data, image: frame.image }
+          : parsed.data;
       const next = settleArt(incoming, artOutcomesRef.current);
       setInstantNarration(true);
       setFrame(next);
@@ -811,10 +982,12 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     } catch {
       if (!lifetime.signal.aborted && !request.signal.aborted) {
         await refreshAuthoritative();
-        setRecovery({
-          kind: "unknown",
-          message: "PUSH OUTCOME COULD NOT BE CONFIRMED — REVIEW THE CURRENT FRAME",
-        });
+        const hold = await inspectSessionRecovery();
+        if (!hold)
+          setRecovery({
+            kind: "committed",
+            message: "PUSH STATUS RECONCILED — CURRENT STATE RESTORED",
+          });
         // Don't re-offer a push that failed server-side validation.
         setPushDismissedFor(frame.id);
       }
@@ -822,7 +995,14 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       if (requestRef.current === request) requestRef.current = null;
       if (!lifetime.signal.aborted) setPushBusy(false);
     }
-  }, [sessionId, frame, refreshAuthoritative]);
+  }, [
+    sessionId,
+    frame,
+    inspectSessionRecovery,
+    recovery?.kind,
+    recoveryChecked,
+    refreshAuthoritative,
+  ]);
 
   const onAcceptOutcome = React.useCallback(() => {
     if (frame) setPushDismissedFor(frame.id);
@@ -870,6 +1050,68 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         }
       : undefined;
 
+  const resolveRecoveryHold = React.useCallback(async () => {
+    const lifetime = lifetimeRef.current;
+    const hold = recoveryHoldRef.current;
+    if (!lifetime || lifetime.signal.aborted || !hold || !frame || resolvingRecovery) return;
+    setResolvingRecovery(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/sessions/${sessionId}/frame/recovery`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recoveryId: hold.recoveryId,
+          frameId: frame.id,
+          turn: frame.turn,
+          reviewed: true,
+        }),
+      });
+      if (lifetime.signal.aborted) return;
+      if (!response.ok) {
+        await refreshAuthoritative();
+        const currentHold = await inspectSessionRecovery();
+        if (currentHold) setError("RECOVERY STATE CHANGED — REVIEW THE CURRENT FRAME AGAIN");
+        else if (currentHold === null)
+          setRecovery({
+            kind: "committed",
+            message: "RECOVERY WAS ALREADY CLEARED — CURRENT STATE RESTORED",
+          });
+        return;
+      }
+      recoveryHoldRef.current = null;
+      setRecoveryHold(null);
+      setRecoveryChecked(true);
+      persistPendingTurn(null);
+      requestIdRef.current = null;
+      setRecovery({
+        kind: "committed",
+        message: "RECOVERY REVIEW COMPLETE — YOU CAN CHOOSE YOUR NEXT ACTION",
+      });
+    } catch {
+      if (!lifetime.signal.aborted) {
+        await refreshAuthoritative();
+        const currentHold = await inspectSessionRecovery();
+        if (currentHold)
+          setError("RECOVERY COULD NOT BE CLEARED — REVIEW THE CURRENT FRAME AND TRY AGAIN");
+        else if (currentHold === null)
+          setRecovery({
+            kind: "committed",
+            message: "RECOVERY CLEARED — CURRENT STATE RESTORED",
+          });
+      }
+    } finally {
+      if (!lifetime.signal.aborted) setResolvingRecovery(false);
+    }
+  }, [
+    frame,
+    inspectSessionRecovery,
+    persistPendingTurn,
+    refreshAuthoritative,
+    resolvingRecovery,
+    sessionId,
+  ]);
+
   const retryRecoveredTurn = React.useCallback(async () => {
     const text = recovery?.retryText;
     if (!text) return;
@@ -887,7 +1129,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
 
   const connectionProblem =
     connectionState === "error" || (connectionState === "disconnected" && !loading);
-  const recoveryBlocksInput = recovery?.kind === "unknown";
+  const recoveryBlocksInput =
+    !recoveryChecked || Boolean(recoveryHold) || recovery?.kind === "unknown";
 
   return (
     <main className="flex h-screen w-screen items-center justify-center bg-black">
@@ -936,6 +1179,29 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
                   CHECK STATUS
                 </button>
               )}
+              {recoveryHold && recovery.kind === "unknown" && !viewingPast && (
+                <button
+                  type="button"
+                  className="underline"
+                  disabled={resolvingRecovery}
+                  onClick={() => void resolveRecoveryHold()}
+                >
+                  {resolvingRecovery ? "CLEARING..." : "CURRENT STATE REVIEWED — CONTINUE"}
+                </button>
+              )}
+              {!recoveryHold && !pendingTurn && recovery.kind === "unknown" && (
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() =>
+                    void refreshAuthoritative().then((loaded) => {
+                      if (loaded) void inspectSessionRecovery();
+                    })
+                  }
+                >
+                  REFRESH CURRENT STATE
+                </button>
+              )}
               {recovery.retryText && recovery.kind === "failed" && (
                 <button
                   type="button"
@@ -974,7 +1240,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
                 }
                 draft={viewingPast ? undefined : draft}
                 onDraftChange={viewingPast ? undefined : updateDraft}
-                controlsDisabled={pushBusy || showPushOverlay || recoveryBlocksInput}
+                controlsDisabled={
+                  pushBusy || resolvingRecovery || showPushOverlay || recoveryBlocksInput
+                }
                 streamingText={!viewingPast && busy ? streamingText : undefined}
                 pendingPlayerLine={!viewingPast && busy ? pendingPlayerLine : null}
                 instantNarration={viewingPast ? true : instantNarration}

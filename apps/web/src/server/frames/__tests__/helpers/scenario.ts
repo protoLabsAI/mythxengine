@@ -45,6 +45,7 @@ const VOLATILE_KEYS = new Set([
   "latencyMs",
   "seed",
   "turnToken",
+  "requestId",
   "traceId",
   "turnId",
 ]);

@@ -17,7 +17,7 @@
  * See handoffs/036-feb-vision-restoration.md (WS-A).
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { z } from "zod";
 import { PixelMotion } from "@mythxengine/glyphkit/motion";
@@ -147,9 +147,12 @@ export function PlayClient() {
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const loadGeneration = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    const generation = ++loadGeneration.current;
+    const isCurrent = () => !controller.signal.aborted && loadGeneration.current === generation;
     setLoading(true);
     setLoadError(false);
 
@@ -159,18 +162,20 @@ export function PlayClient() {
         return response.json() as Promise<unknown>;
       })
       .then((json) => {
+        if (!isCurrent()) return;
         const result = SessionsResponseSchema.safeParse(json);
         if (!result.success) throw new Error("invalid sessions response");
+        if (!isCurrent()) return;
         setSessions(result.data.sessions);
       })
       .catch((err) => {
-        if (err instanceof Error && err.name !== "AbortError") {
+        if (isCurrent() && err instanceof Error && err.name !== "AbortError") {
           console.error("[Continue] session fetch failed:", err);
           setLoadError(true);
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (isCurrent()) setLoading(false);
       });
 
     return () => controller.abort();

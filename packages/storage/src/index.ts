@@ -43,6 +43,7 @@ export type {
   FrameTurnClaimResult,
   FrameTurnRequestManagerOptions,
   FrameTurnRequestInspection,
+  FrameSessionRecoveryHold,
 } from "./managers/frame-turn-request-manager.js";
 
 // SQLite connection and queries

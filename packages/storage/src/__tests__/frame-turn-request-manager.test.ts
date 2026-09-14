@@ -192,6 +192,11 @@ describe("FrameTurnRequestManager", () => {
         operationType: "push",
       })
     ).rejects.toMatchObject({ code: "SESSION_RECOVERY_REQUIRED" });
+    expect(await ledger.inspectSessionRecovery("s1")).toMatchObject({
+      operationId: "push-old",
+      operationType: "push",
+      effectsMayHaveCommitted: true,
+    });
     expect(await ledger.heartbeatSessionLock("push-old", "push-host")).toBe(false);
     expect(await ledger.releaseSessionLock("push-old", "push-host")).toBe(false);
   });
@@ -249,6 +254,33 @@ describe("FrameTurnRequestManager", () => {
     });
     expect(await ledger.inspect("waiting", "s1")).toMatchObject({
       request: { status: "cancelled", effectsMayHaveCommitted: false },
+    });
+  });
+
+  it("requires the matching hold id to deliberately resolve recovery", async () => {
+    await register("stale", "s1", "hash-stale", "old-host");
+    await ledger.tryClaim("stale", "old-host");
+    now += 1_001;
+
+    expect(await ledger.inspectSessionRecovery("s1")).toMatchObject({
+      sessionId: "s1",
+      operationId: "stale",
+      operationType: "turn",
+      effectsMayHaveCommitted: true,
+    });
+    await expect(register("blocked", "s1", "hash-blocked", "new-host")).rejects.toMatchObject({
+      code: "SESSION_RECOVERY_REQUIRED",
+    });
+
+    expect(await ledger.resolveSessionRecovery("s1", "wrong-hold")).toBe(false);
+    expect(await ledger.resolveSessionRecovery("s1", "stale")).toBe(true);
+    expect(await ledger.resolveSessionRecovery("s1", "stale")).toBe(false);
+    expect(await ledger.inspectSessionRecovery("s1")).toBeNull();
+    await expect(register("allowed", "s1", "hash-allowed", "new-host")).resolves.toMatchObject({
+      kind: "created",
+    });
+    await expect(ledger.complete("stale", "old-host", { turn: 4 })).rejects.toMatchObject({
+      code: "CLAIM_LOST",
     });
   });
 

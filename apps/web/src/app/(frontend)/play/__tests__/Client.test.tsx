@@ -11,7 +11,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import React from "react";
+import { act, render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 vi.mock("next/navigation", () => ({
@@ -85,5 +86,61 @@ describe("Continue screen — chrome", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Retry" })[0]);
     expect((await screen.findAllByText("No runs yet"))[0]).toBeInTheDocument();
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores a response from an effect generation that was already cleaned up", async () => {
+    let resolveOld!: (value: Response) => void;
+    const oldResponse = new Promise<Response>((resolve) => {
+      resolveOld = resolve;
+    });
+    const signals: AbortSignal[] = [];
+    const fetcher = vi.fn((_url: string, init?: RequestInit) => {
+      if (init?.signal) signals.push(init.signal);
+      if (fetcher.mock.calls.length === 1) return oldResponse;
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            sessions: [
+              {
+                id: "new-run",
+                name: "Current run",
+                lastActivity: "now",
+                href: "/frame/new-run",
+              },
+            ],
+          }),
+          { status: 200 }
+        )
+      );
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const { PlayClient } = await import("../Client");
+    render(
+      <React.StrictMode>
+        <PlayClient />
+      </React.StrictMode>
+    );
+
+    expect((await screen.findAllByText("Current run"))[0]).toBeInTheDocument();
+    expect(signals[0].aborted).toBe(true);
+    await act(async () =>
+      resolveOld(
+        new Response(
+          JSON.stringify({
+            sessions: [
+              {
+                id: "old-run",
+                name: "Stale run",
+                lastActivity: "earlier",
+                href: "/frame/old-run",
+              },
+            ],
+          }),
+          { status: 200 }
+        )
+      )
+    );
+    expect(screen.queryByText("Stale run")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Current run")[0]).toBeInTheDocument();
   });
 });

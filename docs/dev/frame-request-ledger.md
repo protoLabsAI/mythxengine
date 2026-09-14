@@ -78,10 +78,22 @@ Unknown requests block frame mutations and offer status/reconciliation only;
 the prior action is never submitted automatically. Provider failures are logged
 server-side and projected as fixed safe categories and copy.
 
-The deterministic push endpoint shares the session mutation lock but does not
-yet have per-push durable operation identity. After a dropped push response, the
-client refreshes frame/history and reports that the push outcome must be
-reviewed; it does not claim turn-ledger guarantees or offer automatic replay.
+`GET /api/sessions/:sessionId/frame/recovery` safely exposes whether the session
+has a hold, its opaque operation ID, operation type, and whether effects may
+have committed. It omits stored error text and ownership data. Clearing a hold
+is a separate human action after the current frame is visible: the client posts
+the reviewed frame ID/turn and the opaque recovery ID. The server verifies the
+hold still matches and the persisted last frame has not changed before deleting
+it. A held opening turn with no persisted `lastFrame` is matched by persisted
+turn zero, because its projected `frame-0` ID is intentionally ephemeral.
+Reconnect and status polling inspect this endpoint but never clear it.
+
+The deterministic push endpoint shares the session mutation lock and creates a
+durable session hold when execution becomes uncertain. It does not yet have a
+per-push status record that can prove a completed individual push. After a
+dropped push response, the client refreshes frame/history and inspects the
+session hold; it does not claim turn-ledger completion guarantees or offer
+automatic replay.
 
 ## Verification
 
