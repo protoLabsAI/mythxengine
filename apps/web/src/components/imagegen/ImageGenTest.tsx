@@ -186,7 +186,6 @@ export function ImageGenTest({
       steps,
       cfgScale,
       seed,
-      quality,
       mode,
       initImageUrl: mode === "img2img" ? initImageUrl : undefined,
       strength: mode === "img2img" ? strength : undefined,

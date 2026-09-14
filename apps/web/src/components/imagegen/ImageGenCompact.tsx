@@ -171,7 +171,6 @@ export function ImageGenCompact({
       steps: advSteps,
       cfgScale: advCfg,
       seed: genSeed,
-      quality: "lightning",
       pixelCleanup,
       reducePalette,
       maxColors,

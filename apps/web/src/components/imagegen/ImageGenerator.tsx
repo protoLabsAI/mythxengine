@@ -178,7 +178,6 @@ export function ImageGenerator({
       steps,
       cfgScale,
       seed,
-      quality,
       entityContext,
       pixelCleanup,
       pixelUpscale: pixelCleanup ? pixelUpscale : undefined,

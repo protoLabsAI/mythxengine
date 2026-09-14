@@ -94,7 +94,6 @@ export interface ImageGenOptions {
   steps?: number;
   cfgScale?: number;
   seed?: number;
-  quality?: "lightning";
   initImageUrl?: string;
   strength?: number;
   sessionId?: string;
