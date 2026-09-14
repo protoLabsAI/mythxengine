@@ -43,6 +43,13 @@ export interface FrameSessionRecoveryHold {
   updatedAt: string;
 }
 
+export type FrameSessionRecoveryResolution =
+  | "resolved"
+  | "recovery_changed"
+  | "frame_changed"
+  | "session_changed"
+  | "session_not_found";
+
 export type FrameTurnRegisterResult =
   | { kind: "created"; request: FrameTurnRequestRecord }
   | { kind: "duplicate"; request: FrameTurnRequestRecord };
@@ -374,17 +381,89 @@ export class FrameTurnRequestManager {
     return run();
   }
 
-  /** Clear a recovery hold only after the client has deliberately reviewed state. */
-  async resolveSessionRecovery(sessionId: string, recoveryId: string): Promise<boolean> {
-    const run = this.#db.transaction(() => {
-      this.#expireAbandoned(sessionId);
-      const result = this.#db
+  /**
+   * Clear a recovery hold only while the exact session revision the player
+   * reviewed is still current. The revision check, turn terminalization, and
+   * hold deletion share one write transaction, so another connection cannot
+   * change state between review validation and release.
+   */
+  async resolveSessionRecovery(input: {
+    sessionId: string;
+    recoveryId: string;
+    reviewToken: string;
+    frameId: string;
+    turn: number;
+  }): Promise<FrameSessionRecoveryResolution> {
+    const run = this.#db.transaction((): FrameSessionRecoveryResolution => {
+      this.#expireAbandoned(input.sessionId);
+      const hold = this.#db
+        .prepare(
+          `SELECT operation_type FROM frame_session_locks
+           WHERE session_id = ? AND operation_id = ? AND status = 'recovery_required'`
+        )
+        .get(input.sessionId, input.recoveryId) as
+        | { operation_type: "turn" | "push" }
+        | null
+        | undefined;
+      if (!hold) return "recovery_changed";
+
+      const session = this.#db
+        .prepare("SELECT state, revision FROM sessions WHERE id = ?")
+        .get(input.sessionId) as { state: string; revision: number } | null | undefined;
+      if (!session) return "session_not_found";
+      const tokenMatch = /^session-revision:(\d+)$/.exec(input.reviewToken);
+      if (!tokenMatch || Number(session.revision) !== Number(tokenMatch[1])) {
+        return "session_changed";
+      }
+
+      const state = JSON.parse(session.state) as {
+        worldState?: { frameTurn?: unknown; lastFrame?: unknown };
+      };
+      const lastFrame = state.worldState?.lastFrame;
+      const persisted =
+        lastFrame && typeof lastFrame === "object"
+          ? (lastFrame as { id?: unknown; turn?: unknown })
+          : null;
+      const matchesOpeningState =
+        lastFrame == null && (state.worldState?.frameTurn ?? 0) === 0 && input.turn === 0;
+      const matchesPersistedFrame =
+        persisted?.id === input.frameId && persisted.turn === input.turn;
+      if (!matchesOpeningState && !matchesPersistedFrame) return "frame_changed";
+
+      if (hold.operation_type === "turn") {
+        const recoverable = this.#db
+          .prepare(
+            `SELECT 1 AS recoverable FROM frame_turn_requests
+             WHERE request_id = ? AND session_id = ? AND status = 'recovery_required'`
+          )
+          .get(input.recoveryId, input.sessionId);
+        if (!recoverable) return "recovery_changed";
+        const stamp = this.#stamp();
+        const settled = this.#db
+          .prepare(
+            `UPDATE frame_turn_requests
+             SET status = 'cancelled', owner_token = NULL,
+                 error_code = 'RECOVERY_REVIEWED',
+                 error_message = 'The uncertain turn was reconciled against reviewed session state.',
+                 effects_may_have_committed = 1, updated_at = ?, completed_at = ?
+             WHERE request_id = ? AND session_id = ? AND status = 'recovery_required'`
+          )
+          .run(stamp, stamp, input.recoveryId, input.sessionId);
+        if (Number(settled.changes) !== 1) {
+          throw new Error("Recovery request changed inside its write transaction.");
+        }
+      }
+
+      const released = this.#db
         .prepare(
           `DELETE FROM frame_session_locks
            WHERE session_id = ? AND operation_id = ? AND status = 'recovery_required'`
         )
-        .run(sessionId, recoveryId);
-      return Number(result.changes) === 1;
+        .run(input.sessionId, input.recoveryId);
+      if (Number(released.changes) !== 1) {
+        throw new Error("Recovery hold changed inside its write transaction.");
+      }
+      return "resolved";
     });
     return run();
   }

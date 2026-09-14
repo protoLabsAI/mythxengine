@@ -116,7 +116,7 @@ type PendingTurn = {
 type RequestStatus = {
   requestId: string;
   status: "queued" | "active" | "completed" | "failed" | "cancelled" | "recovery_required";
-  outcome: "committed" | "in_progress" | "failed" | "unknown";
+  outcome: "committed" | "in_progress" | "failed" | "unknown" | "reconciled";
   expectedTurn: number;
   effectsMayHaveCommitted: boolean;
   queuePosition?: number;
@@ -167,7 +167,7 @@ function parseRequestStatus(value: unknown): RequestStatus | null {
     !["queued", "active", "completed", "failed", "cancelled", "recovery_required"].includes(
       candidate.status
     ) ||
-    !["committed", "in_progress", "failed", "unknown"].includes(candidate.outcome) ||
+    !["committed", "in_progress", "failed", "unknown", "reconciled"].includes(candidate.outcome) ||
     typeof candidate.expectedTurn !== "number" ||
     typeof candidate.effectsMayHaveCommitted !== "boolean" ||
     ((candidate.queuePosition !== undefined || candidate.status === "queued") &&
@@ -232,6 +232,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const [recoveryHold, setRecoveryHold] = React.useState<SessionRecoveryHold | null>(null);
   const [recoveryChecked, setRecoveryChecked] = React.useState(false);
   const [resolvingRecovery, setResolvingRecovery] = React.useState(false);
+  const [reviewToken, setReviewToken] = React.useState<string | null>(null);
 
   // Turn history: played frames oldest→newest (server-capped at 100).
   // `viewIndex` indexes into `pastFrames` below; null = live frame.
@@ -360,18 +361,25 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         setLoadError(null);
       }
 
-      const getFrame = async (): Promise<GameFrame> => {
+      const getFrame = async (): Promise<{ frame: GameFrame; reviewToken: string }> => {
         const response = await fetch(`/api/sessions/${sessionId}/frame`, {
           signal: refresh.signal,
           cache: "no-store",
         });
         const body = (await response.json().catch(() => null)) as unknown;
         if (!response.ok) throw new Error(responseMessage(response.status, body));
-        const parsed = GameFrameSchema.safeParse(
-          body && typeof body === "object" ? (body as { frame?: unknown }).frame : undefined
-        );
-        if (!parsed.success) throw new Error("THE SAVED FRAME COULD NOT BE READ");
-        return parsed.data;
+        const candidate =
+          body && typeof body === "object"
+            ? (body as { frame?: unknown; reviewToken?: unknown })
+            : {};
+        const parsed = GameFrameSchema.safeParse(candidate.frame);
+        if (
+          !parsed.success ||
+          typeof candidate.reviewToken !== "string" ||
+          candidate.reviewToken.length === 0
+        )
+          throw new Error("THE SAVED FRAME COULD NOT BE READ");
+        return { frame: parsed.data, reviewToken: candidate.reviewToken };
       };
 
       const getHistory = async (): Promise<GameFrame[]> => {
@@ -401,7 +409,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       );
       let historyResult: Awaited<typeof historyPromise>;
       let frameResult:
-        | { status: "fulfilled"; value: GameFrame }
+        | { status: "fulfilled"; value: { frame: GameFrame; reviewToken: string } }
         | { status: "rejected"; reason: unknown };
       if (reason === "initial") {
         // Bootstrap the visible frame while history is still allowed to load.
@@ -417,7 +425,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           !refresh.signal.aborted &&
           refreshRef.current === refresh
         ) {
-          setFrame(settleArt(frameResult.value, artOutcomesRef.current));
+          setFrame(settleArt(frameResult.value.frame, artOutcomesRef.current));
+          setReviewToken(frameResult.value.reviewToken);
           setLoading(false);
           setLoadError(null);
         }
@@ -443,7 +452,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         return false;
       }
 
-      const live = settleArt(frameResult.value, artOutcomesRef.current);
+      const live = settleArt(frameResult.value.frame, artOutcomesRef.current);
+      setReviewToken(frameResult.value.reviewToken);
       setFrame((current) =>
         reason === "initial" && current && current.turn > live.turn ? current : live
       );
@@ -570,6 +580,26 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           if (draftRef.current === pending.draft) updateDraft("");
           requestIdRef.current = null;
           setRecovery({ kind: "committed", message: "TURN COMMITTED — CURRENT STATE RESTORED" });
+          return;
+        }
+
+        if (status.outcome === "reconciled") {
+          const refreshed = await refreshAuthoritative();
+          if (pendingTurnRef.current?.requestId !== pending.requestId) return;
+          if (!refreshed) {
+            setRecovery({
+              kind: "unknown",
+              message: "RECOVERY WAS REVIEWED ELSEWHERE — REFRESH CURRENT STATE TO CONTINUE",
+            });
+            return;
+          }
+          persistPendingTurn(null);
+          requestIdRef.current = null;
+          await inspectSessionRecovery();
+          setRecovery({
+            kind: "committed",
+            message: "RECOVERY REVIEWED ELSEWHERE — CURRENT STATE RESTORED",
+          });
           return;
         }
 
@@ -1054,6 +1084,11 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     const lifetime = lifetimeRef.current;
     const hold = recoveryHoldRef.current;
     if (!lifetime || lifetime.signal.aborted || !hold || !frame || resolvingRecovery) return;
+    if (reviewToken === null) {
+      const loaded = await refreshAuthoritative();
+      if (loaded) setError("CURRENT STATE REFRESHED — REVIEW IT BEFORE CONTINUING");
+      return;
+    }
     setResolvingRecovery(true);
     setError(null);
     try {
@@ -1064,6 +1099,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           recoveryId: hold.recoveryId,
           frameId: frame.id,
           turn: frame.turn,
+          reviewToken,
           reviewed: true,
         }),
       });
@@ -1108,6 +1144,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     inspectSessionRecovery,
     persistPendingTurn,
     refreshAuthoritative,
+    reviewToken,
     resolvingRecovery,
     sessionId,
   ]);

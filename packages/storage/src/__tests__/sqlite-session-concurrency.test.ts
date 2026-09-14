@@ -173,6 +173,61 @@ describe("SqliteSessionManager — concurrent writers", () => {
       expect(JSON.parse(row.state)).toEqual(structuredClone(held));
     });
 
+    it("atomically rejects stale recovery review and exposes reconciliation across connections", async () => {
+      await a.create(seed("recovery-cas", ["reviewed"]));
+      let now = Date.parse("2026-01-01T00:00:00.000Z");
+      const ledgerA = new FrameTurnRequestManager(dbA, { leaseMs: 1_000, now: () => now });
+      const ledgerB = new FrameTurnRequestManager(dbB, { leaseMs: 1_000, now: () => now });
+      await ledgerA.register({
+        requestId: "uncertain-turn",
+        sessionId: "recovery-cas",
+        inputHash: "hash",
+        expectedTurn: 0,
+        ownerToken: "old-worker",
+      });
+      await ledgerA.tryClaim("uncertain-turn", "old-worker");
+      now += 1_001;
+      await ledgerA.inspectSessionRecovery("recovery-cas");
+      const reviewed = dbA
+        .prepare("SELECT revision FROM sessions WHERE id = ?")
+        .get("recovery-cas") as { revision: number };
+
+      const changed = await b.get("recovery-cas");
+      await b.save({ ...changed!, flags: ["changed-after-review"] });
+      await expect(
+        ledgerA.resolveSessionRecovery({
+          sessionId: "recovery-cas",
+          recoveryId: "uncertain-turn",
+          reviewToken: `session-revision:${reviewed.revision}`,
+          frameId: "frame-0-projected",
+          turn: 0,
+        })
+      ).resolves.toBe("session_changed");
+      expect(await ledgerB.inspectSessionRecovery("recovery-cas")).toMatchObject({
+        operationId: "uncertain-turn",
+      });
+      expect(await ledgerB.get("uncertain-turn")).toMatchObject({ status: "recovery_required" });
+
+      const current = dbB
+        .prepare("SELECT revision FROM sessions WHERE id = ?")
+        .get("recovery-cas") as { revision: number };
+      await expect(
+        ledgerA.resolveSessionRecovery({
+          sessionId: "recovery-cas",
+          recoveryId: "uncertain-turn",
+          reviewToken: `session-revision:${current.revision}`,
+          frameId: "frame-0-projected",
+          turn: 0,
+        })
+      ).resolves.toBe("resolved");
+      expect(await ledgerB.inspectSessionRecovery("recovery-cas")).toBeNull();
+      expect(await ledgerB.get("uncertain-turn")).toMatchObject({
+        status: "cancelled",
+        errorCode: "RECOVERY_REVIEWED",
+        effectsMayHaveCommitted: true,
+      });
+    });
+
     it("refuses a save built on a superseded read", async () => {
       await a.create(seed("contested", ["base"]));
       const staleSnapshot = await a.get("contested");

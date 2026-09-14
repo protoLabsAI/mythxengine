@@ -63,7 +63,13 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
-const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const response = (body: unknown, status = 200) => {
+  const value =
+    body && typeof body === "object" && "frame" in body && !("reviewToken" in body)
+      ? { ...body, reviewToken: "session-revision:1" }
+      : body;
+  return new Response(JSON.stringify(value), { status });
+};
 
 beforeEach(() => {
   route.sessionId = "session-a";
@@ -368,6 +374,7 @@ it("blocks mutation and offers no replay when a turn outcome is unknown", async 
     recoveryId: "uncertain-request",
     frameId: "frame-2",
     turn: 2,
+    reviewToken: "session-revision:1",
     reviewed: true,
   });
   expect(screen.getByRole("textbox")).toBeEnabled();
@@ -377,6 +384,89 @@ it("blocks mutation and offers no replay when a turn outcome is unknown", async 
       ([url, init]) => url.endsWith("/frame/turn") && init?.method === "POST"
     )
   ).toHaveLength(0);
+});
+
+it("unblocks another tab after a reviewed turn reconciles and authoritative refresh succeeds", async () => {
+  const pending = {
+    requestId: "reviewed-in-other-tab",
+    text: "Open the vault",
+    draft: "Open the vault",
+    expectedTurn: 2,
+    echo: true,
+  };
+  window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(3)] }));
+    if (url.endsWith(`/frame/turn/${pending.requestId}`)) {
+      return Promise.resolve(
+        response({
+          requestId: pending.requestId,
+          status: "cancelled",
+          outcome: "reconciled",
+          expectedTurn: 2,
+          effectsMayHaveCommitted: true,
+          updatedAt: "2026-01-01T00:00:01.000Z",
+        })
+      );
+    }
+    if (init.method === "POST") throw new Error("uncertain turn replayed");
+    return Promise.resolve(response({ frame: frame(3) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  expect(await screen.findByText(/RECOVERY REVIEWED ELSEWHERE/)).toBeInTheDocument();
+  expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).toBeNull();
+  expect(screen.getByRole("textbox")).toBeEnabled();
+  expect(screen.getByRole("textbox")).toHaveValue("Open the vault");
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+});
+
+it("keeps another tab blocked when reconciled status cannot refresh authoritative state", async () => {
+  const pending = {
+    requestId: "reviewed-but-refresh-failed",
+    text: "Cross the bridge",
+    draft: "Cross the bridge",
+    expectedTurn: 2,
+    echo: true,
+  };
+  window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
+  const status = deferred<Response>();
+  let frameReads = 0;
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(2)] }));
+    if (url.endsWith(`/frame/turn/${pending.requestId}`)) {
+      return status.promise;
+    }
+    if (init.method === "POST") throw new Error("uncertain turn replayed");
+    frameReads++;
+    return Promise.resolve(
+      frameReads === 1 ? response({ frame: frame(2) }) : response({ error: "read failed" }, 500)
+    );
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  expect(await screen.findByText("Ready.")).toBeInTheDocument();
+  await act(async () =>
+    status.resolve(
+      response({
+        requestId: pending.requestId,
+        status: "cancelled",
+        outcome: "reconciled",
+        expectedTurn: 2,
+        effectsMayHaveCommitted: true,
+        updatedAt: "2026-01-01T00:00:01.000Z",
+      })
+    )
+  );
+  expect(await screen.findByText(/RECOVERY WAS REVIEWED ELSEWHERE/)).toBeInTheDocument();
+  expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).not.toBeNull();
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "CHECK STATUS" })).toBeInTheDocument();
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
 });
 
 it("surfaces a persisted push hold and never clears it during reconciliation", async () => {

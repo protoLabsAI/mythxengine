@@ -83,7 +83,8 @@ async function setup(overrides = {}, options = {}) {
       await historyGate;
       return route.fulfill({ json: { frames: [{ ...base, id: "frame-1", turn: 1 }, base] } });
     }
-    if (url.pathname.endsWith("/frame")) return route.fulfill({ json: { frame } });
+    if (url.pathname.endsWith("/frame"))
+      return route.fulfill({ json: { frame, reviewToken: "session-revision:1" } });
     return route.fulfill({ json: {} });
   });
   const page = await context.newPage();

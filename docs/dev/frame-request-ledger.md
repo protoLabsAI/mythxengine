@@ -62,9 +62,9 @@ operation without posting it again; another tab cannot overwrite that identity.
 `GET /api/sessions/:sessionId/frame/turn/:requestId` expires abandoned work and
 calculates its queue position in one SQLite transaction, then returns a
 non-cacheable projection: committed, in progress, failed without effects, or
-unknown. The projection omits the owner token, input digest, and stored error
-text. It includes a completed frame only after `GameFrameSchema` validates it
-and its session identity matches the route.
+unknown, or reconciled by explicit review. The projection omits the owner token,
+input digest, and stored error text. It includes a completed frame only after
+`GameFrameSchema` validates it and its session identity matches the route.
 
 Committed and unknown outcomes trigger an authoritative reconciliation. The
 client settles the history read before starting the live-frame read, so the
@@ -81,12 +81,16 @@ server-side and projected as fixed safe categories and copy.
 `GET /api/sessions/:sessionId/frame/recovery` safely exposes whether the session
 has a hold, its opaque operation ID, operation type, and whether effects may
 have committed. It omits stored error text and ownership data. Clearing a hold
-is a separate human action after the current frame is visible: the client posts
-the reviewed frame ID/turn and the opaque recovery ID. The server verifies the
-hold still matches and the persisted last frame has not changed before deleting
-it. A held opening turn with no persisted `lastFrame` is matched by persisted
-turn zero, because its projected `frame-0` ID is intentionally ephemeral.
-Reconnect and status polling inspect this endpoint but never clear it.
+is a separate human action after the current frame is visible. `GET /frame`
+brackets projection with the session revision and returns an opaque review
+token only for a stable snapshot. The client posts that token with the reviewed
+frame ID/turn and recovery ID. One SQLite transaction verifies the session
+revision, hold, and persisted frame, terminalizes a held turn as reconciled,
+then deletes only that hold. A held opening turn with no persisted `lastFrame`
+is matched by persisted turn zero, because its projected `frame-0` ID is
+intentionally ephemeral. Another tab observes the terminal reconciled request,
+refreshes authoritative state, and stops polling without replay. Reconnect and
+status polling inspect recovery but never clear it.
 
 The deterministic push endpoint shares the session mutation lock and creates a
 durable session hold when execution becomes uncertain. It does not yet have a

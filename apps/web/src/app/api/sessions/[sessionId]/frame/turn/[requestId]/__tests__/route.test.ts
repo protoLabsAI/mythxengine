@@ -53,6 +53,7 @@ describe("frame request recovery status", () => {
     ["recovery_required", "unknown", { effectsMayHaveCommitted: true }],
     ["failed", "failed", {}],
     ["cancelled", "failed", {}],
+    ["cancelled", "reconciled", { errorCode: "RECOVERY_REVIEWED", effectsMayHaveCommitted: true }],
   ])("projects %s as a safe %s outcome", async (status, outcome, extra) => {
     mocks.inspect.mockResolvedValue({ request: record(status, extra), ...extra });
     const response = await GET(new Request("http://localhost/status"), params());

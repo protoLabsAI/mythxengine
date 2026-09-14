@@ -114,16 +114,19 @@ async function playTurn(frame: GameFrame): Promise<void> {
 }
 
 /** Everything a reloaded page reads: GET /frame, then GET /frame/history. */
-async function reload(): Promise<{ live: GameFrame; history: GameFrame[] }> {
+async function reload(): Promise<{ live: GameFrame; history: GameFrame[]; reviewToken: string }> {
   const base = `http://localhost/api/sessions/${sessionId}/frame`;
   const params = () => ({ params: Promise.resolve({ sessionId }) });
   const live = await getFrame(new Request(base), params());
   const past = await getHistory(new Request(`${base}/history`), params());
   expect(live.status).toBe(200);
+  expect(live.headers.get("cache-control")).toContain("no-store");
   expect(past.status).toBe(200);
+  const liveBody = (await live.json()) as { frame: GameFrame; reviewToken: string };
   return {
-    live: ((await live.json()) as { frame: GameFrame }).frame,
+    live: liveBody.frame,
     history: ((await past.json()) as { frames: GameFrame[] }).frames,
+    reviewToken: liveBody.reviewToken,
   };
 }
 
@@ -152,7 +155,8 @@ describe("reloading after scene art settled", () => {
     await settle();
 
     const ready = { url: "/api/media/world/pack/stair.png", status: "ready" };
-    const { live, history } = await reload();
+    const { live, history, reviewToken } = await reload();
+    expect(reviewToken).toMatch(/^session-revision:\d+$/);
     expect(live).toMatchObject({ id: "frame-1", image: ready });
     expect(history.map((f) => [f.id, f.image])).toEqual([["frame-1", ready]]);
   });

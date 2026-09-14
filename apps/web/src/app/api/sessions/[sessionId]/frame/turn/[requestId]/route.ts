@@ -24,11 +24,13 @@ export async function GET(
   const outcome =
     request.status === "completed"
       ? "committed"
-      : request.status === "queued" || request.status === "active"
-        ? "in_progress"
-        : request.effectsMayHaveCommitted
-          ? "unknown"
-          : "failed";
+      : request.status === "cancelled" && request.errorCode === "RECOVERY_REVIEWED"
+        ? "reconciled"
+        : request.status === "queued" || request.status === "active"
+          ? "in_progress"
+          : request.effectsMayHaveCommitted
+            ? "unknown"
+            : "failed";
 
   return NextResponse.json(
     {
