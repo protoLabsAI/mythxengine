@@ -37,8 +37,9 @@ into different role fields. Compiled references are checked against `ImageRefSch
 - The persistent location scene, sourcebook, and image modal use the same role
   fallbacks when reading hydrated fields, so a compiled banner cannot hide an
   accepted scene.
-- Shared image-tool cache reads select the latest accepted role. Runtime subject
-  identity and session-only dialogue portraits are separate work (#749).
+- Shared image-tool cache reads and world-pack dialogue startup select the latest
+  accepted role. Runtime subject identity and session-only dialogue portraits are
+  separate work (#749).
 
 Previews are read explicitly through `WorldMediaManager.getPending` or
 `listByEntity(..., { includePending: true })`. Generation/upload preview responses
