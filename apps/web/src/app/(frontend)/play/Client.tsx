@@ -145,19 +145,28 @@ function SaveSlot({ session }: { session: SessionRow }) {
 export function PlayClient() {
   const [loading, setLoading] = useState(true);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
+    setLoadError(false);
 
-    fetch("/api/sessions", { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
+    fetch("/api/sessions", { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`sessions HTTP ${response.status}`);
+        return response.json() as Promise<unknown>;
+      })
       .then((json) => {
         const result = SessionsResponseSchema.safeParse(json);
-        if (result.success) setSessions(result.data.sessions);
+        if (!result.success) throw new Error("invalid sessions response");
+        setSessions(result.data.sessions);
       })
       .catch((err) => {
         if (err instanceof Error && err.name !== "AbortError") {
           console.error("[Continue] session fetch failed:", err);
+          setLoadError(true);
         }
       })
       .finally(() => {
@@ -165,7 +174,7 @@ export function PlayClient() {
       });
 
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
 
   return (
     <AppShell withSettings>
@@ -184,6 +193,22 @@ export function PlayClient() {
                 >
                   Loading…
                 </span>
+              </div>
+            ) : loadError ? (
+              <div
+                role="alert"
+                className="flex h-full flex-col items-center justify-center gap-4 text-center"
+              >
+                <p className="font-pixel text-[11px] uppercase tracking-widest text-[var(--error)]">
+                  Runs could not be loaded
+                </p>
+                <button
+                  type="button"
+                  className="border-pixel border-[var(--error)] px-3 py-2 font-pixel text-[9px] uppercase tracking-widest text-[var(--error)]"
+                  onClick={() => setAttempt((value) => value + 1)}
+                >
+                  Retry
+                </button>
               </div>
             ) : sessions.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-4 text-center">

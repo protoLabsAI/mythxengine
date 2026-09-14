@@ -83,6 +83,9 @@ export interface FrameSurfaceProps {
   onSelectShopItem?: (itemId: string) => void;
   onSelectRestOption?: (optionId: string) => void;
   onSubmit?: ParserSubmit;
+  /** Controlled player draft, persisted by the page recovery layer. */
+  draft?: string;
+  onDraftChange?: (value: string) => void;
   /** Disables input while a turn is resolving. */
   busy?: boolean;
   /** Optional admission state while the turn waits for its session lock. */
@@ -231,6 +234,8 @@ export function FrameSurface({
   onSelectShopItem,
   onSelectRestOption,
   onSubmit,
+  draft,
+  onDraftChange,
   busy = false,
   busyLabel,
   controlsDisabled = false,
@@ -476,6 +481,8 @@ export function FrameSurface({
             actions={actions}
             allowFreeText={frame.allowFreeText}
             onSubmit={onSubmit}
+            value={draft}
+            onValueChange={onDraftChange}
             disabled={disabled}
             placeholder={
               frame.sceneType === "combat" && !targetEnemyId

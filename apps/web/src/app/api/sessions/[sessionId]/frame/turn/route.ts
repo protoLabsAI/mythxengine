@@ -15,6 +15,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { FrameTurnLedgerError } from "@mythxengine/storage";
+import {
+  classifyProviderFailure,
+  type ProviderFailure,
+} from "@mythxengine/agents/provider-failures";
 import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { runFrameTurn } from "@/server/frames/executor";
 import { scheduleFrameMemory } from "@/server/frames/schedule-memory";
@@ -44,6 +48,25 @@ class FrameTurnRecoveryRequiredError extends Error {
   constructor(public readonly cause: unknown) {
     super("The turn stopped after execution began. Review the current frame before trying again.");
     this.name = "FrameTurnRecoveryRequiredError";
+  }
+}
+
+function publicProviderMessage(failure: ProviderFailure): string {
+  switch (failure.kind) {
+    case "auth":
+      return "The GM needs a working connection. Review Settings, then try again.";
+    case "network":
+      return "The GM could not reach the selected provider. Check the connection, then try again.";
+    case "model":
+    case "version":
+    case "capability":
+      return "The selected GM model cannot run this turn. Review Settings, then try again.";
+    case "confirmed-quota":
+      return "The selected GM connection has no confirmed capacity remaining.";
+    case "cancel":
+      return "The GM turn was cancelled.";
+    default:
+      return "The GM service could not complete this turn.";
   }
 }
 
@@ -178,6 +201,7 @@ export async function POST(
                 { text },
                 {
                   signal: turnSignal,
+                  requestId,
                   executeTool: createLedgerToolExecutor(ledger, requestId, ownerToken),
                   writeFence: { sessionId, operationId: requestId, ownerToken },
                 }
@@ -240,13 +264,15 @@ export async function POST(
     }
     if (err instanceof FrameTurnRecoveryRequiredError) {
       const causeMessage = err.cause instanceof Error ? err.cause.message : String(err.cause);
+      const failure = classifyProviderFailure(err.cause);
       console.error(`[/api/sessions/${sessionId}/frame/turn] recovery required:`, err.cause);
       return NextResponse.json(
         {
-          error: err.message,
+          error: publicProviderMessage(failure),
           code: "FRAME_RECOVERY_REQUIRED",
           requestId,
           recoveryRequired: true,
+          providerFailure: failure,
         },
         { status: isCredentialResolutionError(causeMessage) ? 503 : 500 }
       );
@@ -262,7 +288,12 @@ export async function POST(
       return NextResponse.json({ error: message }, { status: 404 });
     }
     if (isCredentialResolutionError(message)) {
-      return NextResponse.json({ error: message }, { status: 503 });
+      console.error(`[/api/sessions/${sessionId}/frame/turn] credential unavailable:`, err);
+      const failure = classifyProviderFailure(err);
+      return NextResponse.json(
+        { error: publicProviderMessage(failure), providerFailure: failure },
+        { status: 503 }
+      );
     }
     console.error(`[/api/sessions/${sessionId}/frame/turn] turn failed:`, err);
     return NextResponse.json({ error: "Frame turn failed" }, { status: 500 });

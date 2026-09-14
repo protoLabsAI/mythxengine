@@ -229,6 +229,29 @@ describe("FrameTurnRequestManager", () => {
     expect(await ledger.get("paused-tool")).toMatchObject({ status: "recovery_required" });
   });
 
+  it("inspects expiry and queue position transactionally without crossing sessions", async () => {
+    await register("active");
+    await ledger.tryClaim("active", "host");
+    now += 1;
+    await register("waiting");
+    expect(await ledger.inspect("waiting", "s1")).toMatchObject({
+      request: { status: "queued" },
+      queuePosition: 2,
+    });
+    expect(await ledger.inspect("waiting", "s2")).toBeNull();
+
+    now += 1_001;
+    expect(await ledger.inspect("active", "s1")).toMatchObject({
+      request: {
+        status: "recovery_required",
+        effectsMayHaveCommitted: true,
+      },
+    });
+    expect(await ledger.inspect("waiting", "s1")).toMatchObject({
+      request: { status: "cancelled", effectsMayHaveCommitted: false },
+    });
+  });
+
   it("removes an orphaned queued request without claiming mutation effects", async () => {
     await register("orphan", "s1", "hash-orphan", "dead-host");
     now += 1_001;

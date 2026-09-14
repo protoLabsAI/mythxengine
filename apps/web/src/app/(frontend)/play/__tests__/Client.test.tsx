@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 vi.mock("next/navigation", () => ({
@@ -65,5 +65,25 @@ describe("Continue screen — chrome", () => {
     const current = within(nav).getByText("Continue");
     expect(current).toHaveAttribute("aria-current", "page");
     expect(current.tagName).not.toBe("A");
+  });
+
+  it.each(["http", "schema"])("separates a %s failure from an empty run list", async (kind) => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        kind === "http"
+          ? new Response(JSON.stringify({ error: "raw details" }), { status: 500 })
+          : new Response(JSON.stringify({ sessions: "not-an-array" }), { status: 200 })
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ sessions: [] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetcher);
+    const { PlayClient } = await import("../Client");
+    render(<PlayClient />);
+
+    expect((await screen.findAllByRole("alert"))[0]).toHaveTextContent("Runs could not be loaded");
+    expect(screen.queryByText("No runs yet")).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Retry" })[0]);
+    expect((await screen.findAllByText("No runs yet"))[0]).toBeInTheDocument();
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 });

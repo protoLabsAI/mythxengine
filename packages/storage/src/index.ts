@@ -42,6 +42,7 @@ export type {
   FrameTurnRegisterResult,
   FrameTurnClaimResult,
   FrameTurnRequestManagerOptions,
+  FrameTurnRequestInspection,
 } from "./managers/frame-turn-request-manager.js";
 
 // SQLite connection and queries

@@ -25,6 +25,12 @@ export interface FrameTurnRequestRecord {
   completedAt?: string;
 }
 
+export interface FrameTurnRequestInspection {
+  request: FrameTurnRequestRecord;
+  /** One-based queue position including the active session owner. */
+  queuePosition?: number;
+}
+
 export type FrameTurnRegisterResult =
   | { kind: "created"; request: FrameTurnRequestRecord }
   | { kind: "duplicate"; request: FrameTurnRequestRecord };
@@ -284,6 +290,37 @@ export class FrameTurnRequestManager {
   async get(requestId: string): Promise<FrameTurnRequestRecord | null> {
     const row = this.#get.get(requestId) as RequestRow | null | undefined;
     return row ? requestOf(row) : null;
+  }
+
+  /**
+   * Read client recovery state under the same transaction that expires
+   * abandoned work and calculates its current queue position.
+   */
+  async inspect(requestId: string, sessionId: string): Promise<FrameTurnRequestInspection | null> {
+    const run = this.#db.transaction((): FrameTurnRequestInspection | null => {
+      this.#expireAbandoned(sessionId);
+      const row = this.#get.get(requestId) as RequestRow | null | undefined;
+      // Treat a request from another session as absent. Callers must not be
+      // able to use an operation id to inspect a different save.
+      if (!row || row.session_id !== sessionId) return null;
+      const request = requestOf(row);
+      if (request.status !== "queued") return { request };
+
+      const earlier = this.#db
+        .prepare(
+          `
+        SELECT COUNT(*) AS count FROM frame_turn_requests
+        WHERE session_id = ? AND status = 'queued'
+          AND rowid < (SELECT rowid FROM frame_turn_requests WHERE request_id = ?)
+      `
+        )
+        .get(sessionId, requestId) as { count: number };
+      const active = this.#db
+        .prepare("SELECT COUNT(*) AS count FROM frame_session_locks WHERE session_id = ?")
+        .get(sessionId) as { count: number };
+      return { request, queuePosition: active.count + earlier.count + 1 };
+    });
+    return run();
   }
 
   async tryClaim(requestId: string, ownerToken: string): Promise<FrameTurnClaimResult> {

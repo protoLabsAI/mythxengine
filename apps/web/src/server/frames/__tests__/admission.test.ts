@@ -188,6 +188,7 @@ describe("frame mutation HTTP admission", () => {
       { text: "Begin" },
       expect.objectContaining({
         signal: expect.any(AbortSignal),
+        requestId: expect.any(String),
         executeTool: expect.any(Function),
       })
     );
@@ -358,6 +359,20 @@ describe("frame mutation HTTP admission", () => {
       expect(lostAtCompletion.status).toBe(500);
       expect(await lostAtCompletion.json()).toMatchObject({ code: "FRAME_RECOVERY_REQUIRED" });
       expect(mocks.requireSessionRecovery).toHaveBeenCalledTimes(2);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("keeps raw provider failures in server logs", async () => {
+    const secret = "provider-response-FAKE_SECRET";
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      mocks.turn.mockRejectedValueOnce(new Error(secret));
+      const response = await turn(request(intent), params());
+      expect(response.status).toBe(500);
+      expect(await response.text()).not.toContain(secret);
+      expect(log).toHaveBeenCalled();
     } finally {
       log.mockRestore();
     }

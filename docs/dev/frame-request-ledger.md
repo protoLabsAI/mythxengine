@@ -54,6 +54,35 @@ player to review current state; the recovery hold blocks further frame mutation
 until the state is explicitly resolved. The server never auto-replays a
 mutating turn.
 
+## Browser recovery
+
+The frame page keeps the submitted request ID and controlled action draft in
+per-tab `sessionStorage`. A reload in the same tab can inspect the original
+operation without posting it again; another tab cannot overwrite that identity.
+`GET /api/sessions/:sessionId/frame/turn/:requestId` expires abandoned work and
+calculates its queue position in one SQLite transaction, then returns a
+non-cacheable projection: committed, in progress, failed without effects, or
+unknown. The projection omits the owner token, input digest, and stored error
+text. It includes a completed frame only after `GameFrameSchema` validates it
+and its session identity matches the route.
+
+Committed and unknown outcomes trigger an authoritative reconciliation. The
+client settles the history read before starting the live-frame read, so the
+displayed frame is a provably later snapshot. A reconnect or another tab's
+`FRAME_TURN_FINISHED` follows the same path. Streaming started, delta, and
+finished events all carry the durable request ID; prose from a different tab is
+never attached to the local pending action.
+
+Failed/cancelled requests with no possible effects expose a deliberate retry.
+Unknown requests block frame mutations and offer status/reconciliation only;
+the prior action is never submitted automatically. Provider failures are logged
+server-side and projected as fixed safe categories and copy.
+
+The deterministic push endpoint shares the session mutation lock but does not
+yet have per-push durable operation identity. After a dropped push response, the
+client refreshes frame/history and reports that the push outcome must be
+reviewed; it does not claim turn-ledger guarantees or offer automatic replay.
+
 ## Verification
 
 The storage suite covers immutable identity, completed-response replay, FIFO
