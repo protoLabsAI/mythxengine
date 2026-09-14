@@ -6,43 +6,62 @@ PRs, and 13 open Beads records. GitHub main was `5b77ab66`; source checks used
 This is planning and source review; no implementation or live acceptance was
 performed. Scores and estimates below are planning judgments.
 
-## Active delivery update — 2026-09-14
+## Delivery outcome — 2026-09-14
 
 The sections below preserve the original 49-issue planning snapshot and its
 two-engineer capacity recommendation. After that snapshot, the user selected
-reliability first and explicitly expanded the authorized delivery scope to
-include the reliability follow-ups and existing pull requests. That direction
-supersedes “commit to seven” and “stretch/next sprint” as execution guidance;
-the original estimates remain useful only as historical planning context.
+reliability first and expanded delivery to include the follow-up queue and
+existing pull requests. The delivery work is complete; the estimates and
+“stretch/next sprint” labels below are retained only as historical planning
+context.
 
-The active delivery set is:
+The sprint delivered setup recovery, gameplay identity and phase correctness,
+snapshot and media write safety, immutable assets, canonical accepted-image
+reads, image-job cancellation and recovery, frame request durability, UI
+recovery, dialog focus, responsive layout, offline baking, image provenance,
+and runtime dialogue portraits. It also landed the existing desktop readiness
+and native bootstrap pull requests that were included in the authorized scope.
 
-- the original setup, gameplay identity, snapshot, and ordered media work;
-- scene-art settlement, gameplay image identity, cancellable image jobs,
-  dialog focus, responsive frame layout, provenance, offline baking, dialogue
-  portraits, broken-image recovery, and name-suggestion reliability;
-- the reliability runtime sequence #664 → #665 → #713, coordinated with #711;
-- ownership of existing PRs #733, #686, and #687 through their automated and
-  human acceptance gates.
+The implementation landed through 24 pull requests:
+[#686](https://github.com/protoLabsAI/mythxengine/pull/686),
+[#687](https://github.com/protoLabsAI/mythxengine/pull/687),
+[#733](https://github.com/protoLabsAI/mythxengine/pull/733),
+[#753](https://github.com/protoLabsAI/mythxengine/pull/753),
+[#754](https://github.com/protoLabsAI/mythxengine/pull/754),
+[#755](https://github.com/protoLabsAI/mythxengine/pull/755),
+[#756](https://github.com/protoLabsAI/mythxengine/pull/756),
+[#757](https://github.com/protoLabsAI/mythxengine/pull/757),
+[#758](https://github.com/protoLabsAI/mythxengine/pull/758),
+[#759](https://github.com/protoLabsAI/mythxengine/pull/759),
+[#760](https://github.com/protoLabsAI/mythxengine/pull/760),
+[#761](https://github.com/protoLabsAI/mythxengine/pull/761),
+[#763](https://github.com/protoLabsAI/mythxengine/pull/763),
+[#765](https://github.com/protoLabsAI/mythxengine/pull/765),
+[#767](https://github.com/protoLabsAI/mythxengine/pull/767),
+[#768](https://github.com/protoLabsAI/mythxengine/pull/768),
+[#769](https://github.com/protoLabsAI/mythxengine/pull/769),
+[#770](https://github.com/protoLabsAI/mythxengine/pull/770),
+[#771](https://github.com/protoLabsAI/mythxengine/pull/771),
+[#772](https://github.com/protoLabsAI/mythxengine/pull/772),
+[#774](https://github.com/protoLabsAI/mythxengine/pull/774),
+[#775](https://github.com/protoLabsAI/mythxengine/pull/775),
+[#776](https://github.com/protoLabsAI/mythxengine/pull/776), and
+[#777](https://github.com/protoLabsAI/mythxengine/pull/777).
+Each implementation completed its hosted gates and received exact-head Vera
+review; confirmed findings were fixed before the related work was closed. Vera
+found a runtime portrait fallback regression while #765 was landing; #777 fixed
+that finding and passed a clean exact-head review before the dialogue work was
+marked complete. The final #768 review also found an arbitrary reference-image
+fetch and unbounded event-bus controls; the landed revision restricts img2img
+references to media owned by the active session or world pack, loads them from
+local storage, and validates generation limits before starting provider work.
+It also reports missing bulk-provider configuration once and rejects invalid
+persisted media byte counts.
 
-Implementation PRs are intentionally stacked where one contract depends on
-another. The Beads epic `mythxengine-14` and its children carry the current
-exact heads, review results, dependency gates, and human acceptance status.
-Native provider rollout beyond the existing PRs remains outside this
-reliability delivery set.
-
-As of the current delivery pass, the implementation queue is reviewable and
-split by its remaining gate:
-
-| Gate                             | Pull requests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Current state                                                                                                                                                                                                                                                                                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Repository collaborator approval | [#753](https://github.com/protoLabsAI/mythxengine/pull/753), [#754](https://github.com/protoLabsAI/mythxengine/pull/754), [#755](https://github.com/protoLabsAI/mythxengine/pull/755), [#757](https://github.com/protoLabsAI/mythxengine/pull/757), [#770](https://github.com/protoLabsAI/mythxengine/pull/770), [#771](https://github.com/protoLabsAI/mythxengine/pull/771)                                                                                                                                                                                        | Exact-head automated and independent reviews pass; each is ready with squash auto-merge armed.                                                                                                                                                                                                                                                  |
-| Dependency-ordered stack         | [#756](https://github.com/protoLabsAI/mythxengine/pull/756), [#758](https://github.com/protoLabsAI/mythxengine/pull/758), [#759](https://github.com/protoLabsAI/mythxengine/pull/759), [#760](https://github.com/protoLabsAI/mythxengine/pull/760), [#763](https://github.com/protoLabsAI/mythxengine/pull/763), [#765](https://github.com/protoLabsAI/mythxengine/pull/765), [#767](https://github.com/protoLabsAI/mythxengine/pull/767), [#768](https://github.com/protoLabsAI/mythxengine/pull/768), [#772](https://github.com/protoLabsAI/mythxengine/pull/772) | Reviewed child commits remain draft until their bases merge and they can be rebased and reverified.                                                                                                                                                                                                                                             |
-| Human acceptance                 | [#733](https://github.com/protoLabsAI/mythxengine/pull/733), [#686](https://github.com/protoLabsAI/mythxengine/pull/686), [#687](https://github.com/protoLabsAI/mythxengine/pull/687), [#761](https://github.com/protoLabsAI/mythxengine/pull/761), [#769](https://github.com/protoLabsAI/mythxengine/pull/769), [#774](https://github.com/protoLabsAI/mythxengine/pull/774), [#775](https://github.com/protoLabsAI/mythxengine/pull/775)                                                                                                                           | Required GitHub CI, source, full, and applicable browser or native synthetic gates pass. #687 still displays failed QA panel and protoReview conclusions; its disputed reviews were dismissed with recorded reasons, and the built-macOS gate remains. All stay draft for the interaction, visual, or built-macOS checks in their descriptions. |
-
-The tracking PR [#773](https://github.com/protoLabsAI/mythxengine/pull/773)
-remains draft while those external gates are open. Its Beads export is the
-durable exact-head and review ledger for this delivery set.
+The Beads epic `mythxengine-14` is the durable delivery ledger. Its scoped
+children and linked reliability records are closed. Optional speculative work
+and the broader native-provider rollout remain separate backlog items and are
+not required for this completed sprint outcome.
 
 ## Recommended outcome and capacity
 
