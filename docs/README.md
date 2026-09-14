@@ -16,6 +16,7 @@ chat path still exists as legacy-pending-parity.
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | [frame-loop-design.md](./frame-loop-design.md)                             | The frame-loop pivot: scene types, Terminal layout decision, `GameFrame` contract, reuse map (2026-06-10)         |
 | [frame-loop-audit.md](./frame-loop-audit.md)                               | Frame vs chat data-flow audit: what the frame executor still skips, prioritized gap table, `runGMTurn` merge plan |
+| [accepted-world-images.md](./accepted-world-images.md)                     | Shared accepted-image selection, preview exclusion, and role fallbacks                                            |
 | [media-storage-concurrency.md](./media-storage-concurrency.md)             | Media transactions, immutable asset URLs, and historical retention                                                |
 | [world-pack-crud-api.md](./world-pack-crud-api.md)                         | HTTP surface backing the world-browser: entity routes, image gen+upload, optimistic concurrency, ref integrity    |
 | [finetuning-data-pipeline.md](./finetuning-data-pipeline.md)               | Training-data capture (Phases 2–3 shipped, Phase 4 in flight, Phase 5 pickup brief)                               |

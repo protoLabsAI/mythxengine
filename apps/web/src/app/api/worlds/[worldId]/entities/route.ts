@@ -1,3 +1,4 @@
+import { resolveWorldImages } from "@mythxengine/worlds";
 import { NextResponse } from "next/server";
 import { getDb, getWorldCompiled } from "@mythxengine/storage";
 
@@ -40,48 +41,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
 
     const entities = (compiled[type] as Record<string, Record<string, unknown>>) ?? {};
 
-    // Hydrate images from worldMedia for this entity type. Best-effort —
-    // a media-lookup failure leaves entities without images rather than
-    // failing the whole request.
+    // Hydrate images from worldMedia for this entity type. Best effort: a
+    // media-lookup failure leaves compiled images untouched instead of failing
+    // the whole request.
     try {
       const entityType = singularOf(type);
       const allMedia = await worldMedia.list(worldId);
       const matchingMedia = allMedia.filter((m) => m.entityType === entityType);
 
       for (const [entityId, entity] of Object.entries(entities)) {
-        const matches = matchingMedia.filter((m) => m.entityId === entityId);
-        if (matches.length === 0) continue;
-
-        // Build the EntityImagesSchema-shaped images object: { [role]: { url, alt } }.
-        // Pack JSON is user-authored and may contain malformed entries — filter
-        // existing entries to only those that already match the schema shape so a
-        // broken pack can't poison downstream consumers (which dereference
-        // entity.images[role].url unconditionally).
-        const existingImages = (entity.images as Record<string, unknown> | undefined) ?? {};
-        const images: Record<string, { url: string; alt: string }> = {};
-        for (const [role, value] of Object.entries(existingImages)) {
-          if (
-            value &&
-            typeof value === "object" &&
-            typeof (value as { url?: unknown }).url === "string" &&
-            typeof (value as { alt?: unknown }).alt === "string"
-          ) {
-            images[role] = value as { url: string; alt: string };
-          }
-        }
-
-        for (const media of matches) {
-          if (!media.role) continue;
-          // Don't overwrite a URL the pack JSON already set explicitly.
-          if (!images[media.role]) {
-            images[media.role] = {
-              url: `/api/media/world/${worldId}/${media.filename}`,
-              alt: typeof entity.name === "string" ? entity.name : entityId,
-            };
-          }
-        }
-
-        entity.images = images;
+        entity.images = resolveWorldImages({
+          worldId,
+          media: matchingMedia.filter((m) => m.entityId === entityId),
+          images: entity.images,
+          alt: typeof entity.name === "string" ? entity.name : entityId,
+        });
       }
     } catch (err) {
       console.warn(

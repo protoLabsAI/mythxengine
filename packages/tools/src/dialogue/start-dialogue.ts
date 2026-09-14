@@ -6,6 +6,7 @@
  * and context-appropriate response choices.
  */
 
+import { resolveWorldImage, type WorldImageCandidate } from "@mythxengine/worlds";
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
@@ -94,7 +95,7 @@ export const startDialogueTool = defineSharedTool({
             name: string;
             narrativeRole?: string;
             dialogueHints?: string[];
-            images?: { portrait?: { url?: string } };
+            images?: unknown;
           }
         >;
       } | null;
@@ -103,7 +104,22 @@ export const startDialogueTool = defineSharedTool({
         if (npc) {
           npcName = npc.name;
           narrativeRole = npc.narrativeRole;
-          portrait = npc.images?.portrait?.url;
+          let media: WorldImageCandidate[] = [];
+          if (ctx.worldMedia) {
+            try {
+              media = await ctx.worldMedia.listByEntity(session.worldPackId, "npc", input.npcId);
+            } catch {
+              // Dialogue remains usable with bundled art when the manifest
+              // cannot be read. Normal accepted-image reads are best effort.
+            }
+          }
+          portrait = resolveWorldImage({
+            worldId: session.worldPackId,
+            media,
+            images: npc.images,
+            role: "portrait",
+            alt: npc.name,
+          })?.image.url;
 
           // Auto-generate greeting from NPC data if not provided
           if (!input.greeting) {

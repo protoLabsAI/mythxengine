@@ -6,6 +6,7 @@
  * world aesthetic, then emits an IMAGEGEN_REQUEST event.
  */
 
+import { resolveWorldImage } from "@mythxengine/worlds";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { defineSharedTool, type Character, type NPC } from "@mythxengine/types";
@@ -183,9 +184,22 @@ export const generatePortraitTool = defineSharedTool({
 
     // Check world pack media cache (only for non-runtime entities).
     const worldPackId = session.worldPackId;
-    if (!runtimeNpc && worldPackId && entityId && ctx.worldMedia) {
-      const cached = await ctx.worldMedia.listByEntity(worldPackId, entityType, entityId);
-      const match = cached.find((e) => e.role === "portrait");
+    const worldPack = worldPackId ? await ctx.worldPacks.get(worldPackId) : null;
+    if (!runtimeNpc && worldPackId && entityId) {
+      const cached = ctx.worldMedia
+        ? await ctx.worldMedia.listByEntity(worldPackId, entityType, entityId)
+        : [];
+      const match = resolveWorldImage({
+        worldId: worldPackId,
+        media: cached,
+        images: (
+          worldPack as {
+            npcs?: Record<string, { images?: unknown }>;
+            archetypes?: Record<string, { images?: unknown }>;
+          } | null
+        )?.[entityType === "archetype" ? "archetypes" : "npcs"]?.[entityId]?.images,
+        role: "portrait",
+      });
       if (match) {
         return {
           requestId: randomUUID(),
@@ -195,7 +209,7 @@ export const generatePortraitTool = defineSharedTool({
           entityId,
           entityName,
           message: `Image already cached.`,
-          imageUrl: `/api/media/world/${worldPackId}/${match.filename}`,
+          imageUrl: match.image.url,
         };
       }
     }
@@ -204,7 +218,6 @@ export const generatePortraitTool = defineSharedTool({
     let worldVisualStyle: string | undefined;
     let worldTone: string | undefined;
     if (worldPackId) {
-      const worldPack = await ctx.worldPacks.get(worldPackId);
       const aesthetic = (
         worldPack as { meta?: { aesthetic?: { visualStyle?: string; tone?: string } } } | null
       )?.meta?.aesthetic;

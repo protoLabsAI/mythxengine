@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveWorldImage } from "@mythxengine/worlds";
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
 import { EntityLink } from "../EntityLink";
@@ -78,7 +79,7 @@ export function LocationPage({ entity, lookup, onNavigate }: LocationPageProps) 
   const npcs = Array.isArray(data.npcs) ? data.npcs : [];
   const secrets = Array.isArray(data.secrets) ? data.secrets : [];
   const gmNotes = data.gmNotes ?? "";
-  const bannerUrl = data.images?.banner?.url ?? data.images?.scene?.url;
+  const sceneUrl = resolveWorldImage({ images: data.images, role: "scene" })?.image.url;
 
   const typeColor = TYPE_COLORS[type] ?? "text-(--foreground-muted) border-(--foreground-muted)/30";
 
@@ -86,7 +87,7 @@ export function LocationPage({ entity, lookup, onNavigate }: LocationPageProps) 
     <SourcebookPage>
       {/* Banner */}
       <SourcebookPage.ImageSlot
-        src={bannerUrl}
+        src={sceneUrl}
         alt={`${name} scene`}
         position="full"
         caption={atmosphere || undefined}

@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveWorldImage } from "@mythxengine/worlds";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useLocalStorage } from "@uidotdev/usehooks";
 import { Icon } from "@mythxengine/glyphkit";
@@ -1210,7 +1211,10 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
           currentImageUrl={(() => {
             const role = IMAGE_ROLE_BY_TYPE[activeType];
             if (!role) return undefined;
-            return (selectedEntity as EntityWithImages | null)?.images?.[role]?.url;
+            return resolveWorldImage({
+              images: (selectedEntity as EntityWithImages | null)?.images,
+              role,
+            })?.image.url;
           })()}
           onCommit={handleRefresh}
         />
