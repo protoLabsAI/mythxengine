@@ -10,6 +10,7 @@ import {
   type DialogVariantPreset,
 } from "../variants/dialog.js";
 import { useReducedMotion } from "../hooks/useReducedMotion.js";
+import { useFocusTrap } from "../../components/focus-trap.js";
 
 /**
  * Props for PixelDialog component
@@ -42,6 +43,7 @@ export interface PixelDialogProps extends Omit<HTMLMotionProps<"div">, "variants
  * <PixelDialog
  *   open={isOpen}
  *   onClose={() => setIsOpen(false)}
+ *   aria-label="Choose a path"
  *   variant="slideTop"
  * >
  *   <h2>Dialog Title</h2>
@@ -62,6 +64,13 @@ export function PixelDialog({
 }: PixelDialogProps) {
   const shouldReduceMotion = useReducedMotion();
   const variants = dialogVariantPresets[variant];
+  const surfaceRef = React.useRef<HTMLDivElement | null>(null);
+
+  // An overlaid PixelDialog is a modal, so its keyboard behavior must
+  // match the aria-modal contract: move focus inside, contain Tab, and
+  // restore focus when it closes. Overlay-less surfaces such as
+  // PixelAlert remain ordinary animated panels.
+  useFocusTrap(surfaceRef, open && showOverlay);
 
   const handleOverlayClick = () => {
     if (closeOnOverlayClick && onClose) {
@@ -108,11 +117,15 @@ export function PixelDialog({
           )}
           <motion.div
             key="dialog"
+            ref={surfaceRef}
             // An overlaid dialog blocks the page, so it is modal: say so for
             // assistive tech and for app-level shortcuts that must stand
             // down while a modal is open (a global Escape, say).
             role={showOverlay ? "dialog" : undefined}
             aria-modal={showOverlay ? true : undefined}
+            // Allows the focus trap to focus the surface when a consumer
+            // renders no interactive children. Consumers can override it.
+            tabIndex={showOverlay ? -1 : undefined}
             variants={reducedVariants}
             initial="hidden"
             animate="visible"

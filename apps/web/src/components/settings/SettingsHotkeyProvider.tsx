@@ -102,7 +102,7 @@ export function SettingsHotkeyProvider({
   }, [updateSettings]);
 
   // Register hotkey
-  useHotkey({ ...hotkey, enabled: !disabled && !isOpen }, openSettings);
+  useHotkey({ ...hotkey, enabled: !disabled && !isOpen, ignoreRepeat: true }, openSettings);
 
   // Escape to close (handled in SettingsOverlay, but also here for safety)
   useHotkey({ key: "Escape", enabled: isOpen }, closeSettings);
@@ -130,7 +130,12 @@ export function SettingsHotkeyProvider({
   // Settings on the same press would stack the overlay over the page and
   // eat the next click (#694).
   useHotkey(
-    { key: "Escape", enabled: !disabled && !isOpen && !isHome, yieldToModals: true },
+    {
+      key: "Escape",
+      enabled: !disabled && !isOpen && !isHome,
+      ignoreRepeat: true,
+      yieldToModals: true,
+    },
     React.useCallback(() => openSettings(), [openSettings])
   );
 

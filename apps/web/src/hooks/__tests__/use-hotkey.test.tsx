@@ -22,9 +22,9 @@ function mountModal(attributes: Record<string, string> = { "aria-modal": "true" 
   return el;
 }
 
-function pressEscape(target: EventTarget = document.body): void {
+function pressEscape(target: EventTarget = document.body, repeat = false): void {
   target.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+    new KeyboardEvent("keydown", { key: "Escape", repeat, bubbles: true, cancelable: true })
   );
 }
 
@@ -109,6 +109,16 @@ describe("useHotkey — yieldToModals", () => {
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
+  it("can ignore keydown auto-repeat while accepting the initial press", () => {
+    const callback = vi.fn();
+    renderHook(() => useHotkey({ key: "Escape", ignoreRepeat: true }, callback));
+
+    pressEscape(document.body);
+    pressEscape(document.body, true);
+
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps yielding after another yielding hotkey unmounts", () => {
     const survivor = vi.fn();
     const first = renderHook(() => useHotkey({ key: "Escape", yieldToModals: true }, vi.fn()));
@@ -147,5 +157,15 @@ describe("useHotkeys — yieldToModals", () => {
     pressEscape();
 
     expect(yielding).toHaveBeenCalledTimes(1);
+  });
+
+  it("can ignore keydown auto-repeat for one matching entry", () => {
+    const callback = vi.fn();
+    renderHook(() => useHotkeys([[{ key: "Escape", ignoreRepeat: true }, callback]]));
+
+    pressEscape(document.body);
+    pressEscape(document.body, true);
+
+    expect(callback).toHaveBeenCalledTimes(1);
   });
 });

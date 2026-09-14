@@ -141,7 +141,13 @@ export function LicenseActivationModal({
   }, [open, initialToken, status.kind, submit]);
 
   return (
-    <PixelDialog open={open} onClose={onClose} variant="scale" className="max-w-lg">
+    <PixelDialog
+      open={open}
+      onClose={onClose}
+      aria-label="Activate license"
+      variant="scale"
+      className="max-w-lg"
+    >
       <div className="bg-[var(--surface-elevated)] border-2 border-[var(--accent)]/40">
         {/* Header */}
         <div

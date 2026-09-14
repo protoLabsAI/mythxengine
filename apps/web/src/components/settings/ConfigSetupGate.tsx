@@ -64,6 +64,7 @@ export function ConfigSetupGate({ requires, children }: ConfigSetupGateProps) {
   return (
     <PixelDialog
       open
+      aria-label={copy.title}
       variant="scale"
       // Don't allow overlay-click to dismiss — the page underneath
       // is unmounted so dismissing would just leave the user

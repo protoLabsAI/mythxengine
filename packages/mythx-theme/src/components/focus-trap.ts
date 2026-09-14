@@ -24,8 +24,34 @@ const FOCUSABLE_SELECTOR = [
   "input:not([disabled])",
   "select:not([disabled])",
   "textarea:not([disabled])",
+  '[contenteditable="true"]',
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
+
+/**
+ * `querySelectorAll` also returns controls hidden by a parent or by CSS.
+ * Native Tab navigation skips those nodes, so treating one as the final
+ * focusable control would let focus escape instead of wrapping. Walk the
+ * ancestor chain because a tab panel commonly hides a whole subtree.
+ */
+function isRendered(element: HTMLElement, container: HTMLElement): boolean {
+  const view = element.ownerDocument.defaultView;
+  for (let current: HTMLElement | null = element; current; current = current.parentElement) {
+    if (
+      current.hidden ||
+      current.hasAttribute("inert") ||
+      current.getAttribute("aria-hidden") === "true"
+    ) {
+      return false;
+    }
+    if (view) {
+      const style = view.getComputedStyle(current);
+      if (style.display === "none" || style.visibility === "hidden") return false;
+    }
+    if (current === container) break;
+  }
+  return true;
+}
 
 /**
  * Trap stack — module-level registry coordinating stacked focus traps.
@@ -59,7 +85,10 @@ export function useFocusTrap(
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
     const getFocusable = () =>
-      Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        (element) =>
+          element.tabIndex >= 0 && !element.matches(":disabled") && isRendered(element, container)
+      );
 
     const initial = initialFocusRef?.current ?? getFocusable()[0] ?? container;
     initial.focus();

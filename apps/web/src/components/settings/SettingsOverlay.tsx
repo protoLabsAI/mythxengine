@@ -195,6 +195,7 @@ export function SettingsOverlay({
     <PixelDialog
       open={open}
       onClose={onClose}
+      aria-label="Settings"
       variant="scale"
       showOverlay={true}
       closeOnOverlayClick={false}

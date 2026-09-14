@@ -93,6 +93,7 @@ try {
       "Escape from the creation dialog must not open Settings"
     );
     console.log(`${width}: creation dialog dismissed with Escape`);
+
     await page.locator('a[href="/world/fixture"]:visible').click();
     await page.waitForURL(`${origin}/world/fixture`);
     console.log(`${width}: world opened`);
@@ -108,6 +109,56 @@ try {
     await menu.getByRole("button", { name: "FORGE", exact: true }).click();
     await page.waitForURL(`${origin}/generate`);
     await page.getByRole("heading", { name: "Create a New World" }).waitFor();
+
+    // #738: exercise the complete settings sequence in real Chromium.
+    // PixelDialog must receive focus, contain Tab, and return focus when
+    // Cancel closes it.
+    await page.goto(`${origin}/worlds`);
+    await page.keyboard.press("Control+,");
+    const settingsDialog = page.getByRole("dialog", { name: "Settings", exact: true });
+    await settingsDialog.waitFor();
+    assert.equal(
+      await settingsDialog.evaluate((dialog) => dialog.contains(document.activeElement)),
+      true,
+      "Settings must move focus inside its modal"
+    );
+    await settingsDialog.getByRole("button", { name: "Save", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    assert.equal(
+      await settingsDialog.evaluate((dialog) => dialog.contains(document.activeElement)),
+      true,
+      "Tab from the final Settings control must remain inside the modal"
+    );
+    await settingsDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await settingsDialog.waitFor({ state: "detached" });
+
+    // A held Escape emits an initial trusted keydown followed by trusted
+    // auto-repeat keydowns. The first closes the creation dialog; the
+    // repeat must not immediately open Settings behind it.
+    await page.getByRole("button", { name: "New Empty", exact: true }).click();
+    const heldCreateTitle = page.getByRole("heading", { name: "New World", exact: true });
+    await heldCreateTitle.waitFor();
+    const cdp = await context.newCDPSession(page);
+    const escape = {
+      key: "Escape",
+      code: "Escape",
+      windowsVirtualKeyCode: 27,
+      nativeVirtualKeyCode: 27,
+    };
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape });
+    await heldCreateTitle.waitFor({ state: "detached" });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", autoRepeat: true, ...escape });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape });
+    // Give React the same post-event turn it gets between physical repeat
+    // events. An immediate DOM read could pass before a buggy state update
+    // commits and make the regression check a false positive.
+    await page.waitForTimeout(100);
+    assert.equal(
+      await page.getByRole("dialog", { name: "Settings", exact: true }).count(),
+      0,
+      "Held Escape must not reopen Settings after dismissing a dialog"
+    );
+    console.log(`${width}: Settings focus and held-Escape sequence passed`);
     console.log(
       `${width}×${height}: menu, library, creation dialog, editing mode, and Forge passed`
     );

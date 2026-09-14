@@ -36,7 +36,13 @@ export interface UpsellModalProps {
 
 export function UpsellModal({ open, onClose, gate, title, body }: UpsellModalProps) {
   return (
-    <PixelDialog open={open} onClose={onClose} variant="scale" className="max-w-md">
+    <PixelDialog
+      open={open}
+      onClose={onClose}
+      aria-label={title ?? "Upgrade required"}
+      variant="scale"
+      className="max-w-md"
+    >
       <UpsellTile gate={gate} title={title} body={body} />
     </PixelDialog>
   );

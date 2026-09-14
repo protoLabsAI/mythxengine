@@ -291,6 +291,7 @@ export function EntityImageEditModal({
     <PixelDialog
       open={open}
       onClose={() => void handleClose()}
+      aria-label={`Edit image — ${displayName}`}
       variant="scale"
       showOverlay
       closeOnOverlayClick={false}
