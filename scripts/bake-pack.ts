@@ -6,8 +6,7 @@
  * embeds results as base64 data URIs in the JSON, then writes to
  * packages/mcp-server/bundled-packs/packs/<slug>.world.json.
  *
- * Requires pixelgen running (default: http://ava:7863).
- * Override with PIXELGEN_URL env var.
+ * Requires explicit Image Gen settings, PIXELGEN_URL, or IMAGE_API_URL.
  *
  * Usage:
  *   pnpm tsx scripts/bake-pack.ts --slug <slug>
@@ -22,20 +21,14 @@
 
 import { readFile, writeFile, mkdir } from "fs/promises";
 import { existsSync } from "fs";
-import { join, dirname } from "path";
+import { join, dirname, resolve } from "path";
+import type { ImageGenConfig } from "@mythxengine/types";
+import { loadOfflineEnvironment, offlineImageGenConfig } from "./lib/offline-imagegen.js";
 import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const REPO_ROOT = join(__dirname, "..");
-
-process.env.RPG_LLM_CONFIG ??= join(REPO_ROOT, "apps/web/llm-config.json");
-
-try {
-  process.loadEnvFile(join(REPO_ROOT, "apps/web/.env"));
-} catch {
-  // .env may not exist; PIXELGEN_URL can be set in the shell instead.
-}
 
 // Import from source — these aren't on the public @mythxengine/tools index
 const { callPixelgen } = await import("../packages/tools/src/imagegen/pixelgen-client.js");
@@ -43,11 +36,6 @@ const { compileImagePrompt, getImageNegativePrompt, extractVisualDescription } =
   await import("../packages/tools/src/imagegen/prompt-loader.js");
 const { resolveStylePrefix, RESOLUTION_PRESETS } =
   await import("../packages/tools/src/imagegen/defaults.js");
-
-const BUNDLE_DIR = join(REPO_ROOT, "packages/mcp-server/bundled-packs");
-const STAGING_DIR = join(BUNDLE_DIR, "staging");
-const PACKS_DIR = join(BUNDLE_DIR, "packs");
-const MANIFEST_PATH = join(BUNDLE_DIR, "manifest.json");
 
 // Rarity glow effects — kept in sync with generate-world-images.ts
 const RARITY_EFFECTS: Record<string, string> = {
@@ -181,7 +169,7 @@ async function bakeEntity(
   config: EntityBakeConfig,
   worldVisualStyle: string | undefined,
   worldTone: string | undefined,
-  dryRun: boolean
+  imageGen: (() => ImageGenConfig) | undefined
 ): Promise<string | null> {
   const visualSource =
     entity.visualDescription ??
@@ -200,22 +188,23 @@ async function bakeEntity(
   const negativePrompt = getImageNegativePrompt(config.template);
   const { width, height } = RESOLUTION_PRESETS[config.resolution];
 
-  if (dryRun) {
+  if (!imageGen) {
     console.log(`  [dry-run] ${entity.name}: ${prompt.slice(0, 80)}…`);
     return null;
   }
 
   const seed = Math.floor(Math.random() * 2 ** 31);
-  const result = await callPixelgen({ prompt, negativePrompt, width, height, seed });
+  const result = await callPixelgen({ prompt, negativePrompt, width, height, seed }, imageGen());
   return `data:image/png;base64,${result.imageBuffer.toString("base64")}`;
 }
 
 async function bakePack(
   slug: string,
-  opts: { skipExisting: boolean; entityTypes: string[]; dryRun: boolean }
+  opts: { skipExisting: boolean; entityTypes: string[]; imageGen?: () => ImageGenConfig },
+  bundleDir: string
 ): Promise<void> {
-  const draftPath = join(STAGING_DIR, slug, "draft.world.json");
-  const outPath = join(PACKS_DIR, `${slug}.world.json`);
+  const draftPath = join(bundleDir, "staging", slug, "draft.world.json");
+  const outPath = join(bundleDir, "packs", `${slug}.world.json`);
 
   if (!existsSync(draftPath)) {
     throw new Error(
@@ -272,7 +261,7 @@ async function bakePack(
           config,
           worldVisualStyle,
           worldTone,
-          opts.dryRun
+          opts.imageGen
         );
         if (dataUri !== null) {
           entity.imageUrl = dataUri;
@@ -291,13 +280,13 @@ async function bakePack(
     }
   }
 
-  if (!opts.dryRun) {
-    await mkdir(PACKS_DIR, { recursive: true });
+  if (opts.imageGen) {
+    await mkdir(join(bundleDir, "packs"), { recursive: true });
     await writeFile(outPath, JSON.stringify(pack, null, 2), "utf-8");
     console.log(`\n[${slug}] ✅ baked pack written to packs/${slug}.world.json`);
 
     // Update manifest if this slug already has an entry
-    await updateManifest(slug, pack);
+    await updateManifest(slug, pack, bundleDir);
   }
 
   console.log(
@@ -311,10 +300,14 @@ async function bakePack(
   }
 }
 
-async function updateManifest(slug: string, pack: WorldPackShape): Promise<void> {
+async function updateManifest(
+  slug: string,
+  pack: WorldPackShape,
+  bundleDir: string
+): Promise<void> {
   let manifest: { version: string; generatedAt: string; packs: ManifestEntry[] };
   try {
-    manifest = JSON.parse(await readFile(MANIFEST_PATH, "utf-8"));
+    manifest = JSON.parse(await readFile(join(bundleDir, "manifest.json"), "utf-8"));
   } catch {
     manifest = { version: "0.1.0", generatedAt: new Date().toISOString(), packs: [] };
   }
@@ -340,7 +333,11 @@ async function updateManifest(slug: string, pack: WorldPackShape): Promise<void>
   }
   manifest.generatedAt = new Date().toISOString();
 
-  await writeFile(MANIFEST_PATH, JSON.stringify(manifest, null, 2) + "\n", "utf-8");
+  await writeFile(
+    join(bundleDir, "manifest.json"),
+    JSON.stringify(manifest, null, 2) + "\n",
+    "utf-8"
+  );
   console.log(`[manifest] updated entry for ${slug}`);
 }
 
@@ -355,8 +352,8 @@ interface ManifestEntry {
   packFile: string;
 }
 
-async function main() {
-  const args = process.argv.slice(2);
+export async function main(args = process.argv.slice(2), repoRoot = REPO_ROOT) {
+  loadOfflineEnvironment(repoRoot);
 
   const slugArg = args.find((a) => a.startsWith("--slug="))?.split("=")[1];
   const slugIdx = args.indexOf("--slug");
@@ -386,20 +383,26 @@ async function main() {
     process.exit(1);
   }
 
+  const imageGen = dryRun ? undefined : () => offlineImageGenConfig(repoRoot);
+  imageGen?.();
   if (dryRun) {
     console.log(`[${slug}] dry-run mode — prompts only, no pixelgen calls\n`);
   } else {
-    const pixelgenUrl = process.env.PIXELGEN_URL ?? "http://ava:7863";
-    console.log(`[${slug}] baking images via ${pixelgenUrl}`);
+    console.log(`[${slug}] baking images with the configured provider`);
     console.log(`  Entity types: ${entityTypes.join(", ")}`);
     if (skipExisting) console.log(`  Skipping entities that already have imageUrl`);
     console.log();
   }
 
-  await bakePack(slug, { skipExisting, entityTypes, dryRun });
+  await bakePack(
+    slug,
+    { skipExisting, entityTypes, imageGen },
+    join(repoRoot, "packages/mcp-server/bundled-packs")
+  );
 }
 
-main().catch((err) => {
-  console.error("Fatal:", err instanceof Error ? err.message : err);
-  process.exit(1);
-});
+if (process.argv[1] && resolve(process.argv[1]) === __filename)
+  main().catch((err) => {
+    console.error("Fatal:", err instanceof Error ? err.message : err);
+    process.exit(1);
+  });

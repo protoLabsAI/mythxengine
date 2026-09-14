@@ -40,3 +40,11 @@ export const imagegenTools = [
   generateItemArtTool,
   generateWorldImagesTool,
 ];
+
+export {
+  ImageGenSettingsSchema,
+  DEFAULT_IMAGE_GEN_SETTINGS,
+  readImageGenSettings,
+  resolveImageGenConfig,
+} from "./config.js";
+export type { ImageGenSettings } from "./config.js";

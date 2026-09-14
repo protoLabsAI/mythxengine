@@ -21,91 +21,31 @@
  * on.
  */
 
-import { readFileSync } from "fs";
 import { join } from "path";
-import { z } from "zod";
 import { atomicWriteJSON } from "@mythxengine/storage";
-import type { ImageGenConfig } from "@mythxengine/types";
+import {
+  ImageGenSettingsSchema,
+  readImageGenSettings as readSettings,
+  resolveImageGenConfig,
+  type ImageGenSettings,
+} from "@mythxengine/tools";
 import { DATA_DIR } from "../lib/data-paths";
 
-/** What the Settings tab stores and POSTs, validated strictly. */
-export const ImageGenSettingsSchema = z
-  .object({
-    /** Empty means "not set here": fall through to the environment. */
-    pixelgenUrl: z
-      .string()
-      .trim()
-      .pipe(z.union([z.literal(""), z.string().url()])),
-    steps: z.number().int().positive(),
-    cfgScale: z.number().nonnegative(),
-    quality: z.enum(["lightning", "standard", "high"]),
-    pixelCleanup: z.boolean(),
-    upscaleFactor: z.number().int().positive(),
-  })
-  .strict();
-
-export type ImageGenSettings = z.infer<typeof ImageGenSettingsSchema>;
-
-export const DEFAULT_IMAGE_GEN_SETTINGS: ImageGenSettings = {
-  pixelgenUrl: "",
-  steps: 4,
-  cfgScale: 1.5,
-  quality: "lightning",
-  pixelCleanup: true,
-  upscaleFactor: 4,
-};
+export { ImageGenSettingsSchema, DEFAULT_IMAGE_GEN_SETTINGS } from "@mythxengine/tools";
+export type { ImageGenSettings } from "@mythxengine/tools";
 
 function settingsPath(): string {
   return join(DATA_DIR, "imagegen-config.json");
 }
 
-/** The saved Settings value, or the defaults when nothing has been saved. */
 export function readImageGenSettings(): ImageGenSettings {
-  let raw: string;
-  try {
-    raw = readFileSync(settingsPath(), "utf-8");
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { ...DEFAULT_IMAGE_GEN_SETTINGS };
-    throw err;
-  }
-  // A stored file that no longer matches the schema is a bug at the writer,
-  // not something every reader should quietly tolerate.
-  return ImageGenSettingsSchema.parse(JSON.parse(raw));
+  return readSettings(settingsPath());
 }
 
-/** Persist the Settings value where every process and bundle will read it. */
 export async function saveImageGenSettings(settings: ImageGenSettings): Promise<void> {
   await atomicWriteJSON(settingsPath(), ImageGenSettingsSchema.parse(settings));
 }
 
-/**
- * Resolve the image provider for one generation. Read on every call, never
- * captured — a Settings change applies to the next image without a restart.
- */
-export function getRuntimeImageGenConfig(): ImageGenConfig {
-  const settings = readImageGenSettings();
-  const generation = {
-    steps: settings.steps,
-    cfgScale: settings.cfgScale,
-    quality: settings.quality,
-    pixelCleanup: settings.pixelCleanup,
-    upscaleFactor: settings.upscaleFactor,
-  };
-
-  if (settings.pixelgenUrl) {
-    return { imagesApi: null, pixelgenUrl: settings.pixelgenUrl, ...generation };
-  }
-
-  const imagesApiUrl = process.env.IMAGE_API_URL;
-  return {
-    imagesApi: imagesApiUrl
-      ? {
-          url: imagesApiUrl,
-          apiKey: process.env.IMAGE_API_KEY || "none",
-          model: process.env.IMAGE_MODEL || "pixel-art",
-        }
-      : null,
-    pixelgenUrl: process.env.PIXELGEN_URL || null,
-    ...generation,
-  };
+export function getRuntimeImageGenConfig() {
+  return resolveImageGenConfig(readImageGenSettings());
 }
