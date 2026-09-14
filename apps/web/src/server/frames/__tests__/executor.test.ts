@@ -154,6 +154,10 @@ function finished() {
     .filter((event) => event.type === "CHAT_TURN_FINISHED");
 }
 
+function providerToolNames(model: MockLanguageModelV3, step: number): string[] {
+  return model.doStreamCalls[step]?.tools?.map((tool) => tool.name) ?? [];
+}
+
 describe("runFrameTurn with the real SDK, tools, and persisted projection", () => {
   function loadFlows(): ScriptStep {
     return { call: { name: "load_skill", input: { name: "engine-flows" } } };
@@ -267,7 +271,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       expect((await projectGameFrame(sessionId))?.sceneType).toBe("combat");
       if (scene === "rest" && combatFirst) {
         expect(JSON.stringify(model.doStreamCalls.at(-1)?.prompt)).toContain(
-          "resting mid-fight is not allowed"
+          "unavailable tool 'take_rest'"
         );
       }
     }
@@ -510,6 +514,121 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       finishReason: "stop",
       stepCount: 4,
       toolsUsed: ["damage_character", "load_skill", "damage_character"],
+    });
+  });
+
+  it("refreshes exploration, combat, and postcombat tools from authoritative state", async () => {
+    const model = scriptedModel([
+      { call: { name: "load_skill", input: { name: "combat-runner" } } },
+      {
+        call: {
+          name: "start_combat",
+          input: {
+            sessionId: "model-made",
+            characterIds: ["hero"],
+            enemies: [{ id: "raider", name: "Raider", hp: 3, attacks: ["Knife (1d4)"] }],
+          },
+        },
+      },
+      { call: { name: "end_combat", input: { sessionId: "model-made", outcome: "victory" } } },
+      { text: "The raider lowers the knife and backs into the rain." },
+    ]);
+
+    const frame = await runFrameTurn(sessionId, { text: "Drive the raider off" });
+
+    expect(providerToolNames(model, 0)).toEqual(
+      expect.arrayContaining(["start_combat", "browse_shop"])
+    );
+    expect(providerToolNames(model, 0)).not.toContain("end_combat");
+    expect(providerToolNames(model, 0)).not.toContain("generate_world_images");
+    expect(providerToolNames(model, 1)).toEqual(
+      expect.arrayContaining(["start_combat", "browse_shop"])
+    );
+    expect(providerToolNames(model, 2)).toEqual(expect.arrayContaining(["attack", "end_combat"]));
+    expect(providerToolNames(model, 2)).not.toContain("browse_shop");
+    expect(providerToolNames(model, 2)).not.toContain("set_party_location");
+    expect(providerToolNames(model, 2)).not.toContain("generate_world_images");
+    expect(JSON.stringify(model.doStreamCalls[2].prompt)).toContain(
+      "Combat stays at its current location"
+    );
+    expect(providerToolNames(model, 3)).toEqual(
+      expect.arrayContaining(["start_combat", "browse_shop"])
+    );
+    expect(providerToolNames(model, 3)).toContain("set_party_location");
+    expect(providerToolNames(model, 3)).not.toContain("end_combat");
+    expect(stored().combat).toBeNull();
+    expect(frame.narration).toBe("The raider lowers the knife and backs into the rain.");
+    expect(finished()[0].payload).toMatchObject({
+      outcome: "ok",
+      finishReason: "stop",
+      stepCount: 4,
+      toolsUsed: ["load_skill", "start_combat", "end_combat"],
+    });
+  });
+
+  it("keeps a transition committed and reports the real failure after the refreshed step", async () => {
+    const model = scriptedModel([
+      { call: { name: "load_skill", input: { name: "combat-runner" } } },
+      {
+        call: {
+          name: "start_combat",
+          input: {
+            sessionId: "untrusted",
+            characterIds: ["hero"],
+            enemies: [{ id: "sentinel", name: "Sentinel", hp: 5, attacks: [] }],
+          },
+        },
+      },
+      { error: new Error("Synthetic post-transition failure") },
+    ]);
+
+    await expect(runFrameTurn(sessionId, { text: "Face the sentinel" })).rejects.toThrow(
+      "Synthetic post-transition failure"
+    );
+
+    expect(providerToolNames(model, 2)).toEqual(expect.arrayContaining(["attack", "end_combat"]));
+    expect(providerToolNames(model, 2)).not.toContain("browse_shop");
+    expect(stored().combat).toMatchObject({ active: true });
+    expect(stored().worldState).not.toHaveProperty("lastFrame");
+    expect(finished()[0].payload).toMatchObject({ outcome: "error", finishReason: "error" });
+  });
+
+  it("keeps cap metadata and recovery prose when combat starts on the last step", async () => {
+    const notes = Array.from({ length: 10 }, (_, index) => ({
+      call: { name: "add_note", input: { sessionId: "untrusted", content: `Lead ${index}` } },
+    }));
+    const model = scriptedModel([
+      { call: { name: "load_skill", input: { name: "combat-runner" } } },
+      ...notes,
+      {
+        call: {
+          name: "start_combat",
+          input: {
+            sessionId: "untrusted",
+            characterIds: ["hero"],
+            enemies: [{ id: "warden", name: "Warden", hp: 8, attacks: [] }],
+          },
+        },
+      },
+      { text: "The warden bars the gate and draws steel." },
+    ]);
+
+    const frame = await runFrameTurn(sessionId, { text: "Challenge the warden" });
+
+    expect(providerToolNames(model, 11)).toContain("start_combat");
+    expect(model.doStreamCalls[12]?.toolChoice).toEqual({ type: "none" });
+    expect(providerToolNames(model, 12)).toEqual([]);
+    expect(stored().combat).toMatchObject({ active: true });
+    expect(stored().notes).toHaveLength(10);
+    expect(frame).toMatchObject({
+      sceneType: "combat",
+      narration: "The warden bars the gate and draws steel.",
+    });
+    expect(finished()[0].payload).toMatchObject({
+      outcome: "capped",
+      finishReason: "tool-calls",
+      stepCount: 12,
+      toolsUsed: ["load_skill", ...Array(10).fill("add_note"), "start_combat"],
     });
   });
 

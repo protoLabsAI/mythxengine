@@ -33,7 +33,11 @@ import type {
 import { GM_MOVE_DESCRIPTIONS, type GMMove } from "@mythxengine/types";
 import { getEventBus, createEvent } from "../eventBus";
 import { getModel } from "../../lib/ai-provider";
-import { getActiveToolDefinitions, type GamePhase } from "../../lib/active-tools";
+import {
+  getActiveToolDefinitions,
+  getToolDefinitionsForPhases,
+  type GamePhase,
+} from "../../lib/active-tools";
 import { createSqliteToolContext, getActManager } from "../../lib/sqlite-tool-context";
 import {
   runOnSessionStart,
@@ -516,8 +520,10 @@ export async function runFrameTurn(
     "- Clocks marked `hidden` exist only on your side: call",
     "  `reveal_clock` the moment your narration surfaces that threat or",
     "  deadline to the players, so it appears on their HUD.",
-    "- When the party moves somewhere new, call `set_party_location`",
-    "  with the destination location id so the scene panel follows.",
+    "- Outside combat, when the party moves somewhere new, call",
+    "  `set_party_location` with the destination location id so the scene",
+    "  panel follows. Combat stays at its current location: while that tool",
+    "  is unavailable, do not move the party to another location.",
   ].join("\n");
 
   // Conversation memory: replay the last FRAME_REPLAY_WINDOW played
@@ -541,8 +547,17 @@ export async function runFrameTurn(
   }
   messages.push({ role: "user", content: input.text });
 
-  const toolPhase: GamePhase = session.combat?.active ? "combat" : "exploration";
-  const tools = getActiveToolDefinitions(allSharedTools, toolPhase);
+  // Register only the bounded gameplay union with the transport. Before each
+  // provider step the resolver below narrows this to the current phase after
+  // re-reading session state. A start_combat/end_combat result therefore
+  // changes the tools visible on the following step without exposing world-gen.
+  const tools = getToolDefinitionsForPhases(allSharedTools, ["exploration", "combat"]);
+  const resolveActiveToolNames = async (): Promise<string[]> => {
+    const current = await ctx.sessions.get(sessionId);
+    if (!current) throw new Error(`Session disappeared during turn: ${sessionId}`);
+    const phase: GamePhase = current.combat?.active ? "combat" : "exploration";
+    return getActiveToolDefinitions(tools, phase).map((definition) => definition.name);
+  };
 
   // ── Streaming plumbing ───────────────────────────────────────────────
   // Narration deltas go out on the session chat channel as they arrive,
@@ -627,6 +642,7 @@ export async function runFrameTurn(
       system: `${staticPart}\n\n${dynamicPart}${frameInstruction}`,
       messages,
       tools,
+      resolveActiveToolNames,
       toolContext: ctx,
       stepCap: FRAME_GM_STEP_CAP,
       stream: { delta: queueDelta, flush: flushDelta },
@@ -758,8 +774,9 @@ export async function runFrameTurn(
     // nicety.
     //
     // Keyed off the FRESH session, not the one loaded before the model
-    // ran: the prompt tells the GM to call `set_party_location` when the
-    // party moves, and the projection above already read post-move state.
+    // ran: outside combat the prompt tells the GM to call
+    // `set_party_location` when the party moves, and the projection above
+    // already read post-move state.
     // Using the stale id would generate and cache art for the location
     // the party just left, then hang it on this frame.
     const sceneArt = requestSceneArt(ctx, frame, {
