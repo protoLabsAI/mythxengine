@@ -267,6 +267,22 @@ describe("shared role and source precedence", () => {
       })
     ).toBeUndefined();
   });
+
+  it("drops malformed compiled references without hiding a valid fallback", () => {
+    const malformed = {
+      scene: { url: "/missing-alt.png" },
+      banner: { url: 42, alt: "Wrong URL type" },
+      portrait: { url: "/valid-portrait.png", alt: "Portrait" },
+      custom: { url: "/unknown-role.png", alt: "Unknown" },
+    };
+
+    expect(resolveWorldImage({ images: malformed, role: "scene" })?.image.url).toBe(
+      "/valid-portrait.png"
+    );
+    expect(resolveWorldImages({ images: malformed })).toEqual({
+      portrait: { url: "/valid-portrait.png", alt: "Portrait" },
+    });
+  });
 });
 
 it("the location sourcebook uses the same scene-first and portrait fallback policy", () => {
