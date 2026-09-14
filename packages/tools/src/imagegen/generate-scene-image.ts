@@ -110,6 +110,23 @@ export const generateSceneImageTool = defineSharedTool({
     // Check world pack media cache
     const worldPackId = session.worldPackId;
     const worldPack = worldPackId ? await ctx.worldPacks.get(worldPackId) : null;
+    const compiledLocation = input.locationId
+      ? (
+          worldPack as {
+            locations?: Record<
+              string,
+              {
+                name: string;
+                description: string;
+                visualDescription?: string;
+                atmosphere: string;
+                features: string[];
+                images?: unknown;
+              }
+            >;
+          } | null
+        )?.locations?.[input.locationId]
+      : undefined;
     if (worldPackId && input.locationId) {
       const cached = ctx.worldMedia
         ? await ctx.worldMedia.listByEntity(worldPackId, "location", input.locationId)
@@ -153,11 +170,15 @@ export const generateSceneImageTool = defineSharedTool({
       let descParts = "";
 
       if (input.locationId) {
-        const location = getLocation(session, input.locationId);
+        const location = compiledLocation ?? getLocation(session, input.locationId);
         if (location) {
           locationName = location.name;
           descParts = [
-            extractVisualDescription(location.description),
+            extractVisualDescription(
+              "visualDescription" in location
+                ? location.visualDescription || location.description
+                : location.description
+            ),
             location.atmosphere ? `${location.atmosphere} atmosphere` : "",
             location.features?.slice(0, 3).join(", ") || "",
           ]

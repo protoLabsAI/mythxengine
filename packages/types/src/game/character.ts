@@ -114,6 +114,11 @@ export interface Character {
   personality: string[];
   background: string;
 
+  /** Session-scoped portrait generated for this playable character. */
+  images?: {
+    portrait?: { url: string; alt?: string };
+  };
+
   // Psychology (for story weaving)
   psychology: CharacterPsychology;
 

@@ -123,22 +123,33 @@ export const generateItemArtTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
+    const worldPackId = session.worldPackId;
+    const worldPack = worldPackId ? await ctx.worldPacks.get(worldPackId) : null;
+    const compiledItem = input.itemId
+      ? (
+          worldPack as {
+            items?: Record<
+              string,
+              {
+                name: string;
+                kind: string;
+                description: string;
+                visualDescription?: string;
+                images?: unknown;
+              }
+            >;
+          } | null
+        )?.items?.[input.itemId]
+      : undefined;
+    const legacyItem = input.itemId ? getItem(session, input.itemId) : null;
+
     // Resolve display name and rarity once — used by every return path
     // so the server-display card has a label without needing the agent
     // to remember a follow-up `showItemArt` call.
-    let entityName: string | undefined = input.name;
-    let resolvedRarity: string | undefined = input.rarity;
-    if (input.itemId) {
-      const item = getItem(session, input.itemId);
-      if (item) {
-        entityName = entityName || item.name;
-        resolvedRarity = resolvedRarity || item.rarity;
-      }
-    }
+    const entityName: string | undefined = compiledItem?.name ?? legacyItem?.name ?? input.name;
+    const resolvedRarity: string | undefined = legacyItem?.rarity ?? input.rarity;
 
     // Check world pack media cache
-    const worldPackId = session.worldPackId;
-    const worldPack = worldPackId ? await ctx.worldPacks.get(worldPackId) : null;
     if (worldPackId && input.itemId) {
       const cached = ctx.worldMedia
         ? await ctx.worldMedia.listByEntity(worldPackId, "item", input.itemId)
@@ -189,12 +200,16 @@ export const generateItemArtTool = defineSharedTool({
       let rarity = input.rarity;
 
       if (input.itemId) {
-        const item = getItem(session, input.itemId);
-        if (item) {
-          itemName = item.name;
-          itemDesc = item.description;
-          itemType = item.type ?? input.itemType;
-          rarity = item.rarity ?? input.rarity;
+        if (compiledItem) {
+          itemName = compiledItem.name;
+          itemDesc = compiledItem.visualDescription || compiledItem.description;
+          itemType = compiledItem.kind;
+          rarity = legacyItem?.rarity ?? input.rarity;
+        } else if (legacyItem) {
+          itemName = legacyItem.name;
+          itemDesc = legacyItem.description;
+          itemType = legacyItem.type ?? input.itemType;
+          rarity = legacyItem.rarity ?? input.rarity;
         }
       }
 
