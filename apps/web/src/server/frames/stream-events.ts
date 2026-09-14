@@ -33,6 +33,8 @@ export interface FrameTurnQueuedPayload {
 }
 
 export interface FrameTurnStartedPayload {
+  /** Durable operation identity shared with the HTTP request ledger. */
+  requestId: string;
   /** Correlates all stream events of one executor run. */
   turnToken: string;
   /** The frame turn number being resolved. */
@@ -40,6 +42,7 @@ export interface FrameTurnStartedPayload {
 }
 
 export interface FrameNarrationDeltaPayload {
+  requestId: string;
   turnToken: string;
   /**
    * Text chunk to APPEND. Deltas are append-only, and a step's text is
@@ -52,6 +55,7 @@ export interface FrameNarrationDeltaPayload {
 }
 
 export interface FrameTurnFinishedPayload {
+  requestId: string;
   turnToken: string;
   turn: number;
   status: "ok" | "error";
@@ -98,6 +102,7 @@ export function isFrameTurnStartedPayload(p: unknown): p is FrameTurnStartedPayl
   return (
     typeof p === "object" &&
     p !== null &&
+    typeof (p as FrameTurnStartedPayload).requestId === "string" &&
     typeof (p as FrameTurnStartedPayload).turnToken === "string" &&
     typeof (p as FrameTurnStartedPayload).turn === "number"
   );
@@ -109,6 +114,18 @@ export function isFrameTurnQueuedPayload(p: unknown): p is FrameTurnQueuedPayloa
     p !== null &&
     typeof (p as FrameTurnQueuedPayload).requestId === "string" &&
     typeof (p as FrameTurnQueuedPayload).position === "number"
+  );
+}
+
+export function isFrameTurnFinishedPayload(p: unknown): p is FrameTurnFinishedPayload {
+  return (
+    typeof p === "object" &&
+    p !== null &&
+    typeof (p as FrameTurnFinishedPayload).requestId === "string" &&
+    typeof (p as FrameTurnFinishedPayload).turnToken === "string" &&
+    typeof (p as FrameTurnFinishedPayload).turn === "number" &&
+    ((p as FrameTurnFinishedPayload).status === "ok" ||
+      (p as FrameTurnFinishedPayload).status === "error")
   );
 }
 

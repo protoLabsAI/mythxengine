@@ -89,6 +89,8 @@ export interface FrameTurnOptions {
   executeTool?: HostGMTurnToolExecutor;
   /** SQLite ownership fence applied atomically to every session write. */
   writeFence?: SessionWriteFence;
+  /** Durable HTTP request identity used to correlate stream events. */
+  requestId?: string;
 }
 
 export interface ToolResultLike {
@@ -583,6 +585,7 @@ export async function runFrameTurn(
   // failures are swallowed: the live preview is best-effort, the turn
   // must still resolve.
   const turnToken = randomUUID();
+  const requestId = options.requestId ?? turnToken;
   const channel = frameChatChannel(sessionId);
   const publishStreamEvent = <T>(type: string, payload: T): void => {
     try {
@@ -609,7 +612,7 @@ export async function runFrameTurn(
       flushTimer = null;
     }
     if (!pendingDelta) return;
-    const payload: FrameNarrationDeltaPayload = { turnToken, delta: pendingDelta };
+    const payload: FrameNarrationDeltaPayload = { requestId, turnToken, delta: pendingDelta };
     pendingDelta = "";
     lastFlushAt = Date.now();
     publishStreamEvent(FrameStreamEventTypes.NARRATION_DELTA, payload);
@@ -624,6 +627,7 @@ export async function runFrameTurn(
   };
 
   publishStreamEvent<FrameTurnStartedPayload>(FrameStreamEventTypes.TURN_STARTED, {
+    requestId,
     turnToken,
     turn,
   });
@@ -835,6 +839,7 @@ export async function runFrameTurn(
     sceneArt?.start();
 
     publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
+      requestId,
       turnToken,
       turn,
       status: "ok",
@@ -866,6 +871,7 @@ export async function runFrameTurn(
       flushTimer = null;
     }
     publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
+      requestId,
       turnToken,
       turn,
       status: "error",

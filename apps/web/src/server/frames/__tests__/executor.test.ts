@@ -437,7 +437,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       { text: "The bell in the drowned chapel tolls once, though no one is pulling it." },
     ]);
 
-    await runFrameTurn(sessionId, { text: "Listen" });
+    await runFrameTurn(sessionId, { text: "Listen" }, { requestId: "request-listen" });
 
     const streamed = fixture.publish.mock.calls
       .map(([, event]) => event)
@@ -447,6 +447,13 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
 
     expect(streamed).not.toMatch(/hidden doom clock|Let me check/i);
     expect(streamed).toContain("The bell in the drowned chapel tolls once");
+    const correlated = fixture.publish.mock.calls
+      .map(([, event]) => event)
+      .filter(
+        (event) => event.type.startsWith("FRAME_") && event.type !== "FRAME_IMAGE_UNAVAILABLE"
+      );
+    expect(correlated).not.toHaveLength(0);
+    expect(correlated.every((event) => event.payload.requestId === "request-listen")).toBe(true);
   });
 
   it("keeps the model's tool-call preamble out of the narration", async () => {

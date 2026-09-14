@@ -1,3 +1,4 @@
+/* global document, window, getComputedStyle */
 // Synthetic browser regression. Run a local frame-enabled dev server first:
 // NEXT_PUBLIC_FEATURE_FRAME_LOOP=true pnpm --filter @mythxengine/web dev:next --hostname 127.0.0.1 --port 3013
 // FRAME_TEST_URL=http://127.0.0.1:3013 pnpm --filter @mythxengine/web frame:regression
@@ -53,6 +54,22 @@ async function setup(overrides = {}, options = {}) {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
     if (!url.pathname.startsWith("/api/")) return route.continue();
+    if (url.pathname.endsWith("/frame/recovery")) {
+      return route.fulfill({ json: { recoveryRequired: false } });
+    }
+    const statusMatch = url.pathname.match(/\/frame\/turn\/([^/]+)$/);
+    if (statusMatch && route.request().method() === "GET") {
+      return route.fulfill({
+        json: {
+          requestId: decodeURIComponent(statusMatch[1]),
+          status: "failed",
+          outcome: "failed",
+          expectedTurn: 2,
+          effectsMayHaveCommitted: false,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      });
+    }
     if (/\/frame\/(turn|push)$/.test(url.pathname)) {
       requests.push({ path: url.pathname, body: route.request().postDataJSON() });
       if (options.failTurn)
@@ -66,7 +83,8 @@ async function setup(overrides = {}, options = {}) {
       await historyGate;
       return route.fulfill({ json: { frames: [{ ...base, id: "frame-1", turn: 1 }, base] } });
     }
-    if (url.pathname.endsWith("/frame")) return route.fulfill({ json: { frame } });
+    if (url.pathname.endsWith("/frame"))
+      return route.fulfill({ json: { frame, reviewToken: "session-revision:1" } });
     return route.fulfill({ json: {} });
   });
   const page = await context.newPage();
@@ -79,15 +97,21 @@ async function setup(overrides = {}, options = {}) {
   await page.evaluate(() => document.fonts.ready);
   return { page, requests, context, releaseHistory };
 }
+
+function submittedBodies(requests) {
+  return requests.map((entry) => {
+    if (!entry.path.endsWith("/turn")) return entry.body;
+    assert.equal(typeof entry.body.requestId, "string");
+    const { requestId: _requestId, ...body } = entry.body;
+    return body;
+  });
+}
 try {
   {
     const { page, requests, context } = await setup({ allowFreeText: false });
     await page.getByRole("button", { name: "Inspect", exact: true }).click();
     await page.getByText("TURN 3", { exact: true }).waitFor();
-    assert.deepEqual(
-      requests.map((r) => r.body),
-      [{ text: "Inspect", expectedTurn: 2 }]
-    );
+    assert.deepEqual(submittedBodies(requests), [{ text: "Inspect", expectedTurn: 2 }]);
     await context.close();
   }
   {
@@ -105,10 +129,9 @@ try {
     await page.getByRole("button", { name: "Buy", exact: true }).click();
     await page.getByRole("textbox").press("Enter");
     await page.getByText("TURN 3", { exact: true }).waitFor();
-    assert.deepEqual(
-      requests.map((r) => r.body),
-      [{ text: "Buy (item: Rope [rope])", expectedTurn: 2 }]
-    );
+    assert.deepEqual(submittedBodies(requests), [
+      { text: "Buy (item: Rope [rope])", expectedTurn: 2 },
+    ]);
     await context.close();
   }
   for (const viewport of [
@@ -124,8 +147,11 @@ try {
     const input = page.getByRole("textbox");
     await input.fill("Keep my careful plan");
     await input.press("Enter");
-    const alert = page.getByRole("alert").filter({ hasText: turnError });
+    const alert = page
+      .getByRole("alert")
+      .filter({ hasText: "TURN DID NOT COMMIT — YOUR ACTION IS READY TO RETRY" });
     await alert.waitFor();
+    assert.equal((await alert.textContent()).includes(turnError), false);
     assert.equal(await input.inputValue(), "Keep my careful plan");
     assert.equal(await input.isEnabled(), true);
     assert.equal(
@@ -201,10 +227,7 @@ try {
       });
     await push.click();
     await page.getByText("TURN 3", { exact: true }).waitFor();
-    assert.deepEqual(
-      requests.map((r) => r.body),
-      [{ frameId: "frame-2" }]
-    );
+    assert.deepEqual(submittedBodies(requests), [{ frameId: "frame-2" }]);
     await context.close();
   }
   {

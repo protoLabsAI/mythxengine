@@ -39,7 +39,10 @@ count, and tool names in `CHAT_TURN_FINISHED` and matching span attributes.
 Twelve tool-call steps report `outcome: "capped"`; a provider length cutoff
 retains `finishReason: "length"`. A tool-disabled narration recovery call does
 not relabel the main loop as a normal stop. The existing whole-frame HTTP and
-live preview contracts remain unchanged.
+live preview contracts retain the same event types. Frame started,
+narration-delta, and finished payloads now carry the durable request ID so a
+recovering client can distinguish its own turn from another tab and refresh
+authoritative state when either finishes.
 
 The tests cover persisted narration/history and real tool changes, same-turn
 skill loading, next-turn memory and prerequisite reset, tool-only recovery,

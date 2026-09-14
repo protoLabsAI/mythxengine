@@ -63,6 +63,37 @@ describe("ParserInput action delivery", () => {
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
     expect(submit).not.toHaveBeenCalled();
   });
+
+  it("does not clear a newer controlled draft when an older submission commits", async () => {
+    let settle!: (accepted: boolean) => void;
+    const onValueChange = vi.fn();
+    const submit = () =>
+      new Promise<boolean>((resolve) => {
+        settle = resolve;
+      });
+    const view = render(
+      <ParserInput
+        actions={[]}
+        allowFreeText
+        value="First plan"
+        onValueChange={onValueChange}
+        onSubmit={submit}
+      />
+    );
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    view.rerender(
+      <ParserInput
+        actions={[]}
+        allowFreeText
+        value="Newer plan"
+        onValueChange={onValueChange}
+        onSubmit={submit}
+      />
+    );
+    await act(async () => settle(true));
+    expect(onValueChange).not.toHaveBeenCalledWith("");
+    expect(screen.getByRole("textbox")).toHaveValue("Newer plan");
+  });
 });
 
 describe("ParserInput — stakes chips", () => {

@@ -10,7 +10,11 @@ import { FrameStreamEventTypes } from "@/server/frames/stream-events";
 import FramePlayPage from "../page";
 
 const route = vi.hoisted(() => ({ sessionId: "session-a" }));
-const bus = vi.hoisted(() => ({ listeners: new Map<string, (event: BusEvent) => void>() }));
+const bus = vi.hoisted(() => ({
+  listeners: new Map<string, (event: BusEvent) => void>(),
+  connectionState: "connected" as "connecting" | "connected" | "disconnected" | "error",
+  reconnect: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({ useParams: () => route }));
 vi.mock("@/lib/flags", () => ({ flags: { frameLoop: true } }));
 vi.mock("@/contexts/EventBusContext", () => ({
@@ -18,6 +22,11 @@ vi.mock("@/contexts/EventBusContext", () => ({
   useEventListener: (channel: string, handler: (event: BusEvent) => void) => {
     bus.listeners.set(channel, handler);
   },
+  useEventBusContext: () => ({
+    connectionState: bus.connectionState,
+    isConnected: bus.connectionState === "connected",
+    reconnect: bus.reconnect,
+  }),
 }));
 
 /** Deliver a server event on the session chat channel, as the WS bridge does. */
@@ -54,10 +63,20 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
-const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const response = (body: unknown, status = 200) => {
+  const value =
+    body && typeof body === "object" && "frame" in body && !("reviewToken" in body)
+      ? { ...body, reviewToken: "session-revision:1" }
+      : body;
+  return new Response(JSON.stringify(value), { status });
+};
 
 beforeEach(() => {
   route.sessionId = "session-a";
+  bus.connectionState = "connected";
+  bus.reconnect.mockReset();
+  window.sessionStorage.clear();
+  window.localStorage.clear();
 });
 afterEach(() => {
   cleanup();
@@ -72,7 +91,23 @@ function mockServer(
   history: Response | Promise<Response> = response({ frames: [] })
 ) {
   const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/frame/recovery")) {
+      return Promise.resolve(response({ recoveryRequired: false }));
+    }
     if (url.endsWith("/frame/history")) return Promise.resolve(history);
+    if (url.includes("/frame/turn/") && init.method !== "POST") {
+      const requestId = url.split("/").at(-1) ?? "missing";
+      return Promise.resolve(
+        response({
+          requestId,
+          status: "failed",
+          outcome: "failed",
+          expectedTurn: 2,
+          effectsMayHaveCommitted: false,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        })
+      );
+    }
     if (url.endsWith("/frame/turn"))
       return Promise.resolve(turn(JSON.parse(String(init.body)), init));
     if (url.endsWith("/frame/push"))
@@ -167,9 +202,567 @@ it("retains the player's draft after a rejected turn", async () => {
   const input = await screen.findByRole("textbox");
   fireEvent.change(input, { target: { value: "My careful plan" } });
   fireEvent.keyDown(input, { key: "Enter" });
-  await screen.findByText("Try again");
+  await screen.findByText("TURN DID NOT COMMIT — YOUR ACTION IS READY TO RETRY");
   expect(input).toHaveValue("My careful plan");
   expect(input).toBeEnabled();
+});
+
+it.each(["http", "schema"])("shows a retryable initial %s failure", async (failure) => {
+  let frameReads = 0;
+  const fetcher = vi.fn((url: string) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [] }));
+    frameReads++;
+    if (frameReads === 1) {
+      return Promise.resolve(
+        failure === "http" ? response({ error: "raw details" }, 500) : response({ frame: {} })
+      );
+    }
+    return Promise.resolve(response({ frame: frame(2) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(/could not be (completed|read)/i);
+  fireEvent.click(screen.getByRole("button", { name: "RETRY LOAD" }));
+  expect(await screen.findByText("TURN 2")).toBeInTheDocument();
+  expect(frameReads).toBe(2);
+});
+
+it("restores a committed turn after its POST response is dropped", async () => {
+  let live = frame(2);
+  let posts = 0;
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(2), live] }));
+    if (url.includes("/frame/turn/") && init.method !== "POST") {
+      const requestId = url.split("/").at(-1);
+      return Promise.resolve(
+        response({
+          requestId,
+          status: "completed",
+          outcome: "committed",
+          expectedTurn: 2,
+          effectsMayHaveCommitted: false,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          frame: live,
+        })
+      );
+    }
+    if (url.endsWith("/turn") && init.method === "POST") {
+      posts++;
+      live = frame(3, { narration: "Committed despite the dropped response." });
+      return Promise.reject(new TypeError("connection dropped"));
+    }
+    return Promise.resolve(response({ frame: live }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+  const input = await screen.findByRole("textbox");
+  fireEvent.change(input, { target: { value: "Cross the bridge" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+
+  expect(await screen.findByText("Committed despite the dropped response.")).toBeInTheDocument();
+  expect(await screen.findByText("TURN COMMITTED — CURRENT STATE RESTORED")).toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toHaveValue("");
+  expect(posts).toBe(1);
+  expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).toBeNull();
+});
+
+it("recovers a per-tab pending turn after reload without replaying it", async () => {
+  const pending = {
+    requestId: "pending-tab-request",
+    text: "Open the sealed door",
+    draft: "Open the sealed door",
+    expectedTurn: 2,
+    echo: true,
+  };
+  window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
+  // A different tab's storage must not be consulted.
+  window.localStorage.setItem(
+    "mythxengine:frame-pending:session-a",
+    JSON.stringify({ ...pending, requestId: "other-tab" })
+  );
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/history"))
+      return Promise.resolve(response({ frames: [frame(2), frame(3)] }));
+    if (url.includes("/frame/turn/")) {
+      return Promise.resolve(
+        response({
+          requestId: pending.requestId,
+          status: "completed",
+          outcome: "committed",
+          expectedTurn: 2,
+          effectsMayHaveCommitted: false,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          frame: frame(3),
+        })
+      );
+    }
+    if (init.method === "POST") throw new Error("pending turn was replayed");
+    return Promise.resolve(response({ frame: frame(3) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  expect(await screen.findByText("TURN COMMITTED — CURRENT STATE RESTORED")).toBeInTheDocument();
+  expect(screen.getByText("TURN 3")).toBeInTheDocument();
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/frame/turn/pending-tab-request"))).toBe(
+    true
+  );
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/frame/turn/other-tab"))).toBe(false);
+});
+
+it("blocks mutation and offers no replay when a turn outcome is unknown", async () => {
+  const pending = {
+    requestId: "uncertain-request",
+    text: "Take the idol",
+    draft: "Take the idol",
+    expectedTurn: 2,
+    echo: true,
+  };
+  window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
+  let recoveryPosts = 0;
+  let recoveryBody: Record<string, unknown> | null = null;
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) {
+      if (init.method === "POST") {
+        recoveryPosts++;
+        recoveryBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return Promise.resolve(response({ recoveryRequired: false, resolved: true }));
+      }
+      return Promise.resolve(
+        response({
+          recoveryRequired: true,
+          recoveryId: "uncertain-request",
+          operationType: "turn",
+          effectsMayHaveCommitted: true,
+        })
+      );
+    }
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(2)] }));
+    if (url.includes("/frame/turn/")) {
+      return Promise.resolve(
+        response({
+          requestId: pending.requestId,
+          status: "recovery_required",
+          outcome: "unknown",
+          expectedTurn: 2,
+          effectsMayHaveCommitted: true,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        })
+      );
+    }
+    return Promise.resolve(response({ frame: frame(2) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  expect(await screen.findByText(/TURN OUTCOME REQUIRES REVIEW/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "RETRY ACTION" })).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toHaveValue("Take the idol");
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "CHECK STATUS" })).toBeInTheDocument();
+  expect(recoveryPosts).toBe(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "CURRENT STATE REVIEWED — CONTINUE" }));
+  expect(await screen.findByText(/RECOVERY REVIEW COMPLETE/)).toBeInTheDocument();
+  expect(recoveryPosts).toBe(1);
+  expect(recoveryBody).toEqual({
+    recoveryId: "uncertain-request",
+    frameId: "frame-2",
+    turn: 2,
+    reviewToken: "session-revision:1",
+    reviewed: true,
+  });
+  expect(screen.getByRole("textbox")).toBeEnabled();
+  expect(screen.getByRole("textbox")).toHaveValue("Take the idol");
+  expect(
+    fetcher.mock.calls.filter(
+      ([url, init]) => url.endsWith("/frame/turn") && init?.method === "POST"
+    )
+  ).toHaveLength(0);
+});
+
+it("unblocks another tab after a reviewed turn reconciles and authoritative refresh succeeds", async () => {
+  const pending = {
+    requestId: "reviewed-in-other-tab",
+    text: "Open the vault",
+    draft: "Open the vault",
+    expectedTurn: 2,
+    echo: true,
+  };
+  window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(3)] }));
+    if (url.endsWith(`/frame/turn/${pending.requestId}`)) {
+      return Promise.resolve(
+        response({
+          requestId: pending.requestId,
+          status: "cancelled",
+          outcome: "reconciled",
+          expectedTurn: 2,
+          effectsMayHaveCommitted: true,
+          updatedAt: "2026-01-01T00:00:01.000Z",
+        })
+      );
+    }
+    if (init.method === "POST") throw new Error("uncertain turn replayed");
+    return Promise.resolve(response({ frame: frame(3) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  expect(await screen.findByText(/RECOVERY REVIEWED ELSEWHERE/)).toBeInTheDocument();
+  expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).toBeNull();
+  expect(screen.getByRole("textbox")).toBeEnabled();
+  expect(screen.getByRole("textbox")).toHaveValue("Open the vault");
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+});
+
+it("keeps another tab blocked when reconciled status cannot refresh authoritative state", async () => {
+  const pending = {
+    requestId: "reviewed-but-refresh-failed",
+    text: "Cross the bridge",
+    draft: "Cross the bridge",
+    expectedTurn: 2,
+    echo: true,
+  };
+  window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
+  const status = deferred<Response>();
+  let frameReads = 0;
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(2)] }));
+    if (url.endsWith(`/frame/turn/${pending.requestId}`)) {
+      return status.promise;
+    }
+    if (init.method === "POST") throw new Error("uncertain turn replayed");
+    frameReads++;
+    return Promise.resolve(
+      frameReads === 1 ? response({ frame: frame(2) }) : response({ error: "read failed" }, 500)
+    );
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  expect(await screen.findByText("Ready.")).toBeInTheDocument();
+  await act(async () =>
+    status.resolve(
+      response({
+        requestId: pending.requestId,
+        status: "cancelled",
+        outcome: "reconciled",
+        expectedTurn: 2,
+        effectsMayHaveCommitted: true,
+        updatedAt: "2026-01-01T00:00:01.000Z",
+      })
+    )
+  );
+  expect(await screen.findByText(/RECOVERY WAS REVIEWED ELSEWHERE/)).toBeInTheDocument();
+  expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).not.toBeNull();
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "CHECK STATUS" })).toBeInTheDocument();
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+});
+
+it("surfaces a persisted push hold and never clears it during reconciliation", async () => {
+  window.sessionStorage.setItem("mythxengine:frame-draft:session-a", "Keep this plan");
+  let held = true;
+  let recoveryPosts = 0;
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) {
+      if (init.method === "POST") {
+        recoveryPosts++;
+        held = false;
+        return Promise.resolve(response({ recoveryRequired: false, resolved: true }));
+      }
+      return Promise.resolve(
+        response(
+          held
+            ? {
+                recoveryRequired: true,
+                recoveryId: "opaque-push",
+                operationType: "push",
+                effectsMayHaveCommitted: true,
+              }
+            : { recoveryRequired: false }
+        )
+      );
+    }
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(2)] }));
+    if (init.method === "POST") throw new Error("frame mutation replayed");
+    return Promise.resolve(response({ frame: frame(2) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const view = render(<FramePlayPage />);
+
+  expect(await screen.findByText(/PUSH OUTCOME REQUIRES REVIEW/)).toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  bus.connectionState = "disconnected";
+  view.rerender(<FramePlayPage />);
+  bus.connectionState = "connected";
+  view.rerender(<FramePlayPage />);
+  await waitFor(() =>
+    expect(fetcher.mock.calls.filter(([url]) => url.endsWith("/recovery")).length).toBeGreaterThan(
+      1
+    )
+  );
+  expect(recoveryPosts).toBe(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "CURRENT STATE REVIEWED — CONTINUE" }));
+  expect(await screen.findByText(/RECOVERY REVIEW COMPLETE/)).toBeInTheDocument();
+  expect(recoveryPosts).toBe(1);
+  expect(screen.getByRole("textbox")).toBeEnabled();
+  expect(screen.getByRole("textbox")).toHaveValue("Keep this plan");
+});
+
+it.each(["FRAME_BUSY", "FRAME_STALE"])(
+  "reconciles %s through the ledger before offering a manual retry",
+  async (code) => {
+    let posts = 0;
+    let frameReads = 0;
+    let historyReads = 0;
+    const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+      if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+      if (url.endsWith("/history")) {
+        historyReads++;
+        return Promise.resolve(response({ frames: [frame(2)] }));
+      }
+      if (url.includes("/frame/turn/") && init.method !== "POST") {
+        const requestId = url.split("/").at(-1);
+        return Promise.resolve(
+          response({
+            requestId,
+            status: "cancelled",
+            outcome: "failed",
+            expectedTurn: 2,
+            effectsMayHaveCommitted: false,
+            updatedAt: "2026-01-01T00:00:00.000Z",
+          })
+        );
+      }
+      if (url.endsWith("/frame/turn") && init.method === "POST") {
+        posts++;
+        return Promise.resolve(response({ code, error: "safe message" }, 409));
+      }
+      frameReads++;
+      return Promise.resolve(response({ frame: frame(2) }));
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<FramePlayPage />);
+    const input = await screen.findByRole("textbox");
+    await waitFor(() => expect(input).toBeEnabled());
+    fireEvent.change(input, { target: { value: "Careful action" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(await screen.findByRole("button", { name: "RETRY ACTION" })).toBeInTheDocument();
+    expect(posts).toBe(1);
+    expect(frameReads).toBeGreaterThanOrEqual(2);
+    expect(historyReads).toBeGreaterThanOrEqual(2);
+    expect(input).toHaveValue("Careful action");
+  }
+);
+
+it("surfaces a session hold rejected before request registration without polling or replay", async () => {
+  let held = false;
+  let turnPosts = 0;
+  let statusReads = 0;
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery"))
+      return Promise.resolve(
+        response(
+          held
+            ? {
+                recoveryRequired: true,
+                recoveryId: "prior-operation",
+                operationType: "turn",
+                effectsMayHaveCommitted: true,
+              }
+            : { recoveryRequired: false }
+        )
+      );
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(2)] }));
+    if (url.includes("/frame/turn/")) {
+      statusReads++;
+      return Promise.resolve(response({ error: "missing" }, 404));
+    }
+    if (url.endsWith("/frame/turn") && init.method === "POST") {
+      turnPosts++;
+      held = true;
+      return Promise.resolve(
+        response({ code: "SESSION_RECOVERY_REQUIRED", recoveryRequired: true }, 409)
+      );
+    }
+    return Promise.resolve(response({ frame: frame(2) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+  const input = await screen.findByRole("textbox");
+  await waitFor(() => expect(input).toBeEnabled());
+  fireEvent.change(input, { target: { value: "Do not replay this" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+
+  expect(await screen.findByText(/TURN OUTCOME REQUIRES REVIEW/)).toBeInTheDocument();
+  expect(turnPosts).toBe(1);
+  expect(statusReads).toBe(0);
+  expect(input).toHaveValue("Do not replay this");
+  expect(input).toBeDisabled();
+  expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).toBeNull();
+});
+
+it("keeps only one status inspection active for concurrent recovery signals", async () => {
+  const pending = {
+    requestId: "single-status-request",
+    text: "Listen at the door",
+    draft: "Listen at the door",
+    expectedTurn: 2,
+    echo: true,
+  };
+  window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
+  const first = deferred<Response>();
+  const statusSignals: AbortSignal[] = [];
+  let statusReads = 0;
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery"))
+      return Promise.resolve(
+        response({
+          recoveryRequired: true,
+          recoveryId: "single-status-request",
+          operationType: "turn",
+          effectsMayHaveCommitted: true,
+        })
+      );
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(2)] }));
+    if (url.includes("/frame/turn/")) {
+      statusReads++;
+      if (init.signal) statusSignals.push(init.signal);
+      if (statusReads === 1) return first.promise;
+      return Promise.resolve(
+        response({
+          requestId: pending.requestId,
+          status: "recovery_required",
+          outcome: "unknown",
+          expectedTurn: 2,
+          effectsMayHaveCommitted: true,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        })
+      );
+    }
+    return Promise.resolve(response({ frame: frame(2) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+  await waitFor(() => expect(statusReads).toBe(1));
+
+  emit(FrameStreamEventTypes.TURN_FINISHED, {
+    requestId: pending.requestId,
+    turnToken: "turn-token",
+    turn: 3,
+    status: "error",
+  });
+  await waitFor(() => expect(statusReads).toBe(2));
+  expect(statusSignals[0].aborted).toBe(true);
+  expect(statusSignals[1].aborted).toBe(false);
+  expect(await screen.findByText(/TURN OUTCOME REQUIRES REVIEW/)).toBeInTheDocument();
+});
+
+it("retries a confirmed uncommitted turn only after the player asks", async () => {
+  const pending = {
+    requestId: "failed-request",
+    text: "Search the desk",
+    draft: "Search the desk",
+    expectedTurn: 2,
+    echo: true,
+  };
+  window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
+  let posts = 0;
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(2)] }));
+    if (url.includes("/frame/turn/") && init.method !== "POST") {
+      return Promise.resolve(
+        response({
+          requestId: pending.requestId,
+          status: "failed",
+          outcome: "failed",
+          expectedTurn: 2,
+          effectsMayHaveCommitted: false,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        })
+      );
+    }
+    if (url.endsWith("/turn") && init.method === "POST") {
+      posts++;
+      return Promise.resolve(response({ frame: frame(3) }));
+    }
+    return Promise.resolve(response({ frame: frame(2) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "RETRY ACTION" }));
+  expect(await screen.findByText("TURN 3")).toBeInTheDocument();
+  expect(posts).toBe(1);
+});
+
+it("surfaces disconnect, reconnects intentionally, and orders reconciliation history before live", async () => {
+  bus.connectionState = "disconnected";
+  let live = frame(2);
+  const calls: string[] = [];
+  const recoveryHistory = deferred<Response>();
+  let historyReads = 0;
+  const fetcher = vi.fn((url: string) => {
+    calls.push(url);
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/history")) {
+      historyReads++;
+      return historyReads === 1
+        ? Promise.resolve(response({ frames: [frame(2)] }))
+        : recoveryHistory.promise;
+    }
+    return Promise.resolve(response({ frame: live }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const view = render(<FramePlayPage />);
+
+  expect(await screen.findByText(/LIVE UPDATES DISCONNECTED/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "RECONNECT" }));
+  expect(bus.reconnect).toHaveBeenCalledTimes(1);
+  live = frame(3, { narration: "Advanced while disconnected." });
+  bus.connectionState = "connected";
+  view.rerender(<FramePlayPage />);
+  await waitFor(() => expect(historyReads).toBe(2));
+  expect(calls.filter((url) => url.endsWith("/frame"))).toHaveLength(1);
+  await act(async () => recoveryHistory.resolve(response({ frames: [frame(2), live] })));
+  expect(await screen.findByText("Advanced while disconnected.")).toBeInTheDocument();
+  const recoveryCalls = calls.filter((url) => !url.endsWith("/recovery")).slice(2);
+  expect(recoveryCalls[0]).toMatch(/\/history$/);
+  expect(recoveryCalls[1]).toMatch(/\/frame$/);
+});
+
+it("reconciles when another tab finishes a turn", async () => {
+  let live = frame(2);
+  const fetcher = vi.fn((url: string) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    return Promise.resolve(
+      url.endsWith("/history") ? response({ frames: [frame(2), live] }) : response({ frame: live })
+    );
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+  await screen.findByText("TURN 2");
+  live = frame(3, { narration: "Another tab advanced." });
+  emit(FrameStreamEventTypes.TURN_FINISHED, {
+    requestId: "another-tab-request",
+    turnToken: "another-tab-token",
+    turn: 3,
+    status: "ok",
+  });
+  expect(await screen.findByText("Another tab advanced.")).toBeInTheDocument();
 });
 
 it("keeps the push decision modal and admits only one push", async () => {
@@ -221,10 +814,62 @@ it("keeps the push decision modal and admits only one push", async () => {
   await act(async () => pending.resolve(response({ frame: frame(2) })));
 });
 
+it("keeps recovery unknown when a failed push cannot inspect the durable hold", async () => {
+  let recoveryReads = 0;
+  const live = frame(2, {
+    party: [
+      {
+        id: "pc",
+        name: "Mara",
+        hp: 10,
+        maxHp: 10,
+        conditions: [],
+        isPlayer: true,
+        stress: { current: 0, max: 9 },
+      },
+    ],
+    resolution: {
+      tier: "failure",
+      summary: "Failed",
+      roll: { natural: 3, total: 3, margin: -3 },
+      position: "risky",
+      effect: "standard",
+      gmMoves: [],
+      clocksTicked: [],
+      pushAvailable: true,
+      actorId: "pc",
+    },
+  });
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) {
+      recoveryReads++;
+      return Promise.resolve(
+        recoveryReads === 1
+          ? response({ recoveryRequired: false })
+          : response({ error: "unavailable" }, 503)
+      );
+    }
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [live] }));
+    if (url.endsWith("/push") && init.method === "POST") {
+      return Promise.reject(new Error("connection lost"));
+    }
+    return Promise.resolve(response({ frame: live }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  fireEvent.click(await screen.findByRole("button", { name: /PUSH \(2 STRESS\)/ }));
+
+  expect(await screen.findByText(/RECOVERY STATUS COULD NOT BE CONFIRMED/)).toBeInTheDocument();
+  expect(screen.queryByText(/PUSH STATUS RECONCILED/)).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox", { hidden: true })).toBeDisabled();
+});
+
 it("ignores late load and turn responses from a previous session", async () => {
   const oldTurn = deferred<Response>();
   const oldHistory = deferred<Response>();
   const fetcher = vi.fn((url: string, _init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
     if (url.includes("session-a") && url.endsWith("/turn")) return oldTurn.promise;
     if (url.includes("session-a") && url.endsWith("/history")) return oldHistory.promise;
     if (url.endsWith("/history")) return Promise.resolve(response({ frames: [] }));

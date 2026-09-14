@@ -54,6 +54,51 @@ player to review current state; the recovery hold blocks further frame mutation
 until the state is explicitly resolved. The server never auto-replays a
 mutating turn.
 
+## Browser recovery
+
+The frame page keeps the submitted request ID and controlled action draft in
+per-tab `sessionStorage`. A reload in the same tab can inspect the original
+operation without posting it again; another tab cannot overwrite that identity.
+`GET /api/sessions/:sessionId/frame/turn/:requestId` expires abandoned work and
+calculates its queue position in one SQLite transaction, then returns a
+non-cacheable projection: committed, in progress, failed without effects, or
+unknown, or reconciled by explicit review. The projection omits the owner token,
+input digest, and stored error text. It includes a completed frame only after
+`GameFrameSchema` validates it and its session identity matches the route.
+
+Committed and unknown outcomes trigger an authoritative reconciliation. The
+client settles the history read before starting the live-frame read, so the
+displayed frame is a provably later snapshot. A reconnect or another tab's
+`FRAME_TURN_FINISHED` follows the same path. Streaming started, delta, and
+finished events all carry the durable request ID; prose from a different tab is
+never attached to the local pending action.
+
+Failed/cancelled requests with no possible effects expose a deliberate retry.
+Unknown requests block frame mutations and offer status/reconciliation only;
+the prior action is never submitted automatically. Provider failures are logged
+server-side and projected as fixed safe categories and copy.
+
+`GET /api/sessions/:sessionId/frame/recovery` safely exposes whether the session
+has a hold, its opaque operation ID, operation type, and whether effects may
+have committed. It omits stored error text and ownership data. Clearing a hold
+is a separate human action after the current frame is visible. `GET /frame`
+brackets projection with the session revision and returns an opaque review
+token only for a stable snapshot. The client posts that token with the reviewed
+frame ID/turn and recovery ID. One SQLite transaction verifies the session
+revision, hold, and persisted frame, terminalizes a held turn as reconciled,
+then deletes only that hold. A held opening turn with no persisted `lastFrame`
+is matched by persisted turn zero, because its projected `frame-0` ID is
+intentionally ephemeral. Another tab observes the terminal reconciled request,
+refreshes authoritative state, and stops polling without replay. Reconnect and
+status polling inspect recovery but never clear it.
+
+The deterministic push endpoint shares the session mutation lock and creates a
+durable session hold when execution becomes uncertain. It does not yet have a
+per-push status record that can prove a completed individual push. After a
+dropped push response, the client refreshes frame/history and inspects the
+session hold; it does not claim turn-ledger completion guarantees or offer
+automatic replay.
+
 ## Verification
 
 The storage suite covers immutable identity, completed-response replay, FIFO

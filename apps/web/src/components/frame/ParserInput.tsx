@@ -27,18 +27,33 @@ export function ParserInput({
   onSubmit,
   disabled = false,
   placeholder = "what do you do?",
+  value,
+  onValueChange,
 }: {
   actions: SuggestedAction[];
   allowFreeText: boolean;
   onSubmit?: ParserSubmit;
   disabled?: boolean;
   placeholder?: string;
+  /** Controlled draft, used by the frame recovery layer across reloads. */
+  value?: string;
+  onValueChange?: (value: string) => void;
 }) {
-  const [text, setText] = React.useState("");
+  const [localText, setLocalText] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const submittingRef = React.useRef(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const unavailable = disabled || submitting;
+  const text = value ?? localText;
+  const textRef = React.useRef(text);
+  textRef.current = text;
+  const setText = React.useCallback(
+    (next: string) => {
+      if (value === undefined) setLocalText(next);
+      onValueChange?.(next);
+    },
+    [onValueChange, value]
+  );
 
   const submit = async (action: SuggestedAction | null, value: string) => {
     const trimmed = value.trim();
@@ -48,7 +63,7 @@ export function ParserInput({
     setSubmitting(true);
     try {
       const accepted = await onSubmit({ action, text: trimmed });
-      if (accepted !== false) setText("");
+      if (accepted !== false && textRef.current === value) setText("");
     } catch {
       // The page reports the request error. Retain the input for a retry.
     } finally {

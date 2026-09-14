@@ -33,10 +33,10 @@
 import { SCENE_ART_PENDING_TIMEOUT_MS } from "@/lib/frame-art";
 import React from "react";
 import { useParams } from "next/navigation";
-import type { GameFrame } from "@mythxengine/types";
+import { GameFrameSchema, type GameFrame } from "@mythxengine/types";
 import { PushOverlay, FrameSurface } from "@/components/frame";
 import type { FrameTurnNav, ParserSubmission } from "@/components/frame";
-import { EventBusProvider, useEventListener } from "@/contexts/EventBusContext";
+import { EventBusProvider, useEventBusContext, useEventListener } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
 import {
   FrameStreamEventTypes,
@@ -46,6 +46,7 @@ import {
   isFrameImageUnavailablePayload,
   isFrameTurnStartedPayload,
   isFrameTurnQueuedPayload,
+  isFrameTurnFinishedPayload,
 } from "@/server/frames/stream-events";
 import { flags } from "@/lib/flags";
 
@@ -104,13 +105,134 @@ function artOutcomeOf(event: BusEvent): { frameId: string; image: GameFrame["ima
   return null;
 }
 
+type PendingTurn = {
+  requestId: string;
+  text: string;
+  draft: string;
+  expectedTurn: number;
+  echo: boolean;
+};
+
+type RequestStatus = {
+  requestId: string;
+  status: "queued" | "active" | "completed" | "failed" | "cancelled" | "recovery_required";
+  outcome: "committed" | "in_progress" | "failed" | "unknown" | "reconciled";
+  expectedTurn: number;
+  effectsMayHaveCommitted: boolean;
+  queuePosition?: number;
+  frame?: GameFrame;
+};
+
+type RecoveryNotice = {
+  kind: "in_progress" | "committed" | "failed" | "unknown";
+  message: string;
+  retryText?: string;
+};
+
+type SessionRecoveryHold = {
+  recoveryId: string;
+  operationType: "turn" | "push";
+  effectsMayHaveCommitted: boolean;
+};
+
+const pendingKey = (sessionId: string) => `mythxengine:frame-pending:${sessionId}`;
+const draftKey = (sessionId: string) => `mythxengine:frame-draft:${sessionId}`;
+
+function readPendingTurn(sessionId: string): PendingTurn | null {
+  try {
+    const value = JSON.parse(
+      window.sessionStorage.getItem(pendingKey(sessionId)) ?? "null"
+    ) as unknown;
+    if (
+      !value ||
+      typeof value !== "object" ||
+      typeof (value as PendingTurn).requestId !== "string" ||
+      typeof (value as PendingTurn).text !== "string" ||
+      typeof (value as PendingTurn).draft !== "string" ||
+      typeof (value as PendingTurn).expectedTurn !== "number" ||
+      typeof (value as PendingTurn).echo !== "boolean"
+    )
+      return null;
+    return value as PendingTurn;
+  } catch {
+    return null;
+  }
+}
+
+function parseRequestStatus(value: unknown): RequestStatus | null {
+  if (!value || typeof value !== "object") return null;
+  const candidate = value as RequestStatus;
+  if (
+    typeof candidate.requestId !== "string" ||
+    !["queued", "active", "completed", "failed", "cancelled", "recovery_required"].includes(
+      candidate.status
+    ) ||
+    !["committed", "in_progress", "failed", "unknown", "reconciled"].includes(candidate.outcome) ||
+    typeof candidate.expectedTurn !== "number" ||
+    typeof candidate.effectsMayHaveCommitted !== "boolean" ||
+    ((candidate.queuePosition !== undefined || candidate.status === "queued") &&
+      (typeof candidate.queuePosition !== "number" || candidate.queuePosition < 1))
+  )
+    return null;
+  if (candidate.frame !== undefined) {
+    const parsed = GameFrameSchema.safeParse(candidate.frame);
+    if (!parsed.success) return null;
+    candidate.frame = parsed.data;
+  }
+  return candidate;
+}
+
+function parseSessionRecovery(value: unknown): SessionRecoveryHold | null | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const candidate = value as Record<string, unknown>;
+  if (candidate.recoveryRequired === false) return null;
+  if (
+    candidate.recoveryRequired !== true ||
+    typeof candidate.recoveryId !== "string" ||
+    (candidate.operationType !== "turn" && candidate.operationType !== "push") ||
+    typeof candidate.effectsMayHaveCommitted !== "boolean"
+  )
+    return undefined;
+  return {
+    recoveryId: candidate.recoveryId,
+    operationType: candidate.operationType,
+    effectsMayHaveCommitted: candidate.effectsMayHaveCommitted,
+  };
+}
+
+function responseCode(body: unknown): string {
+  return body && typeof body === "object" && typeof (body as { code?: unknown }).code === "string"
+    ? (body as { code: string }).code
+    : "";
+}
+
+function responseMessage(status: number, body: unknown): string {
+  const code = responseCode(body);
+  if (code === "FRAME_STALE") return "THE GAME ADVANCED ELSEWHERE — CURRENT STATE RESTORED";
+  if (code === "FRAME_BUSY") return "ANOTHER FRAME CHANGE IS STILL IN PROGRESS";
+  if (status === 404) return "THIS RUN IS NO LONGER AVAILABLE";
+  if (status === 503) return "THE GM SERVICE IS UNAVAILABLE — CHECK SETTINGS AND TRY AGAIN";
+  return "THE TURN COULD NOT BE COMPLETED";
+}
+
 function FramePlayView({ sessionId }: { sessionId: string }) {
+  const { connectionState, reconnect } = useEventBusContext();
   const [frame, setFrame] = React.useState<GameFrame | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [historyError, setHistoryError] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [queuePosition, setQueuePosition] = React.useState<number | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [targetEnemyId, setTargetEnemyId] = React.useState<string | null>(null);
   const [choiceId, setChoiceId] = React.useState<string | null>(null);
+  const [draft, setDraft] = React.useState("");
+  const [pendingTurn, setPendingTurn] = React.useState<PendingTurn | null>(null);
+  const [recovery, setRecovery] = React.useState<RecoveryNotice | null>(null);
+  const [recoveryHold, setRecoveryHold] = React.useState<SessionRecoveryHold | null>(null);
+  const [recoveryChecked, setRecoveryChecked] = React.useState(false);
+  const [resolvingRecovery, setResolvingRecovery] = React.useState(false);
+  const [reviewToken, setReviewToken] = React.useState<string | null>(null);
 
   // Turn history: played frames oldest→newest (server-capped at 100).
   // `viewIndex` indexes into `pastFrames` below; null = live frame.
@@ -132,6 +254,16 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const turnTokenRef = React.useRef<string | null>(null);
   const busyRef = React.useRef(false);
   const lifetimeRef = React.useRef<AbortController | null>(null);
+  const refreshRef = React.useRef<AbortController | null>(null);
+  const statusTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const statusRequestRef = React.useRef<AbortController | null>(null);
+  const recoveryRequestRef = React.useRef<AbortController | null>(null);
+  const pendingTurnRef = React.useRef<PendingTurn | null>(null);
+  const recoveryHoldRef = React.useRef<SessionRecoveryHold | null>(null);
+  const inspectPendingRef = React.useRef<(pending: PendingTurn) => Promise<void>>(async () => {});
+  const connectedOnceRef = React.useRef(false);
+  const connectionLostRef = React.useRef(false);
+  const draftRef = React.useRef("");
   // Shared synchronous admission: React state alone cannot exclude two events
   // dispatched before a render, or a turn racing an outcome push.
   const requestRef = React.useRef<AbortController | null>(null);
@@ -178,101 +310,485 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     return () => clearTimeout(timer);
   }, [frame, history]);
 
+  const persistPendingTurn = React.useCallback(
+    (next: PendingTurn | null) => {
+      if (pendingTurnRef.current?.requestId !== next?.requestId) {
+        statusRequestRef.current?.abort();
+        statusRequestRef.current = null;
+        if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+        statusTimerRef.current = null;
+      }
+      pendingTurnRef.current = next;
+      setPendingTurn(next);
+      try {
+        if (next) window.sessionStorage.setItem(pendingKey(sessionId), JSON.stringify(next));
+        else window.sessionStorage.removeItem(pendingKey(sessionId));
+      } catch {
+        // Recovery remains available for this page lifetime when storage is unavailable.
+      }
+    },
+    [sessionId]
+  );
+
+  const updateDraft = React.useCallback(
+    (next: string) => {
+      draftRef.current = next;
+      setDraft(next);
+      try {
+        if (next) window.sessionStorage.setItem(draftKey(sessionId), next);
+        else window.sessionStorage.removeItem(draftKey(sessionId));
+      } catch {
+        // A private browsing/storage failure must not break the action input.
+      }
+    },
+    [sessionId]
+  );
+
+  const resetStream = React.useCallback(() => {
+    turnTokenRef.current = null;
+    streamedRef.current = "";
+    setStreamingText("");
+    setQueuePosition(null);
+  }, []);
+
+  const refreshAuthoritative = React.useCallback(
+    async (reason: "initial" | "recovery" | "history" = "recovery"): Promise<boolean> => {
+      refreshRef.current?.abort();
+      const refresh = new AbortController();
+      refreshRef.current = refresh;
+      if (reason === "initial") {
+        setLoading(true);
+        setLoadError(null);
+      }
+
+      const getFrame = async (): Promise<{ frame: GameFrame; reviewToken: string }> => {
+        const response = await fetch(`/api/sessions/${sessionId}/frame`, {
+          signal: refresh.signal,
+          cache: "no-store",
+        });
+        const body = (await response.json().catch(() => null)) as unknown;
+        if (!response.ok) throw new Error(responseMessage(response.status, body));
+        const candidate =
+          body && typeof body === "object"
+            ? (body as { frame?: unknown; reviewToken?: unknown })
+            : {};
+        const parsed = GameFrameSchema.safeParse(candidate.frame);
+        if (
+          !parsed.success ||
+          typeof candidate.reviewToken !== "string" ||
+          candidate.reviewToken.length === 0
+        )
+          throw new Error("THE SAVED FRAME COULD NOT BE READ");
+        return { frame: parsed.data, reviewToken: candidate.reviewToken };
+      };
+
+      const getHistory = async (): Promise<GameFrame[]> => {
+        const response = await fetch(`/api/sessions/${sessionId}/frame/history`, {
+          signal: refresh.signal,
+          cache: "no-store",
+        });
+        const body = (await response.json().catch(() => null)) as unknown;
+        if (!response.ok) throw new Error(responseMessage(response.status, body));
+        const entries =
+          body && typeof body === "object" && Array.isArray((body as { frames?: unknown }).frames)
+            ? (body as { frames: unknown[] }).frames
+            : null;
+        if (!entries) throw new Error("THE TURN HISTORY COULD NOT BE READ");
+        const frames: GameFrame[] = [];
+        for (const entry of entries) {
+          const parsed = GameFrameSchema.safeParse(entry);
+          if (!parsed.success) throw new Error("THE TURN HISTORY COULD NOT BE READ");
+          frames.push(parsed.data);
+        }
+        return frames;
+      };
+
+      const historyPromise = Promise.resolve(getHistory()).then(
+        (value) => ({ status: "fulfilled", value }) as const,
+        (cause: unknown) => ({ status: "rejected", reason: cause }) as const
+      );
+      let historyResult: Awaited<typeof historyPromise>;
+      let frameResult:
+        | { status: "fulfilled"; value: { frame: GameFrame; reviewToken: string } }
+        | { status: "rejected"; reason: unknown };
+      if (reason === "initial") {
+        // Bootstrap the visible frame while history is still allowed to load.
+        // Recovery takes the ordered path below so its live snapshot is known
+        // to have been read after the history snapshot.
+        const framePromise = Promise.resolve(getFrame()).then(
+          (value) => ({ status: "fulfilled", value }) as const,
+          (cause: unknown) => ({ status: "rejected", reason: cause }) as const
+        );
+        frameResult = await framePromise;
+        if (
+          frameResult.status === "fulfilled" &&
+          !refresh.signal.aborted &&
+          refreshRef.current === refresh
+        ) {
+          setFrame(settleArt(frameResult.value.frame, artOutcomesRef.current));
+          setReviewToken(frameResult.value.reviewToken);
+          setLoading(false);
+          setLoadError(null);
+        }
+        historyResult = await historyPromise;
+      } else {
+        historyResult = await historyPromise;
+        frameResult = await Promise.resolve(getFrame()).then(
+          (value) => ({ status: "fulfilled", value }) as const,
+          (cause: unknown) => ({ status: "rejected", reason: cause }) as const
+        );
+      }
+      if (refresh.signal.aborted || refreshRef.current !== refresh) return false;
+      refreshRef.current = null;
+
+      if (frameResult.status === "rejected") {
+        const message =
+          frameResult.reason instanceof Error
+            ? frameResult.reason.message
+            : "THE SAVED FRAME COULD NOT BE READ";
+        if (reason === "initial") setLoadError(message);
+        else setError(message);
+        setLoading(false);
+        return false;
+      }
+
+      const live = settleArt(frameResult.value.frame, artOutcomesRef.current);
+      setReviewToken(frameResult.value.reviewToken);
+      setFrame((current) =>
+        reason === "initial" && current && current.turn > live.turn ? current : live
+      );
+      setViewIndex(null);
+      setInstantNarration(true);
+      setLoadError(null);
+      setError(null);
+      setLoading(false);
+      if (historyResult.status === "fulfilled") {
+        const frames = historyResult.value.map((entry) => settleArt(entry, artOutcomesRef.current));
+        setHistory((current) => mergeFrames(current, frames));
+        setHistoryError(false);
+      } else {
+        setHistoryError(true);
+      }
+      return true;
+    },
+    [sessionId]
+  );
+
+  const inspectSessionRecovery = React.useCallback(async (): Promise<
+    SessionRecoveryHold | null | undefined
+  > => {
+    const lifetime = lifetimeRef.current;
+    if (!lifetime || lifetime.signal.aborted) return recoveryHoldRef.current;
+    recoveryRequestRef.current?.abort();
+    const request = new AbortController();
+    recoveryRequestRef.current = request;
+    setRecoveryChecked(false);
+    try {
+      const response = await fetch(`/api/sessions/${sessionId}/frame/recovery`, {
+        signal: request.signal,
+        cache: "no-store",
+      });
+      const body = (await response.json().catch(() => null)) as unknown;
+      const hold = response.ok ? parseSessionRecovery(body) : undefined;
+      if (hold === undefined) throw new Error("RECOVERY STATUS IS UNAVAILABLE");
+      if (request.signal.aborted || recoveryRequestRef.current !== request) {
+        return recoveryHoldRef.current;
+      }
+      recoveryRequestRef.current = null;
+      recoveryHoldRef.current = hold;
+      setRecoveryHold(hold);
+      setRecoveryChecked(true);
+      if (hold) {
+        setRecovery({
+          kind: "unknown",
+          message:
+            hold.operationType === "push"
+              ? "PUSH OUTCOME REQUIRES REVIEW — CHECK THE CURRENT FRAME BEFORE CONTINUING"
+              : "TURN OUTCOME REQUIRES REVIEW — CHECK THE CURRENT FRAME BEFORE CONTINUING",
+        });
+      } else if (!pendingTurnRef.current) {
+        setRecovery((current) => (current?.kind === "unknown" ? null : current));
+      }
+      return hold;
+    } catch {
+      if (lifetime.signal.aborted || request.signal.aborted) return recoveryHoldRef.current;
+      recoveryRequestRef.current = null;
+      recoveryHoldRef.current = null;
+      setRecoveryHold(null);
+      setRecoveryChecked(true);
+      setRecovery({
+        kind: "unknown",
+        message: "RECOVERY STATUS COULD NOT BE CONFIRMED — REFRESH THE CURRENT STATE",
+      });
+      return undefined;
+    }
+  }, [sessionId]);
+
+  const inspectPending = React.useCallback(
+    async (pending: PendingTurn): Promise<void> => {
+      const lifetime = lifetimeRef.current;
+      if (!lifetime || lifetime.signal.aborted) return;
+      if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = null;
+      statusRequestRef.current?.abort();
+      const statusRequest = new AbortController();
+      statusRequestRef.current = statusRequest;
+      try {
+        const response = await fetch(
+          `/api/sessions/${sessionId}/frame/turn/${encodeURIComponent(pending.requestId)}`,
+          { signal: statusRequest.signal, cache: "no-store" }
+        );
+        const body = (await response.json().catch(() => null)) as unknown;
+        if (!response.ok) throw new Error("TURN STATUS IS UNAVAILABLE");
+        const status = parseRequestStatus(body);
+        if (!status || status.requestId !== pending.requestId)
+          throw new Error("TURN STATUS IS UNAVAILABLE");
+        if (
+          statusRequest.signal.aborted ||
+          statusRequestRef.current !== statusRequest ||
+          pendingTurnRef.current?.requestId !== pending.requestId
+        )
+          return;
+        statusRequestRef.current = null;
+
+        if (status.outcome === "in_progress") {
+          requestIdRef.current = pending.requestId;
+          busyRef.current = true;
+          setBusy(true);
+          setQueuePosition(status.queuePosition ?? null);
+          setPendingPlayerLine(pending.echo ? pending.text : null);
+          setRecovery({
+            kind: "in_progress",
+            message:
+              status.status === "queued"
+                ? `TURN QUEUED — POSITION ${status.queuePosition}`
+                : "TURN IN PROGRESS — WAITING FOR THE GM",
+          });
+          statusTimerRef.current = setTimeout(() => void inspectPendingRef.current(pending), 750);
+          return;
+        }
+
+        busyRef.current = false;
+        setBusy(false);
+        setPendingPlayerLine(null);
+        resetStream();
+        if (status.outcome === "committed") {
+          if (status.frame) setFrame(settleArt(status.frame, artOutcomesRef.current));
+          await refreshAuthoritative();
+          if (pendingTurnRef.current?.requestId !== pending.requestId) return;
+          persistPendingTurn(null);
+          if (draftRef.current === pending.draft) updateDraft("");
+          requestIdRef.current = null;
+          setRecovery({ kind: "committed", message: "TURN COMMITTED — CURRENT STATE RESTORED" });
+          return;
+        }
+
+        if (status.outcome === "reconciled") {
+          const refreshed = await refreshAuthoritative();
+          if (pendingTurnRef.current?.requestId !== pending.requestId) return;
+          if (!refreshed) {
+            setRecovery({
+              kind: "unknown",
+              message: "RECOVERY WAS REVIEWED ELSEWHERE — REFRESH CURRENT STATE TO CONTINUE",
+            });
+            return;
+          }
+          persistPendingTurn(null);
+          requestIdRef.current = null;
+          await inspectSessionRecovery();
+          setRecovery({
+            kind: "committed",
+            message: "RECOVERY REVIEWED ELSEWHERE — CURRENT STATE RESTORED",
+          });
+          return;
+        }
+
+        await refreshAuthoritative();
+        if (pendingTurnRef.current?.requestId !== pending.requestId) return;
+        const hold = await inspectSessionRecovery();
+        if (pendingTurnRef.current?.requestId !== pending.requestId) return;
+        if (status.outcome === "unknown") {
+          if (hold === null)
+            setRecovery({
+              kind: "unknown",
+              message: "TURN OUTCOME IS UNCERTAIN — REVIEW THE CURRENT FRAME BEFORE CONTINUING",
+            });
+          return;
+        }
+
+        persistPendingTurn(null);
+        requestIdRef.current = null;
+        if (hold !== null) return;
+        setRecovery({
+          kind: "failed",
+          message: "TURN DID NOT COMMIT — YOUR ACTION IS READY TO RETRY",
+          retryText: pending.text,
+        });
+      } catch {
+        if (
+          lifetime.signal.aborted ||
+          statusRequest.signal.aborted ||
+          statusRequestRef.current !== statusRequest
+        )
+          return;
+        statusRequestRef.current = null;
+        busyRef.current = false;
+        setBusy(false);
+        setPendingPlayerLine(null);
+        resetStream();
+        await refreshAuthoritative();
+        const hold = await inspectSessionRecovery();
+        if (hold === null)
+          setRecovery({
+            kind: "unknown",
+            message: "TURN STATUS COULD NOT BE CONFIRMED — RETRY THE STATUS CHECK",
+          });
+      }
+    },
+    [
+      inspectSessionRecovery,
+      persistPendingTurn,
+      refreshAuthoritative,
+      resetStream,
+      sessionId,
+      updateDraft,
+    ]
+  );
+  inspectPendingRef.current = inspectPending;
+
   React.useEffect(() => {
     if (!sessionId) return;
     const lifetime = new AbortController();
     lifetimeRef.current = lifetime;
-    fetch(`/api/sessions/${sessionId}/frame`, { signal: lifetime.signal })
-      .then(async (r) => {
-        if (!r.ok) throw new Error((await r.json()).error ?? `HTTP ${r.status}`);
-        return r.json();
-      })
-      .then((d: { frame: GameFrame }) => {
-        if (!lifetime.signal.aborted) setFrame(settleArt(d.frame, artOutcomesRef.current));
-      })
-      .catch((e) => {
-        if (!lifetime.signal.aborted) setError(e instanceof Error ? e.message : String(e));
-      });
-    // Hydrate prior turns — best-effort: nav simply starts empty if it fails.
-    fetch(`/api/sessions/${sessionId}/frame/history`, { signal: lifetime.signal })
-      .then(async (r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json() as Promise<{ frames: GameFrame[] }>;
-      })
-      .then((d) => {
-        // A slow initial read must not replace turns played since it started.
-        if (lifetime.signal.aborted) return;
-        const frames = d.frames.map((f) => settleArt(f, artOutcomesRef.current));
-        setHistory((h) => mergeFrames(frames, h));
-      })
-      .catch((e) => {
-        if (!lifetime.signal.aborted) console.warn("[frame] history fetch failed:", e);
-      });
+    const pending = readPendingTurn(sessionId);
+    persistPendingTurn(pending);
+    try {
+      const restoredDraft =
+        window.sessionStorage.getItem(draftKey(sessionId)) ?? pending?.draft ?? "";
+      draftRef.current = restoredDraft;
+      setDraft(restoredDraft);
+    } catch {
+      draftRef.current = pending?.draft ?? "";
+      setDraft(draftRef.current);
+    }
+    void refreshAuthoritative("initial");
+    // Hold inspection is independent of the optional history read. Starting
+    // it now keeps a slow history response from disabling an otherwise ready
+    // current frame, while mutations remain blocked until this check settles.
+    void inspectSessionRecovery();
+    if (pending) void inspectPending(pending);
     return () => {
       lifetime.abort();
+      refreshRef.current?.abort();
+      statusRequestRef.current?.abort();
+      recoveryRequestRef.current?.abort();
+      if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
       requestRef.current?.abort();
     };
-  }, [sessionId]);
+  }, [inspectPending, inspectSessionRecovery, persistPendingTurn, refreshAuthoritative, sessionId]);
 
   // Frame stream events ride the session chat channel — the same WS
   // transport (/ws/game/:id) the chat and game views already use.
-  const onStreamEvent = React.useCallback((event: BusEvent) => {
-    if (event.type === FrameStreamEventTypes.TURN_QUEUED) {
-      if (!isFrameTurnQueuedPayload(event.payload)) return;
-      if (event.payload.requestId !== requestIdRef.current) return;
-      setQueuePosition(event.payload.position);
-      return;
-    }
-    if (event.type === FrameStreamEventTypes.TURN_STARTED) {
-      // Only track turns this page initiated (another tab's turn would
-      // otherwise strand streamed text with no POST completion to clear it).
-      if (!busyRef.current || !isFrameTurnStartedPayload(event.payload)) return;
-      turnTokenRef.current = event.payload.turnToken;
-      streamedRef.current = "";
-      setStreamingText("");
-      setQueuePosition(null);
-      return;
-    }
-    if (event.type === FrameStreamEventTypes.NARRATION_DELTA) {
-      if (!isFrameNarrationDeltaPayload(event.payload)) return;
-      if (event.payload.turnToken !== turnTokenRef.current) return;
-      // Append-only — the executor never rewinds streamed prose.
-      streamedRef.current += event.payload.delta;
-      setStreamingText(streamedRef.current);
-    }
-    const art = artOutcomeOf(event);
-    if (art) {
-      // Art can land long after its turn — the player may have taken
-      // another turn or paged back into history — or before its frame
-      // has arrived at all. Remember the outcome, and patch by frame id
-      // everywhere the frame is held; never assume it is the live frame.
-      const outcomes = artOutcomesRef.current;
-      outcomes.set(art.frameId, art.image);
-      const patch = (f: GameFrame) => (f.id === art.frameId ? settleArt(f, outcomes) : f);
-      setFrame((f) => (f ? patch(f) : f));
-      setHistory((hs) => hs.map(patch));
-      return;
-    }
-    // FRAME_TURN_FINISHED needs no handling — the POST response is the
-    // authoritative end of the turn and swaps in the full frame.
-  }, []);
+  const onStreamEvent = React.useCallback(
+    (event: BusEvent) => {
+      if (event.type === FrameStreamEventTypes.TURN_QUEUED) {
+        if (!isFrameTurnQueuedPayload(event.payload)) return;
+        if (event.payload.requestId !== requestIdRef.current) return;
+        setQueuePosition(event.payload.position);
+        return;
+      }
+      if (event.type === FrameStreamEventTypes.TURN_STARTED) {
+        // Only track turns this page initiated (another tab's turn would
+        // otherwise strand streamed text with no POST completion to clear it).
+        if (
+          !busyRef.current ||
+          !isFrameTurnStartedPayload(event.payload) ||
+          event.payload.requestId !== requestIdRef.current
+        )
+          return;
+        turnTokenRef.current = event.payload.turnToken;
+        streamedRef.current = "";
+        setStreamingText("");
+        setQueuePosition(null);
+        return;
+      }
+      if (event.type === FrameStreamEventTypes.NARRATION_DELTA) {
+        if (!isFrameNarrationDeltaPayload(event.payload)) return;
+        if (
+          event.payload.requestId !== requestIdRef.current ||
+          event.payload.turnToken !== turnTokenRef.current
+        )
+          return;
+        // Append-only — the executor never rewinds streamed prose.
+        streamedRef.current += event.payload.delta;
+        setStreamingText(streamedRef.current);
+      }
+      const art = artOutcomeOf(event);
+      if (art) {
+        // Art can land long after its turn — the player may have taken
+        // another turn or paged back into history — or before its frame
+        // has arrived at all. Remember the outcome, and patch by frame id
+        // everywhere the frame is held; never assume it is the live frame.
+        const outcomes = artOutcomesRef.current;
+        outcomes.set(art.frameId, art.image);
+        const patch = (f: GameFrame) => (f.id === art.frameId ? settleArt(f, outcomes) : f);
+        setFrame((f) => (f ? patch(f) : f));
+        setHistory((hs) => hs.map(patch));
+        return;
+      }
+      if (event.type === FrameStreamEventTypes.TURN_FINISHED) {
+        if (!isFrameTurnFinishedPayload(event.payload)) return;
+        const pending = pendingTurnRef.current;
+        if (pending?.requestId === event.payload.requestId) void inspectPending(pending);
+        else void refreshAuthoritative();
+      }
+    },
+    [inspectPending, refreshAuthoritative]
+  );
   useEventListener(frameChatChannel(sessionId), onStreamEvent);
 
+  React.useEffect(() => {
+    if (connectionState !== "connected") {
+      connectionLostRef.current = true;
+      return;
+    }
+    if (connectedOnceRef.current || connectionLostRef.current) {
+      void refreshAuthoritative().then(() => {
+        void inspectSessionRecovery();
+        const pending = pendingTurnRef.current;
+        if (pending) void inspectPending(pending);
+      });
+    }
+    connectedOnceRef.current = true;
+    connectionLostRef.current = false;
+  }, [connectionState, inspectPending, inspectSessionRecovery, refreshAuthoritative]);
+
   const submitTurn = React.useCallback(
-    async (text: string, opts?: { echo?: boolean }) => {
+    async (text: string, opts?: { echo?: boolean; draft?: string }) => {
       const lifetime = lifetimeRef.current;
       if (
         !frame ||
         !lifetime ||
         lifetime.signal.aborted ||
         requestRef.current ||
-        pushDecisionRef.current
+        pushDecisionRef.current ||
+        !recoveryChecked ||
+        recoveryHoldRef.current ||
+        recovery?.kind === "unknown"
       )
         return false;
       const request = new AbortController();
       const requestId = crypto.randomUUID();
+      const pending: PendingTurn = {
+        requestId,
+        text,
+        draft: opts?.draft ?? text,
+        expectedTurn: frame.turn,
+        echo: opts?.echo !== false,
+      };
       requestRef.current = request;
       requestIdRef.current = requestId;
+      persistPendingTurn(pending);
       busyRef.current = true;
       setBusy(true);
       setError(null);
@@ -286,10 +802,34 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           body: JSON.stringify({ requestId, text, expectedTurn: frame?.turn ?? 0 }),
           signal: request.signal,
         });
-        const d = (await r.json()) as { frame?: GameFrame; error?: string };
+        const body = (await r.json().catch(() => null)) as unknown;
         if (lifetime.signal.aborted || request.signal.aborted) return false;
-        if (!r.ok || !d.frame) throw new Error(d.error ?? `HTTP ${r.status}`);
-        const next = settleArt(d.frame, artOutcomesRef.current);
+        if (
+          !r.ok &&
+          (responseCode(body) === "SESSION_RECOVERY_REQUIRED" ||
+            responseCode(body) === "FRAME_RECOVERY_REQUIRED" ||
+            (body &&
+              typeof body === "object" &&
+              (body as { recoveryRequired?: unknown }).recoveryRequired === true))
+        ) {
+          busyRef.current = false;
+          setBusy(false);
+          setPendingPlayerLine(null);
+          resetStream();
+          persistPendingTurn(null);
+          requestIdRef.current = null;
+          await refreshAuthoritative();
+          await inspectSessionRecovery();
+          return false;
+        }
+        const parsed = GameFrameSchema.safeParse(
+          body && typeof body === "object" ? (body as { frame?: unknown }).frame : undefined
+        );
+        if (!r.ok || !parsed.success) {
+          await inspectPending(pending);
+          return false;
+        }
+        const next = settleArt(parsed.data, artOutcomesRef.current);
         // Never instant for a played turn. The executor only releases a
         // beat once it is known to be prose, which is moments before this
         // frame lands — so "it streamed" no longer means "the player read
@@ -304,43 +844,57 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         setViewIndex(null);
         setTargetEnemyId(null);
         setChoiceId(null);
+        persistPendingTurn(null);
+        if (draftRef.current === pending.draft) updateDraft("");
+        requestIdRef.current = null;
+        busyRef.current = false;
+        setBusy(false);
+        setPendingPlayerLine(null);
+        resetStream();
+        setRecovery(null);
         return true;
-      } catch (e) {
-        if (!lifetime.signal.aborted && !request.signal.aborted)
-          setError(e instanceof Error ? e.message : String(e));
+      } catch {
+        if (!lifetime.signal.aborted && !request.signal.aborted) await inspectPending(pending);
         return false;
       } finally {
         if (requestRef.current === request) requestRef.current = null;
-        if (requestIdRef.current === requestId) requestIdRef.current = null;
-        busyRef.current = false;
-        // Cleared on swap AND on error — the echo only lives while its
-        // turn is in flight.
-        if (!lifetime.signal.aborted) {
-          setPendingPlayerLine(null);
-          turnTokenRef.current = null;
-          streamedRef.current = "";
-          setStreamingText("");
-          setQueuePosition(null);
-          setBusy(false);
-        }
       }
     },
-    [sessionId, frame]
+    [
+      frame,
+      inspectPending,
+      inspectSessionRecovery,
+      persistPendingTurn,
+      recovery?.kind,
+      recoveryChecked,
+      refreshAuthoritative,
+      resetStream,
+      sessionId,
+      updateDraft,
+    ]
   );
 
   // Auto-run the opening turn: a fresh session projects turn 0 with no
   // narration — the GM should frame the opening scene unprompted.
   const introStartedRef = React.useRef(false);
   React.useEffect(() => {
-    if (!frame || introStartedRef.current) return;
+    if (
+      !frame ||
+      !recoveryChecked ||
+      recoveryHoldRef.current ||
+      pendingTurnRef.current ||
+      recovery ||
+      introStartedRef.current
+    )
+      return;
     if (frame.turn === 0 && frame.narration === "") {
       introStartedRef.current = true;
       void submitTurn(
         "Begin the session. Frame the opening scene: where the party is, what is happening around them, and end on a concrete hook they can act on.",
-        { echo: false }
+        { echo: false, draft: "" }
       );
     }
-  }, [frame, submitTurn]);
+  }, [frame, recovery, recoveryChecked, submitTurn]);
 
   const onSubmit = React.useCallback(
     (s: ParserSubmission) => {
@@ -351,7 +905,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         : item
           ? `${s.text} (item: ${item.name} [${item.id}])`
           : s.text;
-      return submitTurn(text);
+      return submitTurn(text, { draft: s.text });
     },
     [submitTurn, targetEnemyId, choiceId, frame]
   );
@@ -360,7 +914,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     (id: string) => {
       setChoiceId(id);
       const r = frame?.dialogue?.responses.find((x) => x.id === id);
-      if (r) void submitTurn(r.text);
+      if (r) void submitTurn(r.text, { draft: r.text });
     },
     [frame, submitTurn]
   );
@@ -369,7 +923,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     (id: string) => {
       setChoiceId(id);
       const o = frame?.rest?.options.find((x) => x.id === id);
-      if (o) void submitTurn(o.label);
+      if (o) void submitTurn(o.label, { draft: o.label });
     },
     [frame, submitTurn]
   );
@@ -389,6 +943,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const showPushOverlay = Boolean(
     frame &&
     !busy &&
+    recoveryChecked &&
+    !recoveryHold &&
+    recovery?.kind !== "unknown" &&
     pushActor &&
     frame.resolution &&
     !frame.resolution.pushed &&
@@ -399,7 +956,16 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
 
   const onPush = React.useCallback(async () => {
     const lifetime = lifetimeRef.current;
-    if (!frame || !lifetime || lifetime.signal.aborted || requestRef.current) return;
+    if (
+      !frame ||
+      !lifetime ||
+      lifetime.signal.aborted ||
+      requestRef.current ||
+      !recoveryChecked ||
+      recoveryHoldRef.current ||
+      recovery?.kind === "unknown"
+    )
+      return;
     const request = new AbortController();
     requestRef.current = request;
     setPushBusy(true);
@@ -411,24 +977,47 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         body: JSON.stringify({ frameId: frame.id }),
         signal: request.signal,
       });
-      const d = (await r.json()) as { frame?: GameFrame; error?: string };
+      const d = (await r.json().catch(() => null)) as unknown;
       if (lifetime.signal.aborted || request.signal.aborted) return;
-      if (!r.ok || !d.frame) throw new Error(d.error ?? `HTTP ${r.status}`);
+      if (!r.ok) {
+        const recoveryRequired =
+          d &&
+          typeof d === "object" &&
+          (d as { recoveryRequired?: unknown }).recoveryRequired === true;
+        if (recoveryRequired) {
+          await refreshAuthoritative();
+          await inspectSessionRecovery();
+        } else {
+          setError(responseMessage(r.status, d));
+        }
+        setPushDismissedFor(frame.id);
+        return;
+      }
+      const parsed = GameFrameSchema.safeParse(
+        d && typeof d === "object" ? (d as { frame?: unknown }).frame : undefined
+      );
+      if (!parsed.success) throw new Error("INVALID_PUSH_RESPONSE");
       // Push changes resolution, not a settled local art slot. A restart may
       // make the server return none while this page still has the ready image.
       const incoming =
-        d.frame.id === frame.id &&
-        d.frame.image.status !== "ready" &&
+        parsed.data.id === frame.id &&
+        parsed.data.image.status !== "ready" &&
         frame.image.status !== "pending"
-          ? { ...d.frame, image: frame.image }
-          : d.frame;
+          ? { ...parsed.data, image: frame.image }
+          : parsed.data;
       const next = settleArt(incoming, artOutcomesRef.current);
       setInstantNarration(true);
       setFrame(next);
       setHistory((h) => h.map((f) => (f.id === next.id ? next : f)));
-    } catch (e) {
+    } catch {
       if (!lifetime.signal.aborted && !request.signal.aborted) {
-        setError(e instanceof Error ? e.message : String(e));
+        await refreshAuthoritative();
+        const hold = await inspectSessionRecovery();
+        if (hold === null)
+          setRecovery({
+            kind: "committed",
+            message: "PUSH STATUS RECONCILED — CURRENT STATE RESTORED",
+          });
         // Don't re-offer a push that failed server-side validation.
         setPushDismissedFor(frame.id);
       }
@@ -436,7 +1025,14 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       if (requestRef.current === request) requestRef.current = null;
       if (!lifetime.signal.aborted) setPushBusy(false);
     }
-  }, [sessionId, frame]);
+  }, [
+    sessionId,
+    frame,
+    inspectSessionRecovery,
+    recovery?.kind,
+    recoveryChecked,
+    refreshAuthoritative,
+  ]);
 
   const onAcceptOutcome = React.useCallback(() => {
     if (frame) setPushDismissedFor(frame.id);
@@ -484,9 +1080,182 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         }
       : undefined;
 
+  const resolveRecoveryHold = React.useCallback(async () => {
+    const lifetime = lifetimeRef.current;
+    const hold = recoveryHoldRef.current;
+    if (!lifetime || lifetime.signal.aborted || !hold || !frame || resolvingRecovery) return;
+    if (reviewToken === null) {
+      const loaded = await refreshAuthoritative();
+      if (loaded) setError("CURRENT STATE REFRESHED — REVIEW IT BEFORE CONTINUING");
+      return;
+    }
+    setResolvingRecovery(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/sessions/${sessionId}/frame/recovery`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recoveryId: hold.recoveryId,
+          frameId: frame.id,
+          turn: frame.turn,
+          reviewToken,
+          reviewed: true,
+        }),
+      });
+      if (lifetime.signal.aborted) return;
+      if (!response.ok) {
+        await refreshAuthoritative();
+        const currentHold = await inspectSessionRecovery();
+        if (currentHold) setError("RECOVERY STATE CHANGED — REVIEW THE CURRENT FRAME AGAIN");
+        else if (currentHold === null)
+          setRecovery({
+            kind: "committed",
+            message: "RECOVERY WAS ALREADY CLEARED — CURRENT STATE RESTORED",
+          });
+        return;
+      }
+      recoveryHoldRef.current = null;
+      setRecoveryHold(null);
+      setRecoveryChecked(true);
+      persistPendingTurn(null);
+      requestIdRef.current = null;
+      setRecovery({
+        kind: "committed",
+        message: "RECOVERY REVIEW COMPLETE — YOU CAN CHOOSE YOUR NEXT ACTION",
+      });
+    } catch {
+      if (!lifetime.signal.aborted) {
+        await refreshAuthoritative();
+        const currentHold = await inspectSessionRecovery();
+        if (currentHold)
+          setError("RECOVERY COULD NOT BE CLEARED — REVIEW THE CURRENT FRAME AND TRY AGAIN");
+        else if (currentHold === null)
+          setRecovery({
+            kind: "committed",
+            message: "RECOVERY CLEARED — CURRENT STATE RESTORED",
+          });
+      }
+    } finally {
+      if (!lifetime.signal.aborted) setResolvingRecovery(false);
+    }
+  }, [
+    frame,
+    inspectSessionRecovery,
+    persistPendingTurn,
+    refreshAuthoritative,
+    reviewToken,
+    resolvingRecovery,
+    sessionId,
+  ]);
+
+  const retryRecoveredTurn = React.useCallback(async () => {
+    const text = recovery?.retryText;
+    if (!text) return;
+    const prior = pendingTurnRef.current;
+    if (prior) persistPendingTurn(null);
+    setRecovery(null);
+    await submitTurn(text, { draft: prior?.draft ?? draft });
+  }, [draft, persistPendingTurn, recovery?.retryText, submitTurn]);
+
+  const dismissRecovery = React.useCallback(() => {
+    persistPendingTurn(null);
+    requestIdRef.current = null;
+    setRecovery(null);
+  }, [persistPendingTurn]);
+
+  const connectionProblem =
+    connectionState === "error" || (connectionState === "disconnected" && !loading);
+  const recoveryBlocksInput =
+    !recoveryChecked || Boolean(recoveryHold) || recovery?.kind === "unknown";
+
   return (
     <main className="flex h-screen w-screen items-center justify-center bg-black">
       <div className="flex h-[768px] w-[1024px] max-h-screen max-w-screen flex-col">
+        {connectionProblem && (
+          <div
+            role="status"
+            className="mx-2 mt-2 flex flex-shrink-0 flex-wrap items-center justify-between gap-2 break-words border-pixel border-[var(--warning)] bg-black px-3 py-1 font-pixel text-[9px] text-[var(--warning)] [overflow-wrap:anywhere]"
+          >
+            <span>LIVE UPDATES DISCONNECTED — CURRENT STATE MAY HAVE CHANGED</span>
+            <button type="button" className="underline" onClick={reconnect}>
+              RECONNECT
+            </button>
+          </div>
+        )}
+        {historyError && frame && (
+          <div
+            role="alert"
+            className="mx-2 mt-2 flex flex-shrink-0 flex-wrap items-center justify-between gap-2 break-words border-pixel border-[var(--warning)] bg-black px-3 py-1 font-pixel text-[9px] text-[var(--warning)] [overflow-wrap:anywhere]"
+          >
+            <span>TURN HISTORY COULD NOT BE LOADED</span>
+            <button
+              type="button"
+              className="underline"
+              onClick={() => void refreshAuthoritative("history")}
+            >
+              RETRY
+            </button>
+          </div>
+        )}
+        {recovery && frame && (
+          <div
+            role={
+              recovery.kind === "committed" || recovery.kind === "in_progress" ? "status" : "alert"
+            }
+            className="mx-2 mt-2 flex flex-shrink-0 flex-wrap items-center justify-between gap-2 break-words border-pixel border-[var(--accent)] bg-black px-3 py-1 font-pixel text-[9px] text-[var(--accent)] [overflow-wrap:anywhere]"
+          >
+            <span>{recovery.message}</span>
+            <span className="flex gap-3">
+              {pendingTurn && recovery.kind === "unknown" && (
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => void inspectPending(pendingTurn)}
+                >
+                  CHECK STATUS
+                </button>
+              )}
+              {recoveryHold && recovery.kind === "unknown" && !viewingPast && (
+                <button
+                  type="button"
+                  className="underline"
+                  disabled={resolvingRecovery}
+                  onClick={() => void resolveRecoveryHold()}
+                >
+                  {resolvingRecovery ? "CLEARING..." : "CURRENT STATE REVIEWED — CONTINUE"}
+                </button>
+              )}
+              {!recoveryHold && !pendingTurn && recovery.kind === "unknown" && (
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() =>
+                    void refreshAuthoritative().then((loaded) => {
+                      if (loaded) void inspectSessionRecovery();
+                    })
+                  }
+                >
+                  REFRESH CURRENT STATE
+                </button>
+              )}
+              {recovery.retryText && recovery.kind === "failed" && (
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => void retryRecoveredTurn()}
+                >
+                  RETRY ACTION
+                </button>
+              )}
+              {recovery.kind === "committed" && (
+                <button type="button" className="underline" onClick={dismissRecovery}>
+                  DISMISS
+                </button>
+              )}
+            </span>
+          </div>
+        )}
         {error && frame && (
           <div
             role="alert"
@@ -506,7 +1275,11 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
                     ? `WAITING FOR TURN — POSITION ${queuePosition}`
                     : undefined
                 }
-                controlsDisabled={pushBusy || showPushOverlay}
+                draft={viewingPast ? undefined : draft}
+                onDraftChange={viewingPast ? undefined : updateDraft}
+                controlsDisabled={
+                  pushBusy || resolvingRecovery || showPushOverlay || recoveryBlocksInput
+                }
                 streamingText={!viewingPast && busy ? streamingText : undefined}
                 pendingPlayerLine={!viewingPast && busy ? pendingPlayerLine : null}
                 instantNarration={viewingPast ? true : instantNarration}
@@ -521,11 +1294,23 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
                 onSubmit={onSubmit}
               />
             </div>
+          ) : loadError ? (
+            <div
+              role="alert"
+              className="flex h-full flex-col items-center justify-center gap-4 px-4 text-center font-pixel text-[10px] tracking-widest text-[var(--error)]"
+            >
+              <span className="max-w-full break-words [overflow-wrap:anywhere]">{loadError}</span>
+              <button
+                type="button"
+                className="border-pixel border-[var(--error)] px-3 py-2"
+                onClick={() => void refreshAuthoritative("initial")}
+              >
+                RETRY LOAD
+              </button>
+            </div>
           ) : (
             <div className="flex h-full items-center justify-center px-4 text-center font-pixel text-[10px] tracking-widest text-[var(--accent)]">
-              <span className="max-w-full break-words [overflow-wrap:anywhere]">
-                {error ? `ERROR: ${error}` : "◆ LOADING FRAME ◆"}
-              </span>
+              ◆ LOADING FRAME ◆
             </div>
           )}
           {showPushOverlay && !viewingPast && frame?.resolution && pushActor && (
