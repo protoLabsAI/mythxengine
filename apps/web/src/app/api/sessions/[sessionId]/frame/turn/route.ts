@@ -2,7 +2,7 @@
  * POST /api/sessions/:sessionId/frame/turn
  *
  * Runs one GM turn (player intent in, next GameFrame out) — the
- * interactive half of the frame loop. Body: { text, expectedTurn }.
+ * interactive half of the frame loop. Body: { requestId, text, expectedTurn }.
  * 404 unknown session, 503 when no LLM credential is configured.
  *
  * Once the turn has committed its frame, the route schedules a
@@ -13,18 +13,39 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { FrameTurnLedgerError } from "@mythxengine/storage";
 import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { runFrameTurn } from "@/server/frames/executor";
 import { scheduleFrameMemory } from "@/server/frames/schedule-memory";
-import { getSessionManager } from "@/lib/sqlite-tool-context";
+import { getFrameTurnRequestManager, getSessionManager } from "@/lib/sqlite-tool-context";
 import { assertFrameTurn, FrameRequestError, withFrameMutation } from "@/server/frames/admission";
+import {
+  createLedgerToolExecutor,
+  operationHash,
+  waitForQueue,
+} from "@/server/frames/request-ledger";
+import { getEventBus, createEvent } from "@/server/eventBus";
+import {
+  FrameStreamEventTypes,
+  frameChatChannel,
+  type FrameTurnQueuedPayload,
+} from "@/server/frames/stream-events";
 
 const BodySchema = z
   .object({
+    requestId: z.string().uuid(),
     text: z.string().trim().min(1, "text is required"),
     expectedTurn: z.number().int().nonnegative(),
   })
   .strict();
+
+class FrameTurnRecoveryRequiredError extends Error {
+  constructor(public readonly cause: unknown) {
+    super("The turn stopped after execution began. Review the current frame before trying again.");
+    this.name = "FrameTurnRecoveryRequiredError";
+  }
+}
 
 export async function POST(
   request: Request,
@@ -40,16 +61,201 @@ export async function POST(
     );
   }
 
+  const ledger = getFrameTurnRequestManager();
+  const { requestId, text, expectedTurn } = parsed.data;
+  const inputHash = operationHash({ sessionId, text, expectedTurn });
+  const ownerToken = randomUUID();
+
   try {
-    const frame = await withFrameMutation(sessionId, async () => {
-      assertFrameTurn(await getSessionManager().get(sessionId), parsed.data.expectedTurn);
-      return runFrameTurn(sessionId, { text: parsed.data.text });
+    // The FK gives the ledger referential integrity, but surface the HTTP 404
+    // rather than a SQLite constraint error.
+    const initialSession = await getSessionManager().get(sessionId);
+    if (!initialSession) {
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    }
+
+    const registration = await ledger.register({
+      requestId,
+      sessionId,
+      inputHash,
+      expectedTurn,
+      ownerToken,
     });
-    scheduleFrameMemory(sessionId);
-    return NextResponse.json({ frame });
+    if (registration.kind === "duplicate") {
+      const previous = registration.request;
+      if (previous.status === "completed" && previous.frame) {
+        return NextResponse.json(
+          { frame: previous.frame, requestId, replayed: true },
+          { headers: { "x-frame-request-replayed": "true" } }
+        );
+      }
+      const recoveryRequired =
+        previous.status === "recovery_required" ||
+        previous.errorCode === "SESSION_RECOVERY_REQUIRED";
+      return NextResponse.json(
+        {
+          error:
+            previous.errorMessage ??
+            (previous.status === "queued"
+              ? "This frame turn is already queued."
+              : "This frame turn is already in progress."),
+          code: recoveryRequired
+            ? "SESSION_RECOVERY_REQUIRED"
+            : `FRAME_REQUEST_${previous.status.toUpperCase()}`,
+          requestId,
+          recoveryRequired,
+        },
+        { status: 409 }
+      );
+    }
+
+    let active = false;
+    let executionBegan = false;
+    let lastPosition = 0;
+    try {
+      turnAttempt: while (true) {
+        while (!active) {
+          if (request.signal.aborted) {
+            await ledger.settle(requestId, ownerToken, "cancelled", {
+              code: "REQUEST_ABORTED",
+              message: "The player left before this turn started.",
+              effectsMayHaveCommitted: false,
+            });
+            return NextResponse.json(
+              { error: "Frame turn cancelled", code: "FRAME_CANCELLED" },
+              { status: 499 }
+            );
+          }
+          const claim = await ledger.tryClaim(requestId, ownerToken);
+          if (claim.kind === "queued") {
+            if (claim.position !== lastPosition) {
+              lastPosition = claim.position;
+              const channel = frameChatChannel(sessionId);
+              const payload: FrameTurnQueuedPayload = { requestId, position: claim.position };
+              try {
+                getEventBus().publish(
+                  channel,
+                  createEvent(
+                    FrameStreamEventTypes.TURN_QUEUED,
+                    channel,
+                    payload,
+                    { type: "server" },
+                    sessionId
+                  )
+                );
+              } catch (error) {
+                console.warn(
+                  `[frame-turn] could not publish queue position for ${requestId}:`,
+                  error
+                );
+              }
+            }
+            await waitForQueue(request.signal);
+            continue;
+          }
+          active = true;
+        }
+
+        const leaseAbort = new AbortController();
+        const turnSignal = AbortSignal.any([request.signal, leaseAbort.signal]);
+        const heartbeat = setInterval(() => {
+          void ledger
+            .heartbeat(requestId, ownerToken)
+            .then((held) => {
+              if (!held) leaseAbort.abort(new DOMException("Frame lease lost", "AbortError"));
+            })
+            .catch((error) => leaseAbort.abort(error));
+        }, 15_000);
+        heartbeat.unref?.();
+        try {
+          let frame;
+          try {
+            frame = await withFrameMutation(sessionId, async () => {
+              assertFrameTurn(await getSessionManager().get(sessionId), expectedTurn);
+              executionBegan = true;
+              return runFrameTurn(
+                sessionId,
+                { text },
+                {
+                  signal: turnSignal,
+                  executeTool: createLedgerToolExecutor(ledger, requestId, ownerToken),
+                  writeFence: { sessionId, operationId: requestId, ownerToken },
+                }
+              );
+            });
+          } catch (error) {
+            if (
+              !executionBegan &&
+              error instanceof FrameRequestError &&
+              error.code === "FRAME_BUSY"
+            ) {
+              await ledger.releaseToQueue(requestId, ownerToken);
+              active = false;
+              await waitForQueue(request.signal);
+              continue turnAttempt;
+            }
+            throw error;
+          }
+
+          await ledger.complete(requestId, ownerToken, frame);
+          scheduleFrameMemory(sessionId);
+          return NextResponse.json({ frame, requestId });
+        } finally {
+          clearInterval(heartbeat);
+        }
+      }
+    } catch (error) {
+      const aborted =
+        request.signal.aborted || (error instanceof Error && error.name === "AbortError");
+      await ledger.settle(
+        requestId,
+        ownerToken,
+        executionBegan ? "recovery_required" : aborted ? "cancelled" : "failed",
+        {
+          code: aborted ? "REQUEST_ABORTED" : "TURN_FAILED",
+          message: executionBegan
+            ? "The turn stopped after execution began. Review the current frame before trying again."
+            : aborted
+              ? "The player left before this turn started."
+              : "The frame turn failed before execution began.",
+          effectsMayHaveCommitted: executionBegan,
+        }
+      );
+      if (executionBegan) throw new FrameTurnRecoveryRequiredError(error);
+      throw error;
+    }
   } catch (err) {
+    if (err instanceof FrameTurnLedgerError) {
+      return NextResponse.json(
+        {
+          error: err.message,
+          code: err.code,
+          recoveryRequired: err.code === "SESSION_RECOVERY_REQUIRED",
+        },
+        { status: err.code === "QUEUE_FULL" ? 429 : 409 }
+      );
+    }
     if (err instanceof FrameRequestError) {
       return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
+    }
+    if (err instanceof FrameTurnRecoveryRequiredError) {
+      const causeMessage = err.cause instanceof Error ? err.cause.message : String(err.cause);
+      console.error(`[/api/sessions/${sessionId}/frame/turn] recovery required:`, err.cause);
+      return NextResponse.json(
+        {
+          error: err.message,
+          code: "FRAME_RECOVERY_REQUIRED",
+          requestId,
+          recoveryRequired: true,
+        },
+        { status: isCredentialResolutionError(causeMessage) ? 503 : 500 }
+      );
+    }
+    if (request.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+      return NextResponse.json(
+        { error: "Frame turn cancelled", code: "FRAME_CANCELLED" },
+        { status: 499 }
+      );
     }
     const message = err instanceof Error ? err.message : String(err);
     if (message.startsWith("Session not found")) {

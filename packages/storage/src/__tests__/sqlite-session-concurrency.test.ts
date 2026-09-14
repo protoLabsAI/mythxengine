@@ -22,7 +22,11 @@ import {
 } from "@mythxengine/types";
 import { createDatabase, type Database } from "../sqlite/connection.js";
 import { initializeSchema } from "../sqlite/schema.js";
-import { SqliteSessionManager } from "../managers/sqlite-session-manager.js";
+import {
+  SessionWriteFenceError,
+  SqliteSessionManager,
+} from "../managers/sqlite-session-manager.js";
+import { FrameTurnRequestManager } from "../managers/frame-turn-request-manager.js";
 import { createTestSession } from "./fixtures.js";
 
 describe("SqliteSessionManager — concurrent writers", () => {
@@ -80,6 +84,43 @@ describe("SqliteSessionManager — concurrent writers", () => {
   });
 
   describe("writes", () => {
+    it("atomically rejects a paused writer after another connection fences its lease", async () => {
+      await a.create(seed("fenced", ["base"]));
+      let now = Date.parse("2026-01-01T00:00:00.000Z");
+      const ledger = new FrameTurnRequestManager(dbA, { leaseMs: 1_000, now: () => now });
+      await ledger.register({
+        requestId: "request-old",
+        sessionId: "fenced",
+        inputHash: "hash",
+        expectedTurn: 0,
+        ownerToken: "worker-old",
+      });
+      await ledger.tryClaim("request-old", "worker-old");
+
+      const paused = await b.get("fenced");
+      paused!.flags = ["stale-write"];
+      now += 1_001;
+      await expect(
+        ledger.register({
+          requestId: "request-new",
+          sessionId: "fenced",
+          inputHash: "next",
+          expectedTurn: 0,
+          ownerToken: "worker-new",
+        })
+      ).rejects.toMatchObject({ code: "SESSION_RECOVERY_REQUIRED" });
+
+      await expect(
+        b.saveFenced(paused!, {
+          sessionId: "fenced",
+          operationId: "request-old",
+          ownerToken: "worker-old",
+        })
+      ).rejects.toBeInstanceOf(SessionWriteFenceError);
+      a.invalidate("fenced");
+      expect((await a.get("fenced"))!.flags).toEqual(["base"]);
+    });
+
     it("refuses an earlier spread after this manager saves a newer snapshot", async () => {
       await a.create(seed("same-manager", ["base"]));
       const live = (await a.get("same-manager"))!;

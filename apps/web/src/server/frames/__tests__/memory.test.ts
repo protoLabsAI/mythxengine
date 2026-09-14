@@ -236,12 +236,12 @@ function history(): GameFrame[] {
   return (stored().worldState as { frameHistory: GameFrame[] }).frameHistory;
 }
 
-function post(text: string, expectedTurn: number) {
+function post(text: string, expectedTurn: number, requestId = crypto.randomUUID()) {
   return app.route.POST(
     new Request("http://localhost/api/frame/turn", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, expectedTurn }),
+      body: JSON.stringify({ requestId, text, expectedTurn }),
     }),
     { params: Promise.resolve({ sessionId }) }
   );
@@ -464,18 +464,20 @@ describe("frame memory through the production turn route", () => {
     const turn = deferred();
     gmGate = turn.promise;
     gmLines.push(narrationFor(9));
-    const first = post("Go on (9)", 8);
+    const requestId = crypto.randomUUID();
+    const first = post("Go on (9)", 8, requestId);
     await vi.waitFor(() => expect(gm().doStreamCalls).toHaveLength(9));
-    const resent = await post("Go on (9)", 8);
+    const resent = await post("Go on (9)", 8, requestId);
     expect(resent.status).toBe(409);
-    expect(await resent.json()).toMatchObject({ code: "FRAME_BUSY" });
+    expect(await resent.json()).toMatchObject({ code: "FRAME_REQUEST_ACTIVE" });
     turn.resolve();
     expect((await first).status).toBe(200);
 
-    // Resent again after the commit: stale, and it schedules nothing.
-    const late = await post("Go on (9)", 8);
-    expect(late.status).toBe(409);
-    expect(await late.json()).toMatchObject({ code: "FRAME_STALE" });
+    // Resent again after the commit: the recorded frame is returned, and it
+    // schedules nothing a second time.
+    const late = await post("Go on (9)", 8, requestId);
+    expect(late.status).toBe(200);
+    expect(await late.json()).toMatchObject({ replayed: true, frame: { turn: 9 } });
     expect(fixture.afterTasks).toHaveLength(1);
 
     // The scheduled pass, plus duplicate passes from anywhere else, all

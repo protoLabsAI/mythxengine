@@ -100,7 +100,33 @@ it("delivers a curated-only action once with its displayed turn", async () => {
   fireEvent.click(action);
   fireEvent.click(action);
   expect(submit).toHaveBeenCalledTimes(1);
-  expect(submit.mock.calls[0][0]).toEqual({ text: "Inspect", expectedTurn: 2 });
+  expect(submit.mock.calls[0][0]).toEqual({
+    requestId: expect.any(String),
+    text: "Inspect",
+    expectedTurn: 2,
+  });
+  await act(async () => pending.resolve(response({ frame: frame(3) })));
+});
+
+it("shows the durable queue position for its own request", async () => {
+  const pending = deferred<Response>();
+  const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Promise<Response>>(
+    () => pending.promise
+  );
+  mockServer(
+    frame(2, { actions: [{ id: "look", label: "Inspect", kind: "custom", disabled: false }] }),
+    submit
+  );
+  render(<FramePlayPage />);
+  const action = await screen.findByRole("button", { name: "Inspect" });
+  fireEvent.click(action);
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  const requestId = submit.mock.calls[0][0].requestId;
+  emit(FrameStreamEventTypes.TURN_QUEUED, { requestId, position: 2 });
+  expect(screen.getByText("WAITING FOR TURN — POSITION 2")).toBeInTheDocument();
+  emit(FrameStreamEventTypes.TURN_QUEUED, { requestId: "another-tab", position: 1 });
+  expect(screen.getByText("WAITING FOR TURN — POSITION 2")).toBeInTheDocument();
   await act(async () => pending.resolve(response({ frame: frame(3) })));
 });
 
@@ -128,7 +154,11 @@ it("includes the selected shop item in the submitted intent", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Buy" }));
   fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
   await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-  expect(submit.mock.calls[0][0]).toEqual({ text: "Buy (item: Rope [rope])", expectedTurn: 2 });
+  expect(submit.mock.calls[0][0]).toEqual({
+    requestId: expect.any(String),
+    text: "Buy (item: Rope [rope])",
+    expectedTurn: 2,
+  });
 });
 
 it("retains the player's draft after a rejected turn", async () => {

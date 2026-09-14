@@ -45,9 +45,9 @@ The tests cover persisted narration/history and real tool changes, same-turn
 skill loading, next-turn memory and prerequisite reset, tool-only recovery,
 step exhaustion, provider cutoff, and a provider failure after a committed
 tool mutation. The last case deliberately asserts that no new frame is saved
-while the tool mutation remains. Failure is not rollback, and rerunning a
-mutating turn is not guaranteed safe. Durable operation recovery, cancellation,
-and deduplication remain [#665](https://github.com/protoLabsAI/mythxengine/issues/665).
+while the tool mutation remains. Failure is not rollback, and the
+[frame request ledger](./frame-request-ledger.md) prevents automatic replay of
+that uncertain mutation while requiring the player to review current state.
 The provider boundary and its API characterization are documented in the
 [host-owned GM turn port](./host-gm-turn-port.md).
 

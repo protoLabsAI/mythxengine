@@ -10,8 +10,7 @@ finish reason.
 The active implementation is `createApiSdkGMTurnPort`. Frame execution selects
 it directly after resolving the existing orchestrator model. There is no native
 selection, fallback, launcher call, or second engine in this slice. Native frame
-activation remains disabled until the request ledger/cancellation work in #665
-and native parity work in #666 are complete.
+activation remains disabled until native parity work in #666 is complete.
 
 ## Ownership
 
@@ -42,6 +41,8 @@ The API adapter retains the existing behavior:
 - actual `finishReason`, capped outcome, step count, and tool-name reporting;
 - a flush before provider errors reach the executor, so live subscribers do not
   lose already approved narration.
+- request abort propagation and a host-owned tool execution callback, allowing
+  the durable ledger to deduplicate mutations outside the provider adapter.
 
 The adapter deliberately returns only fields the host consumes from SDK steps.
 Provider-private response messages remain inside the adapter and are used only
@@ -68,5 +69,6 @@ pnpm --filter @mythxengine/web exec vitest run \
 ```
 
 Request identity, cancellation propagation, deduplication, session locking, and
-crash recovery remain #665. This port does not claim rollback: a provider error
-after a mutating tool can still leave the mutation committed without a frame.
+crash recovery are documented in [Frame Request Ledger](./frame-request-ledger.md).
+The port does not claim rollback: a provider error after a mutating tool can
+still leave the mutation committed without a frame, which forces human review.

@@ -265,6 +265,28 @@ describe("runFramePush", () => {
     expect(updated.party[0].trauma?.length).toBe(1);
   });
 
+  it("marks execution started before a push save can fail with partial state", async () => {
+    const frame = makeFrame();
+    const { ctx, sessions } = makeCtx(makeSession(frame));
+    let executionBegan = false;
+    ctx.sessions.save = vi.fn(async (state: SessionState) => {
+      // Model a driver that committed the stress/RNG write but lost the
+      // response before the frame-upgrade write could run.
+      sessions.set(state.metadata.id, structuredClone(state));
+      throw new Error("connection lost after commit");
+    });
+
+    await expect(
+      runFramePush("s1", frame.id, ctx, { onExecutionStart: () => (executionBegan = true) })
+    ).rejects.toThrow("connection lost after commit");
+    expect(executionBegan).toBe(true);
+    expect(sessions.get("s1")!.characters["char-1"].stress?.current).toBe(2);
+    expect(
+      ((sessions.get("s1")!.worldState as Record<string, unknown>).lastFrame as GameFrame)
+        .resolution?.pushed
+    ).toBeUndefined();
+  });
+
   it("rejects a second push of the same roll with 409", async () => {
     const frame = makeFrame();
     const session = makeSession(frame);

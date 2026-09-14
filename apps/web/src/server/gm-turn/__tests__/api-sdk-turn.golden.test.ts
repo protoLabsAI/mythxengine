@@ -1,6 +1,6 @@
 /** Characterization golden for the active API implementation of HostGMTurnPort. */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MockLanguageModelV3 } from "ai/test";
 import { z } from "zod";
 import type { ToolContext } from "@mythxengine/types";
@@ -106,6 +106,8 @@ describe("API SDK host GM-turn port", () => {
     ]);
     const streamed: string[] = [];
     let flushes = 0;
+    const abort = new AbortController();
+    const executeTool = vi.fn((call: { execute: () => Promise<unknown> }) => call.execute());
 
     const result = await createApiSdkGMTurnPort(model).run({
       system: "Fixture system prompt",
@@ -117,6 +119,8 @@ describe("API SDK host GM-turn port", () => {
       tools: [echoTool],
       resolveActiveToolNames: () => ["host_echo", "not_registered"],
       toolContext: { sessionId: "session-owned" } as ToolContext,
+      executeTool,
+      signal: abort.signal,
       stepCap: 4,
       stream: {
         delta: (chunk) => streamed.push(chunk),
@@ -145,6 +149,14 @@ describe("API SDK host GM-turn port", () => {
       sessionId: "session-owned",
       doubled: 8,
     });
+    expect(executeTool).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        toolCallId: "call-1",
+        tool: echoTool,
+        input: { sessionId: "session-owned", value: 4 },
+      })
+    );
+    expect(model.doStreamCalls[0].abortSignal).toBe(abort.signal);
   });
 
   it("keeps cap metadata while recovering tool-only narration without tools", async () => {

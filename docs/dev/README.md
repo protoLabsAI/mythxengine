@@ -16,6 +16,7 @@ CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance gates.
 - **[New-Game Setup](./new-game-setup.md)** - Owned drafts, atomic publication, durable cancellation, retries, and browser acceptance
 
 - **[Frame Request Admission](./frame-admission.md)** - Reject overlapping and obsolete frame mutations; recovery boundaries
+- **[Frame Request Ledger](./frame-request-ledger.md)** - Durable request identity, session queue, cancellation, and uncertain-mutation recovery
 - **[Session Revisions](./session-revisions.md)** - Optimistic concurrency for shared session storage; stale saves and resurrection
 - **[Harness Stream Integrity](./harness-stream-integrity.md)** - Complete-stream validation, all-round evidence, and telemetry isolation
 - **[Runtime Dependency Refresh](./runtime-refresh.md)** - AI stack, generated types, and dependency policy

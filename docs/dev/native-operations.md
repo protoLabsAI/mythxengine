@@ -56,8 +56,9 @@ occupied fail-closed. Its waiters still expire; the scheduler never pretends tha
 a timeout proves cleanup. Real provider adapters must implement bounded cleanup
 and must not resolve their cleanup handle while native work can still execute.
 
-Cancellation is not SQLite rollback or mutating-call deduplication. Session
-locking and the durable request ledger remain #665.
+Cancellation is not SQLite rollback. Frame session locking and mutating-call
+deduplication are supplied by the
+[frame request ledger](./frame-request-ledger.md) around the consumer.
 
 ## Deadlines, budgets, and workflow ownership
 
@@ -87,7 +88,7 @@ while a native turn owns its permit; any such workflow needs explicit staging.
 
 ## Remaining wiring and verification
 
-The consumer integration gates remain #665 (GM/session ownership), #667
+The remaining consumer integration gates are #666 (native GM transport), #667
 (players), #669 (canonical worldgen), and #662 (explicit verification/onboarding).
 Provider isolation, local request authorization, managed login and safe public
 error presentation remain separate. This internal port does not masquerade as

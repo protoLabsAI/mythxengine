@@ -60,6 +60,6 @@ counter — so a careless `-u` cannot quietly bless a broken loop.
 ## Still open
 
 Deterministic isolation for seeded runs and rejecting zero-work engine
-stress are **#709**. Durable turn identity, cancellation and
-partial-effect recovery are **#665**; this scenario deliberately plays
-only turns that complete.
+stress are **#709**. This scenario deliberately plays only turns that
+complete; crash, retry, cancellation, and partial-effect recovery live in the
+[frame request ledger suite](./frame-request-ledger.md).

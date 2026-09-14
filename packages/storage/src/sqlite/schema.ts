@@ -176,6 +176,63 @@ CREATE INDEX IF NOT EXISTS idx_story_pages_act ON story_pages(session_id, act_nu
 -- One page per window of committed frames, whoever asks and however often.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_story_pages_frame_window
   ON story_pages(session_id, trigger_turn_id) WHERE trigger_turn_id IS NOT NULL;
+
+-- Durable admission and operation identity for frame turns (#665).
+-- A request id identifies one immutable player intent. Terminal requests are
+-- retained so a transport retry can return the committed frame, while an
+-- interrupted or uncertain mutation can never be executed automatically.
+CREATE TABLE IF NOT EXISTS frame_turn_requests (
+  request_id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  input_hash TEXT NOT NULL,
+  expected_turn INTEGER NOT NULL CHECK (expected_turn >= 0),
+  status TEXT NOT NULL CHECK (
+    status IN ('queued', 'active', 'completed', 'failed', 'cancelled', 'recovery_required')
+  ),
+  owner_token TEXT,
+  heartbeat_at TEXT,
+  frame_json TEXT,
+  error_code TEXT,
+  error_message TEXT,
+  effects_may_have_committed INTEGER NOT NULL DEFAULT 0 CHECK (effects_may_have_committed IN (0, 1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  completed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_frame_turn_requests_session_queue
+  ON frame_turn_requests(session_id, status, created_at, request_id);
+-- SQLite enforces the cross-process, per-session operation lock for us.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_frame_turn_requests_one_active
+  ON frame_turn_requests(session_id) WHERE status = 'active';
+
+-- One mutation owner per frame session, including the deterministic push route.
+CREATE TABLE IF NOT EXISTS frame_session_locks (
+  session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  operation_id TEXT NOT NULL,
+  owner_token TEXT NOT NULL,
+  operation_type TEXT NOT NULL DEFAULT 'turn' CHECK (operation_type IN ('turn', 'push')),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'recovery_required')),
+  heartbeat_at TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  error_code TEXT,
+  error_message TEXT,
+  effects_may_have_committed INTEGER NOT NULL DEFAULT 0 CHECK (effects_may_have_committed IN (0, 1))
+);
+
+-- The provider's tool-call id is the durable mutation id. A started call
+-- without a stored result is deliberately uncertain: retrying it could apply
+-- the same state mutation twice.
+CREATE TABLE IF NOT EXISTS frame_turn_tool_calls (
+  request_id TEXT NOT NULL REFERENCES frame_turn_requests(request_id) ON DELETE CASCADE,
+  tool_call_id TEXT NOT NULL,
+  tool_name TEXT NOT NULL,
+  input_hash TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('started', 'completed', 'uncertain')),
+  result_json TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (request_id, tool_call_id)
+);
 `;
 
 /**
@@ -207,6 +264,26 @@ const MIGRATIONS: ReadonlyArray<{ description: string; sql: string }> = [
   {
     description: "story_pages.attempts (#710 — bounded frame-page retries)",
     sql: "ALTER TABLE story_pages ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0",
+  },
+  {
+    description: "frame_session_locks.operation_type (#665 — durable operation recovery)",
+    sql: "ALTER TABLE frame_session_locks ADD COLUMN operation_type TEXT NOT NULL DEFAULT 'turn'",
+  },
+  {
+    description: "frame_session_locks.status (#665 — recovery hold)",
+    sql: "ALTER TABLE frame_session_locks ADD COLUMN status TEXT NOT NULL DEFAULT 'active'",
+  },
+  {
+    description: "frame_session_locks.error_code (#665 — recovery reason)",
+    sql: "ALTER TABLE frame_session_locks ADD COLUMN error_code TEXT",
+  },
+  {
+    description: "frame_session_locks.error_message (#665 — recovery copy)",
+    sql: "ALTER TABLE frame_session_locks ADD COLUMN error_message TEXT",
+  },
+  {
+    description: "frame_session_locks.effects_may_have_committed (#665 — recovery safety)",
+    sql: "ALTER TABLE frame_session_locks ADD COLUMN effects_may_have_committed INTEGER NOT NULL DEFAULT 0",
   },
 ];
 

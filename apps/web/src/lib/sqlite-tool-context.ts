@@ -22,8 +22,10 @@ import {
   FileMediaManager,
   ActManager,
   StoryPageManager,
+  FrameTurnRequestManager,
+  SessionWriteFenceError,
 } from "@mythxengine/storage";
-import type { Database } from "@mythxengine/storage";
+import type { Database, SessionWriteFence } from "@mythxengine/storage";
 import { getDefaultRulesContext } from "@mythxengine/engine";
 import { getEventBus } from "../server/eventBus";
 import { DB_PATH, DATA_DIR } from "./data-paths";
@@ -37,6 +39,7 @@ let _worldMediaManager: WorldMediaManager | null = null;
 let _sessionMediaManager: FileMediaManager | null = null;
 let _actManager: ActManager | null = null;
 let _storyPageManager: StoryPageManager | null = null;
+let _frameTurnRequestManager: FrameTurnRequestManager | null = null;
 
 /**
  * Get the shared database connection
@@ -112,6 +115,14 @@ export function getStoryPageManager(): StoryPageManager {
   return _storyPageManager;
 }
 
+/** Durable, cross-process frame-turn admission and operation ledger. */
+export function getFrameTurnRequestManager(): FrameTurnRequestManager {
+  if (!_frameTurnRequestManager) {
+    _frameTurnRequestManager = new FrameTurnRequestManager(getSharedDb());
+  }
+  return _frameTurnRequestManager;
+}
+
 /**
  * Create an event bus adapter that bridges to our EventBus
  */
@@ -174,9 +185,36 @@ const defaultGetRules: GetRulesFunction = async () => getDefaultRulesContext();
  *
  * Drop-in replacement for createPayloadToolContext.
  */
-export function createSqliteToolContext(options?: { getRules?: GetRulesFunction }): ToolContext {
+function fencedSessions(fence: SessionWriteFence): ToolContext["sessions"] {
+  const manager = getSessionManager();
   return {
-    sessions: getSessionManager(),
+    get: (sessionId) => manager.get(sessionId),
+    getOrCreate: async (sessionId) => {
+      const session = await manager.get(sessionId);
+      if (!session || sessionId !== fence.sessionId) {
+        throw new SessionWriteFenceError(fence.sessionId);
+      }
+      return session;
+    },
+    // A frame operation owns an existing session. Creating through this
+    // scoped context could not be protected by its existing-row lease.
+    create: async () => {
+      throw new SessionWriteFenceError(fence.sessionId);
+    },
+    save: (state) => manager.saveFenced(state, fence),
+    mutate: (sessionId, change) => manager.mutateFenced(sessionId, fence, change),
+    delete: (sessionId) => manager.deleteFenced(sessionId, fence),
+    list: () => manager.list(),
+    invalidate: (sessionId) => manager.invalidate(sessionId),
+  };
+}
+
+export function createSqliteToolContext(options?: {
+  getRules?: GetRulesFunction;
+  writeFence?: SessionWriteFence;
+}): ToolContext {
+  return {
+    sessions: options?.writeFence ? fencedSessions(options.writeFence) : getSessionManager(),
     worldPacks: getWorldPackManager(),
     eventBus: createEventBusAdapter(),
     getRules: options?.getRules || defaultGetRules,
