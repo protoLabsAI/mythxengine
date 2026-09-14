@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WorldMediaManager } from "../managers/world-media-manager.js";
 import { FileMediaManager } from "../managers/media-manager.js";
-import { withMediaLock } from "../utils/media-lock.js";
+import { activeMediaLockCount, withMediaLock } from "../utils/media-lock.js";
 import { createDatabase } from "../sqlite/connection.js";
 import type { MediaEntry } from "../schemas/media.js";
 
@@ -257,5 +257,22 @@ describe("media manifest transactions", () => {
     await manager.save("shared", entry("delete", { filename: "shared.png" }), data);
     await manager.delete("shared", "delete");
     expect(await readFile(join(root, "worlds", "shared", "media", "shared.png"))).toEqual(data);
+  });
+
+  it("releases completed and failed in-process queue entries", async () => {
+    const directory = join(root, "worlds", "shared", "media");
+    expect(activeMediaLockCount()).toBe(0);
+    await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        withMediaLock(directory, async () => {
+          if (index === 7) throw new Error("expected failure");
+        }).catch((error: unknown) => {
+          if (!(error instanceof Error) || error.message !== "expected failure") throw error;
+        })
+      )
+    );
+    expect(activeMediaLockCount()).toBe(0);
+    await withMediaLock(directory, async () => undefined);
+    expect(activeMediaLockCount()).toBe(0);
   });
 });

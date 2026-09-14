@@ -6,6 +6,11 @@ import { ensureDir } from "./ensure-dir.js";
 
 const queues = new Map<string, Promise<void>>();
 
+/** Package-internal diagnostic used to pin queue cleanup in regression tests. */
+export function activeMediaLockCount(): number {
+  return queues.size;
+}
+
 /**
  * Serialize a complete media mutation, including file cleanup. Canonical paths
  * share a queue across manager instances. SQLite's OS lock extends that boundary
