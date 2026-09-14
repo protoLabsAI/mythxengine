@@ -429,46 +429,53 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
 
   return (
     <main className="flex h-screen w-screen items-center justify-center bg-black">
-      <div className="relative h-[768px] w-[1024px] max-h-screen max-w-screen">
-        {viewedFrame ? (
-          <div className="h-full" inert={showPushOverlay && !viewingPast}>
-            <FrameSurface
-              frame={viewedFrame}
-              busy={viewingPast ? false : busy}
-              controlsDisabled={pushBusy || showPushOverlay}
-              streamingText={!viewingPast && busy ? streamingText : undefined}
-              pendingPlayerLine={!viewingPast && busy ? pendingPlayerLine : null}
-              instantNarration={viewingPast ? true : instantNarration}
-              readOnly={viewingPast}
-              turnNav={turnNav}
-              targetEnemyId={viewingPast ? null : targetEnemyId}
-              selectedChoiceId={viewingPast ? null : choiceId}
-              onTargetEnemy={setTargetEnemyId}
-              onSelectDialogueResponse={onDialogueResponse}
-              onSelectShopItem={setChoiceId}
-              onSelectRestOption={onRestOption}
-              onSubmit={onSubmit}
-            />
-          </div>
-        ) : (
-          <div className="flex h-full items-center justify-center font-pixel text-[10px] tracking-widest text-[var(--accent)]">
-            {error ? `ERROR: ${error}` : "◆ LOADING FRAME ◆"}
-          </div>
-        )}
-        {showPushOverlay && !viewingPast && frame?.resolution && pushActor && (
-          <PushOverlay
-            resolution={frame.resolution}
-            actor={pushActor}
-            onPush={() => void onPush()}
-            onAccept={onAcceptOutcome}
-            busy={pushBusy}
-          />
-        )}
+      <div className="flex h-[768px] w-[1024px] max-h-screen max-w-screen flex-col">
         {error && frame && (
-          <div className="absolute bottom-2 left-2 border-pixel border-[var(--error)] bg-black/80 px-3 py-1 font-pixel text-[9px] text-[var(--error)]">
+          <div
+            role="alert"
+            className="mx-2 mt-2 flex-shrink-0 break-words border-pixel border-[var(--error)] bg-black px-3 py-1 font-pixel text-[9px] text-[var(--error)] [overflow-wrap:anywhere]"
+          >
             {error}
           </div>
         )}
+        <div className="relative min-h-0 flex-1">
+          {viewedFrame ? (
+            <div className="h-full" inert={showPushOverlay && !viewingPast}>
+              <FrameSurface
+                frame={viewedFrame}
+                busy={viewingPast ? false : busy}
+                controlsDisabled={pushBusy || showPushOverlay}
+                streamingText={!viewingPast && busy ? streamingText : undefined}
+                pendingPlayerLine={!viewingPast && busy ? pendingPlayerLine : null}
+                instantNarration={viewingPast ? true : instantNarration}
+                readOnly={viewingPast}
+                turnNav={turnNav}
+                targetEnemyId={viewingPast ? null : targetEnemyId}
+                selectedChoiceId={viewingPast ? null : choiceId}
+                onTargetEnemy={setTargetEnemyId}
+                onSelectDialogueResponse={onDialogueResponse}
+                onSelectShopItem={setChoiceId}
+                onSelectRestOption={onRestOption}
+                onSubmit={onSubmit}
+              />
+            </div>
+          ) : (
+            <div className="flex h-full items-center justify-center px-4 text-center font-pixel text-[10px] tracking-widest text-[var(--accent)]">
+              <span className="max-w-full break-words [overflow-wrap:anywhere]">
+                {error ? `ERROR: ${error}` : "◆ LOADING FRAME ◆"}
+              </span>
+            </div>
+          )}
+          {showPushOverlay && !viewingPast && frame?.resolution && pushActor && (
+            <PushOverlay
+              resolution={frame.resolution}
+              actor={pushActor}
+              onPush={() => void onPush()}
+              onAccept={onAcceptOutcome}
+              busy={pushBusy}
+            />
+          )}
+        </div>
       </div>
     </main>
   );

@@ -26,7 +26,7 @@ export function WorldPanel({
   return (
     <Frame variant="default" title={title} fillContent className={className}>
       <div className="flex h-full flex-col gap-2 overflow-y-auto">
-        <div className="text-[10px] leading-snug text-[var(--foreground-muted)]">
+        <div className="break-words text-[10px] leading-snug text-[var(--foreground-muted)] [overflow-wrap:anywhere]">
           <span className="font-pixel text-[8px] uppercase text-[var(--foreground)]">Where </span>
           {location ?? "Unknown"}
           {time && (
@@ -56,7 +56,7 @@ export function WorldPanel({
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <span
-                    className={`font-pixel text-[8px] uppercase ${
+                    className={`min-w-0 truncate font-pixel text-[8px] uppercase ${
                       critical
                         ? "animate-pulse text-[var(--error)]"
                         : "text-[var(--foreground-muted)]"
