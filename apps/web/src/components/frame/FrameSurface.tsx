@@ -155,7 +155,7 @@ function SceneViewport({
 
       {/* Overlays sit on the art so the panels keep their height. */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-2">
-        <span className="bg-[var(--surface)]/90 px-2 py-1 font-pixel text-[9px] uppercase tracking-widest text-[var(--foreground)]">
+        <span className="max-w-[60%] truncate bg-[var(--surface)]/90 px-2 py-1 font-pixel text-[9px] uppercase tracking-widest text-[var(--foreground)]">
           {location ?? "Unknown"}
         </span>
         {time && (
@@ -268,7 +268,7 @@ export function FrameSurface({
     : frame.actions;
 
   const playerEcho = pendingPlayerLine?.trim() ? (
-    <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground-muted)] opacity-70">
+    <p className="break-words whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground-muted)] opacity-70 [overflow-wrap:anywhere]">
       {"> "}
       {pendingPlayerLine.trim()}
     </p>
@@ -302,145 +302,159 @@ export function FrameSurface({
 
   return (
     <div
-      className={`flex h-full w-full flex-col gap-2 bg-[var(--background)] p-2 ${className ?? ""}`}
+      className={`grid h-full min-h-0 w-full grid-cols-1 grid-rows-[minmax(280px,1fr)_auto_auto] gap-2 overflow-y-auto bg-[var(--background)] p-2 md:grid-cols-[minmax(0,1fr)_230px] md:grid-rows-[minmax(0,1fr)_auto] md:overflow-hidden ${className ?? ""}`}
     >
-      <div className="flex min-h-0 flex-1 gap-2">
-        {/* Left column: scene viewport over the narration panel. */}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
-          <SceneViewport
-            image={frame.image}
-            location={frame.location}
-            time={frame.time}
-            turn={frame.turn}
-          >
-            {turnControls}
-          </SceneViewport>
+      {/* Main play column. On narrow/short screens it keeps the first row,
+          followed immediately by the action bar; status panels reflow below
+          both so they cannot squeeze narration into an unreadable strip. */}
+      <div className="flex min-w-0 flex-col gap-2 md:min-h-0">
+        <SceneViewport
+          image={frame.image}
+          location={frame.location}
+          time={frame.time}
+          turn={frame.turn}
+        >
+          {turnControls}
+        </SceneViewport>
 
-          {/* Combat tableau stays pinned — targeting must not scroll away. */}
-          {showBands && frame.sceneType === "combat" && frame.combat && (
-            <div className="flex-shrink-0">
-              <CombatBand
-                combat={frame.combat}
-                targetId={targetEnemyId}
-                onTarget={handleTargetEnemy}
-                disabled={disabled || readOnly}
-              />
-            </div>
-          )}
+        {/* Combat tableau stays pinned — targeting must not scroll away. */}
+        {showBands && frame.sceneType === "combat" && frame.combat && (
+          <div className="flex-shrink-0">
+            <CombatBand
+              combat={frame.combat}
+              targetId={targetEnemyId}
+              onTarget={handleTargetEnemy}
+              disabled={disabled || readOnly}
+            />
+          </div>
+        )}
 
-          {/* Floor of roughly three lines — prose is what the player is
+        {/* Floor of roughly three lines — prose is what the player is
               actually reading, so it is not squeezed out by art. */}
-          <Frame variant="default" fillContent className="min-h-[124px] flex-1">
-            <div className="flex h-full flex-col gap-3 overflow-y-auto font-mono" onClick={tw.skip}>
-              {/* With no art there is no viewport to carry the location,
+        <Frame variant="default" fillContent className="min-h-[124px] flex-1">
+          <div
+            className="flex h-full flex-col gap-3 overflow-x-hidden overflow-y-auto font-mono"
+            onClick={tw.skip}
+          >
+            {/* With no art there is no viewport to carry the location,
                   time and turn controls — they move in here rather than
                   disappearing with it. */}
-              {!hasViewport && (
-                <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--foreground-muted)]/30 pb-2">
-                  <span className="font-pixel text-[9px] uppercase tracking-widest text-[var(--foreground)]">
-                    {frame.location ?? "Unknown"}
-                    <span className="ml-2 text-[var(--primary)]">TURN {frame.turn}</span>
-                  </span>
-                  <span className="flex items-center gap-2">
-                    {frame.time && (
-                      <span className="font-pixel text-[8px] tracking-widest text-[var(--foreground-muted)]">
-                        {frame.time.formatted}
-                      </span>
-                    )}
-                    {turnControls}
-                  </span>
-                </div>
-              )}
+            {!hasViewport && (
+              <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--foreground-muted)]/30 pb-2">
+                <span className="min-w-0 break-words font-pixel text-[9px] uppercase tracking-widest text-[var(--foreground)] [overflow-wrap:anywhere]">
+                  {frame.location ?? "Unknown"}
+                  <span className="ml-2 text-[var(--primary)]">TURN {frame.turn}</span>
+                </span>
+                <span className="flex items-center gap-2">
+                  {frame.time && (
+                    <span className="font-pixel text-[8px] tracking-widest text-[var(--foreground-muted)]">
+                      {frame.time.formatted}
+                    </span>
+                  )}
+                  {turnControls}
+                </span>
+              </div>
+            )}
 
-              {!streaming && frame.resolution && <OutcomeCard resolution={frame.resolution} />}
+            {!streaming && frame.resolution && <OutcomeCard resolution={frame.resolution} />}
 
-              {streaming ? (
-                <>
-                  {playerEcho}
-                  <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)]">
-                    {tw.visible}
-                    <span className="animate-pulse">▌</span>
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)]">
-                    {tw.visible}
-                    {!tw.done && <span className="animate-pulse">▌</span>}
-                  </p>
-                  {playerEcho}
-                </>
-              )}
+            {streaming ? (
+              <>
+                {playerEcho}
+                <p className="break-words whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)] [overflow-wrap:anywhere]">
+                  {tw.visible}
+                  <span className="animate-pulse">▌</span>
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="break-words whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)] [overflow-wrap:anywhere]">
+                  {tw.visible}
+                  {!tw.done && <span className="animate-pulse">▌</span>}
+                </p>
+                {playerEcho}
+              </>
+            )}
 
-              {showBands && frame.hints.length > 0 && (
-                <ul className="text-[12px] text-[var(--info)]">
-                  {frame.hints.map((h) => (
-                    <li key={h}>· {h}</li>
-                  ))}
-                </ul>
-              )}
+            {showBands && frame.hints.length > 0 && (
+              <ul className="text-[12px] text-[var(--info)]">
+                {frame.hints.map((h) => (
+                  <li key={h}>· {h}</li>
+                ))}
+              </ul>
+            )}
 
-              {showBands && frame.sceneType === "dialogue" && frame.dialogue && (
-                <DialogueBand
-                  dialogue={frame.dialogue}
-                  selectedId={selectedChoiceId}
-                  onRespond={handleDialogueResponse}
-                  disabled={disabled || readOnly}
-                />
-              )}
-              {showBands && frame.sceneType === "shop" && frame.shop && (
-                <ShopBand
-                  shop={frame.shop}
-                  selectedId={selectedChoiceId}
-                  onSelect={handleShopItem}
-                  disabled={disabled || readOnly}
-                />
-              )}
-              {showBands && frame.sceneType === "rest" && frame.rest && (
-                <RestBand
-                  rest={frame.rest}
-                  selectedId={selectedChoiceId}
-                  onSelect={handleRestOption}
-                  disabled={disabled || readOnly}
-                />
-              )}
+            {showBands && frame.sceneType === "dialogue" && frame.dialogue && (
+              <DialogueBand
+                dialogue={frame.dialogue}
+                selectedId={selectedChoiceId}
+                onRespond={handleDialogueResponse}
+                disabled={disabled || readOnly}
+              />
+            )}
+            {showBands && frame.sceneType === "shop" && frame.shop && (
+              <ShopBand
+                shop={frame.shop}
+                selectedId={selectedChoiceId}
+                onSelect={handleShopItem}
+                disabled={disabled || readOnly}
+              />
+            )}
+            {showBands && frame.sceneType === "rest" && frame.rest && (
+              <RestBand
+                rest={frame.rest}
+                selectedId={selectedChoiceId}
+                onSelect={handleRestOption}
+                disabled={disabled || readOnly}
+              />
+            )}
 
-              {busy && !streaming && <ThinkingIndicator />}
-            </div>
-          </Frame>
-        </div>
-
-        {/* Right column: party over world. */}
-        <div className="flex w-[230px] flex-shrink-0 flex-col gap-2">
-          <PartyPanel party={frame.party} className="min-h-0 flex-[1.2]" />
-          <WorldPanel
-            clocks={frame.clocks}
-            location={frame.location}
-            time={frame.time}
-            className="min-h-0 flex-1"
-          />
-        </div>
+            {busy && !streaming && <ThinkingIndicator />}
+          </div>
+        </Frame>
       </div>
 
-      {/* Action bar spans both columns. */}
-      {readOnly ? (
-        <div className="flex flex-shrink-0 items-center justify-center border-pixel border-[var(--accent)] bg-[var(--surface)] p-3 font-pixel text-[10px] tracking-widest text-[var(--accent)]">
-          VIEWING TURN {frame.turn} — ▶ TO RETURN
-        </div>
-      ) : (
-        <ParserInput
-          key={frame.id}
-          actions={actions}
-          allowFreeText={frame.allowFreeText}
-          onSubmit={onSubmit}
-          disabled={disabled}
-          placeholder={
-            frame.sceneType === "combat" && !targetEnemyId
-              ? "pick a target, or describe your move…"
-              : "what do you do?"
-          }
+      {/* Action bar is the second mobile row, ahead of the reflowed status
+          panels. At desktop width it spans the play and status columns. */}
+      <div className="min-w-0 md:col-span-2 md:row-start-2">
+        {readOnly ? (
+          <div className="flex flex-shrink-0 items-center justify-center border-pixel border-[var(--accent)] bg-[var(--surface)] p-3 font-pixel text-[10px] tracking-widest text-[var(--accent)]">
+            VIEWING TURN {frame.turn} — ▶ TO RETURN
+          </div>
+        ) : (
+          <ParserInput
+            key={frame.id}
+            actions={actions}
+            allowFreeText={frame.allowFreeText}
+            onSubmit={onSubmit}
+            disabled={disabled}
+            placeholder={
+              frame.sceneType === "combat" && !targetEnemyId
+                ? "pick a target, or describe your move…"
+                : "what do you do?"
+            }
+          />
+        )}
+      </div>
+
+      {/* Party/world stay beside play at the supported desktop minimum. They
+          become one or two full-width rows below the action bar on smaller
+          viewports, where the surface itself scrolls. */}
+      <aside
+        aria-label="Party and world status"
+        className="grid min-h-0 min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 md:col-start-2 md:row-start-1 md:flex md:w-[230px] md:flex-col"
+      >
+        <PartyPanel
+          party={frame.party}
+          className="min-h-[180px] min-w-0 md:min-h-0 md:flex-[1.2]"
         />
-      )}
+        <WorldPanel
+          clocks={frame.clocks}
+          location={frame.location}
+          time={frame.time}
+          className="min-h-[180px] min-w-0 md:min-h-0 md:flex-1"
+        />
+      </aside>
     </div>
   );
 }
