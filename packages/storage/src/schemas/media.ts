@@ -65,7 +65,7 @@ export const MediaEntrySchema = z.object({
   role: z.string().optional(),
 
   /** File size in bytes */
-  sizeBytes: z.number().optional(),
+  sizeBytes: z.number().int().nonnegative().optional(),
 
   /** Dimensions decoded from the persisted image bytes. */
   width: z.number().int().positive().optional(),

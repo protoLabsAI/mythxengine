@@ -40,4 +40,16 @@ describe("generated media provenance schema", () => {
       providerMetadata: { providerCreatedAt: 1_725_000_000 },
     });
   });
+
+  it.each([-1, 1.5])("rejects an invalid media byte count (%s)", (sizeBytes) => {
+    expect(
+      MediaEntrySchema.safeParse({
+        id: "media-invalid-size",
+        filename: "gen_media-invalid-size.png",
+        mimeType: "image/png",
+        sizeBytes,
+        createdAt: "2026-09-14T00:00:00.000Z",
+      }).success
+    ).toBe(false);
+  });
 });
