@@ -147,7 +147,7 @@ for the presentation model.
 > — what landed, the open human gates, the ordered next-sprint queue, and
 > the traps that cost the most time (read §6 before debugging).
 
-## MCP Tools (159 tools)
+## MCP Tools (160 tools)
 
 **Architecture Note:** Most MCP tools are now adapters over shared transport-agnostic tool implementations from `@mythxengine/tools`. The MCP server uses the `toMCPTools()` adapter to convert shared tools to MCP format, providing dependency injection for session management, world packs, and rules context. This allows the same tool logic to be used across MCP, LangGraph, and other transports.
 
@@ -157,13 +157,14 @@ for the presentation model.
 - `roll_test` - Perform skill/ability tests with position/effect framing, returns five-tier outcome and suggested GM moves
 - `roll_custom_test` - Perform a custom test defined in the world pack rules (e.g., panic check, sanity roll)
 
-### Stress Tools (5) - FitD-Style Mechanics
+### Stress Tools (6) - FitD-Style Mechanics, or Stress as a Penalty
 
 - `get_stress` - Get a character's current stress, trauma status, and push safety
 - `push_roll` - Spend 2 stress for +1d6 bonus after failure/partial
 - `resist_consequence` - Spend 1-3 stress to reduce consequence severity
 - `recover_stress` - Recover stress during rest (2 per short rest, all on long rest)
 - `flashback` - Spend 2 stress for retroactive preparation
+- `adjust_stress` - Add stress (number or dice), relieve it (never below the minimum), or move the minimum
 
 ### Character Tools (8)
 
