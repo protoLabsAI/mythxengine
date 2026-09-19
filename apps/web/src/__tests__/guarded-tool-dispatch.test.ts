@@ -276,6 +276,39 @@ describe.each<[string, Execute]>([
     }
   );
 
+  it("drops the session snapshot when the handler throws (#828)", async () => {
+    const { definition } = fixture();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const ctx = context("host-session");
+    const handler = vi.fn(async () => {
+      throw new Error("mutated the session, then failed");
+    });
+
+    await expect(execute({ ...definition, handler }, {}, ctx)).resolves.toMatchObject({
+      status: "denied",
+    });
+    expect(ctx.sessions.invalidate).toHaveBeenCalledWith("host-session");
+    warn.mockRestore();
+  });
+
+  it("keeps the handler's denial when dropping the snapshot itself fails", async () => {
+    const { definition } = fixture();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const ctx = context("host-session");
+    vi.mocked(ctx.sessions.invalidate).mockImplementation(() => {
+      throw new Error("invalidate unavailable");
+    });
+    const handler = vi.fn(async () => {
+      throw new Error("the real failure");
+    });
+
+    await expect(execute({ ...definition, handler }, {}, ctx)).resolves.toEqual({
+      status: "denied",
+      reason: "the real failure",
+    });
+    warn.mockRestore();
+  });
+
   it("returns the handler result without optional lifecycle hooks", async () => {
     const { definition, handlerResult, calls } = fixture();
     const { gate: _gate, preTool: _pre, postTool: _post, ...plain } = definition;

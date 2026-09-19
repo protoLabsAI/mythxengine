@@ -8,6 +8,7 @@
 import { DynamicStructuredTool } from "@langchain/core/tools";
 import type { z } from "zod";
 import type { SharedToolDefinition, ToolContext } from "@mythxengine/types";
+import { runToolHandler } from "@mythxengine/tools";
 
 /**
  * Convert a shared tool to a LangChain DynamicStructuredTool
@@ -26,7 +27,7 @@ export function toStructuredTool<TInput extends z.ZodTypeAny, TOutput>(
     schema: sharedTool.inputSchema,
     func: async (input: z.infer<TInput>): Promise<string> => {
       const ctx = getContext();
-      const result = await sharedTool.handler(input, ctx);
+      const result = await runToolHandler(() => sharedTool.handler(input, ctx), input, ctx);
       return typeof result === "string" ? result : JSON.stringify(result);
     },
   });
@@ -61,10 +62,8 @@ export function toStructuredTools(
       func: async (input: Record<string, unknown>): Promise<string> => {
         const ctx = getContext();
         // Schema validates input at runtime, handler receives validated data
-        const result = await (t.handler as (input: unknown, ctx: ToolContext) => Promise<unknown>)(
-          input,
-          ctx
-        );
+        const handler = t.handler as (input: unknown, ctx: ToolContext) => Promise<unknown>;
+        const result = await runToolHandler(() => handler(input, ctx), input, ctx);
         return typeof result === "string" ? result : JSON.stringify(result);
       },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

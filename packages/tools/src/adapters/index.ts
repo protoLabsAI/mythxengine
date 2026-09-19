@@ -8,11 +8,8 @@ export { zodToJsonSchema, getRequiredFields, getPropertyDescriptions } from "./z
 export type { JsonSchema } from "./zod-to-json.js";
 
 export { toMCPTool, toMCPTools, createMCPRegistry } from "./mcp-adapter.js";
+export { runToolHandler, dropSessionSnapshot } from "./run-handler.js";
 export type { AnySharedTool } from "./mcp-adapter.js";
 
-export {
-  toLangGraphTool,
-  toLangGraphTools,
-  createLangChainTool,
-} from "./langgraph-adapter.js";
+export { toLangGraphTool, toLangGraphTools, createLangChainTool } from "./langgraph-adapter.js";
 export type { LangGraphTool } from "./langgraph-adapter.js";

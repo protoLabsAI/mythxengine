@@ -12,6 +12,7 @@ import type {
   ToolContext,
 } from "@mythxengine/types";
 import { zodToJsonSchema } from "./zod-to-json.js";
+import { runToolHandler } from "./run-handler.js";
 
 /**
  * A simplified tool definition type for adapter input
@@ -73,7 +74,7 @@ export function toMCPTool<TInput extends z.ZodTypeAny, TOutput>(
           return { status: "denied", reason: decision.reason };
         }
       }
-      return tool.handler(input, ctx);
+      return runToolHandler(() => tool.handler(input, ctx), input, ctx);
     },
   };
 }

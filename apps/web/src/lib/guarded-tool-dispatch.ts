@@ -1,6 +1,7 @@
 /** Transport-neutral execution boundary for host-selected shared tools. */
 import type { z } from "zod";
 import type { ToolContext, GateResult } from "@mythxengine/types";
+import { dropSessionSnapshot } from "@mythxengine/tools";
 
 /**
  * Existential view of heterogeneous, trusted SharedToolDefinition instances.
@@ -80,6 +81,9 @@ export async function dispatchSharedTool(
   try {
     handlerResult = await t.handler(validated, ctx);
   } catch (err) {
+    // The handler may have mutated the shared session snapshot before
+    // throwing; drop it so the next read comes from storage (#828).
+    dropSessionSnapshot(validated, ctx);
     // Keep corrective detail (e.g. a missing entity ID) rather than returning
     // an empty tool result that leads the model to repeat an identical call.
     // Preserve the existing log prefix and full server-side diagnostic.
