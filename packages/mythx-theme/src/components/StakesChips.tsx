@@ -26,11 +26,13 @@ export type StakesEffect = (typeof STAKES_EFFECTS)[number];
 
 /**
  * Structural stand-in for `ActionStakes` from `@mythxengine/types` — the
- * design system stays dependency-free, the shapes match.
+ * design system stays dependency-free, the shapes match. Position and
+ * effect are absent in worlds that don't use them; only the test line
+ * shows then.
  */
 export interface StakesDisplay {
-  position: StakesPosition;
-  effect: StakesEffect;
+  position?: StakesPosition;
+  effect?: StakesEffect;
   /** Ability tested, e.g. "WIT". */
   ability?: string;
   /** Skill applied, e.g. "stealth". */
@@ -115,10 +117,14 @@ export function StakesChips({
     return (
       <span className={cn("inline-flex flex-wrap items-center gap-1", className)} {...props}>
         {test && <Chip className="border-[var(--info)] text-[var(--info)]">{test}</Chip>}
-        <Chip className={STAKES_POSITION_CHIP_CLASSES[stakes.position]}>{stakes.position}</Chip>
-        <Chip className="border-[var(--foreground-muted)] text-[var(--foreground-muted)]">
-          {stakes.effect}
-        </Chip>
+        {stakes.position && (
+          <Chip className={STAKES_POSITION_CHIP_CLASSES[stakes.position]}>{stakes.position}</Chip>
+        )}
+        {stakes.effect && (
+          <Chip className="border-[var(--foreground-muted)] text-[var(--foreground-muted)]">
+            {stakes.effect}
+          </Chip>
+        )}
       </span>
     );
   }
@@ -128,8 +134,10 @@ export function StakesChips({
       className={cn("inline-flex items-center gap-1 font-pixel text-[7px] uppercase", className)}
       {...props}
     >
-      <span className={STAKES_POSITION_COLORS[stakes.position]}>{stakes.position}</span>
-      <span className="text-[var(--foreground-muted)]">{stakes.effect}</span>
+      {stakes.position && (
+        <span className={STAKES_POSITION_COLORS[stakes.position]}>{stakes.position}</span>
+      )}
+      {stakes.effect && <span className="text-[var(--foreground-muted)]">{stakes.effect}</span>}
       {test && <span className="text-[var(--info)]">{test}</span>}
     </span>
   );

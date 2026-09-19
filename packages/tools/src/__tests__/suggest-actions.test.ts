@@ -101,13 +101,25 @@ describe("suggest_actions", () => {
     ).toThrow();
   });
 
-  it("refuses stakes missing a position or an effect in a world that uses them", async () => {
-    await expect(
-      run({
-        sessionId: "s1",
-        actions: [{ label: "Pick the lock", stakes: { position: "risky", ability: "WIT" } }],
-      })
-    ).rejects.toThrow('Stakes on "Pick the lock" need both a position and an effect');
+  it("defaults a missing position or effect the way roll_test does", async () => {
+    // A partial stakes object must not cost the turn its chips
+    const out = await run({
+      sessionId: "s1",
+      actions: [
+        { label: "Pick the lock", stakes: { position: "desperate", ability: "WIT" } },
+        { label: "Bluff", stakes: { effect: "great", skill: "deceive" } },
+        { label: "Wait" },
+      ],
+    });
+
+    expect(out.actions[0].stakes).toEqual({
+      position: "desperate",
+      effect: "standard",
+      ability: "WIT",
+    });
+    expect(out.actions[1].stakes).toEqual({ position: "risky", effect: "great", skill: "deceive" });
+    expect(out.actions[2].stakes).toBeUndefined();
+    expect(out.message).toContain("3 actions (2 with pre-roll stakes)");
   });
 
   it("refuses an unknown session", async () => {
@@ -118,7 +130,7 @@ describe("suggest_actions", () => {
 });
 
 describe("suggest_actions in a world without position and effect", () => {
-  it("drops position and effect and shows the test line as the hint", async () => {
+  it("drops position and effect and keeps the test line as the stakes", async () => {
     const out = await runIn(noPositionEffect, {
       sessionId: "s1",
       actions: [
@@ -126,46 +138,41 @@ describe("suggest_actions in a world without position and effect", () => {
           label: "Force the airlock",
           stakes: { position: "desperate", effect: "great", ability: "STR", difficulty: "hard" },
         },
+        { label: "Look around" },
       ],
     });
 
-    expect(out.actions[0].stakes).toBeUndefined();
-    expect(out.actions[0].hint).toBe("STR · hard");
-    expect(out.message).not.toContain("pre-roll");
+    // The chip still shows the test, so the player reads the odds first
+    expect(out.actions[0].stakes).toEqual({ ability: "STR", difficulty: "hard" });
+    expect(out.actions[0].hint).toBeUndefined();
+    expect(out.message).toContain("2 actions (1 with pre-roll stakes)");
   });
 
-  it("takes stakes with no position or effect at all", async () => {
-    const out = await runIn(noPositionEffect, {
-      sessionId: "s1",
-      actions: [{ label: "Patch the suit", stakes: { skill: "mechanical repair" } }],
-    });
-
-    expect(out.actions[0]).toMatchObject({ hint: "mechanical repair" });
-    expect(out.actions[0].stakes).toBeUndefined();
-  });
-
-  it("keeps the GM's own hint over the test line", async () => {
+  it("keeps the GM's hint alongside the test line", async () => {
     const out = await runIn(noPositionEffect, {
       sessionId: "s1",
       actions: [
         {
           label: "Sprint for the lift",
           hint: "Two rounds before the doors seal",
-          stakes: { position: "risky", effect: "standard", skill: "athletics" },
+          stakes: { position: "risky", skill: "athletics", difficulty: "hard" },
         },
       ],
     });
 
-    expect(out.actions[0].hint).toBe("Two rounds before the doors seal");
+    expect(out.actions[0]).toMatchObject({
+      hint: "Two rounds before the doors seal",
+      stakes: { skill: "athletics", difficulty: "hard" },
+    });
   });
 
-  it("offers no hint when the stakes held only position and effect", async () => {
+  it("drops stakes that held only position and effect", async () => {
     const out = await runIn(noPositionEffect, {
       sessionId: "s1",
       actions: [{ label: "Hide", stakes: { position: "controlled", effect: "limited" } }],
     });
 
-    expect(out.actions[0].hint).toBeUndefined();
     expect(out.actions[0].stakes).toBeUndefined();
+    expect(out.message).not.toContain("pre-roll");
   });
 });

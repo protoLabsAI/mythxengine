@@ -217,7 +217,7 @@ Adapt outcomes to the session's tone. All five tiers should feel distinct.
   },
   "gm_moves_on_partial": ["<suggested moves if partial>"],
   "gm_moves_on_failure": ["<suggested moves if failure>"],
-  "push_available": "<true, or false in a world without stress spends>",
+  "push_available": <true|false — always false in a world without stress spends>,
   "alternative_approaches": ["<other ways this could be attempted>"],
   "tool_calls": ["<list of MCP tools to invoke>"]
 }

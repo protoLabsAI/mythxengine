@@ -548,7 +548,11 @@ export async function runFrameTurn(
           "  revealed after the dice land as fiat, and a failure framed up front",
           "  is the one that feels fair.",
         ]
-      : []),
+      : [
+          "- Attach `stakes` (the ability or skill, and the difficulty) to",
+          "  anything you would roll, so the player can read the odds BEFORE",
+          "  committing. This world has no position or effect.",
+        ]),
     "",
     "Keep the world moving:",
     "- Call `advance_time` after meaningful actions (scenes, travel,",

@@ -28,8 +28,9 @@ import { getFitd, type RulesContext } from "@mythxengine/engine";
  * turn, when the player picks.
  *
  * Position and effect only exist in worlds that use them
- * (`mechanics.fitd.positionEffect`, #815). Elsewhere the tool drops them,
- * and what's left of the stakes (the test line) becomes the chip's hint.
+ * (`mechanics.fitd.positionEffect`, #815). There, a missing one defaults
+ * like `roll_test`'s (risky, standard). Elsewhere the tool drops them and
+ * the stakes keep just the test line, which the chip still shows.
  */
 
 const ActionStakesInputSchema = z.object({
@@ -37,13 +38,13 @@ const ActionStakesInputSchema = z.object({
     .enum(["controlled", "risky", "desperate"])
     .optional()
     .describe(
-      "Risk level if this action is taken. Sets the consequence severity. Required in worlds that use position and effect; ignored elsewhere."
+      "Risk level if this action is taken. Sets the consequence severity. Defaults to risky; ignored in worlds without position and effect."
     ),
   effect: z
     .enum(["limited", "standard", "great"])
     .optional()
     .describe(
-      "How much this action accomplishes on a success. Required in worlds that use position and effect; ignored elsewhere."
+      "How much this action accomplishes on a success. Defaults to standard; ignored in worlds without position and effect."
     ),
   ability: z.string().optional().describe("Ability tested, e.g. 'WIT'."),
   skill: z.string().optional().describe("Skill applied, e.g. 'stealth'."),
@@ -111,23 +112,16 @@ function testLine(stakes: StakesInput): string {
 }
 
 /**
- * Stakes as the world frames them. With position and effect, both must be
- * set; without them, the stakes shrink to their test line, carried as the
- * hint unless the action already has one.
+ * Stakes as the world frames them. With position and effect, a missing one
+ * takes `roll_test`'s default. Without them, the stakes shrink to their
+ * test line, or to nothing when that's all they held.
  */
-function frameStakes(
-  label: string,
-  stakes: StakesInput,
-  positionEffect: boolean
-): { stakes?: ActionStakes; hint?: string } {
+function frameStakes(stakes: StakesInput, positionEffect: boolean): ActionStakes | undefined {
+  const { position, effect, ...test } = stakes;
   if (positionEffect) {
-    if (!stakes.position || !stakes.effect) {
-      throw new Error(`Stakes on "${label}" need both a position and an effect in this world.`);
-    }
-    return { stakes: { ...stakes, position: stakes.position, effect: stakes.effect } };
+    return { ...test, position: position ?? "risky", effect: effect ?? "standard" };
   }
-  const test = testLine(stakes);
-  return test ? { hint: test } : {};
+  return testLine(stakes) ? test : undefined;
 }
 
 export const suggestActionsTool = defineSharedTool({
@@ -135,7 +129,7 @@ export const suggestActionsTool = defineSharedTool({
   description:
     "Offer the player 2-4 concrete things they could do next, as chips on the action bar. " +
     "Attach `stakes` to anything that will be rolled, so the player can weigh the odds BEFORE committing — stakes revealed after the dice read as GM fiat. " +
-    "In a world that uses position and effect, stakes carry both; elsewhere they're ignored and only the test (ability or skill, difficulty) is shown. " +
+    "In a world that uses position and effect, set both (they default to risky and standard); elsewhere they're ignored and only the test (ability or skill, difficulty) is shown. " +
     "Presentation only: nothing is resolved here, the roll happens when the player picks. " +
     "Call once per turn, after the beat is decided. The player can always ignore these and type their own action.",
   inputSchema: SuggestActionsInputSchema,
@@ -154,14 +148,13 @@ export const suggestActionsTool = defineSharedTool({
       let id = slugify(a.label, i);
       if (seen.has(id)) id = `${id}-${i + 1}`;
       seen.add(id);
-      const framed = a.stakes ? frameStakes(a.label, a.stakes, positionEffect) : {};
-      const hint = a.hint || framed.hint;
+      const stakes = a.stakes && frameStakes(a.stakes, positionEffect);
       return {
         id,
         label: a.label,
         kind: a.kind,
-        ...(hint ? { hint } : {}),
-        ...(framed.stakes ? { stakes: framed.stakes } : {}),
+        ...(a.hint ? { hint: a.hint } : {}),
+        ...(stakes ? { stakes } : {}),
         disabled: a.disabled,
       };
     });

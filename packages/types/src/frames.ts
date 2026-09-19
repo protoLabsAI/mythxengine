@@ -57,11 +57,12 @@ export type FrameImage = z.infer<typeof FrameImageSchema>;
  * BEFORE the dice (feel-report §(b)1: "the desperate framing before
  * the roll is what made the failure fair"). The action bar renders
  * these as chips; `hint` stays the free-form fallback for actions
- * without structured stakes.
+ * without structured stakes. A world without position and effect
+ * (`mechanics.fitd.positionEffect: false`) sends just the test line.
  */
 export const ActionStakesSchema = z.object({
-  position: z.enum(["controlled", "risky", "desperate"]),
-  effect: z.enum(["limited", "standard", "great"]),
+  position: z.enum(["controlled", "risky", "desperate"]).optional(),
+  effect: z.enum(["limited", "standard", "great"]).optional(),
   /** Ability tested, e.g. "WIT". */
   ability: z.string().optional(),
   /** Skill applied, e.g. "stealth". */

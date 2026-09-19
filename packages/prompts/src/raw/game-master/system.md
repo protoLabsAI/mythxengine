@@ -264,6 +264,8 @@ Never design scenarios with only one solution. For any challenge:
 
 ### Stress Tools
 
+In worlds that spend stress. A world without stress spends (`mechanics.fitd.stressSpends: false`) has no push, resist or flashback: it doesn't offer those tools and refuses them if called.
+
 | Tool                 | When to Use                                               |
 | -------------------- | --------------------------------------------------------- |
 | `get_stress`         | Check character's current stress level                    |
