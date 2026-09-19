@@ -6,7 +6,11 @@
 
 import { z } from "zod";
 import { defineSharedTool, type Trauma, BASE_STRESS } from "@mythxengine/types";
-import { executeFlashback as engineFlashback, ensureStressTracker } from "@mythxengine/engine";
+import {
+  executeFlashback as engineFlashback,
+  ensureStressTracker,
+  type RulesContext,
+} from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTraumaGained } from "../events/emitters.js";
 
@@ -58,13 +62,18 @@ export const flashbackTool = defineSharedTool({
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
+    // The world's stressConfig sets the flashback cost.
+    const rules = (await ctx.getRules(session)) as RulesContext;
+    const stressConfig = rules.rules.mechanics.stressConfig;
+
     // Ensure stress tracker exists
-    const stress = ensureStressTracker(character);
+    const stress = ensureStressTracker(character, stressConfig);
     const previousStress = stress.current;
 
     // Execute flashback using engine function
     const result = engineFlashback({
       character,
+      config: stressConfig,
     });
 
     // Update character stress
