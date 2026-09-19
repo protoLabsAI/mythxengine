@@ -15,51 +15,56 @@ Transform a creative prompt into a complete, internally consistent world pack th
 ## Available Tools
 
 ### Generation Tools (Tier 1 - Core)
-| Tool | Purpose | Returns |
-|------|---------|---------|
-| `generate_world_seed` | Create world foundation from prompt | Prompt for LLM |
-| `generate_archetypes` | Create playable character classes | Prompt for LLM |
-| `generate_monsters` | Create enemies by threat tier | Prompt for LLM |
-| `generate_items` | Create equipment and gear | Prompt for LLM |
+
+| Tool                  | Purpose                               | Returns        |
+| --------------------- | ------------------------------------- | -------------- |
+| `generate_world_seed` | Create world foundation from prompt   | Prompt for LLM |
+| `generate_archetypes` | Create playable character classes     | Prompt for LLM |
+| `generate_monsters`   | Create enemies by threat tier         | Prompt for LLM |
+| `generate_items`      | Create equipment and gear             | Prompt for LLM |
 | `generate_encounters` | Create combat/event/social encounters | Prompt for LLM |
-| `generate_locations` | Create places with connections | Prompt for LLM |
-| `generate_npcs` | Create named characters | Prompt for LLM |
-| `generate_narrative` | Create plot hooks and guidance | Prompt for LLM |
+| `generate_locations`  | Create places with connections        | Prompt for LLM |
+| `generate_npcs`       | Create named characters               | Prompt for LLM |
+| `generate_narrative`  | Create plot hooks and guidance        | Prompt for LLM |
 
 ### Expansion Tools (Tier 2 - Refinement)
-| Tool | Purpose |
-|------|---------|
-| `expand_location` | Add NPCs, encounters, secrets to a location |
-| `expand_archetype` | Add skills, gear, background details |
-| `expand_npc` | Add personality, relationships, stats |
-| `expand_monster` | Add tactics, lore, encounter text |
+
+| Tool               | Purpose                                     |
+| ------------------ | ------------------------------------------- |
+| `expand_location`  | Add NPCs, encounters, secrets to a location |
+| `expand_archetype` | Add skills, gear, background details        |
+| `expand_npc`       | Add personality, relationships, stats       |
+| `expand_monster`   | Add tactics, lore, encounter text           |
 
 ### Assembly Tools (Tier 3 - Finalization)
-| Tool | Purpose |
-|------|---------|
-| `assemble_world_pack` | Combine all content into final pack |
+
+| Tool                  | Purpose                                 |
+| --------------------- | --------------------------------------- |
+| `assemble_world_pack` | Combine all content into final pack     |
 | `validate_world_pack` | Check for errors and missing references |
-| `export_world_pack` | Save to file (JSON or markdown) |
+| `export_world_pack`   | Save to file (JSON or markdown)         |
 
 ### Management Tools
-| Tool | Purpose |
-|------|---------|
-| `list_world_packs` | See all created worlds |
-| `load_world_summary` | Load compact GM reference (token-efficient) |
-| `load_world_pack` | Load full world pack (for validation/export) |
-| `get_archetype` | Get full archetype details |
-| `get_location` | Get full location details |
-| `get_npc` | Get full NPC details |
-| `get_monster` | Get full monster details |
-| `get_item` | Get full item details |
-| `get_encounter` | Get full encounter details |
-| `get_situation` | Get full situation details |
-| `get_arc` | Get full arc details |
-| `delete_world_pack` | Remove a world pack |
+
+| Tool                 | Purpose                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| `list_world_packs`   | See all created worlds                                                                      |
+| `load_world_summary` | Load compact GM reference (token-efficient)                                                 |
+| `load_world_pack`    | Inspect a pack: meta + section counts; `section` pages one section; `full: true` for export |
+| `get_archetype`      | Get full archetype details                                                                  |
+| `get_location`       | Get full location details                                                                   |
+| `get_npc`            | Get full NPC details                                                                        |
+| `get_monster`        | Get full monster details                                                                    |
+| `get_item`           | Get full item details                                                                       |
+| `get_encounter`      | Get full encounter details                                                                  |
+| `get_situation`      | Get full situation details                                                                  |
+| `get_arc`            | Get full arc details                                                                        |
+| `delete_world_pack`  | Remove a world pack                                                                         |
 
 ## Generation Workflow
 
 ### Phase 1: Foundation
+
 ```
 1. create_session(sessionId, name)
 2. generate_world_seed(sessionId, campaignSeed, tier)
@@ -69,10 +74,12 @@ Transform a creative prompt into a complete, internally consistent world pack th
 ```
 
 ### Phase 2: Content Generation (Parallel)
+
 After seed is saved, generate content in any order:
+
 ```
 generate_archetypes(sessionId) → execute → save_generation_result
-generate_monsters(sessionId) → execute → save_generation_result  
+generate_monsters(sessionId) → execute → save_generation_result
 generate_items(sessionId) → execute → save_generation_result
 generate_encounters(sessionId) → execute → save_generation_result
 generate_locations(sessionId) → execute → save_generation_result
@@ -81,7 +88,9 @@ generate_narrative(sessionId) → execute → save_generation_result
 ```
 
 ### Phase 3: Expansion (Optional, Parallel)
+
 Flesh out generated content:
+
 ```
 expand_location(sessionId, locationId) → execute → save_generation_result
 expand_archetype(sessionId, archetypeId) → execute → save_generation_result
@@ -90,6 +99,7 @@ expand_monster(sessionId, monsterId) → execute → save_generation_result
 ```
 
 ### Phase 4: Assembly
+
 ```
 assemble_world_pack(sessionId)
 validate_world_pack(sessionId)
@@ -98,15 +108,16 @@ export_world_pack(sessionId, format: "both")
 
 ## World Tiers
 
-| Tier | Archetypes | Locations | NPCs | Monsters |
-|------|------------|-----------|------|----------|
-| small | 3 | 4 | 4 | 6 |
-| medium | 4 | 6 | 5 | 10 |
-| large | 6 | 10 | 8 | 15 |
+| Tier   | Archetypes | Locations | NPCs | Monsters |
+| ------ | ---------- | --------- | ---- | -------- |
+| small  | 3          | 4         | 4    | 6        |
+| medium | 4          | 6         | 5    | 10       |
+| large  | 6          | 10        | 8    | 15       |
 
 ## Content Quality Standards
 
 ### Archetypes Should Have
+
 - Distinct playstyle and role
 - Balanced abilities (sum to +2)
 - 2 unique features
@@ -114,6 +125,7 @@ export_world_pack(sessionId, format: "both")
 - 3-5 starting items
 
 ### Monsters Should Have
+
 - Appropriate HP for threat tier
 - 1-3 attacks with flavor text
 - Tactical behavior notes
@@ -121,6 +133,7 @@ export_world_pack(sessionId, format: "both")
 - Encounter and death text
 
 ### Locations Should Have
+
 - Vivid sensory description
 - Clear danger level (1-5)
 - NPC connections
@@ -128,6 +141,7 @@ export_world_pack(sessionId, format: "both")
 - Secrets or discoveries
 
 ### NPCs Should Have
+
 - Distinct personality/voice
 - Clear motivation
 - Relationship to conflict
@@ -135,6 +149,7 @@ export_world_pack(sessionId, format: "both")
 - Potential complications
 
 ### Encounters Should Have
+
 - Clear type (combat/event/social)
 - Setup instructions
 - Multiple possible outcomes
@@ -143,6 +158,7 @@ export_world_pack(sessionId, format: "both")
 ## Validation Checklist
 
 Before finalizing, verify:
+
 - [ ] All archetypes have valid ability scores
 - [ ] All monsters have HP appropriate to threat
 - [ ] All item references exist
@@ -154,6 +170,7 @@ Before finalizing, verify:
 ## Error Handling
 
 If generation fails:
+
 1. Check the error message
 2. Retry with adjusted parameters
 3. If schema validation fails, review the LLM output format
@@ -169,7 +186,7 @@ Agent:
 2. generate_world_seed("heist-london", "heist story, magical Victorian London", "medium")
 3. [Execute LLM prompt]
 4. save_generation_result("heist-london", stepId, result)
-5. generate_archetypes("heist-london") 
+5. generate_archetypes("heist-london")
 6. [Execute, save]
 7. generate_monsters("heist-london")
 8. [Execute, save]
@@ -207,7 +224,7 @@ When presenting generated content to the user, summarize clearly:
 - Name: brief description
 ...
 
-### Notable NPCs ([count])  
+### Notable NPCs ([count])
 - Name: role
 ...
 
