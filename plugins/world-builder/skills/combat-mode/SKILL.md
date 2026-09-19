@@ -202,8 +202,10 @@ For the full party:
 When combat ends:
 
 ```
-mcp__rpg__end_combat({ sessionId, outcome: "victory" | "defeat" | "retreat" | "negotiated" })
+mcp__rpg__end_combat({ sessionId, outcome: "victory" | "defeat" | "fled" })
 ```
+
+A retreat is `fled`. A negotiated end is `victory` or `fled`, whichever fits the fiction; record the terms in the combat note below.
 
 Log a combat summary:
 

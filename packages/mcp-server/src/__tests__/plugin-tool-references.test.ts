@@ -92,6 +92,11 @@ interface ToolCall {
   keys: string[] | null;
   /** A top-level `...` elides arguments, so missing required ones are expected. */
   elided: boolean;
+  /**
+   * String-literal values given for a key (`outcome: "victory" | "fled"`
+   * gives both), to check against the property's enum.
+   */
+  literals: Record<string, string[]>;
 }
 
 function pluginFiles(dir: string): string[] {
@@ -165,8 +170,13 @@ function stripLineComments(source: string): string {
  * Top-level entries of an object literal's source (comments already
  * stripped): `{ a: 1, b, ...c }` → keys ["a", "b"], elided.
  */
-function objectKeys(source: string): { keys: string[]; elided: boolean } {
+function objectKeys(source: string): {
+  keys: string[];
+  elided: boolean;
+  literals: Record<string, string[]>;
+} {
   const keys: string[] = [];
+  const literals: Record<string, string[]> = {};
   let elided = false;
   let depth = 0;
   let entryStart = 1;
@@ -177,7 +187,12 @@ function objectKeys(source: string): { keys: string[]; elided: boolean } {
       return;
     }
     const key = /^["']?([A-Za-z_$][\w$]*)["']?\s*(?::|$)/.exec(entry);
-    if (key) keys.push(key[1]);
+    if (!key) return;
+    keys.push(key[1]);
+    const value = entry.slice(key[0].length).trim();
+    if (/^"[^"]*"(\s*\|\s*"[^"]*")*$/.test(value)) {
+      literals[key[1]] = [...value.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+    }
   };
   walkCode(source.slice(0, -1), 1, (i) => {
     const c = source[i];
@@ -190,7 +205,7 @@ function objectKeys(source: string): { keys: string[]; elided: boolean } {
     return false;
   });
   takeEntry(source.length - 1);
-  return { keys, elided };
+  return { keys, elided, literals };
 }
 
 function toolCalls(text: string, toolNames: Set<string>): ToolCall[] {
@@ -210,6 +225,7 @@ function toolCalls(text: string, toolNames: Set<string>): ToolCall[] {
       tool,
       keys: object?.keys ?? null,
       elided: object?.elided ?? false,
+      literals: object?.literals ?? {},
     });
   }
   return calls;
@@ -306,6 +322,17 @@ describe("world-builder plugin tool references", () => {
         for (const key of call.keys) {
           if (!accepted.has(key)) problems.push(`${where}: unknown argument "${key}"`);
         }
+        for (const [key, values] of Object.entries(call.literals)) {
+          const allowed = (schema.properties?.[key] as { enum?: unknown[] } | undefined)?.enum;
+          if (!allowed) continue;
+          for (const value of values) {
+            if (!allowed.includes(value)) {
+              problems.push(
+                `${where}: "${value}" is not a value of "${key}" (accepts ${allowed.join(", ")})`
+              );
+            }
+          }
+        }
         if (!call.elided) {
           for (const key of schema.required ?? []) {
             if (!call.keys.includes(key)) problems.push(`${where}: missing required "${key}"`);
@@ -342,6 +369,14 @@ describe("world-builder plugin tool references", () => {
       expect(nested.elided).toBe(false);
       const [top] = toolCalls("start_combat({ sessionId, ... })", names);
       expect(top).toMatchObject({ keys: ["sessionId"], elided: true });
+    });
+
+    it("collects string-literal values to check against enums", () => {
+      const [call] = toolCalls(
+        'end_combat({ sessionId, outcome: "victory" | "fled", note: someVar })',
+        new Set(["end_combat"])
+      );
+      expect(call.literals).toEqual({ outcome: ["victory", "fled"] });
     });
 
     it("skips method calls and prose mentions", () => {
