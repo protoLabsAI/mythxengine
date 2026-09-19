@@ -91,7 +91,7 @@ describe("rollWithAdvantage", () => {
     expect(result.rolls[0]).toBe(result.natural);
   });
 
-  it("ignores advantage for non-d20 rolls", () => {
+  it("ignores advantage for multi-die rolls", () => {
     const rng = createRNG(42);
     const result = rollWithAdvantage("2d6+3", rng, "advantage");
 
