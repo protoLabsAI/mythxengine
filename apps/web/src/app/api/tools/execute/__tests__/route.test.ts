@@ -64,3 +64,12 @@ it("drops the session's cached snapshot when the tool throws", async () => {
   expect(response.status).toBe(500);
   expect((await getSessionManager().get("s1"))!.flags).not.toContain("phantom");
 });
+
+it("refuses a malformed body with 400, not 500", async () => {
+  const response = await POST(
+    new NextRequest("http://localhost/api/tools/execute", { method: "POST", body: "{not json" })
+  );
+
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ error: "Invalid JSON body" });
+});

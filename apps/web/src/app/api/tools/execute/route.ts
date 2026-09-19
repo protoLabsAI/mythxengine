@@ -25,9 +25,15 @@ const ExecuteRequestSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  let body: unknown;
   try {
-    const body = await req.json();
+    body = await req.json();
+  } catch {
+    // A malformed body is the caller's error, not a server failure
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
 
+  try {
     // Validate request body
     const parseResult = ExecuteRequestSchema.safeParse(body);
     if (!parseResult.success) {

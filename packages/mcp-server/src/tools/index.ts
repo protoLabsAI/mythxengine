@@ -85,7 +85,9 @@ export function createToolRegistry(): MCPToolRegistry {
   return registry;
 }
 
-// Re-export individual tool modules
+// Re-export the raw tool modules, for tests and tooling that inspect the
+// definitions. They are unwrapped: a tool runs through createToolRegistry
+// above, which is what the server registers and what adds the snapshot drop.
 export { diceTools } from "./dice.js";
 export { characterTools } from "./characters.js";
 export { sessionTools } from "./sessions.js";
