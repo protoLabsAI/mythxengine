@@ -78,6 +78,15 @@ describe("import_world_pack", () => {
     expect(await packs.get("extras")).toBeNull();
   });
 
+  it("refuses a stray field named like an inherited property", async () => {
+    const pack = structuredClone(await packs.get(sourceId))!;
+    const withStray = { ...pack, meta: { ...pack.meta, constructor: "x", toString: "y" } };
+
+    await expect(run(importPack, { pack: withStray, packId: "stray" })).rejects.toThrow(
+      /meta\.constructor\nmeta\.toString/
+    );
+  });
+
   it("does not echo the file's values in schema errors", async () => {
     const pack = structuredClone(await packs.get(sourceId))!;
     const probe = {
@@ -95,6 +104,8 @@ describe("import_world_pack", () => {
     await expect(run(importPack, { path: "../outside.json" })).rejects.toThrow(
       /must stay inside the export directory/
     );
+    // A file whose name merely starts with ".." is inside it.
+    await expect(run(importPack, { path: "..weird.json" })).rejects.toThrow(/Cannot read/);
   });
 
   it("reads only regular files", async () => {

@@ -9,7 +9,7 @@
 
 import { z } from "zod";
 import { readFile, stat } from "fs/promises";
-import { isAbsolute, relative, resolve } from "path";
+import { isAbsolute, relative, resolve, sep } from "path";
 import type { ZodIssue } from "zod";
 import type { MCPToolEntry } from "@mythxengine/types";
 import { WorldContentPackSchema } from "@mythxengine/worlds";
@@ -48,7 +48,8 @@ async function readPackFile(path: string): Promise<unknown> {
   // An absolute path is the caller's explicit choice; a relative one is
   // read from the export directory and may not leave it.
   const fullPath = isAbsolute(path) ? path : resolve(EXPORT_DIR, path);
-  if (!isAbsolute(path) && relative(EXPORT_DIR, fullPath).startsWith("..")) {
+  const fromExports = relative(EXPORT_DIR, fullPath);
+  if (!isAbsolute(path) && (fromExports === ".." || fromExports.startsWith(`..${sep}`))) {
     throw new Error(`A relative path must stay inside the export directory: ${path}`);
   }
   let text: string;
@@ -80,6 +81,8 @@ function describeIssue(issue: ZodIssue): string {
   if (issue.code === "invalid_type") {
     return `${where}: expected ${issue.expected}, got ${issue.received}`;
   }
+  // Custom rules' messages are the schema's own text, not the file's.
+  if (issue.code === "custom") return `${where}: ${issue.message}`;
   return `${where}: ${issue.code.replace(/_/g, " ")}`;
 }
 
@@ -95,7 +98,7 @@ function droppedPaths(raw: unknown, parsed: unknown, path: string[] = []): strin
     return Object.entries(raw).flatMap(([key, value]) =>
       value === undefined
         ? []
-        : key in parsed
+        : Object.hasOwn(parsed, key)
           ? droppedPaths(value, (parsed as Record<string, unknown>)[key], [...path, key])
           : [[...path, key].join(".")]
     );
@@ -156,8 +159,9 @@ export const importWorldPackTool: MCPToolEntry = {
 
     const packId = input.packId ?? parsed.data.meta.id;
     if (!PACK_ID.test(packId)) {
+      const shown = packId.length > 40 ? `${packId.slice(0, 40)}…` : packId;
       throw new Error(
-        `Pack id "${packId}" can only use letters, digits, "-", "_" and ":"` +
+        `Pack id "${shown}" can only use letters, digits, "-", "_" and ":"` +
           (input.packId ? "" : "; pass packId to import it under another id")
       );
     }
