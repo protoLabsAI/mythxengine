@@ -14,6 +14,7 @@ import {
   createRNG,
   resistConsequence as engineResist,
   ensureStressTracker,
+  type RulesContext,
 } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTraumaGained } from "../events/emitters.js";
@@ -140,7 +141,7 @@ function buildSummary(
 export const resistConsequenceTool = defineSharedTool({
   name: "resist_consequence",
   description:
-    "Spend stress to reduce a consequence. Roll ability to potentially reduce cost. Minor=1, Moderate=2, Severe=3 base cost. Pass `damage` when the consequence is HP damage — the tool then applies the mechanical effect itself (successful resist halves it, failed resist lands in full; set `alreadyApplied` if the damage already hit HP so it refunds the reduction). Returns an envelope with `outcome` ('reduced', 'absorbed', or 'trauma_gained') and a one-line `summary` as the headline; stress/trauma/HP changes in `state_delta`.",
+    "Spend stress to reduce a consequence. Roll ability to potentially reduce cost. Base cost by severity defaults to Minor=1, Moderate=2, Severe=3 (the world's stressConfig can change them). Pass `damage` when the consequence is HP damage — the tool then applies the mechanical effect itself (successful resist halves it, failed resist lands in full; set `alreadyApplied` if the damage already hit HP so it refunds the reduction). Returns an envelope with `outcome` ('reduced', 'absorbed', or 'trauma_gained') and a one-line `summary` as the headline; stress/trauma/HP changes in `state_delta`.",
   inputSchema: ResistConsequenceInputSchema,
   emits: [EventTypes.STRESS_CHANGED, EventTypes.TRAUMA_GAINED, EventTypes.CHARACTER_UPDATED],
 
@@ -155,7 +156,11 @@ export const resistConsequenceTool = defineSharedTool({
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
-    const stress = ensureStressTracker(character);
+    // The world's stressConfig sets the resist costs and threshold.
+    const rules = (await ctx.getRules(session)) as RulesContext;
+    const stressConfig = rules.rules.mechanics.stressConfig;
+
+    const stress = ensureStressTracker(character, stressConfig);
     const previousStress = stress.current;
 
     const rng = createRNG(session.rng);
@@ -165,6 +170,7 @@ export const resistConsequenceTool = defineSharedTool({
       resistAbility: input.resistAbility,
       severity: input.severity,
       rng,
+      config: stressConfig,
     });
 
     if (!character.stress) {

@@ -120,22 +120,33 @@ function buildSummary(
 export const pushRollTool = defineSharedTool({
   name: "push_roll",
   description:
-    "Spend 2 stress to add +1d6 bonus to a failed or partial roll. Can trigger trauma if stress exceeds max. Returns an envelope with `outcome` ('pushed' or 'trauma_gained') and a one-line `summary` as the headline; mechanical detail is in `result` (including `previousOutcome` → `newOutcome`, the re-derived outcome tier for the pushed margin), stress/trauma changes in `state_delta`.",
+    "Spend stress to add a bonus die to a failed or partial roll (default: 2 stress for +1d6; the world's stressConfig can change both). Can trigger trauma if stress exceeds max. Returns an envelope with `outcome` ('pushed' or 'trauma_gained') and a one-line `summary` as the headline; mechanical detail is in `result` (including `previousOutcome` → `newOutcome`, the re-derived outcome tier for the pushed margin), stress/trauma changes in `state_delta`.",
   inputSchema: PushRollInputSchema,
   emits: [EventTypes.STRESS_CHANGED, EventTypes.TRAUMA_GAINED],
 
   handler: async (input, ctx): Promise<PushRollEnvelope> => {
-    const session = await ctx.sessions.get(input.sessionId);
-    if (!session) {
-      throw new Error(`Session not found: ${input.sessionId}`);
-    }
+    const readSession = async () => {
+      const found = await ctx.sessions.get(input.sessionId);
+      if (!found) {
+        throw new Error(`Session not found: ${input.sessionId}`);
+      }
+      return found;
+    };
 
+    // The world's stressConfig sets the push's cost and bonus. Resolve it
+    // before reading the session this tool writes back: a frame push can
+    // land concurrent scene art while it awaits, and saves are
+    // revision-checked, so the read-modify-write must not straddle it.
+    const rules = (await ctx.getRules(await readSession())) as RulesContext;
+    const stressConfig = rules.rules.mechanics.stressConfig;
+
+    const session = await readSession();
     const character = session.characters[input.characterId];
     if (!character) {
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
-    const stress = ensureStressTracker(character);
+    const stress = ensureStressTracker(character, stressConfig);
     const previousStress = stress.current;
 
     const rng = createRNG(session.rng);
@@ -144,6 +155,7 @@ export const pushRollTool = defineSharedTool({
       rng,
       currentStress: stress.current,
       maxStress: stress.max,
+      config: stressConfig,
     });
 
     if (!character.stress) {
@@ -173,7 +185,6 @@ export const pushRollTool = defineSharedTool({
     // to partial", not a bare margin to map themselves. Margin-only:
     // criticals were decided on the original natural die, so no crit
     // lists are passed.
-    const rules = (await ctx.getRules(session)) as RulesContext;
     const { outcomeThresholds } = rules.rules.mechanics;
     const noCrits = { success: [], failure: [] };
     const newMargin = input.originalMargin + result.bonus;

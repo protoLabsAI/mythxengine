@@ -6,7 +6,11 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
-import { recoverStress as engineRecover, ensureStressTracker } from "@mythxengine/engine";
+import {
+  recoverStress as engineRecover,
+  ensureStressTracker,
+  type RulesContext,
+} from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged } from "../events/emitters.js";
 
@@ -16,7 +20,11 @@ import { emitStressChanged } from "../events/emitters.js";
 export const RecoverStressInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   characterId: z.string().describe("Character recovering stress"),
-  restType: z.enum(["short", "long"]).describe("Type of rest (short=2 stress, long=all stress)"),
+  restType: z
+    .enum(["short", "long"])
+    .describe(
+      "Type of rest (defaults: short = 2 stress, long = all stress; the world's stressConfig can change them)"
+    ),
   bonuses: z
     .number()
     .optional()
@@ -46,7 +54,7 @@ export interface RecoverStressOutput {
 export const recoverStressTool = defineSharedTool({
   name: "recover_stress",
   description:
-    "Recover stress during rest. Short rest recovers 2 stress, long rest recovers all stress.",
+    "Recover stress during rest. By default a short rest recovers 2 stress and a long rest recovers all of it; the world's stressConfig can change both.",
   inputSchema: RecoverStressInputSchema,
   emits: [EventTypes.STRESS_CHANGED],
 
@@ -61,8 +69,12 @@ export const recoverStressTool = defineSharedTool({
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
+    // The world's stressConfig sets the recovery amounts.
+    const rules = (await ctx.getRules(session)) as RulesContext;
+    const stressConfig = rules.rules.mechanics.stressConfig;
+
     // Ensure stress tracker exists
-    const stress = ensureStressTracker(character);
+    const stress = ensureStressTracker(character, stressConfig);
     const previousStress = stress.current;
 
     // Execute recovery using engine function
@@ -70,6 +82,7 @@ export const recoverStressTool = defineSharedTool({
       character,
       restType: input.restType,
       bonuses: input.bonuses,
+      config: stressConfig,
     });
 
     // Update character stress

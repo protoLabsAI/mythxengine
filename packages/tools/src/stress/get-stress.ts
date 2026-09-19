@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
-import { ensureStressTracker } from "@mythxengine/engine";
+import { ensureStressTracker, type RulesContext } from "@mythxengine/engine";
 
 /**
  * Input schema for get_stress
@@ -54,11 +54,15 @@ export const getStressTool = defineSharedTool({
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
-    // Ensure stress tracker exists
-    const stress = ensureStressTracker(character);
+    // The world's stressConfig sets the max for a new tracker and the push cost.
+    const rules = (await ctx.getRules(session)) as RulesContext;
+    const stressConfig = rules.rules.mechanics.stressConfig;
 
-    // Check if pushing would trigger trauma (cost is 2)
-    const canPushSafely = stress.current + 2 <= stress.max;
+    // Ensure stress tracker exists
+    const stress = ensureStressTracker(character, stressConfig);
+
+    // Check if pushing would trigger trauma
+    const canPushSafely = stress.current + stressConfig.pushCost <= stress.max;
     // At risk if at max stress
     const atRisk = stress.current >= stress.max;
     const traumaObjects = character.trauma ?? [];
