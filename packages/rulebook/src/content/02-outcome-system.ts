@@ -199,10 +199,11 @@ export const outcomeSystemChapter: Chapter = {
             {
               kind: "formula",
               name: "Roll-under margin",
-              expression: "margin = difficulty − total",
+              expression:
+                "margin = (abilityMod + skillBonus + conditionMods + otherMods) − natural",
               variables: {
-                difficulty: "the test's target",
-                total: "the same modified total above",
+                natural:
+                  "the raw die, not a modified total — in roll-under the modifiers are the target",
               },
             },
             {

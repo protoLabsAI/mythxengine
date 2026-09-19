@@ -282,7 +282,7 @@ with one canonical answer.
 - **Canonical source:**
   `packages/types/src/rules/mechanics.ts` (`RollUnderConfig`),
   `packages/engine/src/rules/context.ts` (`isRollUnder`, `getTestDice`),
-  `packages/engine/src/resolution/test.ts` (margin flip),
+  `packages/engine/src/resolution/test.ts` (roll-under target),
   `packages/engine/src/rules/custom-test.ts` (custom-test comparator)
 - **Current behavior:** Default is roll-over d20; world packs can
   enable roll-under by setting
@@ -295,10 +295,14 @@ with one canonical answer.
     reads the die 0-based (d100 = 00–99). (#781)
   - Custom tests still use the explicit under-the-target comparator
     when `roll.underAbility` is set (`custom-test.ts`).
-- **Drift:** None — the comparator-flip in `resolveTest` matches
-  the custom-test path; both honor `RollUnderConfig`.
-- **Extensibility:** ✓ — full `RollUnderConfig`, honored by both
-  `resolveTest` and `resolveCustomTest`.
+- **Drift:** Custom tests do not read `RollUnderConfig`: they use
+  their own per-test `underAbility`, ignore `rollUnder.dice` and
+  `zeroBased`, and compare the raw die without modifiers (#785).
+  Attacks and initiative are always d20 roll-over (#788). Advantage
+  only applies to a d20 (#783).
+- **Extensibility:** partial — `resolveTest` (`roll_test`) honours
+  `enabled`, `dice` and `zeroBased`. A d100 world must also rescale
+  `outcomeThresholds`: the defaults are sized for a d20.
 
 ---
 

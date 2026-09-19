@@ -235,7 +235,7 @@ export function resolveTest(options: TestOptions): TestResult {
 
   // Margin ≥ 0 is a success in both modes, so determineOutcomeFromConfig
   // works unchanged. In roll-under that means die ≤ target; a world that
-  // needs die < target sets outcomeThresholds.success to 1.
+  // needs die < target sets outcomeThresholds.success and .partial to 1.
   const margin = rollUnder ? target - total : total - target;
 
   // Determine three-tier outcome

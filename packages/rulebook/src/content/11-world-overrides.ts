@@ -65,7 +65,7 @@ export const worldOverridesChapter: Chapter = {
                 ],
                 [
                   "`mechanics.rollUnder`",
-                  "Roll-under enable + dice",
+                  "Roll-under enable, dice, and 0-based faces (`zeroBased`)",
                   "[1.3 roll-under](1.3-roll-under)",
                 ],
                 [

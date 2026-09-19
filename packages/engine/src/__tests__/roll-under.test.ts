@@ -148,6 +148,66 @@ describe("resolveTest in roll-under mode", () => {
     expect(Math.min(...faces)).toBeGreaterThanOrEqual(0);
     expect(Math.max(...faces)).toBeLessThanOrEqual(99);
   });
+
+  it("shifts both advantage rolls on a 0-based die", () => {
+    const d20Rules = (zeroBased: boolean) =>
+      createRulesContext({ mechanics: { rollUnder: { enabled: true, dice: "d20", zeroBased } } });
+    for (const seed of SEEDS.slice(0, 100)) {
+      const at = (zeroBased: boolean) =>
+        resolveTest({
+          character: createCharacter(10),
+          ability: "STR",
+          difficulty: 12,
+          advantageSources: ["cover"],
+          rng: createRNG(seed),
+          rules: d20Rules(zeroBased),
+        });
+      const oneBased = at(false);
+      const zeroBased = at(true);
+      const [a, b] = oneBased.roll.advantage!.bothRolls;
+      expect(zeroBased.roll.advantage?.bothRolls).toEqual([a - 1, b - 1]);
+      expect(zeroBased.roll.natural).toBe(oneBased.roll.natural - 1);
+      expect(zeroBased.roll.rolls).toEqual([zeroBased.roll.natural]);
+    }
+  });
+
+  it("lowers the target for a condition penalty", () => {
+    const shaken = createCharacter(40);
+    shaken.conditions = [
+      {
+        id: "shaken",
+        name: "Shaken",
+        description: "",
+        duration: "until_rest",
+        effects: [{ type: "MODIFY_ABILITY", ability: "STR", amount: -10 }],
+        stackable: false,
+      },
+    ];
+    const result = resolveTest({
+      character: shaken,
+      ability: "STR",
+      difficulty: 12,
+      rng: createRNG(3),
+      rules: rollUnderRules(),
+    });
+    expect(result.difficulty).toBe(30);
+  });
+});
+
+describe("rollUnder.zeroBased without roll-under", () => {
+  it("changes nothing", () => {
+    const run = (zeroBased: boolean) =>
+      resolveTest({
+        character: createCharacter(2, 3),
+        skill: "Athletics",
+        difficulty: 12,
+        rng: createRNG(11),
+        rules: createRulesContext({
+          mechanics: { rollUnder: { enabled: false, dice: "d100", zeroBased } },
+        }),
+      });
+    expect(run(true)).toEqual(run(false));
+  });
 });
 
 describe("resolveTest in roll-over mode (unchanged)", () => {
