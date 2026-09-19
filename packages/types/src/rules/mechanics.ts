@@ -70,6 +70,12 @@ export interface RollUnderConfig {
   enabled: boolean;
   /** Dice to use for roll-under tests (default: "d100") */
   dice: string;
+  /**
+   * Read the test die 0-based: a d100 reads 00–99 and a d10 reads 0–9,
+   * as percentile systems do (default: false, so a d100 reads 1–100).
+   * The RNG draw is identical either way; only the face value shifts.
+   */
+  zeroBased?: boolean;
 }
 
 /**

@@ -118,17 +118,17 @@ export const foundationsChapter: Chapter = {
             },
             {
               kind: "prose",
-              text: "Both conventions feed the same five-tier outcome ladder. When `rollUnder.enabled` is true, the resolver swaps the dice expression (default `d100`) and flips the margin computation to `difficulty - total` so a positive margin still means *succeeded by that much*. The same outcome thresholds (critical / success / partial / failure) apply unchanged.",
+              text: "Both conventions feed the same five-tier outcome ladder. When `rollUnder.enabled` is true, the resolver swaps the dice expression (default `d100`) and the modifiers stop being added to the die: ability + skill + situational modifiers become the **target**, and the raw die is compared against it. The named difficulty is not used. A positive margin still means *succeeded by that much*, so the same outcome thresholds (critical / success / partial / failure) apply unchanged. Success is `die ≤ target`; a world that needs `die < target` sets `outcomeThresholds.success` to 1. Set `rollUnder.zeroBased` for percentile readings (d100 = 00–99, d10 = 0–9).",
             },
             {
               kind: "formula",
               name: "Roll-over margin",
-              expression: "margin = total - difficulty",
+              expression: "margin = (die + ability + skill + modifiers) - difficulty",
             },
             {
               kind: "formula",
               name: "Roll-under margin",
-              expression: "margin = difficulty - total",
+              expression: "margin = (ability + skill + modifiers) - die",
             },
             {
               kind: "callout",
@@ -145,7 +145,9 @@ export const foundationsChapter: Chapter = {
           extensibility: {
             kind: "world-overridable",
             configPath: "mechanics.rollUnder",
-            fullySupported: true,
+            fullySupported: false,
+            notes:
+              "Skill/ability tests (`roll_test`) honour roll-under. Attacks and initiative still roll a d20 roll-over (#788); advantage still rolls a d20 and keeps the higher die (#783); custom tests use their own per-test `underAbility` and ignore modifiers (#785).",
           },
           xref: ["2.1-outcome-tiers", "4.2-custom-tests"],
         },

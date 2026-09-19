@@ -5,6 +5,7 @@
 import type {
   Character,
   AbilityName,
+  DiceResult,
   Modifier,
   TestResult,
   Effect,
@@ -23,6 +24,7 @@ import {
   checkCriticalFailure,
   getTestDice,
   isRollUnder,
+  usesZeroBasedTestDice,
 } from "../rules/context.js";
 import { determineOutcomeFromConfig, isSuccessful } from "./outcome.js";
 
@@ -30,6 +32,7 @@ export interface TestOptions {
   character: Character;
   skill?: string;
   ability?: AbilityName;
+  /** Target number for roll-over tests. Not used in roll-under, where the target is ability + skill + modifiers. */
   difficulty: number;
   modifiers?: Modifier[];
   rng: RNG;
@@ -132,9 +135,30 @@ function getConditionAdvantage(
 }
 
 /**
+ * Shift a roll to 0-based faces (d100 = 00–99, d10 = 0–9). The RNG draw is
+ * unchanged, so replays stay identical; only the face values move down one.
+ */
+function toZeroBased(roll: DiceResult): DiceResult {
+  const natural = roll.natural - roll.rolls.length;
+  return {
+    ...roll,
+    rolls: roll.rolls.map((face) => face - 1),
+    natural,
+    total: natural + roll.modifier,
+    advantage: roll.advantage && {
+      ...roll.advantage,
+      bothRolls: [roll.advantage.bothRolls[0] - 1, roll.advantage.bothRolls[1] - 1],
+    },
+  };
+}
+
+/**
  * Resolve a skill or ability test
  *
- * Roll d20 + ability + skill + modifiers vs difficulty
+ * Roll-over (default): d20 + ability + skill + modifiers vs difficulty.
+ * Roll-under (`mechanics.rollUnder`): the target is ability + skill +
+ * modifiers and the raw die has to come in under it; `difficulty` is not
+ * used, and the result's `difficulty` field reports the target instead.
  *
  * Critical success/failure based on rules context (default: nat 20/1)
  *
@@ -193,18 +217,26 @@ export function resolveTest(options: TestOptions): TestResult {
 
   // Roll with advantage/disadvantage (dice type from rules)
   const dice = getTestDice(rules);
-  const roll = rollWithAdvantage(dice, rng, advantageState);
-  const total = roll.natural + totalMod;
+  const rolled = rollWithAdvantage(dice, rng, advantageState);
+  const roll = usesZeroBasedTestDice(rules) ? toZeroBased(rolled) : rolled;
+
+  // Roll-over: the modifiers add to the die and the total has to reach the
+  // difficulty. Roll-under: the modifiers ARE the target (ability score +
+  // skill + situational), and the raw die has to come in under it. Adding
+  // them to the die instead would make a better character less likely to
+  // succeed.
+  const rollUnder = isRollUnder(rules);
+  const target = rollUnder ? totalMod : difficulty;
+  const total = rollUnder ? roll.natural : roll.natural + totalMod;
 
   // Check for criticals using rules context
   const isCritSuccess = checkCriticalSuccess(rules, roll.natural);
   const isCritFail = checkCriticalFailure(rules, roll.natural);
 
-  // Calculate margin. In a roll-under system success means total ≤ target,
-  // so the margin is flipped: positive margin = succeeded by N. Margin
-  // semantics (≥ 0 = success, ≥ criticalSuccess threshold = crit) stay
-  // identical, so determineOutcomeFromConfig works without further changes.
-  const margin = isRollUnder(rules) ? difficulty - total : total - difficulty;
+  // Margin ≥ 0 is a success in both modes, so determineOutcomeFromConfig
+  // works unchanged. In roll-under that means die ≤ target; a world that
+  // needs die < target sets outcomeThresholds.success to 1.
+  const margin = rollUnder ? target - total : total - target;
 
   // Determine three-tier outcome
   const { criticals, outcomeThresholds } = rules.rules.mechanics;
@@ -220,7 +252,7 @@ export function resolveTest(options: TestOptions): TestResult {
     skillBonus,
     otherMods: otherMods + conditionMods,
     totalMod,
-    difficulty,
+    difficulty: target,
     roll: {
       ...roll,
       total,

@@ -12,7 +12,11 @@ import type {
   Character,
 } from "@mythxengine/types";
 import { rollDiceTool, rollTestTool, rollCustomTestTool } from "../dice/index.js";
-import { getDefaultRulesContext, resetDefaultRulesCache } from "@mythxengine/engine";
+import {
+  createRulesContext,
+  getDefaultRulesContext,
+  resetDefaultRulesCache,
+} from "@mythxengine/engine";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
 // Create a proper mock character with full type
@@ -257,6 +261,38 @@ describe("rollTestTool", () => {
     expect(result.advantageState).toBe("advantage");
     expect(result.roll.advantage).toBeDefined();
     expect(result.roll.advantage?.bothRolls).toHaveLength(2);
+  });
+
+  it("rolls under ability + modifiers in a roll-under world and ignores difficulty", async () => {
+    const { ctx, sessions } = createMockContext();
+    ctx.getRules = vi.fn(async () =>
+      createRulesContext({
+        mechanics: { rollUnder: { enabled: true, dice: "d100", zeroBased: true } },
+      })
+    );
+    sessions.set("test-session", createMockSession("test-session"));
+
+    const envelope = await rollTestTool.handler(
+      {
+        sessionId: "test-session",
+        characterId: "hero",
+        ability: "STR",
+        difficulty: "hard",
+        modifiers: [{ source: "training", amount: 40 }],
+        position: "risky",
+        effectLevel: "standard",
+      },
+      ctx
+    );
+
+    const result = envelope.result;
+    expect(result.difficulty).toBe(42); // STR 2 + 40
+    expect(result.roll.total).toBe(result.roll.natural);
+    expect(result.roll.natural).toBeGreaterThanOrEqual(0);
+    expect(result.roll.natural).toBeLessThanOrEqual(99);
+    expect(result.margin).toBe(42 - result.roll.natural);
+    expect(envelope.summary).toContain("risky");
+    expect(envelope.summary).not.toContain("hard");
   });
 
   it("throws on invalid session", async () => {

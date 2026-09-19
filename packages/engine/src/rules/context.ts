@@ -309,6 +309,16 @@ export function requireStressSpends(ctx: RulesContext, action: string): void {
 }
 
 /**
+ * Whether roll-under test dice read 0-based (d100 = 00–99, d10 = 0–9).
+ * Only meaningful when roll-under is enabled.
+ * Defensive against partial RulesContext (see `isRollUnder`).
+ */
+export function usesZeroBasedTestDice(ctx: RulesContext): boolean {
+  const rollUnder = ctx.rules?.mechanics?.rollUnder;
+  return (rollUnder?.enabled ?? false) && (rollUnder?.zeroBased ?? false);
+}
+
+/**
  * Get the dice to use for tests (d20 or d100 for roll-under).
  * Defensive against partial RulesContext (see `isRollUnder`).
  */

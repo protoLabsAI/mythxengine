@@ -23,7 +23,6 @@ Extend dice parser to support advanced rolling mechanics.
 
 **Use cases:**
 
-- Mothership: `d10!` for exploding damage
 - D&D ability scores: `4d6dl1`
 - Savage Worlds: exploding dice
 - World of Darkness: dice pools

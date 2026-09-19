@@ -24,7 +24,7 @@ import {
   buildConsequenceGuidance,
   criticalFromOutcome,
 } from "@mythxengine/types";
-import { createRNG, getFitd, resolveTest, type RulesContext } from "@mythxengine/engine";
+import { createRNG, getFitd, isRollUnder, resolveTest, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTestResolved } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
@@ -101,6 +101,7 @@ export interface RollTestResult {
   characterId: string;
   skill: string | null;
   ability: string;
+  /** The number the roll was compared against: the difficulty in roll-over, the target (ability + skill + modifiers) in roll-under. */
   difficulty: number;
   advantageState: "advantage" | "disadvantage" | "normal";
   roll: {
@@ -208,7 +209,7 @@ function buildSummary(
 export const rollTestTool = defineSharedTool({
   name: "roll_test",
   description:
-    "Perform a skill or ability test for a character. Rolls d20 + ability + skill + modifiers vs difficulty. Supports advantage/disadvantage. Returns an envelope with `outcome` (five-tier) and a one-line `summary` as the headline; mechanical detail is in `result`, follow-up moves in `suggested_next`.",
+    "Perform a skill or ability test for a character. Rolls d20 + ability + skill + modifiers vs difficulty; in a roll-under world it rolls the world's die against ability + skill + modifiers instead, and `difficulty` is ignored. Supports advantage/disadvantage. Returns an envelope with `outcome` (five-tier) and a one-line `summary` as the headline; mechanical detail is in `result`, follow-up moves in `suggested_next`.",
   inputSchema: RollTestInputSchema,
   emits: [EventTypes.TEST_RESOLVED, EventTypes.STRESS_CHANGED, EventTypes.CHARACTER_UPDATED],
 
@@ -476,7 +477,8 @@ export const rollTestTool = defineSharedTool({
         buildSummary(
           character.name,
           result.skill || result.ability,
-          input.difficulty,
+          // Roll-under ignores the difficulty level, so don't name one.
+          isRollUnder(rules) ? undefined : input.difficulty,
           position,
           result.outcome
         ) + (stressGained ? ` (${describeStressGain(stressGained)})` : ""),

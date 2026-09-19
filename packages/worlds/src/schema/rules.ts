@@ -165,6 +165,7 @@ export type CriticalsConfig = z.infer<typeof CriticalsConfigSchema>;
 export const RollUnderConfigSchema = z.object({
   enabled: z.boolean(),
   dice: z.string(),
+  zeroBased: z.boolean().optional(),
 });
 
 export type RollUnderConfig = z.infer<typeof RollUnderConfigSchema>;
