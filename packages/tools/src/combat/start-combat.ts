@@ -8,6 +8,7 @@ import { z } from "zod";
 import { defineSharedTool, createDefaultAbilitiesRecord } from "@mythxengine/types";
 import {
   checkAbilityScores,
+  normalizeAbilityScores,
   parseWeaponString,
   getWeaponParseOptions,
   type RulesContext,
@@ -168,8 +169,9 @@ export const startCombatTool = defineSharedTool({
       const rules = (await ctx.getRules(session)) as RulesContext;
       const parseOpts = getWeaponParseOptions(rules);
       for (const e of input.enemies) {
-        if (e.abilities) {
-          const problems = checkAbilityScores(rules, e.abilities);
+        const abilities = e.abilities && normalizeAbilityScores(rules, e.abilities);
+        if (abilities) {
+          const problems = checkAbilityScores(rules, abilities);
           if (problems.length > 0) {
             throw new Error(`Invalid abilities for ${e.name}: ${problems.join("; ")}.`);
           }
@@ -187,7 +189,7 @@ export const startCombatTool = defineSharedTool({
           name: e.name,
           description: e.name,
           threat: e.threat,
-          abilities: e.abilities || createDefaultAbilitiesRecord(rules.rules.abilities),
+          abilities: abilities || createDefaultAbilitiesRecord(rules.rules.abilities),
           hp: { current: e.hp ?? maxHp, max: maxHp },
           armor: e.armor || 0,
           ...(rules.rules.mechanics.health.model === "health_wounds" && {

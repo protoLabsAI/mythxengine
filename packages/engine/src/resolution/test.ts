@@ -18,6 +18,7 @@ import {
   getDefaultRulesContext,
   getFitd,
   getAbilityScore,
+  requireKnownAbility,
   checkCriticalSuccess,
   checkCriticalFailure,
   getTestDice,
@@ -159,8 +160,10 @@ export function resolveTest(options: TestOptions): TestResult {
 
   // Determine which ability to use: the one named, the skill's, or the
   // world's default test ability
-  const abilityName =
-    ability ?? (skill ? getSkillAbility(character, skill, rules) : rules.rules.defaultTestAbility);
+  const abilityName = requireKnownAbility(
+    rules,
+    ability ?? (skill ? getSkillAbility(character, skill, rules) : rules.rules.defaultTestAbility)
+  );
   const abilityMod = getAbilityScore(rules, character.abilities, abilityName, character.name);
 
   // Get skill bonus if applicable

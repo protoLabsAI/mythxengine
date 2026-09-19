@@ -261,8 +261,20 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
     }
   }
 
+  // Tools match ability ids case-insensitively ("str" names STR), so no two
+  // of a world's ids may differ only by case.
+  const resolvedAbilities = resolveAbilities(config.abilities);
+  const byLowerCase = new Map<string, string>();
+  for (const { id } of resolvedAbilities) {
+    const other = byLowerCase.get(id.toLowerCase());
+    if (other !== undefined && other !== id) {
+      errors.push(`Ability IDs ${other} and ${id} differ only by case`);
+    }
+    byLowerCase.set(id.toLowerCase(), id);
+  }
+
   // Every ability reference in the config must name an ability this world has
-  const abilityIds = new Set(resolveAbilities(config.abilities).map((a) => a.id));
+  const abilityIds = new Set(resolvedAbilities.map((a) => a.id));
   const checkRef = (where: string, id: string | undefined) => {
     if (id !== undefined && !abilityIds.has(id)) {
       errors.push(`${where} refers to unknown ability ${id}`);

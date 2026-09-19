@@ -110,6 +110,12 @@ describe("create_character", () => {
     );
   });
 
+  it("takes a sheet's ids in any case, storing the world's", async () => {
+    const { sessions, create } = setup(horror());
+    await create(Object.fromEntries(Object.entries(sheet).map(([k, v]) => [k.toLowerCase(), v])));
+    expect(sessions.get("s1")?.characters.pc.abilities).toEqual(sheet);
+  });
+
   it("still takes the default four in the default world", async () => {
     const { sessions, create } = setup(getDefaultRulesContext());
     await create({ STR: 2, AGI: 1, WIT: 0, CON: -1 });
@@ -135,6 +141,17 @@ describe("tools that name an ability", () => {
         ctx
       )
     ).rejects.toThrow(/Unknown ability "WIT"/);
+  });
+
+  it("roll_test takes an ability id in any case", async () => {
+    const { ctx, create } = setup(horror());
+    await create(sheet);
+    const envelope = await rollTestTool.handler(
+      RollTestInputSchema.parse({ sessionId: "s1", characterId: "pc", ability: "san" }),
+      ctx
+    );
+    expect(envelope.result.ability).toBe("SAN");
+    expect(envelope.result.modifiers.ability).toBe(25);
   });
 
   it("resist_consequence rejects an ability the world lacks", async () => {
@@ -178,6 +195,28 @@ describe("tools that name an ability", () => {
         second.ctx
       )
     ).rejects.toThrow(/Invalid abilities for Wrong Sheet: .*missing SPD/);
+  });
+
+  it("add_combat_condition stores an ability effect under the world's id", async () => {
+    const { ctx, sessions, create } = setup(horror());
+    await create(sheet);
+    await addCombatConditionTool.handler(
+      AddCombatConditionInputSchema.parse({
+        sessionId: "s1",
+        targetId: "pc",
+        condition: {
+          id: "shaken",
+          name: "Shaken",
+          description: "",
+          duration: 3,
+          effects: [{ type: "MODIFY_ABILITY", ability: "fear", amount: -10 }],
+        },
+      }),
+      ctx
+    );
+    expect(sessions.get("s1")?.characters.pc.conditions[0].effects).toEqual([
+      { type: "MODIFY_ABILITY", ability: "FEAR", amount: -10 },
+    ]);
   });
 
   it("add_combat_condition rejects an ability effect the world lacks", async () => {

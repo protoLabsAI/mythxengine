@@ -152,13 +152,14 @@ export const addCombatConditionTool = defineSharedTool({
       throw new Error(`Target not found: ${input.targetId}`);
     }
 
-    // An ability effect must name an ability this world defines.
-    const abilityEffects = (input.condition.effects ?? []).filter(
-      (e) => e.type === "MODIFY_ABILITY"
-    );
-    if (abilityEffects.length > 0) {
+    // An ability effect must name an ability this world defines; it's stored
+    // under the world's id, in whatever case the caller named it.
+    let effects = input.condition.effects ?? [];
+    if (effects.some((e) => e.type === "MODIFY_ABILITY")) {
       const rules = (await ctx.getRules(session)) as RulesContext;
-      for (const effect of abilityEffects) requireKnownAbility(rules, effect.ability);
+      effects = effects.map((e) =>
+        e.type === "MODIFY_ABILITY" ? { ...e, ability: requireKnownAbility(rules, e.ability) } : e
+      );
     }
 
     // Handle sessions created before gameTime was added
@@ -171,7 +172,7 @@ export const addCombatConditionTool = defineSharedTool({
       name: input.condition.name,
       description: input.condition.description,
       duration: input.condition.duration,
-      effects: input.condition.effects ?? [],
+      effects,
       stackable: false,
     };
 

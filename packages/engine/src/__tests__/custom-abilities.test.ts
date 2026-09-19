@@ -14,6 +14,9 @@ import {
   getDefaultRulesContext,
   calculateDefenseTarget,
   getInitiativeAbility,
+  checkAbilityScores,
+  normalizeAbilityScores,
+  requireKnownAbility,
 } from "../rules/context.js";
 import { createRNG } from "../rng/index.js";
 import { D100_HORROR_RULES, d100HorrorScores } from "./fixtures/d100-horror-rules.js";
@@ -206,6 +209,57 @@ describe("validateRulesConfig ability references", () => {
 
   it("accepts the d100 horror rules", () => {
     expect(validateRulesConfig(D100_HORROR_RULES)).toEqual([]);
+  });
+
+  it("rejects ids that differ only by case, since tools match ids in any case", () => {
+    const san = (id: string) => ({
+      id,
+      name: id,
+      description: "",
+      minValue: 0,
+      maxValue: 100,
+      defaultValue: 30,
+    });
+    expect(validateRulesConfig({ abilities: { replace: [san("SAN"), san("san")] } })).toContain(
+      "Ability IDs SAN and san differ only by case"
+    );
+    expect(validateRulesConfig({ abilities: { add: [san("str")] } })).toContain(
+      "Ability IDs STR and str differ only by case"
+    );
+  });
+});
+
+describe("ability ids in any case", () => {
+  it("resolve to the world's id wherever one is named", () => {
+    expect(requireKnownAbility(horror(), "san")).toBe("SAN");
+    const result = resolveTest({
+      character: character(d100HorrorScores()),
+      ability: "san",
+      difficulty: 12,
+      rng: createRNG(1),
+      rules: horror(),
+    });
+    expect(result.ability).toBe("SAN");
+    expect(result.abilityMod).toBe(25);
+  });
+
+  it("rekey a score sheet, keeping a score given under the world's own id", () => {
+    expect(normalizeAbilityScores(horror(), { str: 35, Spd: 40, AGI: 3 })).toEqual({
+      STR: 35,
+      SPD: 40,
+      AGI: 3,
+    });
+    // Both orders keep STR 2 and leave str for the check to report
+    for (const scores of [
+      { str: 1, STR: 2 },
+      { STR: 2, str: 1 },
+    ]) {
+      const normalized = normalizeAbilityScores(horror(), scores);
+      expect(normalized).toEqual({ STR: 2, str: 1 });
+      expect(checkAbilityScores(horror(), normalized)).toContain(
+        "unknown ability str (this world's id is STR)"
+      );
+    }
   });
 });
 

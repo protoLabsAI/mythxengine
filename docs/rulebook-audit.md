@@ -244,17 +244,20 @@ with one canonical answer.
 ### 1.1 Dice notation
 
 - **Canonical source:** `packages/engine/src/dice/parser.ts`
-- **Current behavior:** Expressions match
-  `^(\d*)d(\d+)(?:([+-])(\d+|STR|AGI|WIT|CON))?$` (case-insensitive).
-  - `d20`, `2d6`, `1d8+3`, `d6-1`, `d20+STR` all valid.
+- **Current behavior:** `NdS` with an optional `+M`/`-M` modifier.
+  - `d20`, `2d6`, `1d8+3`, `d6-1` all valid.
   - `count` clamped to 1..100, `sides` clamped to 1..100.
-  - Modifier may be a literal or one of the four core ability ids.
-- **Drift:** The ability-ref parser only accepts the legacy four
-  ids (`STR/AGI/WIT/CON`), even though the rules system supports
-  ability `replace`/`add` (`packages/types/src/rules/abilities.ts`).
-  A world that swaps in `SPD` or `STRESS` cannot use those names
-  inside a dice expression.
-- **Extensibility:** ❌ — no per-world override.
+  - The modifier may be a literal or any identifier (`d20+SAN`), read
+    as an ability id and resolved against the roller's scores in any
+    case (#780). A dice term as the modifier (`d20+d6`) is rejected.
+  - No roll passes a character's scores yet, so `roll_dice`, custom
+    tests, outcome tables and the push bonus reject an ability term
+    rather than rolling without it. Adding abilities is what tests do.
+- **Drift:** Resolved for custom ids (#780). Remaining: a world's
+  rules config can still write an ability term into a custom test's
+  or outcome table's dice, which fails only at roll time (tracked
+  with #780's generation slice, M1c).
+- **Extensibility:** ✅ — any id the world defines.
 - **Gaps:** No support for keep-highest/lowest (`4d6kh3`), exploding,
   or roll-under syntax inline. Roll-under is bolted on at the
   resolution layer

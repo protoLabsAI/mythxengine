@@ -13,7 +13,7 @@ import {
   createEmptyPsychology,
   createStressTracker,
 } from "@mythxengine/types";
-import { checkAbilityScores, type RulesContext } from "@mythxengine/engine";
+import { checkAbilityScores, normalizeAbilityScores, type RulesContext } from "@mythxengine/engine";
 import { slugify } from "../generation/manifest-helpers.js";
 
 /**
@@ -127,8 +127,9 @@ export const createCharacterTool = defineSharedTool({
     // a penalty tracks it for every character. Worlds with Health and
     // Wounds start every character's Wounds.
     const rules = (await ctx.getRules(session)) as RulesContext;
-    if (input.abilities) {
-      const problems = checkAbilityScores(rules, input.abilities);
+    const abilities = input.abilities && normalizeAbilityScores(rules, input.abilities);
+    if (abilities) {
+      const problems = checkAbilityScores(rules, abilities);
       if (problems.length > 0) {
         throw new Error(`Invalid abilities for ${input.name}: ${problems.join("; ")}.`);
       }
@@ -141,7 +142,7 @@ export const createCharacterTool = defineSharedTool({
       id,
       name: input.name,
       archetypeId: input.archetypeId || "custom",
-      abilities: input.abilities || createDefaultAbilitiesRecord(rules.rules.abilities),
+      abilities: abilities || createDefaultAbilitiesRecord(rules.rules.abilities),
       hp: { current: input.hp, max: input.hp },
       skills: [],
       specialAbilities: [],

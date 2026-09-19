@@ -180,7 +180,7 @@ export const resistConsequenceTool = defineSharedTool({
     // stressConfig sets the resist costs and threshold.
     const rules = (await ctx.getRules(session)) as RulesContext;
     requireStressSpends(rules, "Resisting a consequence");
-    requireKnownAbility(rules, input.resistAbility);
+    const resistAbility = requireKnownAbility(rules, input.resistAbility);
     const stressConfig = rules.rules.mechanics.stressConfig;
 
     // With Wounds, damage that already landed can be refunded only when it
@@ -204,7 +204,7 @@ export const resistConsequenceTool = defineSharedTool({
 
     const result = engineResist({
       character,
-      resistAbility: input.resistAbility,
+      resistAbility,
       severity: input.severity,
       rng,
       config: stressConfig,
@@ -366,7 +366,7 @@ export const resistConsequenceTool = defineSharedTool({
       result: {
         character: character.name,
         consequence: input.consequence,
-        resistAbility: input.resistAbility,
+        resistAbility,
         abilityMod: result.resistRoll?.abilityMod ?? 0,
         resistRoll: result.resistRoll?.total ?? 0,
         reduced: result.reduced,
