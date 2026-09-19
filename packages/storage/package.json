@@ -18,6 +18,7 @@
     "build": "tsc",
     "dev": "tsc --watch",
     "test": "vitest run",
+    "test:bun": "bun src/__tests__/transaction-bun-smoke.ts",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "type-check": "tsc --noEmit",

@@ -49,8 +49,11 @@ export interface Database {
   prepare(sql: string): Statement;
   exec(sql: string): void;
   /**
-   * Wrap `fn` so that invoking the returned function runs it inside a
-   * transaction (committed on return, rolled back on throw).
+   * Wrap `fn` so that invoking the returned function runs it inside an
+   * IMMEDIATE transaction (committed on return, rolled back on throw).
+   * IMMEDIATE takes the write lock at BEGIN, on both drivers, so a
+   * read-then-write inside `fn` is atomic against other connections: a
+   * concurrent writer waits (busy_timeout) instead of landing in between.
    */
   transaction<TArgs extends unknown[], TResult>(
     fn: (...args: TArgs) => TResult
@@ -110,6 +113,55 @@ class NodeDatabase implements Database {
 }
 
 // ---------------------------------------------------------------------------
+// Bun adapter: bun:sqlite covers the whole surface, but its transaction()
+// begins a DEFERRED transaction, which takes the write lock only at the
+// first write. A write from another connection between a read and a write
+// inside `fn` then makes the commit fail ("database is locked") instead of
+// waiting. Use the IMMEDIATE variant, as the Node adapter does.
+// ---------------------------------------------------------------------------
+
+interface BunSqliteTransaction<TArgs extends unknown[], TResult> {
+  (...args: TArgs): TResult;
+  immediate(...args: TArgs): TResult;
+}
+
+interface BunSqliteDatabase {
+  prepare(sql: string): Statement;
+  exec(sql: string): void;
+  transaction<TArgs extends unknown[], TResult>(
+    fn: (...args: TArgs) => TResult
+  ): BunSqliteTransaction<TArgs, TResult>;
+  close(): void;
+}
+
+class BunDatabase implements Database {
+  readonly #db: BunSqliteDatabase;
+
+  constructor(db: BunSqliteDatabase) {
+    this.#db = db;
+  }
+
+  prepare(sql: string): Statement {
+    return this.#db.prepare(sql);
+  }
+
+  exec(sql: string): void {
+    this.#db.exec(sql);
+  }
+
+  transaction<TArgs extends unknown[], TResult>(
+    fn: (...args: TArgs) => TResult
+  ): (...args: TArgs) => TResult {
+    const transaction = this.#db.transaction(fn);
+    return (...args: TArgs): TResult => transaction.immediate(...args);
+  }
+
+  close(): void {
+    this.#db.close();
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Runtime-adaptive factory
 // ---------------------------------------------------------------------------
 
@@ -121,12 +173,10 @@ function getFactory(): (path: string) => Database {
   const req = createRequire(import.meta.url);
 
   if (process.versions.bun) {
-    // bun:sqlite's Database natively satisfies our surface (including
-    // transaction()).
-    const { Database: BunDatabase } = req("bun:sqlite") as {
-      Database: new (path: string) => Database;
+    const { Database: BunSqlite } = req("bun:sqlite") as {
+      Database: new (path: string) => BunSqliteDatabase;
     };
-    _factory = (path) => new BunDatabase(path);
+    _factory = (path) => new BunDatabase(new BunSqlite(path));
     return _factory;
   }
 
