@@ -68,13 +68,16 @@ export const getStressTool = defineSharedTool({
     const traumaObjects = character.trauma ?? [];
     const traumaNames = traumaObjects.map((t) => t.name);
 
-    // Generate human-readable hint
+    // Generate human-readable hint. Bands scale with the tracker's max
+    // (a max of 9 gives the original 7 and 4).
+    const severeAt = Math.ceil(stress.max * 0.75);
+    const pressureAt = Math.ceil(stress.max * 0.4);
     let hint: string;
     if (atRisk) {
       hint = `${character.name} is at maximum stress! Any stress gain will trigger trauma.`;
-    } else if (stress.current >= 7) {
+    } else if (stress.current >= severeAt) {
       hint = `${character.name} is under severe stress (${stress.current}/${stress.max}). Pushing is risky.`;
-    } else if (stress.current >= 4) {
+    } else if (stress.current >= pressureAt) {
       hint = `${character.name} is feeling the pressure (${stress.current}/${stress.max}).`;
     } else if (stress.current > 0) {
       hint = `${character.name} has some stress (${stress.current}/${stress.max}).`;

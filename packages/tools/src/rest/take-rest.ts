@@ -18,7 +18,7 @@ export const TakeRestInputSchema = z.object({
   restType: z
     .enum(["short", "long", "camp"])
     .describe(
-      "Type of rest: short (1h, 25% HP, 1 stress), long (8h, 50% HP, 2 stress), camp (12h, full recovery)"
+      "Type of rest: short (1h, 25% HP, short-rest stress recovery — default 2), long (8h, 50% HP, long-rest stress recovery — default all), camp (12h, full HP, long-rest stress recovery). The world's stressConfig sets the stress amounts."
     ),
   location: z.string().optional().describe("Where the party is resting"),
   flavor: z.string().optional().describe("Flavor text for the rest scene"),

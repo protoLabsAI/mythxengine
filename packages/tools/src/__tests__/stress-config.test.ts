@@ -92,8 +92,7 @@ describe("stress tools honour the world's stressConfig", () => {
     );
 
     expect(stressOf()?.current).toBe(3);
-    expect(envelope.result.bonus).toBeGreaterThanOrEqual(1);
-    expect(envelope.result.bonus).toBeLessThanOrEqual(4);
+    expect(envelope.result.bonusRoll.expression).toBe("1d4");
   });
 
   it("resist_consequence charges the world's severity cost", async () => {
@@ -108,6 +107,20 @@ describe("stress tools honour the world's stressConfig", () => {
     );
 
     expect(stressOf()?.current).toBe(4);
+  });
+
+  it("resist_consequence reduces the cost at the world's resistThreshold", async () => {
+    const { ctx, stressOf } = makeCtx(makeSession({ current: 0, max: 20 }), {
+      resistSeverityCosts: { minor: 4, moderate: 5, severe: 6 },
+      resistThreshold: -100, // always reduced: cost - 1
+    });
+
+    await resistConsequenceTool.handler(
+      { sessionId: "s1", characterId: "char-1", severity: "minor", resistAbility: "CON" },
+      ctx
+    );
+
+    expect(stressOf()?.current).toBe(3);
   });
 
   it("flashback charges the world's flashbackCost", async () => {
@@ -151,5 +164,49 @@ describe("stress tools honour the world's stressConfig", () => {
     );
 
     expect(stressOf()).toEqual({ current: 2, max: 20 });
+  });
+
+  it("every tool that creates a tracker uses the world's maxStress", async () => {
+    const config = { maxStress: 20 };
+    const push = makeCtx(makeSession(), config);
+    await pushRollTool.handler(
+      PushRollInputSchema.parse({
+        sessionId: "s1",
+        characterId: "char-1",
+        originalRoll: 8,
+        originalMargin: -6,
+      }),
+      push.ctx
+    );
+    expect(push.stressOf()?.max).toBe(20);
+
+    const resist = makeCtx(makeSession(), config);
+    await resistConsequenceTool.handler(
+      { sessionId: "s1", characterId: "char-1", severity: "minor", resistAbility: "CON" },
+      resist.ctx
+    );
+    expect(resist.stressOf()?.max).toBe(20);
+
+    const recover = makeCtx(makeSession(), config);
+    await recoverStressTool.handler(
+      { sessionId: "s1", characterId: "char-1", restType: "short" },
+      recover.ctx
+    );
+    expect(recover.stressOf()?.max).toBe(20);
+
+    const read = makeCtx(makeSession(), config);
+    const output = await getStressTool.handler(
+      { sessionId: "s1", characterId: "char-1" },
+      read.ctx
+    );
+    expect(output.stress.max).toBe(20);
+  });
+
+  it("get_stress scales its hint bands to the tracker's max", async () => {
+    const { ctx } = makeCtx(makeSession({ current: 8, max: 20 }), {});
+
+    const output = await getStressTool.handler({ sessionId: "s1", characterId: "char-1" }, ctx);
+
+    expect(output.hint).toContain("feeling the pressure"); // 8/20 is not "severe" (that starts at 15)
   });
 });
