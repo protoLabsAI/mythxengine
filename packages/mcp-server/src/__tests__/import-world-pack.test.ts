@@ -67,6 +67,28 @@ describe("import_world_pack", () => {
     expect((await packs.get(sourceId))?.meta.name).toBe("Renamed");
   });
 
+  it("puts a replaced pack's rules into effect", async () => {
+    const { getRulesForSession } = await import("../state/rules.js");
+    const session = { worldPackId: sourceId } as Parameters<typeof getRulesForSession>[0];
+    const partial = async () =>
+      (await getRulesForSession(session)).rules.mechanics.outcomeThresholds.partial;
+    expect(await partial()).toBe(-4);
+
+    const pack = await packs.get(sourceId);
+    const withRules = { ...pack!, rules: { mechanics: { outcomeThresholds: { partial: -2 } } } };
+    await run(importPack, { pack: withRules, overwrite: true });
+
+    expect(await partial()).toBe(-2);
+  });
+
+  it("refuses a pack id that isn't safe as a file name", async () => {
+    const pack = await packs.get(sourceId);
+    await expect(run(importPack, { pack, packId: "../escape" })).rejects.toThrow(
+      /can only use letters, digits/
+    );
+    expect(await packs.get("../escape")).toBeNull();
+  });
+
   it("imports under another id, leaving the original alone", async () => {
     const pack = await packs.get(sourceId);
 

@@ -13,6 +13,7 @@ import { isAbsolute, resolve } from "path";
 import type { MCPToolEntry } from "@mythxengine/types";
 import { WorldContentPackSchema } from "@mythxengine/worlds";
 import { worldPackManager } from "../../state/worldpacks.js";
+import { clearRulesCache } from "../../state/rules.js";
 import { EXPORT_DIR } from "../../config/paths.js";
 import { validatePack } from "./validate.js";
 
@@ -29,6 +30,12 @@ const ImportWorldPackInput = z
 
 /** Issues listed in the result; the counts always cover all of them. */
 const MAX_LISTED_ISSUES = 20;
+
+/**
+ * Pack ids end up in file names (export_world_pack writes `<id>.json`),
+ * so no path separators or dots: letters, digits, `-`, `_`, `:`.
+ */
+const PACK_ID = /^[A-Za-z0-9][A-Za-z0-9_:-]*$/;
 
 async function readPackFile(path: string): Promise<unknown> {
   const fullPath = isAbsolute(path) ? path : resolve(EXPORT_DIR, path);
@@ -91,6 +98,12 @@ export const importWorldPackTool: MCPToolEntry = {
     }
 
     const packId = input.packId ?? parsed.data.meta.id;
+    if (!PACK_ID.test(packId)) {
+      throw new Error(
+        `Pack id "${packId}" can only use letters, digits, "-", "_" and ":"` +
+          (input.packId ? "" : "; pass packId to import it under another id")
+      );
+    }
     const pack = { ...parsed.data, meta: { ...parsed.data.meta, id: packId } };
 
     const validation = validatePack(pack);
@@ -113,6 +126,8 @@ export const importWorldPackTool: MCPToolEntry = {
     }
 
     await worldPackManager.save(packId, pack);
+    // Rules are cached per pack id; a replaced pack may bring new ones.
+    clearRulesCache(packId);
 
     const warnings = validation.issues.filter((issue) => issue.type === "warning");
     return {
