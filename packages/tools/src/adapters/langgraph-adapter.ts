@@ -88,7 +88,7 @@ export function createLangChainTool<TInput extends z.ZodTypeAny, TOutput>(
   toolFactory: (
     fn: (input: z.infer<TInput>) => Promise<string>,
     config: { name: string; description: string; schema: TInput }
-  ) => any
+  ) => unknown
 ): unknown {
   return toolFactory(
     async (input: z.infer<TInput>): Promise<string> => {
