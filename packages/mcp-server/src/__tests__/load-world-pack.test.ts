@@ -20,6 +20,11 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 process.env.RPG_MCP_DATA_DIR = mkdtempSync(join(tmpdir(), "mythx-load-world-pack-test-"));
 
 const CLIENT_RESULT_CAP = 50_000;
+/**
+ * The summary's section list, pinned as a contract: a section added to
+ * load_world_pack fails the summary test until it's added here. Paging
+ * walks whatever the summary reports, so it covers a new section anyway.
+ */
 const ENTITY_SECTIONS = [
   "archetypes",
   "items",
@@ -107,7 +112,8 @@ describe("load_world_pack", () => {
 
   it("keeps every page of every bundled pack under the cap as sent, at the largest page size", async () => {
     for (const packId of packIds) {
-      for (const section of ENTITY_SECTIONS) {
+      const counts = (await call({ packId })).json.sections as Record<string, number>;
+      for (const [section, count] of Object.entries(counts)) {
         let offset: number | undefined = 0;
         let seen = 0;
         while (offset !== undefined) {
@@ -117,9 +123,7 @@ describe("load_world_pack", () => {
           seen += (json.entries as unknown[]).length;
           offset = json.nextOffset as number | undefined;
         }
-        expect(seen, `${packId} ${section}`).toBe(
-          ((await call({ packId })).json.sections as Record<string, number>)[section]
-        );
+        expect(seen, `${packId} ${section}`).toBe(count);
       }
     }
   });
