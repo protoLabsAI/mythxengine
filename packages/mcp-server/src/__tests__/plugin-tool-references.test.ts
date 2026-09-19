@@ -56,6 +56,20 @@ const PLUGIN_DIR =
 
 /** `mcp__rpg__x` and the marketplace form `mcp__plugin_rpg_rpg__x`. */
 const PREFIXED = /mcp__(?:plugin_rpg_)?rpg__([a-z0-9_]+)/g;
+const ANY_MCP_NAME = /(?<![\w$])mcp__[a-z0-9_]+/g;
+/** A recognised prefix, with a tool name or bare (a hook matcher for every tool). */
+const RECOGNISED_MCP_NAME = /^mcp__(?:plugin_rpg_)?rpg__[a-z0-9_]*$/;
+
+/**
+ * MCP-style names whose prefix is neither recognised form. PREFIXED can't
+ * see them (a typo like `mcp__rpg_rpg__x` simply doesn't match), so an
+ * allowlist entry with one would silently allow nothing.
+ */
+function unrecognisedPrefixes(text: string): Array<{ name: string; index: number }> {
+  return [...text.matchAll(ANY_MCP_NAME)]
+    .filter((m) => !RECOGNISED_MCP_NAME.test(m[0]))
+    .map((m) => ({ name: m[0], index: m.index }));
+}
 /** An unprefixed snake_case identifier, and whether it is called. */
 const UNPREFIXED = /(?<![\w$./-])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?![\w$])(\()?/g;
 /** A call to a prefixed or unprefixed name, not a method call. */
@@ -231,6 +245,11 @@ describe("world-builder plugin tool references", () => {
           unknown.push(`${file}:${lineAt(text, m.index)} ${m[1]}: not a registered tool`);
         }
       }
+      for (const { name, index } of unrecognisedPrefixes(text)) {
+        unknown.push(
+          `${file}:${lineAt(text, index)} ${name}: unrecognised prefix (use mcp__rpg__ or mcp__plugin_rpg_rpg__)`
+        );
+      }
       for (const m of text.matchAll(UNPREFIXED)) {
         const [, name, called] = m;
         if (tools.has(name) || notTools.has(name)) continue;
@@ -298,6 +317,16 @@ describe("world-builder plugin tool references", () => {
   });
 
   describe("the extractor", () => {
+    it("flags an MCP name with an unrecognised prefix", () => {
+      const text =
+        "mcp__rpg__roll_dice mcp__plugin_rpg_rpg__roll_dice mcp__plugin_rpg_rpg__ mcp__plugin_rpg__get_session(x) mcp__rpg_rpg__x mcp__mythx__y";
+      expect(unrecognisedPrefixes(text).map((m) => m.name)).toEqual([
+        "mcp__plugin_rpg__get_session",
+        "mcp__rpg_rpg__x",
+        "mcp__mythx__y",
+      ]);
+    });
+
     const names = new Set(["add_note", "start_combat"]);
 
     it("ignores // comments inside an example, including the keys after them", () => {

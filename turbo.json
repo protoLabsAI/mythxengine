@@ -26,6 +26,17 @@
       "inputs": ["src/**", "package.json", "vitest.config.*", "tsconfig.json"],
       "outputs": []
     },
+    "@mythxengine/mcp-server#test": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "src/**",
+        "package.json",
+        "vitest.config.*",
+        "tsconfig.json",
+        "$TURBO_ROOT$/plugins/world-builder/**"
+      ],
+      "outputs": []
+    },
     "@mythxengine/prompts#test": {
       "dependsOn": ["^build", "build"],
       "inputs": ["src/**", "package.json", "vitest.config.*", "tsconfig.json"],
