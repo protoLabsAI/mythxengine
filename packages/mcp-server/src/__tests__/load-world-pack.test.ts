@@ -124,11 +124,52 @@ describe("load_world_pack", () => {
     }
   });
 
-  it("points an entity too large for any page at its lookup tool", async () => {
+  it("stops a page at the size budget, as sent, before the entity limit", async () => {
+    // Bundled packs have at most 6 situations, too few to reach the budget;
+    // 20 copies of each make pages that would overflow without it.
+    const { worldPackManager } = await import("../state/worldpacks.js");
+    const pack = structuredClone(await worldPackManager.get("world:bundled-threshold-deep"))!;
+    const situations = Object.values(pack.situations ?? {});
+    pack.situations = Object.fromEntries(
+      Array.from({ length: 20 }, (_, copy) =>
+        situations.map((s) => [`${s.id}-${copy}`, { ...s, id: `${s.id}-${copy}` }])
+      ).flat()
+    );
+    await worldPackManager.save("many-situations", {
+      ...pack,
+      meta: { ...pack.meta, id: "many-situations" },
+    });
+
+    let offset: number | undefined = 0;
+    let seen = 0;
+    let cutBySize = 0;
+    while (offset !== undefined) {
+      const { text, json } = await call({
+        packId: "many-situations",
+        section: "situations",
+        offset,
+        limit: 50,
+      });
+      const entries = json.entries as unknown[];
+      expect(text.length, `page @${offset}`).toBeLessThan(CLIENT_RESULT_CAP);
+      if (json.nextOffset !== undefined && entries.length < 50) cutBySize++;
+      seen += entries.length;
+      offset = json.nextOffset as number | undefined;
+    }
+    expect(seen).toBe(situations.length * 20);
+    expect(cutBySize).toBeGreaterThan(0);
+  });
+
+  it("points an entity too large for any page at its lookup tool, by its key", async () => {
     const { worldPackManager } = await import("../state/worldpacks.js");
     const pack = structuredClone(await worldPackManager.get(packIds[0]))!;
+    // The key is what get_npc looks up; an imported pack's entity id may differ.
     const [npcId] = Object.keys(pack.npcs);
-    pack.npcs[npcId] = { ...pack.npcs[npcId], description: "x".repeat(60_000) };
+    pack.npcs[npcId] = {
+      ...pack.npcs[npcId],
+      id: "not-the-key",
+      description: "x".repeat(60_000),
+    };
     await worldPackManager.save("oversized", { ...pack, meta: { ...pack.meta, id: "oversized" } });
 
     const { text, json } = await call({ packId: "oversized", section: "npcs", limit: 50 });
@@ -136,7 +177,7 @@ describe("load_world_pack", () => {
     expect(text.length).toBeLessThan(CLIENT_RESULT_CAP);
     const entries = json.entries as Array<Record<string, unknown>>;
     expect(entries[0]).toMatchObject({ id: npcId });
-    expect(entries[0].omitted).toMatch(/Read it with get_npc/);
+    expect(entries[0].omitted).toContain(`Read it with get_npc ({ packId, npcId: "${npcId}" })`);
   });
 
   it("returns the whole pack only when asked", async () => {

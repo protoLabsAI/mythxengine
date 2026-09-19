@@ -37,18 +37,18 @@ const MAX_PAGE_SIZE = 50;
 const PAGE_CHAR_BUDGET = 40_000;
 const sentLength = (value: unknown) => JSON.stringify(value, null, 2).length;
 
-/** The lookup tool that reads one entity of each section. */
-const LOOKUP_TOOL: Record<EntitySection, string> = {
-  archetypes: "get_archetype",
-  items: "get_item",
-  monsters: "get_monster",
-  encounters: "get_encounter",
-  conditions: "get_condition",
-  locations: "get_location",
-  npcs: "get_npc",
-  factions: "get_faction",
-  situations: "get_situation",
-  arcs: "get_arc",
+/** The lookup tool, and its id argument, that reads one entity of each section. */
+const LOOKUP: Record<EntitySection, { tool: string; idArg: string }> = {
+  archetypes: { tool: "get_archetype", idArg: "archetypeId" },
+  items: { tool: "get_item", idArg: "itemId" },
+  monsters: { tool: "get_monster", idArg: "monsterId" },
+  encounters: { tool: "get_encounter", idArg: "encounterId" },
+  conditions: { tool: "get_condition", idArg: "conditionId" },
+  locations: { tool: "get_location", idArg: "locationId" },
+  npcs: { tool: "get_npc", idArg: "npcId" },
+  factions: { tool: "get_faction", idArg: "factionId" },
+  situations: { tool: "get_situation", idArg: "situationId" },
+  arcs: { tool: "get_arc", idArg: "arcId" },
 };
 
 const LoadWorldPackInput = z
@@ -194,7 +194,9 @@ export const loadWorldPackTool: MCPToolEntry = {
 
     if (input.section) {
       const section = input.section;
-      const records = Object.values(sectionRecords(pack, section));
+      // Keyed entries: the get_* lookups find an entity by its key, which
+      // an imported pack need not keep equal to the entity's own `id`.
+      const records = Object.entries(sectionRecords(pack, section));
       const page = (entries: unknown[], nextOffset: number) => ({
         packId: input.packId,
         section,
@@ -210,14 +212,16 @@ export const loadWorldPackTool: MCPToolEntry = {
       const entries: unknown[] = [];
       let next = input.offset;
       while (next < records.length && entries.length < input.limit) {
-        const entry = omitInlineData(records[next]);
+        const [key, record] = records[next];
+        const entry = omitInlineData(record);
         if (sentLength(page([...entries, entry], next + 1)) > PAGE_CHAR_BUDGET) {
           if (entries.length > 0) break;
-          const { id, name } = records[next] as { id?: string; name?: string };
+          const { name } = record as { name?: string };
+          const { tool, idArg } = LOOKUP[section];
           entries.push({
-            id,
+            id: key,
             name,
-            omitted: `Too large for a page (${Math.round(sentLength(entry) / 1024)} KB). Read it with ${LOOKUP_TOOL[section]}.`,
+            omitted: `Too large for a page (${Math.round(sentLength(entry) / 1024)} KB). Read it with ${tool} ({ packId, ${idArg}: "${key}" }).`,
           });
         } else {
           entries.push(entry);
