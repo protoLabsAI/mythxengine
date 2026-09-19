@@ -82,7 +82,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
     // time (eg. `hp: "lots"`) without forcing every blank-stub create to
     // pass the full schema.
     if (looksComplete(body)) {
-      const validation = validateEntity(type, body);
+      const validation = validateEntity(type, body, compiled.rules);
       if (!validation.ok) {
         return NextResponse.json(
           {

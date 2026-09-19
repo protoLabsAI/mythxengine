@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod";
+import { resolveAbilities, validateRulesConfig, type AbilityDefinition } from "@mythxengine/types";
 import { WorldRulesConfigSchema, EffectSchema } from "./rules.js";
 
 // ============================================================================
@@ -168,14 +169,16 @@ export type WorldMeta = z.infer<typeof WorldMetaSchema>;
 // ABILITIES (re-export for convenience)
 // ============================================================================
 
-export const AbilitiesSchema = z.object({
-  STR: z.number().int().min(-5).max(5),
-  AGI: z.number().int().min(-5).max(5),
-  WIT: z.number().int().min(-5).max(5),
-  CON: z.number().int().min(-5).max(5),
-});
+/**
+ * Ability scores keyed by ability id. Which ids exist and their ranges come
+ * from the pack's rules (the default STR/AGI/WIT/CON unless
+ * `rules.abilities` changes the set); the pack-level check below enforces
+ * them.
+ */
+export const AbilitiesSchema = z.record(z.string().min(1), z.number().int());
 
-export const AbilityNameSchema = z.enum(["STR", "AGI", "WIT", "CON"]);
+/** An ability id; checked against the pack's rules at the pack level. */
+export const AbilityNameSchema = z.string().min(1);
 export type AbilityName = z.infer<typeof AbilityNameSchema>;
 
 // ============================================================================
@@ -650,12 +653,10 @@ export type NarrativeRole = z.infer<typeof NarrativeRoleSchema>;
 export const NPCCombatStatsSchema = z.object({
   hp: z.number().min(1),
   armor: z.number().min(0),
-  // Reuse the canonical AbilitiesSchema (defined above) so combatStats
-  // honors the same min/max bounds every other ability site enforces.
-  // An inline z.object({ STR, AGI, WIT, CON }) of plain numbers would
-  // pass validation for out-of-range authored values — the world-pack
-  // boundary contract is "validated by the canonical schema, no
-  // exceptions" (CLAUDE.md design principles).
+  // Reuse the canonical AbilitiesSchema (defined above); the pack-level
+  // check holds combatStats to the same ids and min/max bounds as every
+  // other ability site — the world-pack boundary contract is "validated,
+  // no exceptions" (CLAUDE.md design principles).
   abilities: AbilitiesSchema,
   attacks: z.array(
     z.object({
@@ -1320,9 +1321,9 @@ export type WorldArc = z.infer<typeof WorldArcSchema>;
 // ============================================================================
 
 /**
- * A complete world content pack
+ * A complete world content pack (shape only; see WorldContentPackSchema)
  */
-export const WorldContentPackSchema = z.object({
+const WorldContentPackShapeSchema = z.object({
   /** World metadata */
   meta: WorldMetaSchema,
 
@@ -1365,6 +1366,154 @@ export const WorldContentPackSchema = z.object({
    * If not provided, default rules are used.
    */
   rules: WorldRulesConfigSchema.optional(),
+});
+
+/** A problem with an ability reference, relative to the entity it was found in. */
+export interface AbilityIssue {
+  path: (string | number)[];
+  message: string;
+}
+
+/** Entity collections whose entries can refer to abilities. */
+export type AbilityBearingKind =
+  | "archetypes"
+  | "items"
+  | "monsters"
+  | "encounters"
+  | "npcs"
+  | "situations";
+
+/** An entity from one of the {@link AbilityBearingKind} collections, tagged by kind. */
+export type AbilityBearingEntity =
+  | { kind: "archetypes"; entity: WorldArchetype }
+  | { kind: "items"; entity: WorldItem }
+  | { kind: "monsters"; entity: WorldMonster }
+  | { kind: "encounters"; entity: WorldEncounter }
+  | { kind: "npcs"; entity: WorldNPC }
+  | { kind: "situations"; entity: WorldSituation };
+
+type PackShape = z.infer<typeof WorldContentPackShapeSchema>;
+
+/**
+ * Check one entity's ability references against a world's ability set:
+ * every id must be one the world defines, and every ability record
+ * (archetype starting stats, monster and NPC stat blocks) must cover the
+ * whole set, each score within its ability's range.
+ *
+ * @param definitions - The world's resolved abilities (`resolveAbilities(pack.rules?.abilities)`)
+ */
+export function checkEntityAbilities(
+  target: AbilityBearingEntity,
+  definitions: AbilityDefinition[]
+): AbilityIssue[] {
+  const issues: AbilityIssue[] = [];
+  const byId = new Map(definitions.map((d) => [d.id, d]));
+  const known = definitions.map((d) => d.id).join(", ");
+  const unknownAbility = (path: (string | number)[], id: string) =>
+    issues.push({
+      path,
+      message: `Unknown ability "${id}". This world's abilities are: ${known}.`,
+    });
+
+  const ref = (path: (string | number)[], id: string | undefined) => {
+    if (id !== undefined && !byId.has(id)) unknownAbility(path, id);
+  };
+
+  const record = (path: (string | number)[], scores: Record<string, number> | undefined) => {
+    if (!scores) return;
+    for (const [id, value] of Object.entries(scores)) {
+      const definition = byId.get(id);
+      if (!definition) {
+        unknownAbility([...path, id], id);
+      } else if (value < definition.minValue || value > definition.maxValue) {
+        issues.push({
+          path: [...path, id],
+          message: `${id} ${value} is outside ${definition.minValue}..${definition.maxValue}`,
+        });
+      }
+    }
+    for (const definition of definitions) {
+      if (!Object.hasOwn(scores, definition.id)) {
+        issues.push({ path, message: `Missing ${definition.id} score` });
+      }
+    }
+  };
+
+  switch (target.kind) {
+    case "archetypes":
+      record(["starting", "abilities"], target.entity.starting.abilities);
+      break;
+    case "items":
+      ref(["weapon", "ability"], target.entity.weapon?.ability);
+      break;
+    case "monsters":
+      record(["abilities"], target.entity.abilities);
+      target.entity.attacks.forEach((attack, i) => ref(["attacks", i, "ability"], attack.ability));
+      break;
+    case "encounters":
+      target.entity.event?.choices.forEach((choice, i) =>
+        ref(["event", "choices", i, "test", "ability"], choice.test?.ability)
+      );
+      break;
+    case "npcs":
+      record(["combatStats", "abilities"], target.entity.combatStats?.abilities);
+      break;
+    case "situations":
+      target.entity.outgoingLeads.forEach((lead, i) =>
+        ref(["outgoingLeads", i, "discovery", "test", "ability"], lead.discovery.test?.ability)
+      );
+      break;
+  }
+  return issues;
+}
+
+/**
+ * Check a whole pack: its rules pass `validateRulesConfig`, and every
+ * entity's ability references fit the pack's own ability set (the default
+ * STR/AGI/WIT/CON unless `rules.abilities` changes it). Paths are from the
+ * pack root.
+ */
+export function checkPackAbilities(pack: PackShape): AbilityIssue[] {
+  const issues: AbilityIssue[] = [];
+  if (pack.rules) {
+    for (const error of validateRulesConfig(pack.rules)) {
+      issues.push({ path: ["rules"], message: error });
+    }
+  }
+  const definitions = resolveAbilities(pack.rules?.abilities);
+  const under = (prefix: (string | number)[], found: AbilityIssue[]) =>
+    found.forEach((issue) =>
+      issues.push({ path: [...prefix, ...issue.path], message: issue.message })
+    );
+
+  for (const [id, entity] of Object.entries(pack.archetypes)) {
+    under(["archetypes", id], checkEntityAbilities({ kind: "archetypes", entity }, definitions));
+  }
+  for (const [id, entity] of Object.entries(pack.items)) {
+    under(["items", id], checkEntityAbilities({ kind: "items", entity }, definitions));
+  }
+  for (const [id, entity] of Object.entries(pack.monsters)) {
+    under(["monsters", id], checkEntityAbilities({ kind: "monsters", entity }, definitions));
+  }
+  for (const [id, entity] of Object.entries(pack.encounters)) {
+    under(["encounters", id], checkEntityAbilities({ kind: "encounters", entity }, definitions));
+  }
+  for (const [id, entity] of Object.entries(pack.npcs)) {
+    under(["npcs", id], checkEntityAbilities({ kind: "npcs", entity }, definitions));
+  }
+  for (const [id, entity] of Object.entries(pack.situations ?? {})) {
+    under(["situations", id], checkEntityAbilities({ kind: "situations", entity }, definitions));
+  }
+  return issues;
+}
+
+/**
+ * A complete world content pack
+ */
+export const WorldContentPackSchema = WorldContentPackShapeSchema.superRefine((pack, ctx) => {
+  for (const issue of checkPackAbilities(pack)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: issue.path, message: issue.message });
+  }
 });
 
 export type WorldContentPack = z.infer<typeof WorldContentPackSchema>;

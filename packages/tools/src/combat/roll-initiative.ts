@@ -107,7 +107,7 @@ export const rollInitiativeTool = defineSharedTool({
           id: r.characterId,
           name: combatant?.name ?? r.characterId,
           roll: r.roll.natural,
-          modifier: combatant?.abilities[initiativeAbility] ?? 0,
+          modifier: initiativeAbility ? (combatant?.abilities[initiativeAbility] ?? 0) : 0,
           total: r.total,
         };
       }),

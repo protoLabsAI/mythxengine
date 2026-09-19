@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod";
+import type { AbilityDefinition as TypesAbilityDefinition } from "@mythxengine/types";
 
 // ============================================================================
 // ABILITY CONFIGURATION
@@ -21,6 +22,7 @@ export const AbilityUsageSchema = z.object({
   damage: z.boolean().optional(),
   hp: z.boolean().optional(),
   initiative: z.boolean().optional(),
+  defaultTest: z.boolean().optional(),
 });
 
 export type AbilityUsage = z.infer<typeof AbilityUsageSchema>;
@@ -35,8 +37,20 @@ export const AbilityDefinitionBaseSchema = z.object({
   minValue: z.number(),
   maxValue: z.number(),
   defaultValue: z.number(),
+  category: z.enum(["stat", "save"]).optional(),
   usage: AbilityUsageSchema.optional(),
 });
+
+/**
+ * Compile-time guard: the pack schema must carry every field of the rules
+ * type, or zod silently strips it at the pack boundary.
+ */
+type SameShape<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+export const ABILITY_DEFINITION_SCHEMA_MATCHES_TYPE: SameShape<
+  z.infer<typeof AbilityDefinitionBaseSchema>,
+  TypesAbilityDefinition
+> = true;
 
 /**
  * Definition of a single ability (with validation refinements)

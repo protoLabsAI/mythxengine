@@ -20,8 +20,13 @@ import {
   WorldFactionSchema,
   WorldSituationSchema,
   WorldArcSchema,
+  WorldRulesConfigSchema,
+  checkEntityAbilities,
+  type AbilityBearingKind,
+  type AbilityBearingEntity,
   type ImageRole,
 } from "@mythxengine/worlds";
+import { resolveAbilities } from "@mythxengine/types";
 
 export const ENTITY_TYPES = [
   "archetypes",
@@ -118,17 +123,48 @@ export interface EntityValidationResult {
   issues: EntityValidationIssue[];
 }
 
-export function validateEntity(type: EntityType, entity: unknown): EntityValidationResult {
+const ABILITY_BEARING: ReadonlySet<EntityType> = new Set<AbilityBearingKind>([
+  "archetypes",
+  "items",
+  "monsters",
+  "encounters",
+  "npcs",
+  "situations",
+]);
+
+/**
+ * @param worldRules - The world's `rules` block (from its compiled pack).
+ *   Ability ids and score ranges are checked against the abilities it
+ *   defines (the default STR/AGI/WIT/CON when absent).
+ */
+export function validateEntity(
+  type: EntityType,
+  entity: unknown,
+  worldRules?: unknown
+): EntityValidationResult {
   const schema = ENTITY_SCHEMAS[type];
   const result = schema.safeParse(entity);
-  if (result.success) return { ok: true, issues: [] };
-  return {
-    ok: false,
-    issues: result.error.issues.map((i: z.ZodIssue) => ({
-      path: i.path.join("."),
-      message: i.message,
-    })),
-  };
+  if (!result.success) {
+    return {
+      ok: false,
+      issues: result.error.issues.map((i: z.ZodIssue) => ({
+        path: i.path.join("."),
+        message: i.message,
+      })),
+    };
+  }
+  if (!ABILITY_BEARING.has(type)) return { ok: true, issues: [] };
+
+  const rules = WorldRulesConfigSchema.optional().safeParse(worldRules);
+  if (!rules.success) {
+    return { ok: false, issues: [{ path: "rules", message: "The world's rules are invalid" }] };
+  }
+  // result.data was parsed by ENTITY_SCHEMAS[type], so it is that kind's entity.
+  const target = { kind: type, entity: result.data } as AbilityBearingEntity;
+  const issues = checkEntityAbilities(target, resolveAbilities(rules.data?.abilities)).map(
+    (issue) => ({ path: issue.path.join("."), message: issue.message })
+  );
+  return { ok: issues.length === 0, issues };
 }
 
 /**

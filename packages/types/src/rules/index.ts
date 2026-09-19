@@ -21,7 +21,7 @@
  * };
  * ```
  *
- * @example Full Mothership-style system
+ * @example A d100 roll-under horror system
  * ```ts
  * const worldPack = {
  *   rules: {
@@ -57,7 +57,7 @@ import type { CustomTestsConfig, CustomTestDefinition } from "./custom-tests.js"
 
 import { resolveAbilities, BASE_ABILITIES } from "./abilities.js";
 import { resolveDifficulties } from "./difficulties.js";
-import { resolveMechanics, BASE_HEALTH } from "./mechanics.js";
+import { resolveMechanics, BASE_HEALTH, BASE_EQUIPMENT_PARSING } from "./mechanics.js";
 
 /**
  * Complete rules configuration for a world pack
@@ -96,6 +96,8 @@ export interface ResolvedRules {
   abilities: AbilityDefinition[];
   /** Ability lookup by ID */
   abilityMap: Map<string, AbilityDefinition>;
+  /** Ability rolled for a test that names neither an ability nor a skill */
+  defaultTestAbility: string;
   /** All difficulty definitions */
   difficulties: DifficultyDefinition[];
   /** Difficulty lookup by ID */
@@ -117,17 +119,91 @@ export interface ResolvedRules {
 export function resolveRules(config?: WorldRulesConfig): ResolvedRules {
   const abilities = resolveAbilities(config?.abilities);
   const difficulties = resolveDifficulties(config?.difficulties);
-  const mechanics = resolveMechanics(config?.mechanics);
+  const mechanics = applyAbilityRoles(
+    resolveMechanics(config?.mechanics),
+    abilities,
+    config?.mechanics
+  );
   const customTests = config?.customTests?.tests ?? [];
 
   return {
     abilities,
     abilityMap: new Map(abilities.map((a) => [a.id, a])),
+    defaultTestAbility: pickDefaultTestAbility(abilities),
     difficulties,
     difficultyMap: new Map(difficulties.map((d) => [d.id, d])),
     mechanics,
     customTests,
     customTestMap: new Map(customTests.map((t) => [t.id, t])),
+  };
+}
+
+/**
+ * The ability rolled for a test that names neither an ability nor a skill:
+ * the one flagged `usage.defaultTest`, else the first stat, else the first
+ * ability. For the default set this is WIT.
+ */
+function pickDefaultTestAbility(abilities: AbilityDefinition[]): string {
+  const flagged = abilities.find((a) => a.usage?.defaultTest === true);
+  const firstStat = abilities.find((a) => (a.category ?? "stat") === "stat");
+  const picked = flagged ?? firstStat ?? abilities[0];
+  if (!picked) {
+    throw new Error("A world needs at least one ability");
+  }
+  return picked.id;
+}
+
+/**
+ * Point the mechanics' ability references (defense, the weapon-parsing
+ * defaults and keywords) at the world's own abilities, using their
+ * `usage` flags, unless the world's config sets them explicitly. For the
+ * default ability set this yields the same choices as the base mechanics
+ * (defense AGI, melee STR, ranged AGI).
+ */
+function applyAbilityRoles(
+  mechanics: ResolvedMechanics,
+  abilities: AbilityDefinition[],
+  config?: MechanicsConfig
+): ResolvedMechanics {
+  const ids = new Set(abilities.map((a) => a.id));
+  const withUsage = (flag: "defense" | "meleeAttack" | "rangedAttack") =>
+    abilities.find((a) => a.usage?.[flag] === true)?.id;
+
+  const defenseAbility =
+    config?.defense?.ability !== undefined ? config.defense.ability : withUsage("defense");
+
+  const explicitParsing = config?.equipmentParsing ?? {};
+  const melee =
+    explicitParsing.defaultMeleeAbility ??
+    withUsage("meleeAttack") ??
+    pickDefaultTestAbility(abilities);
+  const ranged = explicitParsing.defaultRangedAbility ?? withUsage("rangedAttack") ?? melee;
+
+  let abilityKeywords = mechanics.equipmentParsing.abilityKeywords;
+  if (!explicitParsing.abilityKeywords) {
+    abilityKeywords = {};
+    for (const [word, id] of Object.entries(BASE_EQUIPMENT_PARSING.abilityKeywords)) {
+      if (ids.has(id)) abilityKeywords[word] = id;
+    }
+    // An ability's id and name also mark a weapon property as that ability,
+    // unless the word already means "ranged" (e.g. an ability named "Ranged")
+    const ranged = new Set(mechanics.equipmentParsing.rangedKeywords.map((k) => k.toLowerCase()));
+    for (const ability of abilities) {
+      for (const word of [ability.id.toLowerCase(), ability.name.toLowerCase()]) {
+        if (!ranged.has(word)) abilityKeywords[word] = ability.id;
+      }
+    }
+  }
+
+  return {
+    ...mechanics,
+    defense: { ...mechanics.defense, ability: defenseAbility },
+    equipmentParsing: {
+      ...mechanics.equipmentParsing,
+      defaultMeleeAbility: melee,
+      defaultRangedAbility: ranged,
+      abilityKeywords,
+    },
   };
 }
 
@@ -174,6 +250,47 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
         errors.push(`Cannot add ability ${ability.id}: conflicts with base ability`);
       }
     }
+  }
+
+  if (config.abilities?.override) {
+    const baseIds = new Set(BASE_ABILITIES.map((a) => a.id));
+    for (const id of Object.keys(config.abilities.override)) {
+      if (!baseIds.has(id)) {
+        errors.push(`Cannot override ability ${id}: not a base ability`);
+      }
+    }
+  }
+
+  // Tools match ability ids case-insensitively ("str" names STR), so no two
+  // of a world's ids may differ only by case.
+  const resolvedAbilities = resolveAbilities(config.abilities);
+  const byLowerCase = new Map<string, string>();
+  for (const { id } of resolvedAbilities) {
+    const other = byLowerCase.get(id.toLowerCase());
+    if (other !== undefined && other !== id) {
+      errors.push(`Ability IDs ${other} and ${id} differ only by case`);
+    }
+    byLowerCase.set(id.toLowerCase(), id);
+  }
+
+  // Every ability reference in the config must name an ability this world has
+  const abilityIds = new Set(resolvedAbilities.map((a) => a.id));
+  const checkRef = (where: string, id: string | undefined) => {
+    if (id !== undefined && !abilityIds.has(id)) {
+      errors.push(`${where} refers to unknown ability ${id}`);
+    }
+  };
+  checkRef("mechanics.defense.ability", config.mechanics?.defense?.ability);
+  const parsing = config.mechanics?.equipmentParsing;
+  checkRef("mechanics.equipmentParsing.defaultMeleeAbility", parsing?.defaultMeleeAbility);
+  checkRef("mechanics.equipmentParsing.defaultRangedAbility", parsing?.defaultRangedAbility);
+  for (const [word, id] of Object.entries(parsing?.abilityKeywords ?? {})) {
+    checkRef(`mechanics.equipmentParsing.abilityKeywords.${word}`, id);
+  }
+  for (const test of config.customTests?.tests ?? []) {
+    checkRef(`Custom test ${test.id}: roll.ability`, test.roll.ability);
+    checkRef(`Custom test ${test.id}: roll.underAbility`, test.roll.underAbility);
+    checkRef(`Custom test ${test.id}: thresholdTrigger.ability`, test.thresholdTrigger?.ability);
   }
 
   // Validate difficulties

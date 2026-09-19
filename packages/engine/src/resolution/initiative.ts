@@ -15,7 +15,8 @@ type Combatant = Character | Enemy;
  *
  * Initiative formula: `d20 + abilities[initiativeAbility]`, where the
  * initiative ability is resolved from the world's rules (the first
- * ability flagged `usage.initiative: true`, defaulting to AGI).
+ * ability flagged `usage.initiative: true`: AGI for the default set). A
+ * world without one rolls initiative on the die alone.
  *
  * Ties are broken by the same ability mod, descending.
  *
@@ -31,7 +32,7 @@ export function rollInitiative(
 
   for (const combatant of combatants) {
     const roll = rollDice("d20", rng);
-    const mod = combatant.abilities[ability] ?? 0;
+    const mod = ability ? (combatant.abilities[ability] ?? 0) : 0;
     const total = roll.total + mod;
 
     results.push({
@@ -45,8 +46,8 @@ export function rollInitiative(
     if (b.total !== a.total) return b.total - a.total;
     const combatantA = combatants.find((c) => c.id === a.characterId);
     const combatantB = combatants.find((c) => c.id === b.characterId);
-    const modA = combatantA?.abilities[ability] ?? 0;
-    const modB = combatantB?.abilities[ability] ?? 0;
+    const modA = ability ? (combatantA?.abilities[ability] ?? 0) : 0;
+    const modB = ability ? (combatantB?.abilities[ability] ?? 0) : 0;
     return modB - modA;
   });
 
@@ -66,7 +67,7 @@ export function rollInitiativeDetailed(
 
   for (const combatant of combatants) {
     const roll = rollDice("d20", rng);
-    const mod = combatant.abilities[ability] ?? 0;
+    const mod = ability ? (combatant.abilities[ability] ?? 0) : 0;
     const total = roll.total + mod;
 
     results.push({

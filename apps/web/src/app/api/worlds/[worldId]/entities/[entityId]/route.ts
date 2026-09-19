@@ -210,7 +210,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     // (See CLAUDE.md "Greenfield project" principle.) An invalid stored
     // entity is a bug at its source — fix the generation pipeline, don't
     // make the API tolerate breakage.
-    const validation = validateEntity(type, merged);
+    const validation = validateEntity(type, merged, compiled.rules);
     if (!validation.ok) {
       return NextResponse.json(
         {

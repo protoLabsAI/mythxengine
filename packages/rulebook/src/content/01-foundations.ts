@@ -28,11 +28,11 @@ export const foundationsChapter: Chapter = {
           surfaceInQuickStart: true,
           tags: ["dice", "foundations"],
           summary:
-            "Standard `NdS+M` notation with optional ability modifier (e.g. `d20+STR`). Up to 100 dice with 100 sides; modifier is a literal or a core ability id.",
+            "Standard `NdS+M` notation (e.g. `2d6+1`). Up to 100 dice with 100 sides; the modifier is a literal integer. Abilities are added by tests, not written into dice expressions.",
           body: [
             {
               kind: "prose",
-              text: "Every roll in MythxEngine is written in standard dice notation: a number of dice (`N`, optional and defaulting to 1), the letter `d`, the number of sides (`S`), and an optional modifier `+M` or `-M`. The modifier may be a literal integer or one of the four core ability ids (`STR`, `AGI`, `WIT`, `CON`), which is resolved against the rolling character at evaluation time.",
+              text: "Every roll in MythxEngine is written in standard dice notation: a number of dice (`N`, optional and defaulting to 1), the letter `d`, the number of sides (`S`), and an optional literal modifier `+M` or `-M`. To add an ability to a roll, make it a test (`roll_test`), which adds the character's score for you.",
             },
             {
               kind: "table",
@@ -43,7 +43,6 @@ export const foundationsChapter: Chapter = {
                 ["`2d6`", "two six-sided dice, summed", "2 to 12"],
                 ["`1d8+3`", "one d8 plus a flat 3", "4 to 11"],
                 ["`d6-1`", "one d6 minus 1", "0 to 5"],
-                ["`d20+STR`", "one d20 plus the roller's STR ability", "varies"],
               ],
             },
             {
@@ -54,9 +53,9 @@ export const foundationsChapter: Chapter = {
             },
             {
               kind: "callout",
-              tone: "warning",
-              title: "Custom ability ids",
-              text: "The dice parser only recognizes the four core ability ids inline. A world that adds `SPD` or `STRESS` via the rules system can reference those abilities as test inputs, but not inside a dice-expression modifier — use a flat numeric modifier or a custom test instead.",
+              tone: "info",
+              title: "Ability terms",
+              text: "The parser reads an ability id in the modifier's place (`d20+STR`, `d100-SAN`) and resolves it against a rolling character's scores, matching the id in any case. No roll passes a character's scores yet, so `roll_dice`, custom tests, outcome tables and the push bonus reject an expression that names an ability rather than silently rolling without it. A modifier that is itself a dice term (`d20+d6`) is rejected: dice arithmetic is not supported.",
             },
           ],
           numbers: [

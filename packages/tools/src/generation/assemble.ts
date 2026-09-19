@@ -23,7 +23,7 @@ import type {
   WorldSituation,
   WorldArc,
 } from "@mythxengine/worlds";
-import { connectionId } from "@mythxengine/worlds";
+import { checkPackAbilities, connectionId } from "@mythxengine/worlds";
 
 export const AssembleWorldPackInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -283,6 +283,11 @@ export { mergeById };
  */
 function validateWorldPack(pack: WorldContentPack): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
+
+  // Ability references must fit the pack's own ability set
+  for (const issue of checkPackAbilities(pack)) {
+    issues.push({ type: "error", path: issue.path.join("."), message: issue.message });
+  }
   const allIds = new Set<string>();
   const seenIds = new Set<string>();
 

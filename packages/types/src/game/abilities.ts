@@ -1,82 +1,29 @@
 /**
  * Core ability system
+ *
+ * An ability is a named score. Which abilities exist, and their ranges,
+ * come from the world's rules (`WorldRulesConfig.abilities`, resolved by
+ * `resolveAbilities`): the default set is STR/AGI/WIT/CON, and a world can
+ * replace it (e.g. four stats plus three saves on a 0–100 scale). Nothing
+ * here hard-codes the default names; validate ids and values against the
+ * resolved rules instead.
  */
 
 import { z } from "zod";
 
 /**
- * The four core ability names
+ * An ability id, e.g. "STR" or "SANITY". Valid ids come from the world's
+ * resolved rules.
  */
-export const CORE_ABILITY_NAMES = ["STR", "AGI", "WIT", "CON"] as const;
+export type AbilityName = string;
 
 /**
- * Core ability name type - the four standard abilities
+ * A character's or creature's ability scores, keyed by ability id.
  */
-export type CoreAbilityName = (typeof CORE_ABILITY_NAMES)[number];
+export type Abilities = Record<AbilityName, number>;
 
 /**
- * Zod schema for core ability names
+ * Structural schema for an abilities record. Ids and value ranges are
+ * checked against the world's resolved rules, not here.
  */
-export const CoreAbilityNameSchema = z.enum(CORE_ABILITY_NAMES);
-
-/**
- * The four core abilities - modifiers range from -5 to +5
- *
- * NOTE: The index signature is included for compatibility with custom abilities
- * in extensible rules configurations. For type-safe access to core abilities,
- * prefer using CoreAbilityName and explicit property access.
- */
-export interface Abilities {
-  /** Physical power, melee damage, carrying */
-  STR: number;
-  /** Speed, reflexes, ranged attacks, defense */
-  AGI: number;
-  /** Intelligence, perception, social, magic */
-  WIT: number;
-  /** Toughness, HP, endurance, resistance */
-  CON: number;
-  /** Index signature for custom abilities - prefer explicit access for core abilities */
-  [key: string]: number;
-}
-
-/**
- * Zod schema for validating Abilities object
- */
-export const AbilitiesSchema = z.object({
-  STR: z.number().int().min(-5).max(5),
-  AGI: z.number().int().min(-5).max(5),
-  WIT: z.number().int().min(-5).max(5),
-  CON: z.number().int().min(-5).max(5),
-});
-
-/**
- * Dynamic abilities map - use when custom abilities are supported
- * or when dynamic string access is needed
- */
-export type DynamicAbilities = Record<string, number>;
-
-/**
- * Ability name type - use CoreAbilityName for type-safe access
- * @deprecated Use CoreAbilityName for new code
- */
-export type AbilityName = CoreAbilityName;
-
-/** Minimum ability modifier */
-export const ABILITY_MIN = -5;
-
-/** Maximum ability modifier */
-export const ABILITY_MAX = 5;
-
-/**
- * Create default abilities (all zero)
- */
-export function createDefaultAbilities(): Abilities {
-  return { STR: 0, AGI: 0, WIT: 0, CON: 0 };
-}
-
-/**
- * Validate ability value is within range
- */
-export function isValidAbilityValue(value: number): boolean {
-  return Number.isInteger(value) && value >= ABILITY_MIN && value <= ABILITY_MAX;
-}
+export const AbilitiesSchema = z.record(z.string().min(1), z.number().int());

@@ -78,7 +78,7 @@ describe("Abilities", () => {
       const str = abilities.find((a) => a.id === "STR")!;
       expect(str.name).toBe("Might");
       expect(str.description).toBe("Raw physical power");
-      expect(str.minValue).toBe(-3); // Unchanged
+      expect(str.minValue).toBe(-5); // Unchanged
     });
   });
 

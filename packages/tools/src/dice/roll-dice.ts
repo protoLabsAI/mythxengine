@@ -14,7 +14,11 @@ import { emitDiceRolled } from "../events/emitters.js";
  * Input schema for roll_dice
  */
 export const RollDiceInputSchema = z.object({
-  expression: z.string().describe("Dice expression like '2d6+3', 'd20', '1d8-1'"),
+  expression: z
+    .string()
+    .describe(
+      "Dice expression like '2d6+3', 'd20', '1d8-1'. No ability modifiers here: use roll_test for a character's roll."
+    ),
   sessionId: z
     .string()
     .optional()
