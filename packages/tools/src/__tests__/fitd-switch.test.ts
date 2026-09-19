@@ -21,6 +21,7 @@ import {
   ResistConsequenceInputSchema,
 } from "../stress/resist-consequence.js";
 import { flashbackTool } from "../stress/flashback.js";
+import { getStressTool } from "../stress/get-stress.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
 const OFF = { positionEffect: false, gmMoves: false, stressSpends: false, clockAutoTick: false };
@@ -132,7 +133,8 @@ describe("roll_test without the FitD layer", () => {
     expect(["failure", "critical_failure"]).toContain(envelope.outcome);
     expect(envelope.result.position).toBeUndefined();
     expect(envelope.result.effectLevel).toBeUndefined();
-    expect(envelope.suggested_next).toEqual({});
+    // No moves or guidance; the clock it didn't tick comes back to tick by hand
+    expect(envelope.suggested_next).toEqual({ tick_clocks: ["alarm"] });
     expect(envelope.state_delta.push_available).toBe(false);
     expect(envelope.state_delta.clocks_ticked).toBeUndefined();
     expect(clockStage()).toBe(0);
@@ -146,6 +148,7 @@ describe("roll_test without the FitD layer", () => {
 
     expect(envelope.result.position).toBe("risky");
     expect(envelope.suggested_next.gm_moves?.length).toBeGreaterThan(0);
+    expect(envelope.suggested_next.tick_clocks).toBeUndefined();
     expect(envelope.state_delta.push_available).toBe(envelope.outcome === "failure");
     expect(clockStage()).toBe(1);
   });
@@ -171,7 +174,9 @@ describe("roll_test turns each part off on its own", () => {
     const { ctx, clockStage } = withOnly("gmMoves");
     const envelope = await rollTestTool.handler(failingTest, ctx);
 
-    expect(envelope.suggested_next).toEqual({});
+    expect(envelope.suggested_next.gm_moves).toBeUndefined();
+    expect(envelope.suggested_next.consequence_guidance).toBeUndefined();
+    expect(envelope.suggested_next.tick_clocks).toBeUndefined();
     expect(envelope.result.position).toBe("risky");
     expect(clockStage()).toBe(1);
   });
@@ -191,6 +196,7 @@ describe("roll_test turns each part off on its own", () => {
 
     expect(envelope.state_delta.clocks_ticked).toBeUndefined();
     expect(clockStage()).toBe(0);
+    expect(envelope.suggested_next.tick_clocks).toEqual(["alarm"]);
     expect(envelope.suggested_next.gm_moves?.length).toBeGreaterThan(0);
   });
 });
@@ -222,7 +228,7 @@ describe("attack without the FitD layer", () => {
     expect(envelope.outcome).toBe("failure");
     expect(envelope.result.position).toBeUndefined();
     expect(envelope.result.effectLevel).toBeUndefined();
-    expect(envelope.suggested_next).toEqual({});
+    expect(envelope.suggested_next).toEqual({ tick_clocks: ["alarm"] });
     expect(clockStage()).toBe(0);
   });
 
@@ -269,6 +275,18 @@ describe("stress spends in a world without them", () => {
         ctx
       )
     ).rejects.toThrow(refusal);
+  });
+
+  it("never calls a push safe in get_stress", async () => {
+    const { ctx } = setup(rules());
+    const status = await getStressTool.handler({ sessionId: "s1", characterId: "pc" }, ctx);
+    expect(status.canPushSafely).toBe(false);
+    const { ctx: defaultCtx } = setup(getDefaultRulesContext());
+    const defaults = await getStressTool.handler(
+      { sessionId: "s1", characterId: "pc" },
+      defaultCtx
+    );
+    expect(defaults.canPushSafely).toBe(true);
   });
 
   it("refuses flashback", async () => {

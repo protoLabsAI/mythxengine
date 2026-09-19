@@ -143,8 +143,9 @@ export const FrameResolutionSchema = z.object({
     /** Roll total minus difficulty; absent for attacks (not exposed). */
     margin: z.number().optional(),
   }),
-  position: z.enum(["controlled", "risky", "desperate"]),
-  effect: z.enum(["limited", "standard", "great"]),
+  /** Absent in worlds without position and effect (mechanics.fitd.positionEffect). */
+  position: z.enum(["controlled", "risky", "desperate"]).optional(),
+  effect: z.enum(["limited", "standard", "great"]).optional(),
   /** Suggested GM moves on partial/failure — first is the primary offer. */
   gmMoves: z.array(FrameGMMoveSchema).default([]),
   clocksTicked: z.array(FrameClockTickSchema).default([]),

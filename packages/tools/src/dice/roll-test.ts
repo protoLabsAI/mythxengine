@@ -29,7 +29,7 @@ import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTestResolved } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
 import { describeStressGain, gainStress, type StressGain } from "../stress/penalty.js";
-import { autoTickClocks, type ClockTickResult } from "../clocks/index.js";
+import { autoTickClocks, clocksToTickByHand, type ClockTickResult } from "../clocks/index.js";
 
 /**
  * Input schema for roll_test
@@ -83,7 +83,7 @@ export const RollTestInputSchema = z.object({
     .array(z.string())
     .optional()
     .describe(
-      "Clock IDs to automatically tick on partial/failure outcomes. Ignored in worlds that turn clock auto-tick off (mechanics.fitd.clockAutoTick)."
+      "Clock IDs to automatically tick on partial/failure outcomes. In worlds that turn clock auto-tick off (mechanics.fitd.clockAutoTick) they are not ticked; they come back as suggested_next.tick_clocks instead."
     ),
 });
 
@@ -141,6 +141,12 @@ export interface RollTestStateDelta {
 export interface RollTestSuggestedNext {
   gm_moves?: GMMove[];
   consequence_guidance?: string;
+  /**
+   * Clock ids passed as autoTickClockIds that this world doesn't tick on a
+   * roll (mechanics.fitd.clockAutoTick off): tick them with tick_clock if
+   * the outcome should advance them.
+   */
+  tick_clocks?: string[];
 }
 
 /**
@@ -452,6 +458,12 @@ export const rollTestTool = defineSharedTool({
     }
     if (consequenceGuidance) {
       suggestedNext.consequence_guidance = consequenceGuidance;
+    }
+    const tickByHand = fitd.clockAutoTick
+      ? undefined
+      : clocksToTickByHand(result.outcome, input.autoTickClockIds);
+    if (tickByHand) {
+      suggestedNext.tick_clocks = tickByHand;
     }
 
     return {

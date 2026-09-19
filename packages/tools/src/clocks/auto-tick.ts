@@ -204,3 +204,15 @@ export function autoTickClocks(
 
   return results.length > 0 ? results : undefined;
 }
+
+/**
+ * The clock ids a roll would have ticked, for a world that doesn't
+ * auto-tick (mechanics.fitd.clockAutoTick off). Rolls return them as
+ * `suggested_next.tick_clocks` so the GM can tick them with tick_clock.
+ */
+export function clocksToTickByHand(
+  outcome: OutcomeType,
+  clockIds: string[] | undefined
+): string[] | undefined {
+  return outcomeShouldTickClock(outcome) && clockIds?.length ? clockIds : undefined;
+}
