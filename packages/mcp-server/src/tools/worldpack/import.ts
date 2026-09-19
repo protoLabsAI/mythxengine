@@ -33,7 +33,10 @@ const MAX_LISTED_ISSUES = 20;
 
 /**
  * Pack ids end up in file names (export_world_pack writes `<id>.json`),
- * so no path separators or dots: letters, digits, `-`, `_`, `:`.
+ * so no path separators or dots: letters, digits, `-`, `_` and `:`. The
+ * colon stays because bundled pack ids use it (`world:bundled-…`), and an
+ * exported bundled pack must import back; on Windows a colon can't be in
+ * a file name, which is export_world_pack's to handle.
  */
 const PACK_ID = /^[A-Za-z0-9][A-Za-z0-9_:-]*$/;
 
