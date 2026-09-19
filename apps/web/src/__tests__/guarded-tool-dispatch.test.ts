@@ -276,6 +276,21 @@ describe.each<[string, Execute]>([
     }
   );
 
+  it("drops the session snapshot when the handler throws (#828)", async () => {
+    const { definition } = fixture();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const ctx = context("host-session");
+    const handler = vi.fn(async () => {
+      throw new Error("mutated the session, then failed");
+    });
+
+    await expect(execute({ ...definition, handler }, {}, ctx)).resolves.toMatchObject({
+      status: "denied",
+    });
+    expect(ctx.sessions.invalidate).toHaveBeenCalledWith("host-session");
+    warn.mockRestore();
+  });
+
   it("returns the handler result without optional lifecycle hooks", async () => {
     const { definition, handlerResult, calls } = fixture();
     const { gate: _gate, preTool: _pre, postTool: _post, ...plain } = definition;

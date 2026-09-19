@@ -1,0 +1,82 @@
+/**
+ * A tool that mutates the session and then throws leaves no trace (#828)
+ *
+ * Session managers hand every caller in a process the same live session
+ * object. A tool that changed it and then threw before saving used to
+ * leave those changes in the cache, where the next save by any tool wrote
+ * them. The adapters now drop the session's cached snapshot on a throw.
+ * Runs a real SQLite session store behind the MCP adapter.
+ */
+
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { createEmptySession, defineSharedTool, type ToolContext } from "@mythxengine/types";
+import { createDatabase, initializeSchema, SqliteSessionManager } from "@mythxengine/storage";
+import { getDefaultRulesContext } from "@mythxengine/engine";
+import { toMCPTool } from "@mythxengine/tools";
+
+function setup() {
+  const db = createDatabase(":memory:");
+  initializeSchema(db);
+  const sessions = new SqliteSessionManager(db);
+  const ctx = {
+    sessions,
+    worldPacks: {},
+    getRules: async () => getDefaultRulesContext(),
+    eventBus: { publish: () => {}, subscribe: () => () => {}, psubscribe: () => () => {} },
+  } as unknown as ToolContext;
+  return { db, sessions, ctx };
+}
+
+const input = z.object({ sessionId: z.string() });
+
+/** Mutates the live session (RNG cursor, a flag), then fails before saving. */
+const failsAfterMutating = defineSharedTool({
+  name: "fails_after_mutating",
+  description: "fixture",
+  inputSchema: input,
+  handler: async ({ sessionId }, ctx) => {
+    const session = await ctx.sessions.get(sessionId);
+    session!.rng.cursor += 5;
+    session!.flags.push("phantom");
+    throw new Error("failed after mutating");
+  },
+});
+
+/** A well-behaved tool: read, change something, save. */
+const setsLocation = defineSharedTool({
+  name: "sets_location",
+  description: "fixture",
+  inputSchema: input,
+  handler: async ({ sessionId }, ctx) => {
+    const session = await ctx.sessions.get(sessionId);
+    session!.currentLocationId = "harbor";
+    await ctx.sessions.save(session!);
+    return { ok: true };
+  },
+});
+
+describe("a tool that mutates the session and then throws", () => {
+  it("leaves nothing behind for the next reader or the next save", async () => {
+    const { db, sessions, ctx } = setup();
+    await sessions.create(createEmptySession("s1", "s1"));
+    const before = structuredClone(await sessions.get("s1"));
+
+    await expect(toMCPTool(failsAfterMutating, ctx).handler({ sessionId: "s1" })).rejects.toThrow(
+      "failed after mutating"
+    );
+
+    const after = await sessions.get("s1");
+    expect(after!.flags).toEqual(before!.flags);
+    expect(after!.rng.cursor).toBe(before!.rng.cursor);
+
+    await toMCPTool(setsLocation, ctx).handler({ sessionId: "s1" });
+    const stored = JSON.parse(
+      (db.prepare("SELECT state FROM sessions WHERE id = ?").get("s1") as { state: string }).state
+    );
+    expect(stored.currentLocationId).toBe("harbor");
+    expect(stored.flags).not.toContain("phantom");
+    expect(stored.rng.cursor).toBe(before!.rng.cursor);
+    db.close();
+  });
+});

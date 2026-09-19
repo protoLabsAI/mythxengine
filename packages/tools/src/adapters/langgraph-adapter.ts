@@ -9,6 +9,7 @@
 
 import { z } from "zod";
 import type { SharedToolDefinition, ToolContext } from "@mythxengine/types";
+import { runToolHandler } from "./run-handler.js";
 
 /**
  * LangGraph tool interface (minimal definition to avoid dependency)
@@ -39,7 +40,11 @@ export function toLangGraphTool<TInput extends z.ZodTypeAny, TOutput>(
     invoke: async (input: unknown): Promise<string> => {
       const ctx = getContext();
       const parsedInput = sharedTool.inputSchema.parse(input);
-      const result = await sharedTool.handler(parsedInput, ctx);
+      const result = await runToolHandler(
+        () => sharedTool.handler(parsedInput, ctx),
+        parsedInput,
+        ctx
+      );
       return JSON.stringify(result);
     },
   };
@@ -80,7 +85,7 @@ export function toLangGraphTools(
 export function createLangChainTool<TInput extends z.ZodTypeAny, TOutput>(
   sharedTool: SharedToolDefinition<TInput, TOutput>,
   getContext: () => ToolContext,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
   toolFactory: (
     fn: (input: z.infer<TInput>) => Promise<string>,
     config: { name: string; description: string; schema: TInput }
@@ -89,7 +94,7 @@ export function createLangChainTool<TInput extends z.ZodTypeAny, TOutput>(
   return toolFactory(
     async (input: z.infer<TInput>): Promise<string> => {
       const ctx = getContext();
-      const result = await sharedTool.handler(input, ctx);
+      const result = await runToolHandler(() => sharedTool.handler(input, ctx), input, ctx);
       return JSON.stringify(result);
     },
     {
