@@ -57,6 +57,7 @@ function makeCtx(session: SessionState, stressConfig: Partial<StressConfig>) {
     get: vi.fn(async () => null),
     save: vi.fn(),
     create: vi.fn(),
+    replaceIfUnchanged: vi.fn(),
     delete: vi.fn(),
     list: vi.fn(async () => []),
   };

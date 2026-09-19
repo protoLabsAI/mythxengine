@@ -113,6 +113,13 @@ export interface ISessionManager {
   invalidate(sessionId?: string): void;
 }
 
+/** What `IWorldPackManager.replaceIfUnchanged` found. */
+export type ReplaceIfUnchangedResult =
+  | { status: "replaced"; fingerprint: string }
+  /** Another pack, or an edited one, is stored under the id now. */
+  | { status: "changed" }
+  | { status: "missing" };
+
 /**
  * World pack storage interface
  * Uses `unknown` for WorldContentPack to avoid circular dependency with @mythxengine/worlds
@@ -129,9 +136,23 @@ export interface IWorldPackManager {
    * `baseId` if it is free, otherwise the first free `baseId-2`,
    * `baseId-3`, … `build` receives the chosen id (so the pack's own
    * `meta.id` can match it) and must be synchronous. Resolves to the id
-   * the pack was saved under.
+   * the pack was saved under and the fingerprint of what was stored.
    */
-  create(baseId: string, build: (packId: string) => unknown): Promise<string>;
+  create(
+    baseId: string,
+    build: (packId: string) => unknown
+  ): Promise<{ packId: string; fingerprint: string }>;
+  /**
+   * Replace the pack stored under `packId` only if its stored content still
+   * has `expectedFingerprint`, as one atomic step that reads the store
+   * itself, never a cache, so a change made by another process counts.
+   * Fingerprints come from `create` and from this method.
+   */
+  replaceIfUnchanged(
+    packId: string,
+    expectedFingerprint: string,
+    pack: unknown
+  ): Promise<ReplaceIfUnchangedResult>;
   /** Delete a world pack */
   delete(packId: string): Promise<void>;
   /** List all world pack IDs */

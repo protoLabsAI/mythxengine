@@ -99,6 +99,7 @@ function createCtx(opts: { session?: SessionState | null; worldPack?: unknown | 
     get: vi.fn(async () => opts.worldPack ?? null),
     save: vi.fn(),
     create: vi.fn(),
+    replaceIfUnchanged: vi.fn(),
     delete: vi.fn(),
     list: vi.fn(async () => []),
   };

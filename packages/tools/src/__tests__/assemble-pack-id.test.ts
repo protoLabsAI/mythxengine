@@ -23,20 +23,30 @@ interface StoredPack {
 }
 
 /**
- * Map-backed world-pack store with the never-replace `create` contract
- * the real managers implement (see the storage contract tests).
+ * Map-backed world-pack store with the never-replace `create` and the
+ * conditional `replaceIfUnchanged` contracts the real managers implement
+ * (see the storage contract tests). A pack's fingerprint is its JSON.
  */
 function createWorldPackDouble(packs: Map<string, StoredPack>): IWorldPackManager {
+  const fingerprint = (pack: unknown) => JSON.stringify(pack);
   return {
     get: vi.fn(async (id: string) => packs.get(id) ?? null),
     save: vi.fn(async (id: string, pack: unknown) => {
       packs.set(id, pack as StoredPack);
     }),
     create: vi.fn(async (baseId: string, build: (id: string) => unknown) => {
-      let id = baseId;
-      for (let n = 2; packs.has(id); n++) id = `${baseId}-${n}`;
-      packs.set(id, build(id) as StoredPack);
-      return id;
+      let packId = baseId;
+      for (let n = 2; packs.has(packId); n++) packId = `${baseId}-${n}`;
+      const pack = build(packId) as StoredPack;
+      packs.set(packId, pack);
+      return { packId, fingerprint: fingerprint(pack) };
+    }),
+    replaceIfUnchanged: vi.fn(async (id: string, expected: string, pack: unknown) => {
+      const stored = packs.get(id);
+      if (!stored) return { status: "missing" as const };
+      if (fingerprint(stored) !== expected) return { status: "changed" as const };
+      packs.set(id, pack as StoredPack);
+      return { status: "replaced" as const, fingerprint: fingerprint(pack) };
     }),
     delete: vi.fn(async (id: string) => {
       packs.delete(id);

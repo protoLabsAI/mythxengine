@@ -5,12 +5,18 @@
  * Same in-memory cache pattern as FileWorldPackManager.
  */
 
+import { createHash } from "node:crypto";
 import type { Database, Statement } from "../sqlite/connection.js";
-import type { IWorldPackManager } from "@mythxengine/types";
+import type { IWorldPackManager, ReplaceIfUnchangedResult } from "@mythxengine/types";
 import type { WorldContentPack } from "@mythxengine/worlds";
 
 /** Attempts before `create` gives up on losing id races to other writers. */
 const CREATE_ATTEMPTS = 5;
+
+/** Fingerprint of a pack as stored: its compiled JSON text. */
+function fingerprintOf(compiled: string): string {
+  return createHash("sha256").update(compiled).digest("hex");
+}
 
 /** Indexed columns stored alongside the compiled blob. */
 function indexedColumns(packId: string, pack: unknown) {
@@ -30,6 +36,7 @@ export class SqliteWorldPackManager implements IWorldPackManager {
     getSummary: Statement;
     exists: Statement;
     insert: Statement;
+    update: Statement;
     upsert: Statement;
     del: Statement;
     list: Statement;
@@ -46,6 +53,13 @@ export class SqliteWorldPackManager implements IWorldPackManager {
       insert: db.prepare(`
         INSERT INTO world_packs (id, name, tagline, tier, status, compiled, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `),
+      // Like every other compiled write, bumps compiled_version (queries.ts).
+      update: db.prepare(`
+        UPDATE world_packs
+        SET name = ?, tagline = ?, tier = ?, compiled = ?, updated_at = ?,
+            compiled_version = COALESCE(compiled_version, 0) + 1
+        WHERE id = ?
       `),
       upsert: db.prepare(`
         INSERT OR REPLACE INTO world_packs (id, name, tagline, tier, status, compiled, created_at, updated_at)
@@ -96,7 +110,10 @@ export class SqliteWorldPackManager implements IWorldPackManager {
     this.cache.set(packId, pack as WorldContentPack);
   }
 
-  async create(baseId: string, build: (packId: string) => unknown): Promise<string> {
+  async create(
+    baseId: string,
+    build: (packId: string) => unknown
+  ): Promise<{ packId: string; fingerprint: string }> {
     // Pick the id and insert in one transaction. The insert is a plain
     // INSERT, so a writer in another process that takes the same id
     // first makes it fail on the primary key rather than be replaced;
@@ -108,21 +125,46 @@ export class SqliteWorldPackManager implements IWorldPackManager {
       }
       const pack = build(packId);
       const { name, tagline, tier } = indexedColumns(packId, pack);
+      const compiled = JSON.stringify(pack);
       const now = new Date().toISOString();
-      this.stmts.insert.run(packId, name, tagline, tier, "draft", JSON.stringify(pack), now, now);
-      return { packId, pack };
+      this.stmts.insert.run(packId, name, tagline, tier, "draft", compiled, now, now);
+      return { packId, pack, fingerprint: fingerprintOf(compiled) };
     });
 
     for (let attempt = 1; ; attempt++) {
       try {
-        const { packId, pack } = tryCreate();
+        const { packId, pack, fingerprint } = tryCreate();
         this.cache.set(packId, pack as WorldContentPack);
-        return packId;
+        return { packId, fingerprint };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         if (!message.includes("UNIQUE") || attempt >= CREATE_ATTEMPTS) throw err;
       }
     }
+  }
+
+  async replaceIfUnchanged(
+    packId: string,
+    expectedFingerprint: string,
+    pack: unknown
+  ): Promise<ReplaceIfUnchangedResult> {
+    // Read and write in one transaction, from the table rather than the
+    // cache: another process (the web app) may have edited the pack, or
+    // deleted it and let a different world take the id.
+    const result = this.db.transaction((): ReplaceIfUnchangedResult => {
+      const row = this.stmts.get.get(packId) as { compiled: string | null } | null | undefined;
+      if (row == null) return { status: "missing" };
+      if (row.compiled == null || fingerprintOf(row.compiled) !== expectedFingerprint) {
+        return { status: "changed" };
+      }
+      const { name, tagline, tier } = indexedColumns(packId, pack);
+      const compiled = JSON.stringify(pack);
+      this.stmts.update.run(name, tagline, tier, compiled, new Date().toISOString(), packId);
+      return { status: "replaced", fingerprint: fingerprintOf(compiled) };
+    })();
+
+    this.cache.delete(packId);
+    return result;
   }
 
   async delete(packId: string): Promise<void> {

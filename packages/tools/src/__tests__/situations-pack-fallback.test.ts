@@ -131,6 +131,7 @@ function makeCtx(session: SessionState, pack: unknown = makePack()) {
     get: vi.fn(async (packId: string) => (packId === PACK_ID ? pack : null)),
     save: vi.fn(),
     create: vi.fn(),
+    replaceIfUnchanged: vi.fn(),
     delete: vi.fn(),
     list: vi.fn(async () => [PACK_ID]),
   };
