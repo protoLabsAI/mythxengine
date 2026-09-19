@@ -58,6 +58,8 @@ export interface DamageCharacterOutput {
   woundsTaken?: WoundTaken[];
   /** A death save is due */
   deathSaveRequired?: boolean;
+  /** The world's death-save custom test (roll it with roll_custom_test) */
+  deathSaveTestId?: string;
   defeated: boolean;
 }
 
@@ -124,6 +126,7 @@ export const damageCharacterTool = defineSharedTool({
       ...(harm.wounds ? { wounds: harm.wounds } : {}),
       ...(harm.woundsTaken?.length ? { woundsTaken: harm.woundsTaken } : {}),
       ...(harm.deathSaveRequired ? { deathSaveRequired: true } : {}),
+      ...(harm.deathSaveTestId ? { deathSaveTestId: harm.deathSaveTestId } : {}),
       defeated: harm.defeated,
     };
   },

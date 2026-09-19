@@ -25,6 +25,8 @@ import {
   resistConsequenceTool,
   ResistConsequenceInputSchema,
 } from "../stress/resist-consequence.js";
+import { takeRestTool, TakeRestInputSchema } from "../rest/take-rest.js";
+import { useItemTool } from "../inventory/use-item.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
 /** Two wound tables: "gunshot" rolls 1d10, "sure" always rolls 1. */
@@ -417,5 +419,123 @@ describe("the review's paths", () => {
         ctx
       )
     ).rejects.toThrow(/This world has no Wounds/);
+  });
+});
+
+describe("staying down at max Wounds", () => {
+  const potion = () => ({
+    mode: "itemized",
+    items: [
+      {
+        id: "potion-1",
+        name: "Stimulant",
+        type: "consumable",
+        healAmount: 5,
+        uses: 1,
+        maxUses: 1,
+        stackable: false,
+        quantity: 1,
+      },
+    ],
+    equipped: { mainHand: null, offHand: null, armor: null, accessories: [] },
+    capacity: 10,
+    weight: { current: 0, max: 50 },
+  });
+
+  it("gives a downed character no Health from rest or an item", async () => {
+    const down = pc(0, 2);
+    (down as unknown as { inventory: unknown }).inventory = potion();
+    const { ctx, saved } = setup(wounds(), { character: down });
+    await takeRestTool.handler(
+      TakeRestInputSchema.parse({ sessionId: "s1", restType: "long" }),
+      ctx
+    );
+    expect(saved().characters.pc.hp.current).toBe(0);
+
+    const used = await useItemTool.handler(
+      { sessionId: "s1", characterId: "pc", itemId: "potion-1" },
+      ctx
+    );
+    expect(saved().characters.pc.hp.current).toBe(0);
+    expect(JSON.stringify(used)).toMatch(/down at max Wounds/);
+  });
+
+  it("still rests a character who isn't down", async () => {
+    const { ctx, saved } = setup(wounds(), { character: pc(2, 1) });
+    await takeRestTool.handler(
+      TakeRestInputSchema.parse({ sessionId: "s1", restType: "long" }),
+      ctx
+    );
+    expect(saved().characters.pc.hp.current).toBeGreaterThan(2);
+  });
+});
+
+describe("resist refunds with Wounds", () => {
+  const resist = (ctx: ToolContext, amount: number) =>
+    resistConsequenceTool.handler(
+      ResistConsequenceInputSchema.parse({
+        sessionId: "s1",
+        characterId: "pc",
+        severity: "minor",
+        resistAbility: "CON",
+        damage: { amount, alreadyApplied: true },
+      }),
+      ctx
+    );
+
+  it("refuses a refund that may cross a Wound, before changing anything", async () => {
+    // Health 9 after a 6-point hit: 9 + 6 > 10, so the hit dealt a Wound
+    const { ctx, saved } = setup(wounds(), { character: pc(9, 1) });
+    const before = structuredClone(saved().characters.pc);
+    await expect(resist(ctx, 6)).rejects.toThrow(/can't be refunded/);
+    expect(saved().characters.pc).toEqual(before);
+
+    const down = setup(wounds(), { character: pc(0, 2) });
+    await expect(resist(down.ctx, 3)).rejects.toThrow(/can't be refunded/);
+  });
+
+  it("refunds Health when the hit provably dealt no Wound", async () => {
+    // Health 4 after a 4-point hit: 4 + 4 fits under 10
+    const { ctx, saved } = setup(wounds(), { character: pc(4, 1) });
+    const envelope = await resist(ctx, 4);
+    const refunded = envelope.state_delta.consequence_damage!;
+    expect(saved().characters.pc.hp.current).toBe(4 + (refunded.original - refunded.final));
+    expect(saved().characters.pc.wounds?.current).toBe(1);
+  });
+});
+
+describe("the death-save test", () => {
+  it("is named when a death save is due and the world has one", async () => {
+    const withTest = createRulesContext({
+      mechanics: {
+        health: {
+          model: "health_wounds",
+          maxWounds: 1,
+          woundTables: { sure: { dice: "d1", entries: [{ min: 1, max: 1, result: "Grazed" }] } },
+          defaultDamageType: "sure",
+          deathSaveTestId: "death",
+        },
+      },
+      customTests: {
+        tests: [
+          {
+            id: "death",
+            name: "Death Save",
+            description: "",
+            triggers: ["manual"],
+            roll: { dice: "d10" },
+            outcomes: { success: { description: "Lives" }, failure: { description: "Dies" } },
+          },
+        ],
+      },
+    });
+    // One Wound already, of the character's max 2: this one is the last
+    const { ctx } = setup(withTest, { character: pc(5, 1) });
+    const out = await damageCharacterTool.handler(
+      DamageCharacterInputSchema.parse({ sessionId: "s1", characterId: "pc", amount: 5 }),
+      ctx
+    );
+    expect(out.deathSaveRequired).toBe(true);
+    expect(out.deathSaveTestId).toBe("death");
   });
 });

@@ -127,6 +127,8 @@ export interface AttackResult {
   woundsTaken?: WoundTaken[];
   /** A death save is due for the defender */
   deathSaveRequired?: boolean;
+  /** The world's death-save custom test (roll it with roll_custom_test) */
+  deathSaveTestId?: string;
   /** The hit destroyed the defender's armor (worlds with damage.armorBreaks) */
   armorDestroyed?: boolean;
   /** Present only in worlds that frame rolls by position and effect */
@@ -512,6 +514,7 @@ export const attackTool = defineSharedTool({
         : {}),
       ...(harm?.woundsTaken?.length ? { woundsTaken: harm.woundsTaken } : {}),
       ...(harm?.deathSaveRequired ? { deathSaveRequired: true } : {}),
+      ...(harm?.deathSaveTestId ? { deathSaveTestId: harm.deathSaveTestId } : {}),
       ...(result.armorDestroyed ? { armorDestroyed: true } : {}),
       ...(position ? { position, effectLevel: result.effectLevel ?? "standard" } : {}),
     };

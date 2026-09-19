@@ -13,6 +13,8 @@ import {
 } from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
+import { isDownFromWounds } from "../health/suffer-damage.js";
+import type { RulesContext } from "@mythxengine/engine";
 
 /**
  * Input schema for use_item
@@ -112,6 +114,8 @@ export const useItemTool = defineSharedTool({
     // Determine target
     const targetId = input.targetCharacterId ?? input.characterId;
     const target = session.characters[targetId];
+    const downFromWounds =
+      !!target && isDownFromWounds(target, (await ctx.getRules(session)) as RulesContext);
     if (!target) {
       throw new Error(`Target character not found: ${targetId}`);
     }
@@ -135,12 +139,18 @@ export const useItemTool = defineSharedTool({
       ) {
         const healAmount = item.healAmount;
         const previousHp = target.hp.current;
-        target.hp.current = Math.min(target.hp.current + healAmount, target.hp.max);
+        // A character down at max Wounds gets no Health back until a Wound
+        // is treated (heal_character's `wounds`)
+        if (!downFromWounds) {
+          target.hp.current = Math.min(target.hp.current + healAmount, target.hp.max);
+        }
         const actualHealing = target.hp.current - previousHp;
 
         return {
           type: "healing",
-          description: `Healed ${actualHealing} HP`,
+          description: downFromWounds
+            ? `No Health restored: ${target.name} is down at max Wounds (treat a Wound first)`
+            : `Healed ${actualHealing} HP`,
           healAmount: actualHealing,
         };
       }

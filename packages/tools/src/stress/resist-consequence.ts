@@ -20,7 +20,12 @@ import {
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTraumaGained } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
-import { describeDamage, sufferDamage, type DamageReport } from "../health/suffer-damage.js";
+import {
+  describeDamage,
+  isDownFromWounds,
+  sufferDamage,
+  type DamageReport,
+} from "../health/suffer-damage.js";
 
 /**
  * Input schema for resist_consequence
@@ -46,8 +51,12 @@ export const ResistConsequenceInputSchema = z.object({
         .boolean()
         .default(false)
         .describe(
-          "True when the damage already hit the character's HP (e.g. a preceding attack envelope applied it) — the tool then refunds the reduction instead of applying the remainder."
+          "True when the damage already hit the character's HP (e.g. a preceding attack envelope applied it) — the tool then refunds the reduction instead of applying the remainder. In worlds with Health and Wounds a Wound can't be refunded: resist before the damage lands."
         ),
+      damageType: z
+        .string()
+        .optional()
+        .describe("Kind of damage, for the wound table in worlds with Health and Wounds"),
     })
     .optional()
     .describe(
@@ -168,6 +177,20 @@ export const resistConsequenceTool = defineSharedTool({
     requireStressSpends(rules, "Resisting a consequence");
     const stressConfig = rules.rules.mechanics.stressConfig;
 
+    // With Wounds, damage that already landed can be refunded only when it
+    // provably dealt no Wound: Health plus the damage still fits under the
+    // max, and the character isn't down. Checked before anything changes.
+    if (
+      input.damage?.alreadyApplied &&
+      rules.rules.mechanics.health.model === "health_wounds" &&
+      (isDownFromWounds(character, rules) ||
+        character.hp.current + input.damage.amount > character.hp.max)
+    ) {
+      throw new Error(
+        "That damage may already have dealt a Wound, which can't be refunded. In a world with Health and Wounds, resist before the damage lands (without alreadyApplied)."
+      );
+    }
+
     const stress = ensureStressTracker(character, stressConfig);
     const previousStress = stress.current;
 
@@ -221,7 +244,9 @@ export const resistConsequenceTool = defineSharedTool({
       } else {
         // By the world's health model: with Wounds, Health can reset, so the
         // delta is the damage that landed, not the change in Health
-        harm = sufferDamage(character, final, rules, rng);
+        harm = sufferDamage(character, final, rules, rng, {
+          damageType: input.damage.damageType,
+        });
         hpDelta = harm.damageTaken > 0 ? -harm.damageTaken : 0;
       }
       consequenceDamage = {

@@ -281,7 +281,7 @@ export const combatChapter: Chapter = {
           body: [
             {
               kind: "prose",
-              text: "In a Health and Wounds world, `hp` is Health. Each time damage reaches the target's Health it takes a Wound, Health resets to its max and the rest of the damage carries on, so one big hit can deal several Wounds. Wounds stop at the target's max (`wounds.max`, from `maxWounds` unless a character or enemy sets its own). There Health is 0, the target is down, and a death save is due. Some harm skips Health: `damage_character` and `apply_damage` take `wounds` to deal Wounds directly, and `heal_character` takes `wounds` to treat them. A character at max Wounds gets Health back only once a Wound is treated. `validateRulesConfig` rejects a wound table whose rows leave a gap or overlap across its dice.",
+              text: "In a Health and Wounds world, `hp` is Health. Each time damage reaches the target's Health it takes a Wound, Health resets to its max and the rest of the damage carries on, so one big hit can deal several Wounds. Wounds stop at the target's max (`wounds.max`, from `maxWounds` unless a character or enemy sets its own). There Health is 0, the target is down, and a death save is due. Some harm skips Health: `damage_character` and `apply_damage` take `wounds` to deal Wounds directly, and `heal_character` takes `wounds` to treat them. A character at max Wounds gets Health back only once a Wound is treated: rest and healing items restore none until then. `resist_consequence` can't refund damage that may already have dealt a Wound, so resist before the damage lands. `validateRulesConfig` rejects a wound table whose rows leave a gap or overlap across its dice.",
             },
             {
               kind: "table",
@@ -304,7 +304,7 @@ export const combatChapter: Chapter = {
               kind: "callout",
               tone: "info",
               title: "Damage types",
-              text: 'A weapon\'s `damageType` (or `attack`\'s `damageType` input, which overrides it) picks both resistance/vulnerability and the wound table; an equipment string can carry it as a property naming a table ("Revolver (2d10, gunshot)"). Types match in any case, and a type without a table uses `defaultDamageType`\'s. Each Wound is rolled on the session RNG and reported with its roll and result; a row with `deathSave: true` also calls for a death save. The tools report `woundsTaken`, `wounds`, and `deathSaveRequired`, and summaries end with a note like "(1 wound)" or "(2 wounds, death save)". The death save itself is the GM\'s call: nothing rolls it automatically yet (#785).',
+              text: 'A weapon\'s `damageType` (or `attack`\'s `damageType` input, which overrides it) picks both resistance/vulnerability and the wound table; an equipment string can carry it as a property naming a table ("Revolver (2d10, gunshot)"). Types match in any case, and a type without a table uses `defaultDamageType`\'s. Each Wound is rolled on the session RNG and reported with its roll and result; a row with `deathSave: true` also calls for a death save. The tools report `woundsTaken`, `wounds`, `deathSaveRequired`, and the world\'s `deathSaveTestId` when one is due, and summaries end with a note like "(1 wound)" or "(2 wounds, death save)". The death save itself is the GM\'s call: nothing rolls it automatically yet (#785).',
             },
           ],
           numbers: [

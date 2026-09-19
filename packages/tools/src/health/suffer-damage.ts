@@ -38,6 +38,8 @@ export interface DamageReport {
   woundsTaken?: WoundTaken[];
   /** A death save is due: max Wounds, or a wound that calls for one */
   deathSaveRequired?: boolean;
+  /** The world's death-save custom test, when one is due and the world names it */
+  deathSaveTestId?: string;
   /** Down: 0 HP in the default model, max Wounds with Wounds */
   defeated: boolean;
 }
@@ -134,12 +136,16 @@ export function sufferDamage(
   target.hp.current = scratch.hp.current;
   if (scratch.wounds) target.wounds = scratch.wounds;
 
+  const deathSaveRequired = gained > 0 && (atMaxWounds || woundsTaken.some((w) => w.deathSave));
   return {
     hp: { previous, current: target.hp.current, max: target.hp.max },
     damageTaken,
     wounds: { previous: woundsBefore, current: track.current, max: track.max },
     woundsTaken,
-    deathSaveRequired: gained > 0 && (atMaxWounds || woundsTaken.some((w) => w.deathSave)),
+    deathSaveRequired,
+    ...(deathSaveRequired && health.deathSaveTestId
+      ? { deathSaveTestId: health.deathSaveTestId }
+      : {}),
     defeated: down,
   };
 }
@@ -154,4 +160,16 @@ export function describeDamage(report: DamageReport): string | undefined {
   if (count > 0) parts.push(`${count} wound${count === 1 ? "" : "s"}`);
   if (report.deathSaveRequired) parts.push("death save");
   return parts.length > 0 ? parts.join(", ") : undefined;
+}
+
+/**
+ * Down at max Wounds (worlds with Health and Wounds): Health stays at 0 and
+ * healing Health waits until a Wound is treated
+ */
+export function isDownFromWounds(target: Character | Enemy, rules: RulesContext): boolean {
+  return (
+    rules.rules.mechanics.health.model === "health_wounds" &&
+    !!target.wounds &&
+    target.wounds.current >= target.wounds.max
+  );
 }
