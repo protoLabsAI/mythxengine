@@ -125,6 +125,30 @@ export interface EquipmentParsingConfig {
  * Stress mechanics configuration (FitD style)
  */
 export interface StressConfig {
+  /**
+   * How stress works (default "currency").
+   * - "currency": a Forged-in-the-Dark meta-currency, spent to push,
+   *   resist and flashback, with trauma past the max.
+   * - "penalty": stress piles up as a penalty. Every failed roll_test adds
+   *   `gainOnFailure`, rest brings it down no lower than the character's
+   *   minimum, and stress past the max follows `overflow`.
+   */
+  model: "currency" | "penalty";
+  /** Stress a failed roll_test adds in the penalty model (default: 1) */
+  gainOnFailure: number;
+  /** A new stress tracker's stress (default: 0) */
+  startingStress: number;
+  /**
+   * A new stress tracker's minimum (default: 0). Rest and recovery never
+   * take stress below a character's minimum; adjust_stress can raise it.
+   */
+  startingMinimum: number;
+  /**
+   * What stress gained past the max does in the penalty model (default
+   * "cap"): "cap" drops it; "reduce_ability" takes it off the ability the
+   * failed roll tested instead (never below the ability's minimum).
+   */
+  overflow: "cap" | "reduce_ability";
   /** Maximum stress before trauma (default: 9) */
   maxStress: number;
   /** Stress cost to push a roll (default: 2) */
@@ -150,6 +174,11 @@ export interface StressConfig {
  * Base stress configuration (Blades in the Dark defaults)
  */
 export const BASE_STRESS: StressConfig = {
+  model: "currency",
+  gainOnFailure: 1,
+  startingStress: 0,
+  startingMinimum: 0,
+  overflow: "cap",
   maxStress: 9,
   pushCost: 2,
   pushBonus: "1d6",

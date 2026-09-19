@@ -17,11 +17,18 @@ import type { MCPToolEntry, MCPToolRegistry } from "@mythxengine/types";
 // data dir must point somewhere disposable before the tools index loads.
 process.env.RPG_MCP_DATA_DIR = mkdtempSync(join(tmpdir(), "mythx-registry-test-"));
 
-const EXPECTED_TOTAL = 159; // +suggest_actions (#577 producer)
+const EXPECTED_TOTAL = 160; // +adjust_stress (#784)
 
 /** Tool names per bridged play domain (v0.3.0 additions). */
 const BRIDGED_DOMAINS: Record<string, string[]> = {
-  stress: ["get_stress", "push_roll", "resist_consequence", "recover_stress", "flashback"],
+  stress: [
+    "get_stress",
+    "push_roll",
+    "resist_consequence",
+    "recover_stress",
+    "flashback",
+    "adjust_stress",
+  ],
   lookup: ["quick_research", "batch_lookup", "lookup_rule"],
   location: ["set_party_location"],
   shop: ["browse_shop", "buy_item", "sell_item"],

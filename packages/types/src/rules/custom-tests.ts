@@ -25,7 +25,9 @@ export interface CustomTestRoll {
 
   /**
    * Formula for dynamic difficulty.
-   * Variables: any ability ID in braces (e.g., "{STRESS}", "{SAN}")
+   * Variables: any ability ID in braces (e.g., "{SAN}"), plus the roller's
+   * stress as "{STRESS}" and its minimum as "{STRESS_MIN}" (an ability with
+   * the same id takes precedence)
    * Operators: +, -, *, /
    * Example: "{STRESS} * 2" or "20 - {WIT}"
    */
@@ -204,9 +206,7 @@ export function findTestsByTrigger(
  * Supported: addition, subtraction, multiplication, division, parentheses
  * Variables: {ABILITY_ID} format
  */
-export function parseFormula(
-  formula: string
-): (abilities: Record<string, number>) => number {
+export function parseFormula(formula: string): (abilities: Record<string, number>) => number {
   return (abilities: Record<string, number>): number => {
     // Replace ability references with values using split/join for safety
     // (avoids RegExp construction from ability IDs which could cause ReDoS)

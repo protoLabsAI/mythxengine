@@ -26,7 +26,9 @@ import {
 } from "@mythxengine/types";
 import { createRNG, resolveTest, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
-import { emitTestResolved } from "../events/emitters.js";
+import { emitStressChanged, emitTestResolved } from "../events/emitters.js";
+import { emitCharacterUpdatedFor } from "../events/character-state.js";
+import { describeStressGain, gainStress, type StressGain } from "../stress/penalty.js";
 import { autoTickClocks, type ClockTickResult } from "../clocks/index.js";
 
 /**
@@ -121,6 +123,8 @@ export interface RollTestStateDelta {
   rng_advanced: true;
   clocks_ticked?: ClockTickResult[];
   push_available: boolean;
+  /** Stress the failure added (worlds with stressConfig.model "penalty") */
+  stress_gained?: StressGain;
 }
 
 /**
@@ -188,7 +192,7 @@ export const rollTestTool = defineSharedTool({
   description:
     "Perform a skill or ability test for a character. Rolls d20 + ability + skill + modifiers vs difficulty. Supports advantage/disadvantage. Returns an envelope with `outcome` (five-tier) and a one-line `summary` as the headline; mechanical detail is in `result`, follow-up moves in `suggested_next`.",
   inputSchema: RollTestInputSchema,
-  emits: [EventTypes.TEST_RESOLVED],
+  emits: [EventTypes.TEST_RESOLVED, EventTypes.STRESS_CHANGED, EventTypes.CHARACTER_UPDATED],
 
   // Gate: session must exist + the character must be addressable
   // (by UUID or — same fallback the handler does — by case-insensitive
@@ -279,6 +283,15 @@ export const rollTestTool = defineSharedTool({
       effectLevel: input.effectLevel,
     });
 
+    // In a world where stress is a penalty, a failed roll adds stress. It
+    // is saved with the RNG, in the same write.
+    const stressConfig = rules.rules.mechanics.stressConfig;
+    const failed = result.outcome === "failure" || result.outcome === "critical_failure";
+    const stressGained =
+      stressConfig.model === "penalty" && failed && stressConfig.gainOnFailure > 0
+        ? gainStress(character, stressConfig.gainOnFailure, rules, result.ability)
+        : undefined;
+
     // Update session RNG
     session.rng = rng.getState();
     await ctx.sessions.save(session);
@@ -321,6 +334,34 @@ export const rollTestTool = defineSharedTool({
       "roll_test",
       ctx.currentTurnId
     );
+
+    // The stress the failure added, after the roll it came from
+    if (stressGained) {
+      emitStressChanged(
+        ctx.eventBus,
+        input.sessionId,
+        {
+          characterId: character.id,
+          characterName: character.name,
+          previousStress: stressGained.previous,
+          newStress: stressGained.current,
+          maxStress: stressGained.max,
+          reason: "failure",
+        },
+        "roll_test"
+      );
+      if (stressGained.abilityReduced) {
+        emitCharacterUpdatedFor(
+          ctx.eventBus,
+          input.sessionId,
+          character,
+          session,
+          { abilityReduced: stressGained.abilityReduced },
+          "roll_test",
+          ctx.currentTurnId
+        );
+      }
+    }
 
     // GM moves + consequence-guidance composition lives in @mythxengine/types
     // (single source of truth — the gate is inside getGMMoves itself).
@@ -381,6 +422,9 @@ export const rollTestTool = defineSharedTool({
     if (clocksTicked) {
       stateDelta.clocks_ticked = clocksTicked;
     }
+    if (stressGained) {
+      stateDelta.stress_gained = stressGained;
+    }
 
     const suggestedNext: RollTestSuggestedNext = {};
     if (suggestedMoves) {
@@ -393,13 +437,14 @@ export const rollTestTool = defineSharedTool({
     return {
       status: "ok",
       outcome: result.outcome,
-      summary: buildSummary(
-        character.name,
-        result.skill || result.ability,
-        input.difficulty,
-        position,
-        result.outcome
-      ),
+      summary:
+        buildSummary(
+          character.name,
+          result.skill || result.ability,
+          input.difficulty,
+          position,
+          result.outcome
+        ) + (stressGained ? ` (${describeStressGain(stressGained)})` : ""),
       result: innerResult,
       state_delta: stateDelta,
       suggested_next: suggestedNext,

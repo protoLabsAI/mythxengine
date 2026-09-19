@@ -26,6 +26,8 @@ export interface GetStressOutput {
   stress: {
     current: number;
     max: number;
+    /** Rest and recovery never take stress below this */
+    minimum: number;
   };
   trauma: string[];
   atRisk: boolean;
@@ -73,8 +75,13 @@ export const getStressTool = defineSharedTool({
     const severeAt = Math.ceil(stress.max * 0.75);
     const pressureAt = Math.ceil(stress.max * 0.4);
     let hint: string;
+    const penalty = stressConfig.model === "penalty";
     if (atRisk) {
-      hint = `${character.name} is at maximum stress! Any stress gain will trigger trauma.`;
+      hint = !penalty
+        ? `${character.name} is at maximum stress! Any stress gain will trigger trauma.`
+        : stressConfig.overflow === "reduce_ability"
+          ? `${character.name} is at maximum stress! More stress comes off an ability instead.`
+          : `${character.name} is at maximum stress.`;
     } else if (stress.current >= severeAt) {
       hint = `${character.name} is under severe stress (${stress.current}/${stress.max}). Pushing is risky.`;
     } else if (stress.current >= pressureAt) {
@@ -85,6 +92,9 @@ export const getStressTool = defineSharedTool({
       hint = `${character.name} is calm and composed.`;
     }
 
+    if (stress.minimum) {
+      hint += ` Minimum stress ${stress.minimum}.`;
+    }
     if (traumaNames.length > 0) {
       hint += ` Traumas: ${traumaNames.join(", ")}.`;
     }
@@ -94,6 +104,7 @@ export const getStressTool = defineSharedTool({
       stress: {
         current: stress.current,
         max: stress.max,
+        minimum: stress.minimum ?? 0,
       },
       trauma: traumaNames,
       atRisk,

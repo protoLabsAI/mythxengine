@@ -44,6 +44,8 @@ export interface RecoverStressOutput {
     previous: number;
     current: number;
     max: number;
+    /** Recovery never goes below this */
+    minimum: number;
     recovered: number;
   };
 }
@@ -54,7 +56,7 @@ export interface RecoverStressOutput {
 export const recoverStressTool = defineSharedTool({
   name: "recover_stress",
   description:
-    "Recover stress during rest. By default a short rest recovers 2 stress and a long rest recovers all of it; the world's stressConfig can change both.",
+    "Recover stress during rest. By default a short rest recovers 2 stress and a long rest recovers all of it; the world's stressConfig can change both. Stress never drops below the character's minimum.",
   inputSchema: RecoverStressInputSchema,
   emits: [EventTypes.STRESS_CHANGED],
 
@@ -73,8 +75,10 @@ export const recoverStressTool = defineSharedTool({
     const rules = (await ctx.getRules(session)) as RulesContext;
     const stressConfig = rules.rules.mechanics.stressConfig;
 
-    // Ensure stress tracker exists
+    // Ensure stress tracker exists, attached before the engine reads it (a
+    // new tracker starts at the world's starting stress and minimum)
     const stress = ensureStressTracker(character, stressConfig);
+    character.stress = stress;
     const previousStress = stress.current;
 
     // Execute recovery using engine function
@@ -86,10 +90,7 @@ export const recoverStressTool = defineSharedTool({
     });
 
     // Update character stress
-    if (!character.stress) {
-      character.stress = { current: 0, max: stress.max };
-    }
-    character.stress.current = result.newStress;
+    stress.current = result.newStress;
 
     // Save session
     await ctx.sessions.save(session);
@@ -118,6 +119,7 @@ export const recoverStressTool = defineSharedTool({
         previous: previousStress,
         current: result.newStress,
         max: stress.max,
+        minimum: stress.minimum ?? 0,
         recovered: result.recovered,
       },
     };

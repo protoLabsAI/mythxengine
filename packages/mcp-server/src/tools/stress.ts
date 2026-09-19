@@ -57,3 +57,4 @@ export const pushRollTool = getToolOrThrow("push_roll");
 export const resistConsequenceTool = getToolOrThrow("resist_consequence");
 export const recoverStressTool = getToolOrThrow("recover_stress");
 export const flashbackTool = getToolOrThrow("flashback");
+export const adjustStressTool = getToolOrThrow("adjust_stress");

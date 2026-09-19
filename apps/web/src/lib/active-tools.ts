@@ -126,6 +126,7 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "resist_consequence",
     "recover_stress",
     "flashback",
+    "adjust_stress",
     // Inventory (simple add/remove/use — no equip/transfer/list bloat)
     "add_item",
     "remove_item",
@@ -161,6 +162,7 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "resist_consequence",
     "recover_stress",
     "flashback",
+    "adjust_stress",
     // Clocks (tick on partial/failure)
     "tick_clock",
     "get_active_clocks",

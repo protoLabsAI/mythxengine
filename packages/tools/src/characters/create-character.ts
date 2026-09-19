@@ -12,6 +12,7 @@ import {
   createEmptyPsychology,
   createStressTracker,
 } from "@mythxengine/types";
+import type { RulesContext } from "@mythxengine/engine";
 import { slugify } from "../generation/manifest-helpers.js";
 
 /**
@@ -55,13 +56,14 @@ export const CreateCharacterInputSchema = z.object({
   initializeStress: coerceBool
     .optional()
     .default(false)
-    .describe("Initialize stress tracker for FitD-style mechanics"),
+    .describe(
+      "Start a stress tracker (from the world's stressConfig). Always on in worlds where stress is a penalty."
+    ),
   maxStress: z.coerce
     .number()
     .positive()
     .optional()
-    .default(9)
-    .describe("Maximum stress before trauma (default: 9)"),
+    .describe("Maximum stress, overriding the world's (default 9)"),
 });
 
 export type CreateCharacterInput = z.infer<typeof CreateCharacterInputSchema>;
@@ -120,6 +122,12 @@ export const createCharacterTool = defineSharedTool({
       throw new Error(`Character already exists: ${id}`);
     }
 
+    // Stress starts from the world's stressConfig; a world where stress is
+    // a penalty tracks it for every character.
+    const rules = (await ctx.getRules(session)) as RulesContext;
+    const stressConfig = rules.rules.mechanics.stressConfig;
+    const tracksStress = input.initializeStress || stressConfig.model === "penalty";
+
     const character: Character = {
       id,
       name: input.name,
@@ -138,7 +146,12 @@ export const createCharacterTool = defineSharedTool({
       personality: input.personality,
       background: input.background,
       psychology: createEmptyPsychology(),
-      ...(input.initializeStress && { stress: createStressTracker(input.maxStress) }),
+      ...(tracksStress && {
+        stress: createStressTracker({
+          ...stressConfig,
+          ...(input.maxStress !== undefined && { maxStress: input.maxStress }),
+        }),
+      }),
     };
 
     session.characters[id] = character;

@@ -27,7 +27,7 @@ export const stressChapter: Chapter = {
           audience: "both",
           tags: ["meta-currency"],
           summary:
-            "Each character has `{ current, max }` stress. Spends that would push current over max trigger trauma; the engine clamps to max and surfaces a `traumaTriggered` flag the tool layer translates into a [trauma entry](5.6-trauma).",
+            "Each character has `{ current, max }` stress, plus an optional `minimum` that rest never goes below. Spends that would push current over max trigger trauma; the engine clamps to max and surfaces a `traumaTriggered` flag the tool layer translates into a [trauma entry](5.6-trauma). A world can make stress a penalty instead ([5.7](5.7-stress-penalty)).",
           body: [
             {
               kind: "prose",
@@ -67,6 +67,7 @@ export const stressChapter: Chapter = {
             "5.4-flashback",
             "5.5-rest",
             "5.6-trauma",
+            "5.7-stress-penalty",
           ],
         },
       ],
@@ -244,7 +245,7 @@ export const stressChapter: Chapter = {
           audience: "both",
           tags: ["meta-currency", "time"],
           summary:
-            'Short rest recovers `recoveryPerShortRest` stress (default 2); long rest recovers `recoveryPerLongRest` (default `"all"`, i.e. resets to 0). The `take_rest` tool also restores HP and clears `until_rest` conditions.',
+            'Short rest recovers `recoveryPerShortRest` stress (default 2); long rest recovers `recoveryPerLongRest` (default `"all"`, i.e. resets to the character\'s minimum, 0 unless set). Recovery never goes below the minimum. The `take_rest` tool also restores HP and clears `until_rest` conditions.',
           body: [
             {
               kind: "prose",
@@ -290,7 +291,7 @@ export const stressChapter: Chapter = {
             notes:
               "Stress amounts and recovery model are world-overridable. HP-percent and elapsed-time figures are tool-domain policy and not currently in the rules config.",
           },
-          xref: ["5.1-stress-tracker", "7.3-stacking", "9.1-game-time"],
+          xref: ["5.1-stress-tracker", "5.7-stress-penalty", "7.3-stacking", "9.1-game-time"],
         },
       ],
     },
@@ -330,6 +331,73 @@ export const stressChapter: Chapter = {
               "Trauma names are not yet world-overridable; the data shape is fixed and the curated pool doesn't exist.",
           },
           xref: ["5.1-stress-tracker", "5.2-push-roll", "5.3-resist-consequence", "5.4-flashback"],
+        },
+      ],
+    },
+    {
+      id: "penalty",
+      title: "Stress as a penalty",
+      summary: "Worlds where stress piles up on failure instead of being spent.",
+      entries: [
+        {
+          id: "5.7-stress-penalty",
+          title: "Stress as a penalty",
+          kind: "mechanic",
+          audience: "both",
+          tags: ["meta-currency"],
+          summary:
+            "With `stressConfig.model: \"penalty\"`, every failed `roll_test` adds `gainOnFailure` stress (default 1), rest brings stress down no lower than the character's minimum, and stress past the max follows `overflow`. `adjust_stress` is the GM's lever for other gains and for the minimum.",
+          body: [
+            {
+              kind: "prose",
+              text: 'The default model is `"currency"`: stress is spent for push, resist and flashback ([5.2](5.2-push-roll)). A world where stress is a penalty sets `model: "penalty"`. Every character then gets a tracker, starting at `startingStress` with a minimum of `startingMinimum`, and a failed or critically failed `roll_test` adds `gainOnFailure` stress. The result reports it as `state_delta.stress_gained`, and the summary ends with a note like "(+1 stress)".',
+            },
+            {
+              kind: "table",
+              caption: "Penalty-model settings (mechanics.stressConfig)",
+              headers: ["Setting", "Default", "Effect"],
+              rows: [
+                ["`model`", '`"currency"`', '`"penalty"` turns on everything below'],
+                ["`gainOnFailure`", "1", "Stress a failed `roll_test` adds"],
+                ["`startingStress`", "0", "A new tracker's stress"],
+                ["`startingMinimum`", "0", "A new tracker's minimum"],
+                ["`maxStress`", "9", "The tracker's max"],
+                [
+                  "`overflow`",
+                  '`"cap"`',
+                  '`"cap"` drops stress past the max; `"reduce_ability"` takes it off the ability the failed roll tested (never below that ability\'s minimum)',
+                ],
+              ],
+            },
+            {
+              kind: "callout",
+              tone: "info",
+              title: "adjust_stress",
+              text: 'Outside a roll, `adjust_stress` adds stress (a number, or dice such as `"1d10"` rolled on the session RNG), relieves it (never below the minimum), or raises and lowers the minimum (stress below a new minimum rises to it). With `overflow: "reduce_ability"`, pass `ability` to say where stress past the max goes; without it the overflow is reported for the GM to apply.',
+            },
+            {
+              kind: "callout",
+              tone: "info",
+              title: "Stress in custom tests",
+              text: 'Custom-test formulas and ability lookups can read the roller\'s stress as `{STRESS}` and its minimum as `{STRESS_MIN}`, so a test like "beat your stress on a d20" is `dice: d20, difficultyFormula: {STRESS} + 1`. A world ability with the same id takes precedence.',
+            },
+          ],
+          numbers: [
+            { name: "Stress per failed roll", value: 1, source: "BASE_STRESS.gainOnFailure" },
+            { name: "Starting minimum", value: 0, source: "BASE_STRESS.startingMinimum" },
+          ],
+          canonicalSource: [
+            { file: "packages/engine/src/resolution/stress.ts" },
+            { file: "packages/tools/src/stress/penalty.ts" },
+            { file: "packages/tools/src/stress/adjust-stress.ts" },
+            { file: "packages/tools/src/dice/roll-test.ts" },
+          ],
+          extensibility: {
+            kind: "world-overridable",
+            configPath: "mechanics.stressConfig.model",
+            fullySupported: true,
+          },
+          xref: ["5.1-stress-tracker", "5.5-rest", "4.2-custom-tests"],
         },
       ],
     },
