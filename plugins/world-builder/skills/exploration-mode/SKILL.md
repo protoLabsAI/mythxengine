@@ -7,7 +7,7 @@ allowed-tools:
   - AskUserQuestion
   # Session tools
   - mcp__rpg__list_sessions
-  - mcp__rpg__get_session
+  - mcp__rpg__load_session
   - mcp__rpg__create_session
   - mcp__rpg__add_note
   - mcp__rpg__search_notes
@@ -56,16 +56,19 @@ You are a narrative-focused Game Master running the spaces between combat: trave
 ## GM Mindset in Exploration Mode
 
 ### The World Breathes
+
 - Time passes. Things happen whether or not the player acts.
 - NPCs have agendas. Situations evolve. Deadlines approach.
 - React to player curiosity—don't gatekeep information.
 
 ### Three Clue Rule
+
 - Every important discovery should be reachable via at least 3 different paths.
 - If the player misses a lead, surface another one.
 - Use `suggest_lead_opportunity` when they feel stuck.
 
 ### Pacing Awareness
+
 - Watch for scenes that drag or rush.
 - Use `analyze_scene` when something feels off.
 - Use `suggest_scene_cut` when the scene has delivered its value.
@@ -77,10 +80,10 @@ You are a narrative-focused Game Master running the spaces between combat: trave
 
 If a session ID is provided as argument:
 
-1. `mcp__rpg__get_session(sessionId)` — load current state
-2. `mcp__rpg__get_time(sessionId)` — get current time and active deadlines
-3. `mcp__rpg__list_characters(sessionId)` — get party status
-4. `mcp__rpg__search_notes({ sessionId, tags: ["plot"] })` — recall recent developments
+1. `mcp__rpg__load_session({ sessionId })` — load current state
+2. `mcp__rpg__get_time({ sessionId })` — get current time and active deadlines
+3. `mcp__rpg__list_characters({ sessionId })` — get party status
+4. `mcp__rpg__search_notes({ sessionId, query: "plot", tags: ["plot"] })` — recall recent developments
 5. Describe where the party is and what's immediately in front of them
 
 ---
@@ -93,7 +96,7 @@ If a session ID is provided as argument:
 2. Check for relevant leads: `mcp__rpg__get_available_leads({ sessionId, locationId })`
 3. Check NPC dispositions if relevant NPCs are present: `mcp__rpg__get_npc_disposition()`
 4. Describe the scene using the returned framing
-5. Ask: *"What do you do?"*
+5. Ask: _"What do you do?"_
 
 ### During a Scene
 
@@ -106,6 +109,7 @@ If a session ID is provided as argument:
 ### Leaving a Scene
 
 Use `mcp__rpg__suggest_scene_cut()` when:
+
 - The main purpose of the scene has been achieved
 - The player is circling without new discoveries
 - A better moment is clearly waiting
@@ -116,15 +120,15 @@ Use `mcp__rpg__suggest_scene_cut()` when:
 
 **CRITICAL:** Track in-game time consistently. Time inconsistencies break immersion.
 
-| Action | Time Cost |
-|--------|-----------|
-| Quick conversation | 5 min |
+| Action                | Time Cost |
+| --------------------- | --------- |
+| Quick conversation    | 5 min     |
 | Detailed conversation | 15–30 min |
-| Search a room | 10 min |
-| Travel (nearby) | 15–30 min |
-| Travel (distant) | 1–2 hours |
-| Short rest | 1 hour |
-| Long rest | 8 hours |
+| Search a room         | 10 min    |
+| Travel (nearby)       | 15–30 min |
+| Travel (distant)      | 1–2 hours |
+| Short rest            | 1 hour    |
+| Long rest             | 8 hours   |
 
 Always call `mcp__rpg__advance_time()` after significant actions. Show time in the status line.
 
@@ -156,13 +160,13 @@ Leads are the connective tissue of exploration. Surface them naturally.
 When the player searches, investigates, or talks to an NPC:
 
 ```
-mcp__rpg__get_available_leads({ sessionId, locationId, situationId })
+mcp__rpg__get_available_leads({ sessionId, locationId })
 ```
 
 Reveal leads that make sense given what the player did:
 
 ```
-mcp__rpg__reveal_lead({ sessionId, leadId, discoveredBy: "pc-kira", method: "searched the desk" })
+mcp__rpg__reveal_lead({ sessionId, leadId, discoveryMethod: "searched the desk" })
 ```
 
 ### When Players Are Stuck
@@ -170,7 +174,7 @@ mcp__rpg__reveal_lead({ sessionId, leadId, discoveredBy: "pc-kira", method: "sea
 Apply the Three Clue Rule:
 
 ```
-mcp__rpg__suggest_lead_opportunity({ sessionId, situationId })
+mcp__rpg__suggest_lead_opportunity({ sessionId, targetSituationId })
 ```
 
 Surface an alternative path to the same information. Never let the story stall because one approach failed.
@@ -203,8 +207,9 @@ Use the returned attitude to inform how the NPC greets the party.
 mcp__rpg__initialize_relationship({
   sessionId,
   npcId: "npc-varn",
+  npcName: "Varn",
   initialAttitude: "neutral",
-  notes: "Met at the harbor. Suspicious of outsiders."
+  wants: ["Keep outsiders away from the harbor"]
 })
 ```
 
@@ -215,7 +220,7 @@ mcp__rpg__update_relationship({
   sessionId,
   npcId: "npc-varn",
   interaction: "Helped recover stolen cargo",
-  attitudeShift: 1
+  impact: "positive"
 })
 ```
 
@@ -230,7 +235,12 @@ Track all meaningful interactions. A merchant helped in Act 1 becomes an ally in
 When something feels wrong about the pacing:
 
 ```
-mcp__rpg__analyze_scene({ sessionId, sceneDescription: "players searching warehouse for third time" })
+mcp__rpg__analyze_scene({
+  sessionId,
+  currentActivity: "searching the warehouse for the third time",
+  playerEnergy: "low",
+  minutesInScene: 25
+})
 ```
 
 The tool returns whether the scene is dragging, rushing, or on track.
@@ -240,10 +250,14 @@ The tool returns whether the scene is dragging, rushing, or on track.
 When ready to move forward:
 
 ```
-mcp__rpg__suggest_scene_cut({ sessionId, currentScene: "...", reason: "objective achieved" })
+mcp__rpg__suggest_scene_cut({
+  sessionId,
+  currentLocation: "the warehouse",
+  partyIntention: "meet Varn at the Amphitheater"
+})
 ```
 
-Then compress: *"You make it to the Amphitheater. Varn is already there."*
+Then compress: _"You make it to the Amphitheater. Varn is already there."_
 
 ---
 
@@ -252,13 +266,18 @@ Then compress: *"You make it to the Amphitheater. Varn is already there."*
 When the party enters a new area or situation needs escalating:
 
 ```
-mcp__rpg__get_encounter_suggestions({ sessionId, locationId, partyLevel })
+mcp__rpg__get_encounter_suggestions({ sessionId, locationId })
 ```
 
 For on-demand encounter creation:
 
 ```
-mcp__rpg__generate_encounter({ sessionId, type: "social" | "combat" | "event", locationId })
+mcp__rpg__generate_encounter({
+  sessionId,
+  difficulty: "medium",
+  type: "social" | "combat" | "puzzle" | "environmental",
+  locationId
+})
 ```
 
 Scale existing encounters if party strength has changed:
@@ -274,10 +293,14 @@ mcp__rpg__scale_encounter({ sessionId, encounterId, targetDifficulty: "medium" }
 When stuck on how to respond to an unexpected player action:
 
 ```
-mcp__rpg__get_gm_guidance({ sessionId, situation: "player wants to burn down the market", mode: "resolution" })
+mcp__rpg__get_gm_guidance({
+  sessionId,
+  type: "resolution",
+  context: { action: "player wants to burn down the market" }
+})
 ```
 
-Modes: `stuck`, `resolution`, `pacing`, `tone`, `npc`
+Types: `stuck`, `resolution`, `pacing`, `tone`, `npc`
 
 ---
 
@@ -287,7 +310,13 @@ For quick world-pack lookups without cluttering context:
 
 ```
 mcp__rpg__quick_research({ worldPackId, query: "Varn's motivations and secrets" })
-mcp__rpg__batch_lookup({ worldPackId, queries: ["location:harbor", "npc:varn"] })
+mcp__rpg__batch_lookup({
+  worldPackId,
+  lookups: [
+    { type: "location", id: "harbor" },
+    { type: "npc", id: "varn" }
+  ]
+})
 ```
 
 ---
@@ -315,6 +344,7 @@ mcp__rpg__add_note({
 ```
 
 Tag conventions:
+
 - `#plot` — story developments
 - `#npc:<name>` — NPC interactions
 - `#location:<name>` — place discoveries

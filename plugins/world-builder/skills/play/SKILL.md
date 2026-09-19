@@ -6,7 +6,7 @@ allowed-tools:
   - Task
   - AskUserQuestion
   - mcp__rpg__list_sessions
-  - mcp__rpg__get_session
+  - mcp__rpg__load_session
   - mcp__rpg__create_session
   - mcp__rpg__delete_session
   - mcp__rpg__generate_world_seed
@@ -27,10 +27,15 @@ allowed-tools:
   - mcp__rpg__get_situation
   - mcp__rpg__get_arc
   - mcp__rpg__get_faction
+  - mcp__rpg__quick_research
+  - mcp__rpg__batch_lookup
   - mcp__rpg__list_characters
   - mcp__rpg__get_character
   - mcp__rpg__create_character
-  - mcp__rpg__update_character
+  - mcp__rpg__heal_character
+  - mcp__rpg__damage_character
+  - mcp__rpg__apply_condition
+  - mcp__rpg__remove_condition
   - mcp__rpg__roll_test
   - mcp__rpg__roll_dice
   - mcp__rpg__start_combat
@@ -132,10 +137,10 @@ options:
 
 If user picks an existing session:
 
-1. Call `mcp__rpg__get_session(sessionId)` to load state (includes tone in metadata)
-2. Call `mcp__rpg__get_time(sessionId)` to get current game time
-3. Call `mcp__rpg__list_characters(sessionId)` to see party
-4. Call `mcp__rpg__list_players(sessionId)` to see player setup
+1. Call `mcp__rpg__load_session({ sessionId })` to load state (includes tone in metadata)
+2. Call `mcp__rpg__get_time({ sessionId })` to get current game time
+3. Call `mcp__rpg__list_characters({ sessionId })` to see party
+4. Call `mcp__rpg__list_players({ sessionId })` to see player setup
 5. Load the world summary: `mcp__rpg__load_world_summary({ packId: sessionId })`
    - This returns a compact reference with all entity IDs and key info
    - Use `mcp__rpg__get_archetype()` when you need full archetype details (e.g., for companions)
@@ -422,7 +427,7 @@ Once all user choices are collected, fire ALL creation calls in a single paralle
 // IMPORTANT: split archetype.startingItems into `weapons` (anything containing
 // a dice expression like "(d6)" or "(1d6+1 damage, ...)") and `gear` (the rest).
 // If you skip this, the first attack will error with "no weapons" and you'll
-// have to retrofit via update_character.addWeapon.
+// have to retrofit the weapon with add_item.
 const WEAPON_PATTERN = /\([^)]*\b\d*d\d+(?:[+-]\d+)?\b/i
 
 // GM player
@@ -608,7 +613,7 @@ Don't force combat for pacing. Instead:
 
 **CRITICAL**: Track in-game time consistently. Time inconsistencies break immersion.
 
-1. **Start of session**: Call `mcp__rpg__get_time(sessionId)` to get current time
+1. **Start of session**: Call `mcp__rpg__get_time({ sessionId })` to get current time
 2. **Display time**: Show current time in your status line
 3. **Advance time** after significant actions:
 
@@ -661,7 +666,7 @@ mcp__rpg__add_deadline({
    - Combat: use combat tools
 4. **Narrate** the result (match tone, fail forward on failures)
 5. **Update state**:
-   - `mcp__rpg__update_character()` for HP/conditions
+   - `mcp__rpg__damage_character()`, `mcp__rpg__heal_character()`, `mcp__rpg__apply_condition()` and `mcp__rpg__remove_condition()` for HP and conditions outside combat
    - `mcp__rpg__add_note()` for plot developments
    - `mcp__rpg__advance_time()` for time passage
 6. **Repeat**
@@ -715,12 +720,12 @@ The `roll_test` response includes `suggestedMoves` — use them. Don't narrate a
 
 ## Combat Flow
 
-1. `mcp__rpg__start_combat(sessionId, [pcIds], [enemyIds])`
-2. `mcp__rpg__roll_initiative(sessionId)`
+1. `mcp__rpg__start_combat({ sessionId, characterIds: [pcIds], enemies: [{ name: "Bandit" }] })`
+2. `mcp__rpg__roll_initiative({ sessionId })`
 3. Each turn: announce who's up, describe their action
 4. `mcp__rpg__attack()` for attacks, `mcp__rpg__apply_damage()` for effects
 5. `mcp__rpg__next_turn()` to advance
-6. `mcp__rpg__end_combat(sessionId, outcome)` when resolved
+6. `mcp__rpg__end_combat({ sessionId, outcome: "victory" | "defeat" | "fled" })` when resolved
 
 ### Combat Narration
 
@@ -788,7 +793,7 @@ mcp__rpg__start_turns({
 ### Turn Loop
 
 ```
-1. mcp__rpg__get_current_turn(sessionId)
+1. mcp__rpg__get_current_turn({ sessionId })
    → Returns current player info (human or AI)
 
 2. If human player's turn:
@@ -809,7 +814,7 @@ mcp__rpg__start_turns({
    c. Receive AI's action from subagent
    d. Resolve and narrate (just like a human action)
 
-4. mcp__rpg__advance_turn(sessionId)
+4. mcp__rpg__advance_turn({ sessionId })
    → Moves to next player, handles round advancement
 
 5. Repeat until scene ends
@@ -1087,7 +1092,7 @@ When you need detailed information without cluttering the main conversation cont
 For looking up monster stats, NPC secrets, situation clocks, or any GM-only information, use the `quick_research` tool:
 
 ```
-quick_research(worldPackId: "<packId>", query: "<your question>", includeSecrets: true)
+mcp__rpg__quick_research({ worldPackId: "<packId>", query: "<your question>", includeSecrets: true })
 ```
 
 **Example queries:**
