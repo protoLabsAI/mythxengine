@@ -16,7 +16,7 @@ import type {
   GameFrame,
 } from "@mythxengine/types";
 import { DEFAULT_OUTCOME_THRESHOLDS } from "@mythxengine/types";
-import { getDefaultRulesContext, determineOutcome } from "@mythxengine/engine";
+import { createRulesContext, getDefaultRulesContext, determineOutcome } from "@mythxengine/engine";
 import { FramePushError, runFramePush } from "../push";
 import { createDatabase, initializeSchema, SqliteSessionManager } from "@mythxengine/storage";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -285,6 +285,21 @@ describe("runFramePush", () => {
       ((sessions.get("s1")!.worldState as Record<string, unknown>).lastFrame as GameFrame)
         .resolution?.pushed
     ).toBeUndefined();
+  });
+
+  it("refuses with 409, before execution starts, in a world that doesn't spend stress", async () => {
+    const { ctx, sessions } = makeCtx(makeSession(makeFrame()));
+    ctx.getRules = vi.fn(async () =>
+      createRulesContext({ mechanics: { fitd: { stressSpends: false } } })
+    );
+    const before = structuredClone(sessions.get("s1"));
+    let executionBegan = false;
+
+    await expect(
+      runFramePush("s1", "frame-3-abc", ctx, { onExecutionStart: () => (executionBegan = true) })
+    ).rejects.toMatchObject({ name: "FramePushError", status: 409 });
+    expect(executionBegan).toBe(false);
+    expect(sessions.get("s1")).toEqual(before);
   });
 
   it("rejects a second push of the same roll with 409", async () => {

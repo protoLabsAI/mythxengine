@@ -16,6 +16,7 @@ import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
 import type { RulesContext } from "../rules/context.js";
 import {
   getDefaultRulesContext,
+  getFitd,
   checkCriticalSuccess,
   checkCriticalFailure,
   getTestDice,
@@ -217,9 +218,10 @@ export function resolveTest(options: TestOptions): TestResult {
     margin,
     critical: isCritSuccess || isCritFail,
     advantageState,
-    // Five-tier outcome fields with defaults
+    // Five-tier outcome fields; position and effect only in worlds that use them
     outcome,
-    position: position ?? "risky",
-    effectLevel: effectLevel ?? "standard",
+    ...(getFitd(rules).positionEffect
+      ? { position: position ?? "risky", effectLevel: effectLevel ?? "standard" }
+      : {}),
   };
 }

@@ -23,6 +23,7 @@ import {
 } from "@mythxengine/types";
 import {
   createRNG,
+  getFitd,
   resolveAttack,
   parseWeapons,
   getWeaponParseOptions,
@@ -31,7 +32,7 @@ import {
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
 import { emitCharacterUpdatedFor, isPlayerCharacter } from "../events/character-state.js";
-import { autoTickClocks, type ClockTickResult } from "../clocks/index.js";
+import { autoTickClocks, clocksToTickByHand, type ClockTickResult } from "../clocks/index.js";
 import { requireSkill } from "../skills/load-skill.js";
 
 /**
@@ -63,18 +64,22 @@ export const AttackInputSchema = z.object({
     .enum(["controlled", "risky", "desperate"])
     .optional()
     .default("risky")
-    .describe("Position (risk level): controlled, risky (default), desperate"),
+    .describe(
+      "Position (risk level): controlled, risky (default), desperate. Ignored in worlds without position and effect (mechanics.fitd.positionEffect)."
+    ),
   effectLevel: z
     .enum(["limited", "standard", "great"])
     .optional()
     .default("standard")
     .describe(
-      "Effect level (impact). limited=0.5× damage, standard=1× (default), great=1.5×. Applies to graze damage on partial hits too."
+      "Effect level (impact). limited=0.5× damage, standard=1× (default), great=1.5×. Applies to graze damage on partial hits too. Ignored in worlds without position and effect (mechanics.fitd.positionEffect)."
     ),
   autoTickClockIds: z
     .array(z.string())
     .optional()
-    .describe("Clock IDs to automatically tick on partial/failure outcomes"),
+    .describe(
+      "Clock IDs to automatically tick on partial/failure outcomes. In worlds that turn clock auto-tick off (mechanics.fitd.clockAutoTick) they are not ticked; they come back as suggested_next.tick_clocks instead."
+    ),
 });
 
 export type AttackInput = z.infer<typeof AttackInputSchema>;
@@ -111,9 +116,10 @@ export interface AttackResult {
   defeated: boolean;
   /** The hit destroyed the defender's armor (worlds with damage.armorBreaks) */
   armorDestroyed?: boolean;
-  position: Position;
-  /** Effect level used for this attack (mechanical multiplier on damage). */
-  effectLevel: EffectLevel;
+  /** Present only in worlds that frame rolls by position and effect */
+  position?: Position;
+  /** Effect level used for this attack (mechanical multiplier on damage); present only in worlds that frame rolls by position and effect */
+  effectLevel?: EffectLevel;
 }
 
 /**
@@ -136,6 +142,12 @@ export interface AttackStateDelta {
 export interface AttackSuggestedNext {
   gm_moves?: GMMove[];
   consequence_guidance?: string;
+  /**
+   * Clock ids passed as autoTickClockIds that this world doesn't tick on a
+   * roll (mechanics.fitd.clockAutoTick off): tick them with tick_clock if
+   * the outcome should advance them.
+   */
+  tick_clocks?: string[];
 }
 
 /**
@@ -416,28 +428,38 @@ export const attackTool = defineSharedTool({
       };
     }
 
+    // The world decides which parts of the FitD layer apply (mechanics.fitd).
+    const fitd = getFitd(rules);
+
     // GM moves + consequence-guidance composition lives in @mythxengine/types
     // (single source of truth — the gate is inside getGMMoves itself).
-    const position = input.position ?? "risky";
-    const suggestedMoves = getGMMoves(result.outcome, position);
+    // Position and effect come back only in worlds that frame rolls by them.
+    const position = result.position;
+    const suggestedMoves = fitd.gmMoves
+      ? getGMMoves(result.outcome, position ?? "risky")
+      : undefined;
     const outcomeLabel =
       result.outcome === "partial"
         ? "Partial hit (graze)"
         : result.outcome === "critical_failure"
           ? "Critical miss"
           : "Miss";
-    const consequenceGuidance = buildConsequenceGuidance(result.outcome, position, outcomeLabel);
+    const consequenceGuidance = fitd.gmMoves
+      ? buildConsequenceGuidance(result.outcome, position, outcomeLabel)
+      : undefined;
 
-    // Auto-tick clocks on partial/failure if specified
-    const clocksTicked = autoTickClocks(
-      session,
-      result.outcome,
-      input.autoTickClockIds,
-      ctx.eventBus,
-      input.sessionId,
-      "attack",
-      ctx.currentTurnId
-    );
+    // Auto-tick clocks on partial/failure if specified, in worlds that auto-tick
+    const clocksTicked = fitd.clockAutoTick
+      ? autoTickClocks(
+          session,
+          result.outcome,
+          input.autoTickClockIds,
+          ctx.eventBus,
+          input.sessionId,
+          "attack",
+          ctx.currentTurnId
+        )
+      : undefined;
 
     if (clocksTicked) {
       await ctx.sessions.save(session);
@@ -461,8 +483,7 @@ export const attackTool = defineSharedTool({
       },
       defeated,
       ...(result.armorDestroyed ? { armorDestroyed: true } : {}),
-      position,
-      effectLevel: input.effectLevel ?? "standard",
+      ...(position ? { position, effectLevel: result.effectLevel ?? "standard" } : {}),
     };
 
     if (result.damageModification) {
@@ -485,6 +506,12 @@ export const attackTool = defineSharedTool({
     }
     if (consequenceGuidance) {
       suggestedNext.consequence_guidance = consequenceGuidance;
+    }
+    const tickByHand = fitd.clockAutoTick
+      ? undefined
+      : clocksToTickByHand(result.outcome, input.autoTickClockIds);
+    if (tickByHand) {
+      suggestedNext.tick_clocks = tickByHand;
     }
 
     return {

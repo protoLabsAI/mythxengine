@@ -144,6 +144,12 @@ export const timeClocksChapter: Chapter = {
               title: "Pause / resume",
               text: "`pause_clock` and `resume_clock` toggle the `paused` flag without altering the stage. A paused clock is skipped by auto-tick — useful when the situation moves out of focus.",
             },
+            {
+              kind: "callout",
+              tone: "info",
+              title: "Worlds can turn this off",
+              text: "Auto-tick applies only in worlds that use it. With `mechanics.fitd.clockAutoTick: false`, clock ids passed to `roll_test` or `attack` are ignored; clocks still tick with `tick_clock`.",
+            },
           ],
           examples: [
             {

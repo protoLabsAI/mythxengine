@@ -113,6 +113,12 @@ export const stressChapter: Chapter = {
               title: "When to push",
               text: "Pushing a `failure` to a `partial` still leaves you with a complication — but the partial outcome means the *effect* lands. Pushing a `partial` to `success` is the strongest spend ratio in the system: 2 stress for a clean outcome.",
             },
+            {
+              kind: "callout",
+              tone: "info",
+              title: "Worlds can turn this off",
+              text: "A world that doesn't spend stress sets `mechanics.fitd.stressSpends: false`: `push_roll` is refused and `roll_test` never offers a push.",
+            },
           ],
           examples: [
             {
@@ -181,6 +187,12 @@ export const stressChapter: Chapter = {
               title: "What you reduce, narratively",
               text: "Resisting a `moderate` to a `minor` means the GM should re-frame the consequence: the harm is shallower, the clock ticks fewer stages, the spotlight fades. The engine doesn't model this transformation — only the stress cost — so the GM owns the narrative downgrade.",
             },
+            {
+              kind: "callout",
+              tone: "info",
+              title: "Worlds can turn this off",
+              text: "A world that doesn't spend stress sets `mechanics.fitd.stressSpends: false`, and `resist_consequence` is refused.",
+            },
           ],
           numbers: [
             { name: "Minor cost", value: 1, source: "BASE_STRESS.resistSeverityCosts.minor" },
@@ -217,6 +229,12 @@ export const stressChapter: Chapter = {
               tone: "tip",
               title: "Use sparingly, not retroactively rewriting outcomes",
               text: "Flashback shouldn't undo a roll that already resolved badly. Use it to set up a *new* situation with prep that wasn't called out in the moment — the stress cost is the price of bypassing setup.",
+            },
+            {
+              kind: "callout",
+              tone: "info",
+              title: "Worlds can turn this off",
+              text: "A world that doesn't spend stress sets `mechanics.fitd.stressSpends: false`, and `flashback` is refused.",
             },
           ],
           numbers: [{ name: "Flashback cost", value: 2, source: "BASE_STRESS.flashbackCost" }],
@@ -350,7 +368,7 @@ export const stressChapter: Chapter = {
           body: [
             {
               kind: "prose",
-              text: 'The default model is `"currency"`: stress is spent for push, resist and flashback ([5.2](5.2-push-roll)). A world where stress is a penalty sets `model: "penalty"`. Every character then gets a tracker, starting at `startingStress` with a minimum of `startingMinimum`, and a failed or critically failed `roll_test` adds `gainOnFailure` stress. The result reports it as `state_delta.stress_gained`, and the summary ends with a note like "(+1 stress)".',
+              text: 'The default model is `"currency"`: stress is spent for push, resist and flashback ([5.2](5.2-push-roll)). A world where stress is a penalty sets `model: "penalty"`. Every character then gets a tracker, starting at `startingStress` with a minimum of `startingMinimum`, and a failed or critically failed `roll_test` adds `gainOnFailure` stress. The result reports it as `state_delta.stress_gained`, and the summary ends with a note like "(+1 stress)". A penalty world usually also turns stress spends off (`mechanics.fitd.stressSpends: false`): a push past the max takes the currency model\'s trauma path, not `overflow`.',
             },
             {
               kind: "table",

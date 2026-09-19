@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { resolutionOf, type ToolResultLike } from "../executor";
+import { combatActions, resolutionOf, type ToolResultLike } from "../executor";
 
 function rollTestEnvelope(overrides: Record<string, unknown> = {}) {
   return {
@@ -278,5 +278,56 @@ describe("resolutionOf — the RESIST window (#578)", () => {
       { toolName: "damage_character", output: { character: "Marlowe Kane", amount: 3 } },
     ]);
     expect(noParty?.resistable).toBeUndefined();
+  });
+});
+
+describe("resolutionOf — worlds without parts of the FitD layer (#789)", () => {
+  const party = [{ id: "char:marlowe", name: "Marlowe Kane" }];
+  const fitd = (off: Record<string, boolean>) => ({
+    positionEffect: true,
+    gmMoves: true,
+    stressSpends: true,
+    clockAutoTick: true,
+    ...off,
+  });
+
+  it("carries no stakes when the envelope has no position or effect", () => {
+    const envelope = rollTestEnvelope();
+    const { position: _p, effectLevel: _e, ...result } = envelope.result;
+    const r = resolutionOf(
+      [{ toolName: "roll_test", output: { ...envelope, result } }],
+      party,
+      fitd({ positionEffect: false })
+    );
+    expect(r).toBeDefined();
+    expect(r?.position).toBeUndefined();
+    expect(r?.effect).toBeUndefined();
+  });
+
+  it("offers no resist in a world without stress spends", () => {
+    const results: ToolResultLike[] = [
+      {
+        toolName: "roll_test",
+        output: {
+          outcome: "failure",
+          summary: "Marlowe failed at WIT",
+          result: { characterId: "char:marlowe", roll: { natural: 4, total: 8 }, margin: -6 },
+        },
+      },
+      { toolName: "damage_character", output: { character: "Marlowe Kane", amount: 3 } },
+    ];
+    expect(resolutionOf(results, party)?.resistable).toEqual({ severity: "3 harm", damage: 3 });
+    expect(resolutionOf(results, party, fitd({ stressSpends: false }))?.resistable).toBeUndefined();
+  });
+
+  it("drops the stakes from combat's fallback verbs without position and effect", () => {
+    const framed = combatActions(fitd({}));
+    expect(framed.find((a) => a.id === "attack")?.stakes).toEqual({
+      position: "risky",
+      effect: "standard",
+    });
+    const plain = combatActions(fitd({ positionEffect: false }));
+    expect(plain.map((a) => a.id)).toEqual(framed.map((a) => a.id));
+    expect(plain.every((a) => a.stakes === undefined)).toBe(true);
   });
 });

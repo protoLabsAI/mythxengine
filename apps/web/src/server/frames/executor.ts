@@ -31,7 +31,8 @@ import type {
   FrameShop,
   GameFrame,
 } from "@mythxengine/types";
-import { GM_MOVE_DESCRIPTIONS, type GMMove } from "@mythxengine/types";
+import { BASE_FITD, GM_MOVE_DESCRIPTIONS, type FitdConfig, type GMMove } from "@mythxengine/types";
+import { getFitd, type RulesContext } from "@mythxengine/engine";
 import { getEventBus, createEvent } from "../eventBus";
 import { getModel } from "../../lib/ai-provider";
 import {
@@ -252,7 +253,8 @@ function resistableFor(
 
 export function resolutionOf(
   results: ToolResultLike[],
-  party?: Array<{ id: string; name: string }>
+  party?: Array<{ id: string; name: string }>,
+  fitd: FitdConfig = BASE_FITD
 ): FrameResolution | undefined {
   for (let i = results.length - 1; i >= 0; i--) {
     const { toolName } = results[i];
@@ -283,8 +285,9 @@ export function resolutionOf(
         total: roll.total,
         margin: typeof env.result?.margin === "number" ? env.result.margin : undefined,
       },
-      position: env.result?.position ?? "risky",
-      effect: env.result?.effectLevel ?? "standard",
+      // Only worlds with position and effect put them on the envelope
+      ...(env.result?.position ? { position: env.result.position } : {}),
+      ...(env.result?.effectLevel ? { effect: env.result.effectLevel } : {}),
       gmMoves: (env.suggested_next?.gm_moves ?? []).map((id) => ({
         id,
         label: id.replace(/_/g, " ").toUpperCase(),
@@ -309,10 +312,18 @@ export function resolutionOf(
       ),
       pushAvailable: env.state_delta?.push_available ?? false,
       actorId: env.result?.characterId,
-      ...(resistableFor(results, i, env, toolName, party) ?? {}),
+      // RESIST spends stress, so only worlds with stress spends offer it
+      ...((fitd.stressSpends && resistableFor(results, i, env, toolName, party)) || {}),
     };
   }
   return undefined;
+}
+
+/** Combat's fallback verbs, framed with stakes only in worlds that use them. */
+export function combatActions(fitd: FitdConfig): GameFrame["actions"] {
+  return fitd.positionEffect
+    ? COMBAT_ACTIONS
+    : COMBAT_ACTIONS.map(({ stakes: _stakes, ...action }) => action);
 }
 
 const COMBAT_ACTIONS: GameFrame["actions"] = [
@@ -392,6 +403,9 @@ export async function runFrameTurn(
   }
 
   const worldPackId = session.worldPackId ?? undefined;
+  // Which parts of the FitD layer this world uses: the prompt, the
+  // resolution card and the fallback actions follow it
+  const fitd = getFitd((await ctx.getRules(session)) as RulesContext);
 
   // Deterministic `onSessionStart` lifecycle hook — the same hook the
   // chat route runs on turn 1. It is the ONLY thing that ever sets
@@ -527,16 +541,27 @@ export async function runFrameTurn(
     "- Call `suggest_actions` once per turn with 2-4 concrete things they",
     "  could do, in the world's voice. These render as chips on the action",
     "  bar; free text stays available alongside them.",
-    "- Attach `stakes` (position + effect) to anything you would roll. The",
-    "  player has to be able to read the odds BEFORE committing — stakes",
-    "  revealed after the dice land as fiat, and a failure framed up front",
-    "  is the one that feels fair.",
+    ...(fitd.positionEffect
+      ? [
+          "- Attach `stakes` (position + effect) to anything you would roll. The",
+          "  player has to be able to read the odds BEFORE committing — stakes",
+          "  revealed after the dice land as fiat, and a failure framed up front",
+          "  is the one that feels fair.",
+        ]
+      : []),
     "",
     "Keep the world moving:",
     "- Call `advance_time` after meaningful actions (scenes, travel,",
     "  rests, lengthy tasks) — the HUD clock only moves when you do.",
-    "- On partial/failure outcomes pass `autoTickClockIds` (the clock",
-    "  ids above) to `roll_test` so situation clocks advance.",
+    ...(fitd.clockAutoTick
+      ? [
+          "- On partial/failure outcomes pass `autoTickClockIds` (the clock",
+          "  ids above) to `roll_test` so situation clocks advance.",
+        ]
+      : [
+          "- Rolls don't advance clocks in this world: call `tick_clock`",
+          "  (the clock ids above) when an outcome should move one.",
+        ]),
     "- Clocks marked `hidden` exist only on your side: call",
     "  `reveal_clock` the moment your narration surfaces that threat or",
     "  deadline to the players, so it appears on their HUD.",
@@ -753,7 +778,7 @@ export async function runFrameTurn(
       }
     }
 
-    const resolution = resolutionOf(results, frame.party);
+    const resolution = resolutionOf(results, frame.party, fitd);
     if (resolution) {
       frame.resolution = resolution;
     }
@@ -772,7 +797,7 @@ export async function runFrameTurn(
     if (curated?.actions?.length) {
       frame.actions = curated.actions;
     } else if (frame.sceneType === "combat" && frame.actions.length === 0) {
-      frame.actions = COMBAT_ACTIONS;
+      frame.actions = combatActions(fitd);
     }
 
     // Turn-1 scene art from the hook's deterministic scene card — it

@@ -134,21 +134,23 @@ export function getConsequenceSeverity(position: Position): "minor" | "moderate"
  * position, and domain label. Returns `undefined` when the outcome doesn't
  * warrant guidance.
  *
+ * @param position - The roll's position, or `undefined` in a world without
+ *   position and effect: the guidance then reads at risky severity and
+ *   doesn't mention position.
  * @param outcomeLabel - Domain-specific descriptor for the outcome — e.g.
  *   "Partial success" / "Failure" for tests, "Partial hit (graze)" / "Miss"
  *   for attacks.
  */
 export function buildConsequenceGuidance(
   outcome: OutcomeType,
-  position: Position,
+  position: Position | undefined,
   outcomeLabel: string
 ): string | undefined {
-  const moves = getGMMoves(outcome, position);
+  const moves = getGMMoves(outcome, position ?? "risky");
   if (!moves || moves.length === 0) return undefined;
-  const severity = getConsequenceSeverity(position);
-  return `${outcomeLabel} at ${position} position. Apply a ${severity} consequence: ${moves
-    .slice(0, 2)
-    .join(" or ")}.`;
+  const severity = getConsequenceSeverity(position ?? "risky");
+  const framing = position ? `${outcomeLabel} at ${position} position.` : `${outcomeLabel}.`;
+  return `${framing} Apply a ${severity} consequence: ${moves.slice(0, 2).join(" or ")}.`;
 }
 
 /**

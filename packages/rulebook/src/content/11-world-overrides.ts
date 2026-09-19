@@ -74,6 +74,11 @@ export const worldOverridesChapter: Chapter = {
                   "[4.3 advantage](4.3-advantage)",
                 ],
                 [
+                  "`mechanics.fitd`",
+                  "Turn parts of the Forged-in-the-Dark layer off: position/effect, GM moves, stress spends, clock auto-tick",
+                  "[3.1 position](3.1-position)",
+                ],
+                [
                   "`mechanics.outcomeThresholds`",
                   "Margin thresholds for the five-tier ladder",
                   "[2.1 outcome tiers](2.1-outcome-tiers)",

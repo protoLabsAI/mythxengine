@@ -78,7 +78,13 @@ export function OutcomeCard({ resolution }: { resolution: FrameResolution }) {
       <div className="flex flex-col gap-1.5 px-2 py-1.5">
         {/* Stakes line: what was tested, at what risk, for what effect */}
         <div className="flex flex-wrap items-center gap-1">
-          <StakesChips variant="chips" stakes={{ position, effect, ability: testLabel }} />
+          {position && effect ? (
+            <StakesChips variant="chips" stakes={{ position, effect, ability: testLabel }} />
+          ) : (
+            testLabel && (
+              <Chip className="border-[var(--info)] text-[var(--info)]">{testLabel}</Chip>
+            )
+          )}
           {pushed && (
             <Chip className="border-[var(--error)] text-[var(--error)]">
               PUSHED +{pushed.bonus} · {pushed.stressCost} STRESS

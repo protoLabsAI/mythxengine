@@ -24,12 +24,12 @@ import {
   buildConsequenceGuidance,
   criticalFromOutcome,
 } from "@mythxengine/types";
-import { createRNG, resolveTest, type RulesContext } from "@mythxengine/engine";
+import { createRNG, getFitd, resolveTest, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTestResolved } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
 import { describeStressGain, gainStress, type StressGain } from "../stress/penalty.js";
-import { autoTickClocks, type ClockTickResult } from "../clocks/index.js";
+import { autoTickClocks, clocksToTickByHand, type ClockTickResult } from "../clocks/index.js";
 
 /**
  * Input schema for roll_test
@@ -69,16 +69,22 @@ export const RollTestInputSchema = z.object({
     .enum(["controlled", "risky", "desperate"])
     .optional()
     .default("risky")
-    .describe("Position (risk level): controlled, risky (default), desperate"),
+    .describe(
+      "Position (risk level): controlled, risky (default), desperate. Ignored in worlds without position and effect (mechanics.fitd.positionEffect)."
+    ),
   effectLevel: z
     .enum(["limited", "standard", "great"])
     .optional()
     .default("standard")
-    .describe("Effect level (impact): limited, standard (default), great"),
+    .describe(
+      "Effect level (impact): limited, standard (default), great. Ignored in worlds without position and effect (mechanics.fitd.positionEffect)."
+    ),
   autoTickClockIds: z
     .array(z.string())
     .optional()
-    .describe("Clock IDs to automatically tick on partial/failure outcomes"),
+    .describe(
+      "Clock IDs to automatically tick on partial/failure outcomes. In worlds that turn clock auto-tick off (mechanics.fitd.clockAutoTick) they are not ticked; they come back as suggested_next.tick_clocks instead."
+    ),
 });
 
 export type RollTestInput = z.infer<typeof RollTestInputSchema>;
@@ -111,8 +117,10 @@ export interface RollTestResult {
   };
   margin: number;
   critical: boolean;
-  position: Position;
-  effectLevel: EffectLevel;
+  /** Present only in worlds that frame rolls by position and effect */
+  position?: Position;
+  /** Present only in worlds that frame rolls by position and effect */
+  effectLevel?: EffectLevel;
 }
 
 /**
@@ -133,6 +141,12 @@ export interface RollTestStateDelta {
 export interface RollTestSuggestedNext {
   gm_moves?: GMMove[];
   consequence_guidance?: string;
+  /**
+   * Clock ids passed as autoTickClockIds that this world doesn't tick on a
+   * roll (mechanics.fitd.clockAutoTick off): tick them with tick_clock if
+   * the outcome should advance them.
+   */
+  tick_clocks?: string[];
 }
 
 /**
@@ -167,8 +181,8 @@ export type RollTestOutput = RollTestEnvelope;
 function buildSummary(
   characterName: string,
   testTarget: string,
-  difficultyLevel: string,
-  position: Position,
+  difficultyLevel: string | undefined,
+  position: Position | undefined,
   outcome: OutcomeType
 ): string {
   const verb =
@@ -181,7 +195,8 @@ function buildSummary(
           : outcome === "critical_failure"
             ? "critically failed"
             : "failed";
-  return `${characterName} ${verb} at ${testTarget} (${difficultyLevel}, ${position})`;
+  const framing = [difficultyLevel, position].filter(Boolean).join(", ");
+  return `${characterName} ${verb} at ${testTarget}${framing ? ` (${framing})` : ""}`;
 }
 
 /**
@@ -363,32 +378,43 @@ export const rollTestTool = defineSharedTool({
       }
     }
 
+    // The world decides which parts of the FitD layer apply (mechanics.fitd).
+    const fitd = getFitd(rules);
+
     // GM moves + consequence-guidance composition lives in @mythxengine/types
     // (single source of truth — the gate is inside getGMMoves itself).
-    const position = result.position ?? "risky";
-    const effectLevel = result.effectLevel ?? "standard";
-    const suggestedMoves = getGMMoves(result.outcome, position);
+    // Position and effect come back only in worlds that frame rolls by them.
+    const position = result.position;
+    const effectLevel = result.effectLevel;
+    const suggestedMoves = fitd.gmMoves
+      ? getGMMoves(result.outcome, position ?? "risky")
+      : undefined;
     const outcomeLabel =
       result.outcome === "partial"
         ? "Partial success"
         : result.outcome === "critical_failure"
           ? "Critical failure"
           : "Failure";
-    const consequenceGuidance = buildConsequenceGuidance(result.outcome, position, outcomeLabel);
+    const consequenceGuidance = fitd.gmMoves
+      ? buildConsequenceGuidance(result.outcome, position, outcomeLabel)
+      : undefined;
 
-    // Push is available for failure and partial outcomes
-    const pushAvailable = result.outcome === "failure" || result.outcome === "partial";
+    // Push is available for failure and partial outcomes, in worlds that spend stress
+    const pushAvailable =
+      fitd.stressSpends && (result.outcome === "failure" || result.outcome === "partial");
 
-    // Auto-tick clocks on partial/failure if specified
-    const clocksTicked = autoTickClocks(
-      session,
-      result.outcome,
-      input.autoTickClockIds,
-      ctx.eventBus,
-      input.sessionId,
-      "roll_test",
-      ctx.currentTurnId
-    );
+    // Auto-tick clocks on partial/failure if specified, in worlds that auto-tick
+    const clocksTicked = fitd.clockAutoTick
+      ? autoTickClocks(
+          session,
+          result.outcome,
+          input.autoTickClockIds,
+          ctx.eventBus,
+          input.sessionId,
+          "roll_test",
+          ctx.currentTurnId
+        )
+      : undefined;
 
     // Save session again if clocks were ticked
     if (clocksTicked) {
@@ -411,8 +437,8 @@ export const rollTestTool = defineSharedTool({
       },
       margin: result.margin,
       critical: result.critical,
-      position,
-      effectLevel,
+      ...(position ? { position } : {}),
+      ...(effectLevel ? { effectLevel } : {}),
     };
 
     const stateDelta: RollTestStateDelta = {
@@ -432,6 +458,12 @@ export const rollTestTool = defineSharedTool({
     }
     if (consequenceGuidance) {
       suggestedNext.consequence_guidance = consequenceGuidance;
+    }
+    const tickByHand = fitd.clockAutoTick
+      ? undefined
+      : clocksToTickByHand(result.outcome, input.autoTickClockIds);
+    if (tickByHand) {
+      suggestedNext.tick_clocks = tickByHand;
     }
 
     return {

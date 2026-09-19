@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
-import { ensureStressTracker, type RulesContext } from "@mythxengine/engine";
+import { ensureStressTracker, getFitd, type RulesContext } from "@mythxengine/engine";
 
 /**
  * Input schema for get_stress
@@ -63,8 +63,9 @@ export const getStressTool = defineSharedTool({
     // Ensure stress tracker exists
     const stress = ensureStressTracker(character, stressConfig);
 
-    // Check if pushing would trigger trauma
-    const canPushSafely = stress.current + stressConfig.pushCost <= stress.max;
+    // Check if pushing would trigger trauma (never safe where it isn't allowed)
+    const canPush = getFitd(rules).stressSpends;
+    const canPushSafely = canPush && stress.current + stressConfig.pushCost <= stress.max;
     // At risk if at max stress
     const atRisk = stress.current >= stress.max;
     const traumaObjects = character.trauma ?? [];
@@ -83,7 +84,7 @@ export const getStressTool = defineSharedTool({
           ? `${character.name} is at maximum stress! More stress comes off an ability instead.`
           : `${character.name} is at maximum stress.`;
     } else if (stress.current >= severeAt) {
-      hint = `${character.name} is under severe stress (${stress.current}/${stress.max}). Pushing is risky.`;
+      hint = `${character.name} is under severe stress (${stress.current}/${stress.max}).${canPush ? " Pushing is risky." : ""}`;
     } else if (stress.current >= pressureAt) {
       hint = `${character.name} is feeling the pressure (${stress.current}/${stress.max}).`;
     } else if (stress.current > 0) {

@@ -142,6 +142,12 @@ export const gmMovesChapter: Chapter = {
               title: "Helpers",
               text: "`getGMMoves(outcome, position)` returns `undefined` for outcomes that don't warrant moves — the gate is inside the helper, not at each call site. `buildConsequenceGuidance(outcome, position, outcomeLabel)` and `getConsequenceSeverity(position)` compose the user-facing text.",
             },
+            {
+              kind: "callout",
+              tone: "info",
+              title: "Worlds can turn this off",
+              text: "A world sets `mechanics.fitd.gmMoves: false` to stop `roll_test` and `attack` suggesting GM moves and consequence guidance.",
+            },
           ],
           canonicalSource: [{ file: "packages/types/src/game/gm-moves.ts" }],
           extensibility: {

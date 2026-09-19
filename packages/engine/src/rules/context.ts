@@ -10,12 +10,14 @@ import {
   type ResolvedMechanics,
   type CriticalsConfig,
   type DamageConfig,
+  type FitdConfig,
   type AbilityDefinition,
   type WorldRulesConfig,
   resolveRules,
   validateRulesConfig,
   isCriticalSuccess,
   isCriticalFailure,
+  BASE_FITD,
 } from "@mythxengine/types";
 import type { WeaponParseOptions } from "../equipment/parser.js";
 
@@ -189,6 +191,28 @@ export function getVulnerabilityMultiplier(ctx: RulesContext): number {
  */
 export function isRollUnder(ctx: RulesContext): boolean {
   return ctx.rules?.mechanics?.rollUnder?.enabled ?? false;
+}
+
+/**
+ * Which parts of the Forged-in-the-Dark layer this world uses.
+ * Defensive against partial RulesContext (see `isRollUnder`): anything the
+ * context doesn't set is on, as in the default world.
+ */
+export function getFitd(ctx: RulesContext): FitdConfig {
+  return { ...BASE_FITD, ...ctx.rules?.mechanics?.fitd };
+}
+
+/**
+ * Throw unless this world lets stress be spent (push, resist, flashback).
+ *
+ * @param action - What was attempted, for the message (e.g. "Pushing a roll")
+ */
+export function requireStressSpends(ctx: RulesContext, action: string): void {
+  if (!getFitd(ctx).stressSpends) {
+    throw new Error(
+      `${action} isn't part of this world's rules: it doesn't spend stress (mechanics.fitd.stressSpends is off).`
+    );
+  }
 }
 
 /**
