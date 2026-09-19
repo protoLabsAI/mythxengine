@@ -81,7 +81,7 @@ function applyOne(
         if (gain.overflow > 0) {
           note +=
             stressConfig.overflow === "reduce_ability"
-              ? `; ${gain.overflow} past the max: take it off the most relevant ability`
+              ? `; ${gain.overflow} past the max, not applied: take it off the most relevant ability (adjust_stress with \`ability\` applies it)`
               : `; ${gain.overflow} past the max was dropped`;
         }
         return { effect, applied: gain.gained > 0, note };

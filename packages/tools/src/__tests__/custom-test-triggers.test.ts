@@ -26,6 +26,8 @@ import { rollTestTool, RollTestInputSchema } from "../dice/roll-test.js";
 import { rollCustomTestTool } from "../dice/roll-custom-test.js";
 import { applyOutcomeEffects } from "../custom-tests/apply-effects.js";
 import type { TriggeredTest, TriggeredTestRun } from "../custom-tests/triggers.js";
+import { attackTool, AttackInputSchema } from "../combat/attack.js";
+import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
 /** A triggered test that ran (and didn't fail) */
 function ran(test: TriggeredTest | undefined): TriggeredTestRun {
@@ -33,8 +35,6 @@ function ran(test: TriggeredTest | undefined): TriggeredTestRun {
   expect(test && "error" in test ? test.error : undefined).toBeUndefined();
   return test as TriggeredTestRun;
 }
-import { attackTool, AttackInputSchema } from "../combat/attack.js";
-import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
 /** Rows keyed on the panic roll; each does something different */
 const PANIC_ROWS = [
@@ -375,6 +375,28 @@ describe("applyOutcomeEffects", () => {
     expect(applied.applied).toBe(true);
     // Clamped to the world's minimum for WIT
     expect(character.abilities.WIT).toBe(rules.rules.abilityMap.get("WIT")!.minValue);
+  });
+
+  it("reports stress past the max as not applied, and changes no ability", () => {
+    // In a reduce_ability world the overflow is the GM's to place: an effect
+    // doesn't know which ability is the relevant one
+    const reducing = createRulesContext({
+      mechanics: {
+        stressConfig: { model: "penalty", maxStress: 20, overflow: "reduce_ability" },
+      },
+    });
+    const character = pc({ current: 19, max: 20, minimum: 2 });
+    const before = { ...character.abilities };
+    const [applied] = applyOutcomeEffects(
+      character,
+      [{ type: "MODIFY_STRESS", amount: 3 }],
+      reducing,
+      createRNG(1)
+    );
+    expect(character.stress!.current).toBe(20);
+    expect(character.abilities).toEqual(before);
+    expect(applied.note).toContain("2 past the max, not applied");
+    expect(applied.note).toContain("adjust_stress with `ability` applies it");
   });
 
   it("rolls dice for stress, and relieves it no lower than the minimum", () => {

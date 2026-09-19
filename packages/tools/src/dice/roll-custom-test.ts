@@ -10,13 +10,13 @@ import {
   createRNG,
   resolveCustomTest,
   findCustomTest,
-  trackerFormulaValues,
   type RulesContext,
 } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCustomTestResolved } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
 import { applyOutcomeEffects, type AppliedEffect } from "../custom-tests/apply-effects.js";
+import { formulaValues } from "../custom-tests/triggers.js";
 
 /**
  * Input schema for roll_custom_test
@@ -93,11 +93,7 @@ export const rollCustomTestTool = defineSharedTool({
     // Formulas and ability lookups read the character's abilities, plus its
     // trackers ({STRESS}, {STRESS_MIN}, {HEALTH}, {HEALTH_MAX}, {WOUNDS},
     // {WOUNDS_MAX}; an ability with the same id wins)
-    const { stressConfig, health } = rules.rules.mechanics;
-    const abilities: Record<string, number> = {
-      ...trackerFormulaValues(character, stressConfig, health),
-      ...character.abilities,
-    };
+    const abilities = formulaValues(character, rules);
 
     // Resolve the custom test
     const result = resolveCustomTest({

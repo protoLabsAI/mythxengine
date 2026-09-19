@@ -85,6 +85,19 @@ export function fireTriggeredTests(
   });
 }
 
+/**
+ * What a custom test's formulas and ability lookups read: the character's
+ * trackers ({STRESS}, {HEALTH}, {WOUNDS}, …) as they stand right now, and
+ * its abilities, which win over a tracker with the same id.
+ */
+export function formulaValues(character: Character, rules: RulesContext): Record<string, number> {
+  const { stressConfig, health } = rules.rules.mechanics;
+  return {
+    ...trackerFormulaValues(character, stressConfig, health),
+    ...character.abilities,
+  };
+}
+
 function runTest(
   test: CustomTestDefinition,
   character: Character,
@@ -92,13 +105,12 @@ function runTest(
   rng: RNG,
   currentTime?: GameTime
 ): TriggeredTestRun {
-  // Formulas see the character's trackers as they stand right now
-  const { stressConfig, health } = rules.rules.mechanics;
-  const abilities = {
-    ...trackerFormulaValues(character, stressConfig, health),
-    ...character.abilities,
-  };
-  const result = resolveCustomTest({ test, abilities, rng, ctx: rules });
+  const result = resolveCustomTest({
+    test,
+    abilities: formulaValues(character, rules),
+    rng,
+    ctx: rules,
+  });
   return {
     testId: test.id,
     testName: test.name,
