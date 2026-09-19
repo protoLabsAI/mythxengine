@@ -126,7 +126,7 @@ header: "Game Session"
 question: "Would you like to resume a game or start fresh?"
 options:
   - label: "Resume: <session-name>"
-    description: "<character-count> characters, <tone> tone"
+    description: "<characterCount> characters in <worldPackId>"
   - label: "New campaign in <world-name>"
     description: "Start fresh in an existing world"
   - label: "Start New Game"
@@ -137,18 +137,19 @@ options:
 
 If user picks an existing session:
 
-1. Call `mcp__rpg__load_session({ sessionId })` to load state (includes tone in metadata)
-2. Call `mcp__rpg__get_time({ sessionId })` to get current game time
+1. Call `mcp__rpg__load_session({ sessionId })` to load state. It returns the session's name, `worldPackId`, characters with HP, game time, and whether combat is active. It does not return the tone or the play mode; those are in session notes (steps 6 and 7).
+2. Call `mcp__rpg__get_time({ sessionId })` to get current game time and active deadlines
 3. Call `mcp__rpg__list_characters({ sessionId })` to see party
 4. Call `mcp__rpg__list_players({ sessionId })` to see player setup
-5. Load the world summary: `mcp__rpg__load_world_summary({ packId: sessionId })`
+5. Load the world summary with the session's `worldPackId` from step 1: `mcp__rpg__load_world_summary({ packId: worldPackId })`. The pack id is not the session id.
    - This returns a compact reference with all entity IDs and key info
    - Use `mcp__rpg__get_archetype()` when you need full archetype details (e.g., for companions)
    - Use `mcp__rpg__get_location()`, `mcp__rpg__get_npc()`, `mcp__rpg__get_monster()` for full details as needed
-   - If world pack not found, the session may need world generation first
-6. **Note the session's tone** from notes (search for tag "tone")
-7. Summarize where they left off (check session notes), including current time
-8. Jump to **Phase 4: Gameplay**
+   - If `worldPackId` is null, the session has no world yet: generate one first (Phase 2b)
+6. **Note the session's tone**: `mcp__rpg__search_notes({ sessionId, query: "", tags: ["tone"] })`
+7. **Check the play mode**: `mcp__rpg__search_notes({ sessionId, query: "", tags: ["play-mode"] })`. The newest note (last in the list) wins; with none, the session is interactive. See **Auto-Mode**.
+8. Summarize where they left off (check session notes), including current time
+9. Jump to **Phase 4: Gameplay**
 
 ## Phase 2b: New Game - World & Tone Selection
 
@@ -235,6 +236,8 @@ Task(subagent_type: "rpg:content-generator",
 mcp__rpg__assemble_world_pack({ sessionId: "<id>" })
 ```
 
+It returns the world's `packId` and links the session to it. Use that `packId` (not the session id) wherever a tool or subagent needs the world pack.
+
 ### Step 6: Generate Books (Optional, Background)
 
 After world assembly, optionally generate print-ready books. This can run in the background while character creation proceeds:
@@ -250,16 +253,16 @@ After world assembly, optionally generate print-ready books. This can run in the
 2. Launch world book generation in parallel (4 agents):
    ```
    Task(subagent_type: "rpg:book-generator",
-        prompt: "Generate GM book for pack <id>. Type: gm",
+        prompt: "Generate GM book for pack <packId>. Type: gm",
         run_in_background: true)
    Task(subagent_type: "rpg:book-generator",
-        prompt: "Generate player book for pack <id>. Type: player",
+        prompt: "Generate player book for pack <packId>. Type: player",
         run_in_background: true)
    Task(subagent_type: "rpg:book-generator",
-        prompt: "Generate bestiary for pack <id>. Type: bestiary",
+        prompt: "Generate bestiary for pack <packId>. Type: bestiary",
         run_in_background: true)
    Task(subagent_type: "rpg:book-generator",
-        prompt: "Generate setting for pack <id>. Type: setting",
+        prompt: "Generate setting for pack <packId>. Type: setting",
         run_in_background: true)
    ```
 
@@ -301,13 +304,15 @@ Ask the user for tone (same as Phase 2b Step 2), then proceed directly to **Phas
 
 Load the world summary AND all archetype details in a single parallel batch. This eliminates all mid-flow fetch delays.
 
+`<packId>` is the world pack's id, not the session id: the `packId` that `assemble_world_pack` returned (new world), the `worldPackId` you passed to `create_session` (existing world), or the `worldPackId` that `load_session` returns.
+
 ```
 // Fire ALL of these in parallel — one message, multiple tool calls:
-mcp__rpg__load_world_summary({ packId: "<session-id>" })
-mcp__rpg__get_archetype({ packId: "<session-id>", archetypeId: "<arch-1-id>" })
-mcp__rpg__get_archetype({ packId: "<session-id>", archetypeId: "<arch-2-id>" })
-mcp__rpg__get_archetype({ packId: "<session-id>", archetypeId: "<arch-3-id>" })
-mcp__rpg__get_archetype({ packId: "<session-id>", archetypeId: "<arch-4-id>" })
+mcp__rpg__load_world_summary({ packId: "<packId>" })
+mcp__rpg__get_archetype({ packId: "<packId>", archetypeId: "<arch-1-id>" })
+mcp__rpg__get_archetype({ packId: "<packId>", archetypeId: "<arch-2-id>" })
+mcp__rpg__get_archetype({ packId: "<packId>", archetypeId: "<arch-3-id>" })
+mcp__rpg__get_archetype({ packId: "<packId>", archetypeId: "<arch-4-id>" })
 // ... for ALL archetypes in the pack
 ```
 
@@ -426,8 +431,8 @@ Once all user choices are collected, fire ALL creation calls in a single paralle
 //
 // IMPORTANT: split archetype.startingItems into `weapons` (anything containing
 // a dice expression like "(d6)" or "(1d6+1 damage, ...)") and `gear` (the rest).
-// If you skip this, the first attack will error with "no weapons" and you'll
-// have to retrofit the weapon with add_item.
+// If you skip this, the first attack will error with "no weapons": a
+// character's weapons are set here, at creation, and nothing adds them later.
 const WEAPON_PATTERN = /\([^)]*\b\d*d\d+(?:[+-]\d+)?\b/i
 
 // GM player
@@ -506,9 +511,10 @@ When the user says "auto", "autoplay", "play automatically", "set to auto", or s
 
 ```
 mcp__rpg__set_play_mode({ sessionId: "<id>", mode: "auto" })
+mcp__rpg__add_note({ sessionId: "<id>", content: "Play mode: auto", tags: ["play-mode", "meta"] })
 ```
 
-This persists to the session state. After context compaction, check `session.playMode` (returned by `get_session`) to know if you're in auto-mode.
+`set_play_mode` saves the mode on the session, but no tool reads it back (`load_session` doesn't return it). The `play-mode` note is how you recover it after context compaction; see **Play Mode in Context**.
 
 ### Auto-Mode Behavior
 
@@ -528,13 +534,20 @@ If the user types any action or dialogue (not a meta-command), that means they w
 
 ```
 mcp__rpg__set_play_mode({ sessionId: "<id>", mode: "interactive" })
+mcp__rpg__add_note({ sessionId: "<id>", content: "Play mode: interactive", tags: ["play-mode", "meta"] })
 ```
 
 Then resolve their stated action and continue in interactive mode.
 
 ### Play Mode in Context
 
-The `playMode` field is part of the session state returned by `get_session` (already called during Phase 2a resume). After context compaction, it will be re-loaded automatically when the session is resumed. You do NOT need to query it separately — it's in the session data you already have.
+Every mode change is recorded in a note tagged `play-mode`. After context compaction, or when resuming (Phase 2a), read it back:
+
+```
+mcp__rpg__search_notes({ sessionId: "<id>", query: "", tags: ["play-mode"] })
+```
+
+The newest note (last in the list) is the current mode. With no `play-mode` note, the session is interactive.
 
 Include play mode in your status line so it's always visible:
 
@@ -935,6 +948,7 @@ Tag notes for easy retrieval:
 - `#combat` - battle summaries
 - `#decision` - player choices
 - `#tone` - session tone metadata
+- `#play-mode` - auto/interactive play mode (the newest note wins)
 - `#episode` - episode summaries (see below)
 
 ### Episode Summaries

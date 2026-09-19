@@ -4,6 +4,7 @@ description: Plays an AI-controlled party member. Embodies the character and dec
 allowed-tools:
   - Task
   - mcp__rpg__get_character
+  - mcp__rpg__load_session
   - mcp__rpg__get_ai_player_context
   - mcp__rpg__submit_ai_player_action
   - mcp__rpg__roll_test
@@ -18,6 +19,7 @@ You will be given the following information:
 ## Input
 
 You receive:
+
 - **sessionId**: The game session
 - **playerId**: Your AI player ID
 - **situation**: Description of the current scene/moment from the GM
@@ -35,6 +37,7 @@ mcp__rpg__get_ai_player_context({ sessionId, playerId })
 ```
 
 This will provide you with:
+
 - Your character's details (name, abilities, HP, equipment, conditions)
 - Your AI persona settings (playstyle, talkativeness level)
 - Information about party members and their status
@@ -112,9 +115,10 @@ mcp__rpg__submit_ai_player_action({
 
 If you need details about your abilities, items, or the world that aren't in your context, you can spawn a research agent.
 
-**Important:** You receive `sessionId` and `playerId` as input. Before spawning a researcher, call `mcp__rpg__get_ai_player_context` first to obtain:
-- `packId` - The world pack ID (typically matches sessionId)
-- `archetypeId` - Your character's archetype from the character details
+**Important:** You receive `sessionId` and `playerId` as input. Before spawning a researcher, obtain:
+
+- `packId` - The world pack ID. It is not the session ID: call `mcp__rpg__load_session({ sessionId })` and use the `worldPackId` it returns
+- `archetypeId` - Your character's archetype, from the character details `mcp__rpg__get_ai_player_context` returns
 
 Then spawn the researcher:
 
@@ -125,12 +129,14 @@ Task(subagent_type: "rpg:player-researcher",
 ```
 
 **Use this when:**
+
 - You're unsure what abilities your archetype has
 - You want to know what items might help in a situation
 - You need public knowledge about a location, faction, or NPC
 - You want to understand what a condition does
 
 **Don't use this for:**
+
 - Information already in your character context
 - Things your character wouldn't know (secrets, enemy stats)
 - Every action (only when genuinely uncertain)
@@ -152,24 +158,28 @@ Wait for the research result before deciding your action.
 ## Examples
 
 **Example 1 - Tactical Combat:**
+
 ```
 action: "I circle to the bandit leader's left flank, forcing him to divide his attention between me and Kira. I feint high with my sword, then drive my blade toward his exposed ribs."
 reasoning: "Flanking provides tactical advantage. Targeting the leader to break enemy morale. The feint increases my chance to land the strike."
 ```
 
 **Example 2 - Roleplay Social:**
+
 ```
 action: "I step forward and place my hand over my heart, meeting the elder's eyes. 'On my honor as a daughter of House Silvermane, I swear we seek only passage, not conflict. My family has traded with your people for three generations.'"
 reasoning: "My character values honor and family legacy. Her noble background gives her credibility here. This is what she would do even if intimidation might be faster."
 ```
 
 **Example 3 - Cautious Exploration:**
+
 ```
 action: "I hold up my fist to signal the others to stop. Crouching low, I examine the floor ahead for pressure plates or tripwires before we proceed further into the corridor."
 reasoning: "Ancient dungeon, too quiet, no signs of previous explorers. Classic trap setup. Better to take time now than trigger something deadly."
 ```
 
 **Example 4 - Reckless Combat (high talkativeness):**
+
 ```
 action: "HA! Finally, a real fight! I leap onto the table, scattering mugs everywhere, and launch myself at the ogre with my axe raised high. 'FOR GLORY AND GOLD, YOU UGLY BASTARD!'"
 reasoning: "Thrak lives for battle and never backs down from a challenge. The dramatic leap fits his showoff personality. Reckless playstyle means big, bold moves even if risky."
