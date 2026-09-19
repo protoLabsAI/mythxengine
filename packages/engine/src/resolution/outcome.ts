@@ -69,12 +69,14 @@ export function determineOutcomeFromConfig(
   // 1. Unconditional criticals (e.g. a natural 20; 00 and 99 on a d100)
   if (criticals.autoSuccess && criticals.successOn.includes(natural)) return "critical_success";
   if (criticals.autoFailure && criticals.failureOn.includes(natural)) return "critical_failure";
-  // 2. Naturals that always fail or succeed, else 3. the margin
+  // 2. Naturals that always fail (a cap) or always succeed (a floor: a
+  // margin that earned a critical success keeps it), else 3. the margin
+  const byMargin = determineOutcome(margin, natural, thresholds, { success: [], failure: [] });
   const base: OutcomeType = inRanges(natural, criticals.alwaysFail)
     ? "failure"
-    : inRanges(natural, criticals.alwaysSucceed)
+    : inRanges(natural, criticals.alwaysSucceed) && !isSuccessful(byMargin)
       ? "success"
-      : determineOutcome(margin, natural, thresholds, { success: [], failure: [] });
+      : byMargin;
   // 4. A conditional critical (doubles) takes the kind of the check
   if (isConditionalCritical(natural, criticals)) {
     return base === "failure" ? "critical_failure" : "critical_success";

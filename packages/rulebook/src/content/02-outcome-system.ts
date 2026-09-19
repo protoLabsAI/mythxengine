@@ -140,7 +140,7 @@ export const outcomeSystemChapter: Chapter = {
               kind: "callout",
               tone: "info",
               title: "Percentile criticals",
-              text: "Tests can also use criticals whose kind follows the check. With `doubles: true`, a natural whose last two digits match (00, 11 … 99) is a critical success if the test succeeded and a critical failure if it failed; `conditionalOn` lists more such naturals. `alwaysFail` and `alwaysSucceed` are inclusive `[min, max]` ranges of naturals that fail or succeed whatever the margin, without being criticals themselves. Precedence: `successOn` / `failureOn` first, then the always ranges, then the margin, and a conditional critical upgrades the result to a critical of its kind. On a zero-based d100: `successOn: [0]`, `failureOn: [99]`, `alwaysFail: [[90, 99]]`, `doubles: true`. These rules describe the test die, so attacks, which roll a d20 until #788, and custom tests keep only `successOn` / `failureOn`.",
+              text: "Tests can also use criticals whose kind follows the check. With `doubles: true`, a natural whose last two digits match (00, 11 … 99) is a critical success if the test succeeded (a partial counts) and a critical failure if it failed; `conditionalOn` lists more such naturals. `alwaysFail` and `alwaysSucceed` are inclusive `[min, max]` ranges: always-fail caps the result at failure, and always-succeed floors it at success (a margin that earned a critical success keeps it); neither makes a critical by itself. Precedence: `successOn` / `failureOn` first (when `autoSuccess` / `autoFailure` are on), then the always ranges, then the margin, and a conditional critical upgrades the result to a critical of its kind. A roll the always-fail band failed can't be pushed. On a zero-based d100: `successOn: [0]`, `failureOn: [99]`, `alwaysFail: [[90, 99]]`, `doubles: true`. These rules describe the test die: attacks, which roll a d20 until they become checks on the test die, and custom tests, which roll their own dice, keep only `successOn` / `failureOn`.",
             },
             {
               kind: "prose",
@@ -157,6 +157,7 @@ export const outcomeSystemChapter: Chapter = {
           canonicalSource: [
             { file: "packages/types/src/rules/mechanics.ts" },
             { file: "packages/engine/src/rules/context.ts" },
+            { file: "packages/engine/src/resolution/outcome.ts" },
           ],
           extensibility: {
             kind: "world-overridable",

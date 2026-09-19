@@ -320,12 +320,26 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
 
   // Validate mechanics
   if (config.mechanics?.criticals) {
-    const { successOn, failureOn } = config.mechanics.criticals;
+    const { successOn, failureOn, alwaysFail, alwaysSucceed } = config.mechanics.criticals;
     if (successOn && failureOn) {
       const overlap = successOn.filter((n) => failureOn.includes(n));
       if (overlap.length > 0) {
         errors.push(`Critical success and failure ranges overlap: ${overlap.join(", ")}`);
       }
+    }
+    for (const [name, ranges] of [
+      ["alwaysFail", alwaysFail],
+      ["alwaysSucceed", alwaysSucceed],
+    ] as const) {
+      for (const [min, max] of ranges ?? []) {
+        if (min > max) errors.push(`criticals.${name} range [${min}, ${max}] is inverted`);
+      }
+    }
+    const both = (alwaysFail ?? []).flatMap(([aMin, aMax]) =>
+      (alwaysSucceed ?? []).filter(([bMin, bMax]) => aMin <= bMax && bMin <= aMax)
+    );
+    if (both.length > 0) {
+      errors.push("criticals.alwaysFail and alwaysSucceed ranges overlap");
     }
   }
 

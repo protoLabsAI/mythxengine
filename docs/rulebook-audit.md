@@ -356,9 +356,11 @@ with one canonical answer.
     `alwaysFail` / `alwaysSucceed` ranges force the result without a
     critical. Precedence: unconditional lists, the always ranges, the
     margin, then a conditional critical upgrades the result
-    (`determineOutcomeFromConfig` in `resolution/outcome.ts`). Attacks
-    and custom tests use only the unconditional lists until attacks
-    roll the test die (#788).
+    (`determineOutcomeFromConfig` in `resolution/outcome.ts`).
+    `alwaysSucceed` floors at success; a band-failed roll can't be
+    pushed. Attacks use only the unconditional lists until they roll
+    the test die (#788); custom tests roll their own dice and keep
+    only the unconditional lists.
 - **Drift:** `DiceResult.critical` set by the dice roller is
   unaware of `CriticalsConfig` (Drift item 6).
 - **Extensibility:** ✓ — `successOn` / `failureOn` arrays,

@@ -8,8 +8,10 @@ import { describe, it, expect } from "vitest";
 import {
   BASE_CRITICALS,
   DEFAULT_OUTCOME_THRESHOLDS,
+  validateRulesConfig,
   type Character,
   type CriticalsConfig,
+  type Enemy,
 } from "@mythxengine/types";
 import {
   determineOutcomeFromConfig,
@@ -17,6 +19,7 @@ import {
   unconditionalCriticals,
 } from "../resolution/outcome.js";
 import { resolveTest } from "../resolution/test.js";
+import { resolveAttack } from "../resolution/combat.js";
 import { createRulesContext } from "../rules/context.js";
 import { createRNG } from "../rng/index.js";
 
@@ -68,6 +71,29 @@ describe("percentile criticals", () => {
     expect(outcome(3, -50, custom)).toBe("success");
     expect(outcome(7, 5, custom)).toBe("critical_success");
     expect(outcome(7, -5, custom)).toBe("critical_failure");
+  });
+
+  it("floors an always-succeed band at success without capping a margin critical", () => {
+    const floor = { ...BASE_CRITICALS, alwaysSucceed: [[1, 5]] as [number, number][] };
+    const withCrits = { criticalSuccess: 10, success: 1, partial: 1 };
+    expect(determineOutcomeFromConfig(20, 3, withCrits, floor)).toBe("critical_success");
+    expect(determineOutcomeFromConfig(-50, 3, withCrits, floor)).toBe("success");
+  });
+
+  it("rejects inverted and overlapping bands", () => {
+    const errors = validateRulesConfig({
+      mechanics: {
+        criticals: {
+          alwaysFail: [
+            [90, 99],
+            [9, 5],
+          ],
+          alwaysSucceed: [[95, 97]],
+        },
+      },
+    });
+    expect(errors).toContain("criticals.alwaysFail range [9, 5] is inverted");
+    expect(errors).toContain("criticals.alwaysFail and alwaysSucceed ranges overlap");
   });
 
   it("finds doubles by the last two digits", () => {
@@ -138,5 +164,36 @@ describe("resolveTest on a zero-based d100", () => {
     }
     // Both a passing and a failing doubles roll came up
     expect([...kinds].sort()).toEqual(["critical_failure", "critical_success"]);
+  });
+});
+
+describe("attacks keep only the unconditional criticals", () => {
+  it("doesn't make a d20 11 a critical in a world with doubles", () => {
+    const rules = createRulesContext({ mechanics: { criticals: { doubles: true } } });
+    const fighter = (id: string): Enemy => ({
+      id,
+      name: id,
+      description: "",
+      abilities: { STR: 0, AGI: 0, WIT: 0, CON: 0 },
+      hp: { current: 50, max: 50 },
+      conditions: [],
+      attacks: [],
+      armor: 0,
+      threat: "standard",
+    });
+    for (let seed = 1; seed <= 400; seed++) {
+      const result = resolveAttack({
+        attacker: fighter("a"),
+        defender: fighter("b"),
+        weapon: { name: "Club", damage: "d6", ability: "STR" },
+        rng: createRNG(seed),
+        rules,
+      });
+      if (result.roll.natural !== 11) continue;
+      expect(result.critical).toBeUndefined();
+      expect(result.outcome).not.toMatch(/^critical_/);
+      return;
+    }
+    throw new Error("no natural 11 in range");
   });
 });
