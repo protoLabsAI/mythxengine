@@ -24,7 +24,13 @@ import {
   buildConsequenceGuidance,
   criticalFromOutcome,
 } from "@mythxengine/types";
-import { createRNG, getFitd, isRollUnder, resolveTest, type RulesContext } from "@mythxengine/engine";
+import {
+  createRNG,
+  getFitd,
+  isRollUnder,
+  resolveTest,
+  type RulesContext,
+} from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTestResolved } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
