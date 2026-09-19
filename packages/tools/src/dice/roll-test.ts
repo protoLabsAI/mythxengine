@@ -39,9 +39,12 @@ export const RollTestInputSchema = z.object({
   characterId: z.string().describe("Character performing the test"),
   skill: z.string().optional().describe("Skill to use (optional)"),
   ability: z
-    .enum(["STR", "AGI", "WIT", "CON"])
+    .string()
+    .min(1)
     .optional()
-    .describe("Ability to use (optional, defaults to skill's ability or WIT)"),
+    .describe(
+      "Ability id to use, from the session's world (the default world: STR, AGI, WIT, CON). Optional: defaults to the skill's ability, else the world's default test ability (WIT in the default world)."
+    ),
   difficulty: z
     .enum(["easy", "standard", "hard", "extreme"])
     .default("standard")

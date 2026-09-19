@@ -121,6 +121,37 @@ export function isValidAbility(ctx: RulesContext, abilityId: string): boolean {
 }
 
 /**
+ * Throw unless the world defines this ability, naming the ones it does.
+ */
+export function requireKnownAbility(ctx: RulesContext, abilityId: string): void {
+  if (!isValidAbility(ctx, abilityId)) {
+    const known = ctx.rules.abilities.map((a) => a.id).join(", ");
+    throw new Error(`Unknown ability "${abilityId}". This world's abilities are: ${known}.`);
+  }
+}
+
+/**
+ * Problems with a full set of ability scores (a character sheet or stat
+ * block) for this world: ids it doesn't define, abilities it defines that
+ * are missing, and scores outside an ability's range. Empty when valid.
+ */
+export function checkAbilityScores(ctx: RulesContext, scores: Record<string, number>): string[] {
+  const problems: string[] = [];
+  for (const [id, value] of Object.entries(scores)) {
+    const definition = ctx.rules.abilityMap.get(id);
+    if (!definition) {
+      problems.push(`unknown ability ${id}`);
+    } else if (value < definition.minValue || value > definition.maxValue) {
+      problems.push(`${id} ${value} is outside ${definition.minValue}..${definition.maxValue}`);
+    }
+  }
+  for (const definition of ctx.rules.abilities) {
+    if (!Object.hasOwn(scores, definition.id)) problems.push(`missing ${definition.id}`);
+  }
+  return problems;
+}
+
+/**
  * A combatant's score for an ability, checked against the world's rules.
  * An id the world doesn't define, or a score the combatant doesn't have, is
  * an error rather than a silent NaN.
@@ -133,10 +164,7 @@ export function getAbilityScore(
   abilityId: string,
   who: string
 ): number {
-  if (!isValidAbility(ctx, abilityId)) {
-    const known = ctx.rules.abilities.map((a) => a.id).join(", ");
-    throw new Error(`Unknown ability "${abilityId}". This world's abilities are: ${known}.`);
-  }
+  requireKnownAbility(ctx, abilityId);
   const score = abilities[abilityId];
   if (score === undefined) {
     throw new Error(`${who} has no ${abilityId} score.`);

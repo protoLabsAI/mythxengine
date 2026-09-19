@@ -13,7 +13,7 @@ import {
   createEmptyPsychology,
   createStressTracker,
 } from "@mythxengine/types";
-import type { RulesContext } from "@mythxengine/engine";
+import { checkAbilityScores, type RulesContext } from "@mythxengine/engine";
 import { slugify } from "../generation/manifest-helpers.js";
 
 /**
@@ -36,14 +36,11 @@ export const CreateCharacterInputSchema = z.object({
   name: z.string().describe("Character name"),
   archetypeId: z.string().optional().default("custom").describe("Archetype ID (optional)"),
   abilities: z
-    .object({
-      STR: z.coerce.number().min(-5).max(5),
-      AGI: z.coerce.number().min(-5).max(5),
-      WIT: z.coerce.number().min(-5).max(5),
-      CON: z.coerce.number().min(-5).max(5),
-    })
+    .record(z.string().min(1), z.coerce.number().int())
     .optional()
-    .describe("Ability modifiers (-5 to +5)"),
+    .describe(
+      "Ability scores keyed by ability id. Must cover every ability the session's world defines, each within its range (the default world: STR, AGI, WIT, CON, each -5..+5). Omit to start at the world's defaults."
+    ),
   hp: z.coerce.number().positive().optional().default(10).describe("Starting HP"),
   background: z.string().optional().default("").describe("Character background"),
   personality: z.array(z.string()).optional().default([]).describe("Personality traits"),
@@ -124,11 +121,18 @@ export const createCharacterTool = defineSharedTool({
       throw new Error(`Character already exists: ${id}`);
     }
 
-    // A character without explicit abilities starts at the world's defaults.
+    // Abilities come from the session's world: explicit scores must fit its
+    // ability set; without them the character starts at its defaults.
     // Stress starts from the world's stressConfig; a world where stress is
     // a penalty tracks it for every character. Worlds with Health and
     // Wounds start every character's Wounds.
     const rules = (await ctx.getRules(session)) as RulesContext;
+    if (input.abilities) {
+      const problems = checkAbilityScores(rules, input.abilities);
+      if (problems.length > 0) {
+        throw new Error(`Invalid abilities for ${input.name}: ${problems.join("; ")}.`);
+      }
+    }
     const stressConfig = rules.rules.mechanics.stressConfig;
     const tracksStress = input.initializeStress || stressConfig.model === "penalty";
     const health = rules.rules.mechanics.health;

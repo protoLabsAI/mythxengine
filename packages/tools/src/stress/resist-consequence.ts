@@ -12,6 +12,7 @@ import { z } from "zod";
 import { defineSharedTool, type Trauma } from "@mythxengine/types";
 import {
   createRNG,
+  requireKnownAbility,
   resistConsequence as engineResist,
   ensureStressTracker,
   requireStressSpends,
@@ -37,8 +38,11 @@ export const ResistConsequenceInputSchema = z.object({
     .enum(["minor", "moderate", "severe"])
     .describe("Severity of consequence to resist (affects stress cost)"),
   resistAbility: z
-    .enum(["STR", "AGI", "WIT", "CON"])
-    .describe("Ability to roll for potential cost reduction"),
+    .string()
+    .min(1)
+    .describe(
+      "Ability id to roll for potential cost reduction, from the session's world (the default world: STR, AGI, WIT, CON)"
+    ),
   consequence: z.string().optional().describe("Description of the consequence being resisted"),
   damage: z
     .object({
@@ -172,9 +176,11 @@ export const resistConsequenceTool = defineSharedTool({
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
-    // The world's stressConfig sets the resist costs and threshold.
+    // The resist ability must be one this world defines, and the world's
+    // stressConfig sets the resist costs and threshold.
     const rules = (await ctx.getRules(session)) as RulesContext;
     requireStressSpends(rules, "Resisting a consequence");
+    requireKnownAbility(rules, input.resistAbility);
     const stressConfig = rules.rules.mechanics.stressConfig;
 
     // With Wounds, damage that already landed can be refunded only when it

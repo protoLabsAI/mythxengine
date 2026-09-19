@@ -6,7 +6,12 @@
 
 import { z } from "zod";
 import { defineSharedTool, createDefaultAbilitiesRecord } from "@mythxengine/types";
-import { parseWeaponString, getWeaponParseOptions, type RulesContext } from "@mythxengine/engine";
+import {
+  checkAbilityScores,
+  parseWeaponString,
+  getWeaponParseOptions,
+  type RulesContext,
+} from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
 import { requireSkill } from "../skills/load-skill.js";
@@ -54,14 +59,11 @@ const InlineEnemySchema = z.object({
     .optional()
     .describe("Max Wounds, in worlds with Health and Wounds (the world's maxWounds otherwise)"),
   abilities: z
-    .object({
-      STR: z.coerce.number(),
-      AGI: z.coerce.number(),
-      WIT: z.coerce.number(),
-      CON: z.coerce.number(),
-    })
+    .record(z.string().min(1), z.coerce.number().int())
     .optional()
-    .describe("Ability modifiers"),
+    .describe(
+      "Ability scores keyed by ability id. Must cover every ability the session's world defines, each within its range (the default world: STR, AGI, WIT, CON, each -5..+5). Omit to start at the world's defaults."
+    ),
   attacks: z
     .array(z.string())
     .optional()
@@ -166,6 +168,12 @@ export const startCombatTool = defineSharedTool({
       const rules = (await ctx.getRules(session)) as RulesContext;
       const parseOpts = getWeaponParseOptions(rules);
       for (const e of input.enemies) {
+        if (e.abilities) {
+          const problems = checkAbilityScores(rules, e.abilities);
+          if (problems.length > 0) {
+            throw new Error(`Invalid abilities for ${e.name}: ${problems.join("; ")}.`);
+          }
+        }
         const id =
           e.id ?? generateEnemyId(e.name, [...Object.keys(session.enemies), ...inlineEnemyIds]);
         if (session.enemies[id]) {

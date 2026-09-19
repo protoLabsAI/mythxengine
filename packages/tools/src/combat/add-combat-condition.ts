@@ -13,6 +13,7 @@ import {
   advanceGameTime,
   createInitialGameTime,
 } from "@mythxengine/types";
+import { requireKnownAbility, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCharacterUpdatedFor, isPlayerCharacter } from "../events/character-state.js";
 
@@ -22,7 +23,10 @@ import { emitCharacterUpdatedFor, isPlayerCharacter } from "../events/character-
 const EffectSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("MODIFY_ABILITY"),
-    ability: z.enum(["STR", "AGI", "WIT", "CON"]),
+    ability: z
+      .string()
+      .min(1)
+      .describe("Ability id from the session's world (the default world: STR, AGI, WIT, CON)"),
     amount: z.number(),
   }),
   z.object({
@@ -146,6 +150,15 @@ export const addCombatConditionTool = defineSharedTool({
     const target = getCombatant(session, input.targetId);
     if (!target) {
       throw new Error(`Target not found: ${input.targetId}`);
+    }
+
+    // An ability effect must name an ability this world defines.
+    const abilityEffects = (input.condition.effects ?? []).filter(
+      (e) => e.type === "MODIFY_ABILITY"
+    );
+    if (abilityEffects.length > 0) {
+      const rules = (await ctx.getRules(session)) as RulesContext;
+      for (const effect of abilityEffects) requireKnownAbility(rules, effect.ability);
     }
 
     // Handle sessions created before gameTime was added
