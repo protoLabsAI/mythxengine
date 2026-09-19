@@ -27,6 +27,7 @@ import {
 import { createRNG, resolveTest, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTestResolved } from "../events/emitters.js";
+import { emitCharacterUpdatedFor } from "../events/character-state.js";
 import { describeStressGain, gainStress, type StressGain } from "../stress/penalty.js";
 import { autoTickClocks, type ClockTickResult } from "../clocks/index.js";
 
@@ -191,7 +192,7 @@ export const rollTestTool = defineSharedTool({
   description:
     "Perform a skill or ability test for a character. Rolls d20 + ability + skill + modifiers vs difficulty. Supports advantage/disadvantage. Returns an envelope with `outcome` (five-tier) and a one-line `summary` as the headline; mechanical detail is in `result`, follow-up moves in `suggested_next`.",
   inputSchema: RollTestInputSchema,
-  emits: [EventTypes.TEST_RESOLVED],
+  emits: [EventTypes.TEST_RESOLVED, EventTypes.STRESS_CHANGED, EventTypes.CHARACTER_UPDATED],
 
   // Gate: session must exist + the character must be addressable
   // (by UUID or — same fallback the handler does — by case-insensitive
@@ -295,22 +296,6 @@ export const rollTestTool = defineSharedTool({
     session.rng = rng.getState();
     await ctx.sessions.save(session);
 
-    if (stressGained) {
-      emitStressChanged(
-        ctx.eventBus,
-        input.sessionId,
-        {
-          characterId: character.id,
-          characterName: character.name,
-          previousStress: stressGained.previous,
-          newStress: stressGained.current,
-          maxStress: stressGained.max,
-          reason: "failure",
-        },
-        "roll_test"
-      );
-    }
-
     // Critical status is derived from the rules-aware outcome, not the
     // raw dice roll (a world's CriticalsConfig may differ from nat 20/1).
     const criticalDiscriminator = criticalFromOutcome(result.outcome);
@@ -349,6 +334,34 @@ export const rollTestTool = defineSharedTool({
       "roll_test",
       ctx.currentTurnId
     );
+
+    // The stress the failure added, after the roll it came from
+    if (stressGained) {
+      emitStressChanged(
+        ctx.eventBus,
+        input.sessionId,
+        {
+          characterId: character.id,
+          characterName: character.name,
+          previousStress: stressGained.previous,
+          newStress: stressGained.current,
+          maxStress: stressGained.max,
+          reason: "failure",
+        },
+        "roll_test"
+      );
+      if (stressGained.abilityReduced) {
+        emitCharacterUpdatedFor(
+          ctx.eventBus,
+          input.sessionId,
+          character,
+          session,
+          { abilityReduced: stressGained.abilityReduced },
+          "roll_test",
+          ctx.currentTurnId
+        );
+      }
+    }
 
     // GM moves + consequence-guidance composition lives in @mythxengine/types
     // (single source of truth — the gate is inside getGMMoves itself).

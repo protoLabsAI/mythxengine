@@ -129,7 +129,7 @@ This doc is the reference for "what tools exist." For "what gets rendered when a
 | `resume_clock`          | Resume a paused clock                               | `packages/tools/src/clocks/resume-clock.ts`          |
 | `check_clock_triggers`  | Check if any time-based clock stages have triggered | `packages/tools/src/clocks/check-clock-triggers.ts`  |
 
-### stress (5)
+### stress (6)
 
 | Tool                 | Purpose                                              | File                                              |
 | -------------------- | ---------------------------------------------------- | ------------------------------------------------- |
@@ -138,6 +138,7 @@ This doc is the reference for "what tools exist." For "what gets rendered when a
 | `resist_consequence` | Spend stress to reduce consequence severity          | `packages/tools/src/stress/resist-consequence.ts` |
 | `recover_stress`     | Recover stress during rest                           | `packages/tools/src/stress/recover-stress.ts`     |
 | `flashback`          | FitD-style retroactive preparation                   | `packages/tools/src/stress/flashback.ts`          |
+| `adjust_stress`      | Add/relieve stress, move the minimum (penalty model) | `packages/tools/src/stress/adjust-stress.ts`      |
 
 ### inventory (9)
 

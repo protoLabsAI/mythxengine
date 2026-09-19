@@ -271,6 +271,7 @@ Never design scenarios with only one solution. For any challenge:
 | `resist_consequence` | After consequence—spend 1-3 stress to reduce severity     |
 | `recover_stress`     | During rest—short rest recovers 2, long rest recovers all |
 | `flashback`          | Player wants retroactive preparation—costs 2 stress       |
+| `adjust_stress`      | Stress-as-penalty worlds: gain/relieve stress, minimum    |
 
 ### Investigation & Mystery
 

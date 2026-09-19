@@ -147,11 +147,13 @@ describe("roll_test in a penalty world", () => {
     });
     expect(envelope.summary).toMatch(/\(\+1 stress\)$/);
     expect(saved().characters.pc.stress?.current).toBe(6);
-    const stressEvents = publish.mock.calls
-      .map(([, event]) => event)
-      .filter((event) => event.type === "STRESS_CHANGED");
+    const events = publish.mock.calls.map(([, event]) => event);
+    const stressEvents = events.filter((event) => event.type === "STRESS_CHANGED");
     expect(stressEvents).toHaveLength(1);
     expect(stressEvents[0].payload).toMatchObject({ newStress: 6, reason: "failure" });
+    // The stress follows the roll it came from
+    const types = events.map((event) => event.type);
+    expect(types.indexOf("TEST_RESOLVED")).toBeLessThan(types.indexOf("STRESS_CHANGED"));
   });
 
   it("starts a tracker from the world's values for a character without one", async () => {
@@ -178,7 +180,7 @@ describe("roll_test in a penalty world", () => {
 
   it("takes stress past the max off the tested ability with reduce_ability", async () => {
     const seed = await seedWhere(-30, FAILED);
-    const { ctx, saved } = setup(
+    const { ctx, publish, saved } = setup(
       penalty({ overflow: "reduce_ability" }),
       pc({ current: 20, max: 20 }),
       seed
@@ -192,6 +194,10 @@ describe("roll_test in a penalty world", () => {
     });
     expect(envelope.summary).toMatch(/\(WIT -1 from stress past the max\)$/);
     expect(saved().characters.pc.abilities.WIT).toBe(1);
+    const updates = publish.mock.calls
+      .map(([, event]) => event)
+      .filter((event) => event.type === "CHARACTER_UPDATED");
+    expect(JSON.stringify(updates.map((u) => u.payload))).toContain("abilityReduced");
   });
 
   it("drops it with cap", async () => {
@@ -252,6 +258,16 @@ describe("recovery and get_stress", () => {
     expect(saved().characters.pc.stress?.current).toBe(3);
   });
 
+  it("never takes a new tracker below the world's starting minimum", async () => {
+    const { ctx, saved } = setup(penalty(), pc());
+    const result = await recoverStressTool.handler(
+      { sessionId: "s1", characterId: "pc", restType: "long" },
+      ctx
+    );
+    expect(result.stress).toMatchObject({ previous: 2, current: 2, minimum: 2, recovered: 0 });
+    expect(saved().characters.pc.stress).toEqual({ current: 2, max: 20, minimum: 2 });
+  });
+
   it("reports the minimum and a penalty-world hint at the max", async () => {
     const { ctx } = setup(
       penalty({ overflow: "reduce_ability" }),
@@ -290,6 +306,39 @@ describe("adjust_stress", () => {
   it("relieves stress no lower than the minimum", async () => {
     const { ctx } = setup(penalty(), pc({ current: 6, max: 20, minimum: 3 }));
     expect((await adjust(ctx, { amount: -10 })).stress).toMatchObject({ current: 3, minimum: 3 });
+  });
+
+  it("takes numbers sent as strings, and relieves rolled stress", async () => {
+    const { ctx } = setup(penalty(), pc({ current: 10, max: 20, minimum: 2 }));
+    expect((await adjust(ctx, { amount: "3" })).stress.current).toBe(13);
+    expect((await adjust(ctx, { amount: "-2" })).stress.current).toBe(11);
+    const relieved = await adjust(ctx, { amount: "-1d6" });
+    expect(relieved.rolled?.total).toBeLessThan(0);
+    expect(relieved.stress.current).toBe(11 + relieved.rolled!.total);
+  });
+
+  it("refuses dice it can't roll before changing anything", async () => {
+    const { ctx, saved } = setup(penalty(), pc({ current: 2, max: 20, minimum: 2 }));
+    await expect(adjust(ctx, { minimum: 3, amount: "1d6+STR" })).rejects.toThrow(
+      /names an ability/
+    );
+    await expect(adjust(ctx, { minimum: 3, amount: "lots" })).rejects.toThrow(/Invalid dice/);
+    // Same object the session manager hands out: nothing moved
+    expect(saved().characters.pc.stress).toEqual({ current: 2, max: 20, minimum: 2 });
+    expect(saved().rng.cursor).toBe(0);
+  });
+
+  it("is only offered in worlds where stress is a penalty", async () => {
+    const input = AdjustStressInputSchema.parse({
+      sessionId: "s1",
+      characterId: "pc",
+      amount: 1,
+      reason: "test",
+    });
+    const currency = setup(getDefaultRulesContext());
+    expect(await adjustStressTool.gate!(input, currency.ctx)).toMatchObject({ allow: false });
+    const penaltyWorld = setup(penalty());
+    expect(await adjustStressTool.gate!(input, penaltyWorld.ctx)).toEqual({ allow: true });
   });
 
   it("raises the minimum, lifting stress to it", async () => {

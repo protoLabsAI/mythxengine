@@ -75,8 +75,10 @@ export const recoverStressTool = defineSharedTool({
     const rules = (await ctx.getRules(session)) as RulesContext;
     const stressConfig = rules.rules.mechanics.stressConfig;
 
-    // Ensure stress tracker exists
+    // Ensure stress tracker exists, attached before the engine reads it (a
+    // new tracker starts at the world's starting stress and minimum)
     const stress = ensureStressTracker(character, stressConfig);
+    character.stress = stress;
     const previousStress = stress.current;
 
     // Execute recovery using engine function
@@ -88,7 +90,6 @@ export const recoverStressTool = defineSharedTool({
     });
 
     // Update character stress
-    character.stress = stress;
     stress.current = result.newStress;
 
     // Save session

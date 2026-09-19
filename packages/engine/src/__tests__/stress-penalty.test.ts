@@ -69,6 +69,17 @@ describe("stressConfig defaults", () => {
     expect(createStressTracker(PENALTY)).toEqual({ current: 2, max: 20, minimum: 2 });
     expect(ensureStressTracker(character(), PENALTY)).toEqual({ current: 2, max: 20, minimum: 2 });
   });
+
+  it("starts stress no lower than the minimum, and neither past the max", () => {
+    expect(createStressTracker({ startingMinimum: 2 })).toEqual({ current: 2, max: 9, minimum: 2 });
+    expect(createStressTracker({ startingStress: 30, startingMinimum: 12, maxStress: 10 })).toEqual(
+      {
+        current: 10,
+        max: 10,
+        minimum: 10,
+      }
+    );
+  });
 });
 
 describe("changeStress", () => {

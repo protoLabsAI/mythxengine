@@ -107,14 +107,16 @@ export type RestType = "short" | "long";
 
 /**
  * A new stress tracker for a world's stressConfig: starting stress, max,
- * and (when above 0) the starting minimum.
+ * and (when above 0) the starting minimum. Stress starts no lower than the
+ * minimum, and neither goes past the max.
  */
 export function createStressTracker(config: Partial<StressConfig> = {}): StressTracker {
   const { startingStress, startingMinimum, maxStress } = { ...BASE_STRESS, ...config };
+  const minimum = Math.min(maxStress, Math.max(0, startingMinimum));
   return {
-    current: startingStress,
+    current: Math.min(maxStress, Math.max(minimum, startingStress)),
     max: maxStress,
-    ...(startingMinimum > 0 ? { minimum: startingMinimum } : {}),
+    ...(minimum > 0 ? { minimum } : {}),
   };
 }
 
