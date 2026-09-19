@@ -4,7 +4,14 @@
  */
 
 import type { Character } from "@mythxengine/types";
-import { changeStress, ensureStressTracker, type RulesContext } from "@mythxengine/engine";
+import {
+  changeStress,
+  ensureStressTracker,
+  parseDice,
+  rollDice,
+  type RNG,
+  type RulesContext,
+} from "@mythxengine/engine";
 
 /**
  * What a stress gain did to a character
@@ -82,4 +89,28 @@ export function describeStressGain(gain: StressGain): string {
     parts.push("stress at max");
   }
   return parts.join(", ");
+}
+
+/**
+ * The stress change an amount asks for: a number, a numeric string ("3",
+ * "-2"), or dice ("1d10", "-1d6") rolled on `rng`. Throws on an expression
+ * it can't roll, including one that names an ability (there is no
+ * roller's score to add), so callers resolve it before changing anything.
+ */
+export function resolveStressAmount(
+  amount: number | string,
+  rng: RNG
+): { value: number; rolled?: { expression: string; total: number } } {
+  if (typeof amount === "number") return { value: amount };
+  const text = amount.trim();
+  if (/^[+-]?\d+$/.test(text)) return { value: Number(text) };
+  const sign = text.startsWith("-") ? -1 : 1;
+  const expression = text.replace(/^[+-]\s*/, "");
+  if (parseDice(expression).ability) {
+    throw new Error(
+      `"${amount}" names an ability, which can't be rolled here: give a number or plain dice.`
+    );
+  }
+  const total = rollDice(expression, rng).total;
+  return { value: sign * total, rolled: { expression: amount, total: sign * total } };
 }

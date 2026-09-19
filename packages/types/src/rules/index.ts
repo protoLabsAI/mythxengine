@@ -341,6 +341,23 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
             `Custom test ${test.id}: the ${name} table needs dice, or useCheckRoll to reuse the check's roll`
           );
         }
+        // A stress amount must be a number or plain dice, or it would
+        // throw when the effect lands
+        const effects = [
+          ...(outcome?.effects ?? []),
+          ...(outcome?.table?.entries.flatMap((e) => e.effects ?? []) ?? []),
+        ];
+        for (const effect of effects) {
+          if (
+            effect.type === "MODIFY_STRESS" &&
+            typeof effect.amount === "string" &&
+            !/^\s*[+-]?\s*(\d+|\d*d\d+(\s*[+-]\s*\d+)?)\s*$/i.test(effect.amount)
+          ) {
+            errors.push(
+              `Custom test ${test.id}: the ${name} outcome's stress amount "${effect.amount}" is not a number or dice`
+            );
+          }
+        }
       }
     }
   }

@@ -433,12 +433,16 @@ export type TableEntry = z.infer<typeof TableEntrySchema>;
 /**
  * A table of outcomes
  */
-export const OutcomeTableSchema = z.object({
-  dice: z.string().min(1).optional(),
-  useCheckRoll: z.boolean().optional(),
-  addAbility: z.string().optional(),
-  entries: z.array(TableEntrySchema),
-});
+export const OutcomeTableSchema = z
+  .object({
+    dice: z.string().min(1).optional(),
+    useCheckRoll: z.boolean().optional(),
+    addAbility: z.string().optional(),
+    entries: z.array(TableEntrySchema),
+  })
+  .refine((table) => table.useCheckRoll || table.dice, {
+    message: "A table needs dice, or useCheckRoll to reuse the check's roll",
+  });
 
 export type OutcomeTable = z.infer<typeof OutcomeTableSchema>;
 

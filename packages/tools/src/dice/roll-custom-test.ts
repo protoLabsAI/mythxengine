@@ -108,7 +108,9 @@ export const rollCustomTestTool = defineSharedTool({
     });
 
     // The outcome's effects land on the character, in the same write
-    const applied = applyOutcomeEffects(character, result.effects, rules, rng);
+    const applied = applyOutcomeEffects(character, result.effects, rules, rng, {
+      currentTime: session.gameTime,
+    });
 
     // Update session RNG
     session.rng = rng.getState();

@@ -206,6 +206,8 @@ export const testsChapter: Chapter = {
             { file: "packages/types/src/rules/custom-tests.ts" },
             { file: "packages/engine/src/rules/custom-test.ts" },
             { file: "packages/tools/src/dice/roll-custom-test.ts" },
+            { file: "packages/tools/src/custom-tests/triggers.ts" },
+            { file: "packages/tools/src/custom-tests/apply-effects.ts" },
           ],
           extensibility: {
             kind: "world-overridable",

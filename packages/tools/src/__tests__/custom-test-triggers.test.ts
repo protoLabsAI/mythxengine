@@ -15,12 +15,18 @@ import type {
   StressTracker,
   ToolContext,
 } from "@mythxengine/types";
-import { createRulesContext, getDefaultRulesContext, type RulesContext } from "@mythxengine/engine";
+import {
+  createRNG,
+  createRulesContext,
+  getDefaultRulesContext,
+  type RulesContext,
+} from "@mythxengine/engine";
+import { validateRulesConfig } from "@mythxengine/types";
 import { rollTestTool, RollTestInputSchema } from "../dice/roll-test.js";
 import { rollCustomTestTool } from "../dice/roll-custom-test.js";
 import { applyOutcomeEffects } from "../custom-tests/apply-effects.js";
+import { attackTool, AttackInputSchema } from "../combat/attack.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
-import { createRNG } from "@mythxengine/engine";
 
 /** Rows keyed on the panic roll; each does something different */
 const PANIC_ROWS = [
@@ -146,41 +152,97 @@ async function seedWhere(amount: number, outcome: string): Promise<number> {
 }
 
 describe("a critical failure sets off the panic check", () => {
-  it("runs once, one d20 decides the check and the row, and the row's effects land", async () => {
-    const seed = await seedWhere(-30, "critical_failure");
-    const { ctx, publish, saved } = setup(horror(), seed);
-    const envelope = await rollTestTool.handler(witTest(-30), ctx);
+  // Stress 18: the failure adds 1 (19), so the panic target is 20 and it
+  // fails on 1–19, which reaches every row
+  const start = (): Character => pc({ current: 18, max: 20, minimum: 2 });
 
-    expect(envelope.outcome).toBe("critical_failure");
-    const fired = envelope.state_delta.triggered_tests;
-    expect(fired).toHaveLength(1);
-    const panic = fired![0];
-    expect(panic.testId).toBe("panic");
-    expect(panic.roll.dice).toBe("d20");
-    // The failure added 1 stress first (19 → 20), so the panic target is 21
-    expect(envelope.state_delta.stress_gained?.current).toBe(20);
-    expect(panic.target).toBe(21);
-    expect(panic.success).toBe(false);
-    expect(panic.tableRoll?.roll).toBe(panic.roll.natural);
-
-    const row = PANIC_ROWS.find(
-      (r) => panic.roll.natural >= r.range[0] && panic.roll.natural <= r.range[1]
-    )!;
-    expect(panic.tableRoll?.result).toBe(row.description);
-    expect(panic.applied.every((a) => a.applied)).toBe(true);
-    const after = saved().characters.pc;
-    if (row.description === "Frozen") {
-      expect(after.conditions.map((c) => c.id)).toEqual(["frozen"]);
-    } else if (row.description === "Shaken") {
-      expect(after.stress?.minimum).toBe(3);
-    } else {
-      // Already at the max: the extra stress goes past it
-      expect(after.stress?.current).toBe(20);
+  /** The first crit-failure seed whose panic lands on each row */
+  async function seedsByRow(): Promise<Record<string, number>> {
+    const found: Record<string, number> = {};
+    const critSeeds: number[] = [];
+    for (let seed = 1; seed <= 2000 && critSeeds.length < 60; seed++) {
+      const { ctx } = setup(getDefaultRulesContext(), seed, start());
+      if ((await rollTestTool.handler(witTest(-30), ctx)).outcome === "critical_failure") {
+        critSeeds.push(seed);
+      }
     }
+    for (const seed of critSeeds) {
+      const { ctx } = setup(horror(), seed, start());
+      const panic = (await rollTestTool.handler(witTest(-30), ctx)).state_delta
+        .triggered_tests?.[0];
+      if (panic?.tableRoll && !(panic.tableRoll.result in found)) {
+        found[panic.tableRoll.result] = seed;
+      }
+    }
+    return found;
+  }
 
-    expect(envelope.summary).toMatch(new RegExp(`Panic Check failed: ${row.description}\\)$`));
-    const types = publish.mock.calls.map(([, event]) => event.type);
-    expect(types).toContain("CUSTOM_TEST_RESOLVED");
+  it("runs once, one d20 decides the check and the row, and each row's effect lands", async () => {
+    const seeds = await seedsByRow();
+    expect(Object.keys(seeds).sort()).toEqual(["Frozen", "Jumpy", "Shaken"]);
+
+    for (const [row, seed] of Object.entries(seeds)) {
+      const { ctx, publish, saved } = setup(horror(), seed, start());
+      const envelope = await rollTestTool.handler(witTest(-30), ctx);
+      expect(envelope.outcome).toBe("critical_failure");
+      expect(envelope.state_delta.stress_gained?.current).toBe(19);
+      const fired = envelope.state_delta.triggered_tests!;
+      expect(fired).toHaveLength(1);
+      const panic = fired[0];
+      expect(panic).toMatchObject({ testId: "panic", target: 20, success: false });
+      expect(panic.roll.dice).toBe("d20");
+      expect(panic.tableRoll?.roll).toBe(panic.roll.natural);
+      expect(panic.applied).toHaveLength(1);
+      expect(panic.applied[0].applied).toBe(true);
+
+      const after = saved().characters.pc;
+      if (row === "Jumpy") expect(after.stress?.current).toBe(20);
+      if (row === "Frozen") expect(after.conditions.map((c) => c.id)).toEqual(["frozen"]);
+      if (row === "Shaken") expect(after.stress?.minimum).toBe(3);
+
+      expect(envelope.summary).toMatch(new RegExp(`Panic Check failed: ${row}\\)$`));
+      const events = publish.mock.calls.map(([, event]) => event);
+      const resolved = events.find((e) => e.type === "CUSTOM_TEST_RESOLVED");
+      expect(resolved?.payload).toMatchObject({ testId: "panic", critical: panic.critical });
+    }
+  });
+
+  it("fires for a character's critical miss, not an enemy's", async () => {
+    const enemy = {
+      id: "thing",
+      name: "The Thing",
+      description: "",
+      abilities: { STR: 0, AGI: 0, WIT: 0, CON: 0 },
+      hp: { current: 50, max: 50 },
+      conditions: [],
+      attacks: [{ name: "Claw", damage: "d4", ability: "STR" }],
+      armor: 0,
+      threat: "standard" as const,
+    };
+    const shooter = { ...start(), equipment: { weapons: ["Pistol (d6)"], armor: null, gear: [] } };
+    const attackSetup = (seed: number) => {
+      const made = setup(horror(), seed, shooter);
+      made.saved().enemies = { thing: structuredClone(enemy) };
+      return made;
+    };
+    let checked = 0;
+    for (let seed = 1; seed <= 600 && checked < 2; seed++) {
+      const { ctx } = attackSetup(seed);
+      const byPc = await attackTool.handler(
+        AttackInputSchema.parse({ sessionId: "s1", attackerId: "pc", defenderId: "thing" }),
+        ctx
+      );
+      if (byPc.outcome !== "critical_failure") continue;
+      expect(byPc.state_delta.triggered_tests?.[0]?.testId).toBe("panic");
+      const other = attackSetup(seed);
+      const byEnemy = await attackTool.handler(
+        AttackInputSchema.parse({ sessionId: "s1", attackerId: "thing", defenderId: "pc" }),
+        other.ctx
+      );
+      expect(byEnemy.state_delta.triggered_tests).toBeUndefined();
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 
   it("doesn't fire on a plain failure", async () => {
@@ -241,7 +303,12 @@ describe("applyOutcomeEffects", () => {
 
   it("rolls dice for stress, and relieves it no lower than the minimum", () => {
     const character = pc({ current: 5, max: 20, minimum: 2 });
-    applyOutcomeEffects(character, [{ type: "MODIFY_STRESS", amount: "-1d20" }], rules, createRNG(1));
+    applyOutcomeEffects(
+      character,
+      [{ type: "MODIFY_STRESS", amount: "-1d20" }],
+      rules,
+      createRNG(1)
+    );
     expect(character.stress!.current).toBeGreaterThanOrEqual(2);
     expect(character.stress!.current).toBeLessThan(5);
   });
@@ -262,5 +329,72 @@ describe("applyOutcomeEffects", () => {
     expect(applied[0].note).toMatch(/wrap it in ADD_CONDITION/);
     expect(character.conditions).toHaveLength(1);
     expect(character.conditions[0].duration).toBe("permanent");
+  });
+
+  it("takes numbers written as strings, and reports a gain at the max as not applied", () => {
+    const character = pc({ current: 10, max: 20, minimum: 2 });
+    const [gain] = applyOutcomeEffects(
+      character,
+      [{ type: "MODIFY_STRESS", amount: "+2" }],
+      rules,
+      createRNG(1)
+    );
+    expect(gain.applied).toBe(true);
+    expect(character.stress!.current).toBe(12);
+
+    const full = pc({ current: 20, max: 20 });
+    const [capped] = applyOutcomeEffects(
+      full,
+      [{ type: "MODIFY_STRESS", amount: 1 }],
+      rules,
+      createRNG(1)
+    );
+    expect(capped.applied).toBe(false);
+    expect(capped.note).toMatch(/past the max/);
+  });
+
+  it("rolls every amount before changing anything", () => {
+    const character = pc({ current: 5, max: 20, minimum: 2 });
+    expect(() =>
+      applyOutcomeEffects(
+        character,
+        [
+          { type: "MODIFY_MIN_STRESS", amount: 3 },
+          { type: "MODIFY_STRESS", amount: "lots" },
+        ],
+        rules,
+        createRNG(1)
+      )
+    ).toThrow(/Invalid dice/);
+    expect(character.stress).toEqual({ current: 5, max: 20, minimum: 2 });
+  });
+
+  it("is checked by validateRulesConfig for amounts it couldn't roll", () => {
+    expect(
+      validateRulesConfig({
+        customTests: {
+          tests: [
+            {
+              id: "panic",
+              name: "Panic",
+              description: "",
+              triggers: ["manual"],
+              roll: { dice: "d20" },
+              outcomes: {
+                failure: {
+                  description: "Panics",
+                  effects: [
+                    { type: "MODIFY_STRESS", amount: "lots" },
+                    { type: "MODIFY_STRESS", amount: "-1d6" },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      })
+    ).toEqual([
+      'Custom test panic: the failure outcome\'s stress amount "lots" is not a number or dice',
+    ]);
   });
 });

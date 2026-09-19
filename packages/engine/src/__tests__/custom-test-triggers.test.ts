@@ -5,11 +5,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import {
-  validateRulesConfig,
-  type Character,
-  type CustomTestDefinition,
-} from "@mythxengine/types";
+import { validateRulesConfig, type Character, type CustomTestDefinition } from "@mythxengine/types";
 import { resolveCustomTest } from "../rules/custom-test.js";
 import { createRulesContext } from "../rules/context.js";
 import { trackerFormulaValues } from "../resolution/stress.js";
@@ -63,7 +59,9 @@ describe("an outcome table that reuses the check's roll", () => {
           tests: [nerve({ description: "Panics", table: { entries: rows } })],
         },
       })
-    ).toContain("Custom test nerve: the failure table needs dice, or useCheckRoll to reuse the check's roll");
+    ).toContain(
+      "Custom test nerve: the failure table needs dice, or useCheckRoll to reuse the check's roll"
+    );
   });
 });
 

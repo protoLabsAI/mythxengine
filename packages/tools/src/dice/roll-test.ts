@@ -327,7 +327,7 @@ export const rollTestTool = defineSharedTool({
     // (a panic check, say), after the stress it added and on the same RNG
     const triggeredTests =
       result.outcome === "critical_failure"
-        ? fireTriggeredTests("critical_failure", character, rules, rng)
+        ? fireTriggeredTests("critical_failure", character, rules, rng, session.gameTime)
         : [];
 
     // Update session RNG

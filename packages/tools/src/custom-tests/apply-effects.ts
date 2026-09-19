@@ -4,47 +4,60 @@
  * moment the result lands.
  */
 
-import type { Character, Condition, OutcomeEffect } from "@mythxengine/types";
+import type { Character, Condition, GameTime, OutcomeEffect } from "@mythxengine/types";
 import {
+  addCondition,
   changeStress,
   changeStressMinimum,
   ensureStressTracker,
-  rollDice,
   type RNG,
   type RulesContext,
 } from "@mythxengine/engine";
-import { gainStress } from "../stress/penalty.js";
+import { gainStress, resolveStressAmount } from "../stress/penalty.js";
 
 /**
  * What one effect did
  */
 export interface AppliedEffect {
   effect: OutcomeEffect;
+  /** Whether it changed the character */
   applied: boolean;
   /** What changed, or why nothing did */
   note: string;
 }
 
+export interface ApplyOutcomeEffectsOptions {
+  /** Game time now, so expired conditions don't block a new one */
+  currentTime?: GameTime;
+}
+
 /**
- * Apply a custom test's outcome effects to a character. Mutates the
- * character; the caller saves the session and stores the RNG state.
- * Effects that only make sense on a condition (advantage, resistance,
- * skill modifiers) are reported as not applied rather than dropped.
+ * Apply a custom test's outcome effects to a character. Every dice amount
+ * is rolled first, so an amount that can't be rolled throws before
+ * anything changes. Mutates the character; the caller saves the session
+ * and stores the RNG state. Effects that only make sense on a condition
+ * (advantage, resistance, skill modifiers) are reported as not applied
+ * rather than dropped.
  */
 export function applyOutcomeEffects(
   character: Character,
   effects: OutcomeEffect[],
   rules: RulesContext,
-  rng: RNG
+  rng: RNG,
+  options: ApplyOutcomeEffectsOptions = {}
 ): AppliedEffect[] {
-  return effects.map((effect) => applyOne(character, effect, rules, rng));
+  const amounts = effects.map((effect) =>
+    effect.type === "MODIFY_STRESS" ? resolveStressAmount(effect.amount, rng).value : 0
+  );
+  return effects.map((effect, i) => applyOne(character, effect, amounts[i], rules, options));
 }
 
 function applyOne(
   character: Character,
   effect: OutcomeEffect,
+  stressAmount: number,
   rules: RulesContext,
-  rng: RNG
+  options: ApplyOutcomeEffectsOptions
 ): AppliedEffect {
   const stressConfig = rules.rules.mechanics.stressConfig;
   switch (effect.type) {
@@ -59,24 +72,29 @@ function applyOne(
         Math.max(definition.minValue, score + effect.amount)
       );
       character.abilities[effect.ability] = value;
-      return { effect, applied: true, note: `${effect.ability} ${score} → ${value}` };
+      return { effect, applied: value !== score, note: `${effect.ability} ${score} → ${value}` };
     }
     case "MODIFY_STRESS": {
-      const amount =
-        typeof effect.amount === "number" ? effect.amount : rollSigned(effect.amount, rng);
-      if (amount > 0) {
-        const gain = gainStress(character, amount, rules);
-        return {
-          effect,
-          applied: true,
-          note: `stress ${gain.previous} → ${gain.current}${gain.overflow ? ` (${gain.overflow} past the max)` : ""}`,
-        };
+      if (stressAmount > 0) {
+        const gain = gainStress(character, stressAmount, rules);
+        let note = `stress ${gain.previous} → ${gain.current}`;
+        if (gain.overflow > 0) {
+          note +=
+            stressConfig.overflow === "reduce_ability"
+              ? `; ${gain.overflow} past the max: take it off the most relevant ability`
+              : `; ${gain.overflow} past the max was dropped`;
+        }
+        return { effect, applied: gain.gained > 0, note };
       }
       const tracker = ensureStressTracker(character, stressConfig);
       character.stress = tracker;
-      const change = changeStress(tracker, amount);
+      const change = changeStress(tracker, stressAmount);
       tracker.current = change.current;
-      return { effect, applied: true, note: `stress ${change.previous} → ${change.current}` };
+      return {
+        effect,
+        applied: change.current !== change.previous,
+        note: `stress ${change.previous} → ${change.current}`,
+      };
     }
     case "MODIFY_MIN_STRESS": {
       const tracker = ensureStressTracker(character, stressConfig);
@@ -86,7 +104,7 @@ function applyOne(
       tracker.current = change.current;
       return {
         effect,
-        applied: true,
+        applied: change.minimum !== change.previousMinimum,
         note: `minimum stress ${change.previousMinimum} → ${change.minimum}`,
       };
     }
@@ -99,12 +117,17 @@ function applyOne(
         effects: effect.condition.effects ?? [],
         stackable: effect.condition.stackable ?? false,
       };
-      const has = character.conditions.some((c) => c.id === condition.id);
-      if (has && !condition.stackable) {
-        return { effect, applied: false, note: `${character.name} already has ${condition.name}` };
-      }
-      character.conditions.push(condition);
-      return { effect, applied: true, note: `gained ${condition.name}` };
+      const result = addCondition({
+        conditions: character.conditions,
+        condition,
+        currentTime: options.currentTime,
+      });
+      character.conditions = result.conditions;
+      return {
+        effect,
+        applied: result.added,
+        note: result.added ? `gained ${condition.name}` : result.message,
+      };
     }
     default:
       return {
@@ -113,11 +136,4 @@ function applyOne(
         note: `${effect.type} only lasts on a condition: wrap it in ADD_CONDITION`,
       };
   }
-}
-
-/** Roll "1d10" or "-1d6" as a signed number */
-function rollSigned(expression: string, rng: RNG): number {
-  const text = expression.trim();
-  const sign = text.startsWith("-") ? -1 : 1;
-  return sign * rollDice(text.replace(/^[+-]\s*/, ""), rng).total;
 }

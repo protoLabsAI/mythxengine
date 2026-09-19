@@ -399,7 +399,7 @@ export const attackTool = defineSharedTool({
     const attackingCharacter = session.characters?.[input.attackerId];
     const triggeredTests =
       result.outcome === "critical_failure" && attackingCharacter
-        ? fireTriggeredTests("critical_failure", attackingCharacter, rules, rng)
+        ? fireTriggeredTests("critical_failure", attackingCharacter, rules, rng, session.gameTime)
         : [];
 
     // Update RNG state

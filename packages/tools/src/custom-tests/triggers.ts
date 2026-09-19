@@ -4,7 +4,7 @@
  * for the roller and its effects land on the session.
  */
 
-import type { Character, IEventBus, SessionState } from "@mythxengine/types";
+import type { Character, GameTime, IEventBus, SessionState } from "@mythxengine/types";
 import {
   findCustomTestsByTrigger,
   resolveCustomTest,
@@ -25,6 +25,8 @@ export interface TriggeredTest {
   roll: { dice: string; natural: number; total: number };
   target: number;
   success: boolean;
+  /** A critical roll (by the world's critical rules) */
+  critical: boolean;
   /** The outcome's description */
   outcome: string;
   /** The table row, when the outcome has a table */
@@ -42,7 +44,8 @@ export function fireTriggeredTests(
   trigger: string,
   character: Character,
   rules: RulesContext,
-  rng: RNG
+  rng: RNG,
+  currentTime?: GameTime
 ): TriggeredTest[] {
   return findCustomTestsByTrigger(rules, trigger).map((test) => {
     // Formulas see the character's trackers as they stand right now
@@ -57,6 +60,7 @@ export function fireTriggeredTests(
       roll: { dice: result.roll.dice, natural: result.roll.natural, total: result.roll.total },
       target: result.target,
       success: result.success,
+      critical: result.critical,
       outcome: result.outcome.description,
       ...(result.tableRoll
         ? {
@@ -67,7 +71,7 @@ export function fireTriggeredTests(
             },
           }
         : {}),
-      applied: applyOutcomeEffects(character, result.effects, rules, rng),
+      applied: applyOutcomeEffects(character, result.effects, rules, rng, { currentTime }),
     };
   });
 }
@@ -108,7 +112,7 @@ export function emitTriggeredTests(
         testId: t.testId,
         testName: t.testName,
         success: t.success,
-        critical: false,
+        critical: t.critical,
         outcome: t.outcome,
         roll: t.roll.total,
         target: t.target,
