@@ -4,7 +4,13 @@
  * for the roller and its effects land on the session.
  */
 
-import type { Character, GameTime, IEventBus, SessionState } from "@mythxengine/types";
+import type {
+  Character,
+  CustomTestDefinition,
+  GameTime,
+  IEventBus,
+  SessionState,
+} from "@mythxengine/types";
 import {
   findCustomTestsByTrigger,
   resolveCustomTest,
@@ -19,7 +25,7 @@ import { emitCharacterUpdatedFor } from "../events/character-state.js";
 /**
  * One custom test a trigger ran
  */
-export interface TriggeredTest {
+export interface TriggeredTestRun {
   testId: string;
   testName: string;
   roll: { dice: string; natural: number; total: number };
@@ -36,6 +42,22 @@ export interface TriggeredTest {
 }
 
 /**
+ * A triggered test that couldn't run (say, a formula naming a value the
+ * character doesn't have). Nothing of it was applied; the roll that set it
+ * off still stands.
+ */
+export interface TriggeredTestError {
+  testId: string;
+  testName: string;
+  error: string;
+}
+
+/**
+ * One custom test a trigger set off: the run, or why it couldn't run
+ */
+export type TriggeredTest = TriggeredTestRun | TriggeredTestError;
+
+/**
  * Run every custom test with `trigger` for `character`, applying their
  * effects. Rolls on `rng`; mutates the character. The caller saves the
  * session and stores the RNG state.
@@ -47,33 +69,54 @@ export function fireTriggeredTests(
   rng: RNG,
   currentTime?: GameTime
 ): TriggeredTest[] {
-  return findCustomTestsByTrigger(rules, trigger).map((test) => {
-    // Formulas see the character's trackers as they stand right now
-    const abilities = {
-      ...trackerFormulaValues(character, rules.rules.mechanics.stressConfig),
-      ...character.abilities,
-    };
-    const result = resolveCustomTest({ test, abilities, rng, ctx: rules });
-    return {
-      testId: test.id,
-      testName: test.name,
-      roll: { dice: result.roll.dice, natural: result.roll.natural, total: result.roll.total },
-      target: result.target,
-      success: result.success,
-      critical: result.critical,
-      outcome: result.outcome.description,
-      ...(result.tableRoll
-        ? {
-            tableRoll: {
-              dice: result.tableRoll.dice,
-              roll: result.tableRoll.roll,
-              result: result.tableRoll.entry.description,
-            },
-          }
-        : {}),
-      applied: applyOutcomeEffects(character, result.effects, rules, rng, { currentTime }),
-    };
+  // Each test resolves its dice and amounts before it changes anything, so
+  // one that fails leaves nothing half-applied and doesn't stop the others
+  // (or the roll that set them off) from being saved
+  return findCustomTestsByTrigger(rules, trigger).map((test): TriggeredTest => {
+    try {
+      return runTest(test, character, rules, rng, currentTime);
+    } catch (error) {
+      return {
+        testId: test.id,
+        testName: test.name,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
   });
+}
+
+function runTest(
+  test: CustomTestDefinition,
+  character: Character,
+  rules: RulesContext,
+  rng: RNG,
+  currentTime?: GameTime
+): TriggeredTestRun {
+  // Formulas see the character's trackers as they stand right now
+  const abilities = {
+    ...trackerFormulaValues(character, rules.rules.mechanics.stressConfig),
+    ...character.abilities,
+  };
+  const result = resolveCustomTest({ test, abilities, rng, ctx: rules });
+  return {
+    testId: test.id,
+    testName: test.name,
+    roll: { dice: result.roll.dice, natural: result.roll.natural, total: result.roll.total },
+    target: result.target,
+    success: result.success,
+    critical: result.critical,
+    outcome: result.outcome.description,
+    ...(result.tableRoll
+      ? {
+          tableRoll: {
+            dice: result.tableRoll.dice,
+            roll: result.tableRoll.roll,
+            result: result.tableRoll.entry.description,
+          },
+        }
+      : {}),
+    applied: applyOutcomeEffects(character, result.effects, rules, rng, { currentTime }),
+  };
 }
 
 /**
@@ -83,6 +126,7 @@ export function describeTriggeredTests(tests: TriggeredTest[]): string | undefin
   if (tests.length === 0) return undefined;
   return tests
     .map((t) => {
+      if ("error" in t) return `${t.testName} couldn't run`;
       const verdict = `${t.testName} ${t.success ? "passed" : "failed"}`;
       return t.tableRoll ? `${verdict}: ${t.tableRoll.result}` : verdict;
     })
@@ -102,7 +146,8 @@ export function emitTriggeredTests(
   toolId: string,
   causedBy?: string
 ): void {
-  for (const t of tests) {
+  const runs = tests.filter((t): t is TriggeredTestRun => !("error" in t));
+  for (const t of runs) {
     emitCustomTestResolved(
       eventBus,
       sessionId,
@@ -121,14 +166,14 @@ export function emitTriggeredTests(
       causedBy
     );
   }
-  const changes = tests.flatMap((t) => t.applied.filter((a) => a.applied).map((a) => a.note));
+  const changes = runs.flatMap((t) => t.applied.filter((a) => a.applied).map((a) => a.note));
   if (changes.length > 0) {
     emitCharacterUpdatedFor(
       eventBus,
       sessionId,
       character,
       session,
-      { triggeredTests: tests.map((t) => t.testId), effects: changes },
+      { triggeredTests: runs.map((t) => t.testId), effects: changes },
       toolId,
       causedBy
     );

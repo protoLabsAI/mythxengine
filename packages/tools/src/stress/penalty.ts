@@ -3,11 +3,10 @@
  * to a character and applying what goes past the max by the world's rule.
  */
 
-import type { Character } from "@mythxengine/types";
+import { isRollableStressAmount, type Character } from "@mythxengine/types";
 import {
   changeStress,
   ensureStressTracker,
-  parseDice,
   rollDice,
   type RNG,
   type RulesContext,
@@ -101,16 +100,17 @@ export function resolveStressAmount(
   amount: number | string,
   rng: RNG
 ): { value: number; rolled?: { expression: string; total: number } } {
+  if (!isRollableStressAmount(amount)) {
+    throw new Error(
+      `"${amount}" is not a stress amount: give a whole number or plain dice like "1d10" or "-1d6" (no ability terms).`
+    );
+  }
   if (typeof amount === "number") return { value: amount };
   const text = amount.trim();
   if (/^[+-]?\d+$/.test(text)) return { value: Number(text) };
+  // A leading minus relieves the whole roll
   const sign = text.startsWith("-") ? -1 : 1;
-  const expression = text.replace(/^[+-]\s*/, "");
-  if (parseDice(expression).ability) {
-    throw new Error(
-      `"${amount}" names an ability, which can't be rolled here: give a number or plain dice.`
-    );
-  }
+  const expression = text.replace(/^[+-]/, "");
   const total = rollDice(expression, rng).total;
   return { value: sign * total, rolled: { expression: amount, total: sign * total } };
 }

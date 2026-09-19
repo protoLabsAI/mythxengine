@@ -58,6 +58,7 @@ import type { CustomTestsConfig, CustomTestDefinition } from "./custom-tests.js"
 import { resolveAbilities, BASE_ABILITIES } from "./abilities.js";
 import { resolveDifficulties } from "./difficulties.js";
 import { resolveMechanics, BASE_HEALTH, BASE_EQUIPMENT_PARSING } from "./mechanics.js";
+import { isRollableStressAmount } from "../game/stress.js";
 
 /**
  * Complete rules configuration for a world pack
@@ -348,11 +349,7 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
           ...(outcome?.table?.entries.flatMap((e) => e.effects ?? []) ?? []),
         ];
         for (const effect of effects) {
-          if (
-            effect.type === "MODIFY_STRESS" &&
-            typeof effect.amount === "string" &&
-            !/^\s*[+-]?\s*(\d+|\d*d\d+(\s*[+-]\s*\d+)?)\s*$/i.test(effect.amount)
-          ) {
+          if (effect.type === "MODIFY_STRESS" && !isRollableStressAmount(effect.amount)) {
             errors.push(
               `Custom test ${test.id}: the ${name} outcome's stress amount "${effect.amount}" is not a number or dice`
             );

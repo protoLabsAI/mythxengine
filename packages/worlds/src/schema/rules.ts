@@ -7,6 +7,7 @@
 
 import { z } from "zod";
 import type { AbilityDefinition as TypesAbilityDefinition } from "@mythxengine/types";
+import { isRollableStressAmount } from "@mythxengine/types";
 
 // ============================================================================
 // ABILITY CONFIGURATION
@@ -401,7 +402,9 @@ export const OutcomeEffectSchema = z.discriminatedUnion("type", [
   VulnerabilityEffectSchema,
   z.object({
     type: z.literal("MODIFY_STRESS"),
-    amount: z.union([z.number().int(), z.string().min(1)]),
+    amount: z.union([z.number().int(), z.string().min(1)]).refine(isRollableStressAmount, {
+      message: 'A stress amount is a whole number or plain dice like "1d10" or "-1d6"',
+    }),
   }),
   z.object({ type: z.literal("MODIFY_MIN_STRESS"), amount: z.number().int() }),
   z.object({

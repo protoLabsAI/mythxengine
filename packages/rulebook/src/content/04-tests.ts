@@ -199,7 +199,7 @@ export const testsChapter: Chapter = {
             },
             {
               kind: "prose",
-              text: "Effects from the matched outcome and any table row are applied to the roller when the result lands, and reported one by one as `applied`. `MODIFY_ABILITY` changes the score within the ability's range, `MODIFY_STRESS` adds stress (a number or dice; negative relieves it, never below the minimum), `MODIFY_MIN_STRESS` moves the minimum, and `ADD_CONDITION` gives the roller a condition. Effects that only mean something on a condition (advantage, resistance, skill modifiers) are reported as not applied: wrap them in `ADD_CONDITION`.",
+              text: "Effects from the matched outcome and any table row are applied to the roller when the result lands, and reported one by one as `applied`. `MODIFY_ABILITY` changes the score within the ability's range, `MODIFY_STRESS` adds stress (a whole number or plain dice like `1d10`; a leading minus, as in `-1d6`, relieves the whole roll, never below the minimum; `validateRulesConfig` rejects anything else), `MODIFY_MIN_STRESS` moves the minimum, and `ADD_CONDITION` gives the roller a condition. Effects that only mean something on a condition (advantage, resistance, skill modifiers) are reported as not applied: wrap them in `ADD_CONDITION`. A triggered test that can't run (say, a formula naming a value the roller doesn't have) is reported with its error and applies nothing; the roll that set it off, and the other tests, still stand.",
             },
           ],
           canonicalSource: [

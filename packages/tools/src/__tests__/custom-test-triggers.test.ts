@@ -21,10 +21,18 @@ import {
   getDefaultRulesContext,
   type RulesContext,
 } from "@mythxengine/engine";
-import { validateRulesConfig } from "@mythxengine/types";
+import { isRollableStressAmount, validateRulesConfig } from "@mythxengine/types";
 import { rollTestTool, RollTestInputSchema } from "../dice/roll-test.js";
 import { rollCustomTestTool } from "../dice/roll-custom-test.js";
 import { applyOutcomeEffects } from "../custom-tests/apply-effects.js";
+import type { TriggeredTest, TriggeredTestRun } from "../custom-tests/triggers.js";
+
+/** A triggered test that ran (and didn't fail) */
+function ran(test: TriggeredTest | undefined): TriggeredTestRun {
+  expect(test).toBeDefined();
+  expect(test && "error" in test ? test.error : undefined).toBeUndefined();
+  return test as TriggeredTestRun;
+}
 import { attackTool, AttackInputSchema } from "../combat/attack.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
@@ -168,8 +176,8 @@ describe("a critical failure sets off the panic check", () => {
     }
     for (const seed of critSeeds) {
       const { ctx } = setup(horror(), seed, start());
-      const panic = (await rollTestTool.handler(witTest(-30), ctx)).state_delta
-        .triggered_tests?.[0];
+      const fired = (await rollTestTool.handler(witTest(-30), ctx)).state_delta.triggered_tests;
+      const panic = fired?.[0] ? ran(fired[0]) : undefined;
       if (panic?.tableRoll && !(panic.tableRoll.result in found)) {
         found[panic.tableRoll.result] = seed;
       }
@@ -188,7 +196,7 @@ describe("a critical failure sets off the panic check", () => {
       expect(envelope.state_delta.stress_gained?.current).toBe(19);
       const fired = envelope.state_delta.triggered_tests!;
       expect(fired).toHaveLength(1);
-      const panic = fired[0];
+      const panic = ran(fired[0]);
       expect(panic).toMatchObject({ testId: "panic", target: 20, success: false });
       expect(panic.roll.dice).toBe("d20");
       expect(panic.tableRoll?.roll).toBe(panic.roll.natural);
@@ -243,6 +251,41 @@ describe("a critical failure sets off the panic check", () => {
       checked++;
     }
     expect(checked).toBeGreaterThan(0);
+  });
+
+  it("reports a test that can't run, and still saves the roll and the tests that did", async () => {
+    const withBroken = () => {
+      const panic = horror().rules.customTests[0];
+      return createRulesContext({
+        mechanics: {
+          stressConfig: { model: "penalty", startingStress: 2, startingMinimum: 2, maxStress: 20 },
+        },
+        customTests: {
+          tests: [
+            // A formula naming a value nobody has: it throws when resolved
+            {
+              ...panic,
+              id: "broken",
+              name: "Broken",
+              roll: { dice: "d20", difficultyFormula: "{NOPE} + 1" },
+            },
+            panic,
+          ],
+        },
+      });
+    };
+    const seed = await seedWhere(-30, "critical_failure");
+    const { ctx, saved } = setup(withBroken(), seed, start());
+    const envelope = await rollTestTool.handler(witTest(-30), ctx);
+
+    const [broken, panic] = envelope.state_delta.triggered_tests!;
+    expect(broken).toMatchObject({ testId: "broken" });
+    expect("error" in broken && broken.error).toMatch(/formula/i);
+    expect(ran(panic).testId).toBe("panic");
+    expect(envelope.summary).toMatch(/Broken couldn't run/);
+    // The roll, its stress and the RNG were saved once
+    expect(saved().characters.pc.stress?.current).toBeGreaterThanOrEqual(19);
+    expect(saved().rng.cursor).toBeGreaterThan(0);
   });
 
   it("doesn't fire on a plain failure", async () => {
@@ -365,7 +408,7 @@ describe("applyOutcomeEffects", () => {
         rules,
         createRNG(1)
       )
-    ).toThrow(/Invalid dice/);
+    ).toThrow(/is not a stress amount/);
     expect(character.stress).toEqual({ current: 5, max: 20, minimum: 2 });
   });
 
@@ -396,5 +439,14 @@ describe("applyOutcomeEffects", () => {
     ).toEqual([
       'Custom test panic: the failure outcome\'s stress amount "lots" is not a number or dice',
     ]);
+  });
+
+  it("accepts exactly the amounts the roller can roll", () => {
+    for (const ok of [3, "3", "+2", "-2", "1d10", "d6", "-1d6", "2d6+1", " 1d4 "]) {
+      expect(isRollableStressAmount(ok), String(ok)).toBe(true);
+    }
+    for (const bad of ["1d6 + 2", "- 2", "0d6", "1d101", "101d6", "1d6+STR", "lots", 2.5]) {
+      expect(isRollableStressAmount(bad), String(bad)).toBe(false);
+    }
   });
 });
