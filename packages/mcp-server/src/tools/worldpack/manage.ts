@@ -29,6 +29,28 @@ const SECTIONS = [...ENTITY_SECTIONS, "rules", "narrativeGuidance"] as const;
 const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 50;
 
+/**
+ * Characters a page may take as sent. The MCP server sends a result as
+ * indented JSON (server.ts), so that is what is measured; clients cap tool
+ * results (protoAgent: 50,000 characters) and this leaves headroom.
+ */
+const PAGE_CHAR_BUDGET = 40_000;
+const sentLength = (value: unknown) => JSON.stringify(value, null, 2).length;
+
+/** The lookup tool that reads one entity of each section. */
+const LOOKUP_TOOL: Record<EntitySection, string> = {
+  archetypes: "get_archetype",
+  items: "get_item",
+  monsters: "get_monster",
+  encounters: "get_encounter",
+  conditions: "get_condition",
+  locations: "get_location",
+  npcs: "get_npc",
+  factions: "get_faction",
+  situations: "get_situation",
+  arcs: "get_arc",
+};
+
 const LoadWorldPackInput = z
   .object({
     packId: z.string(),
@@ -139,7 +161,7 @@ export const loadWorldPackTool: MCPToolEntry = {
         type: "integer",
         minimum: 1,
         maximum: MAX_PAGE_SIZE,
-        description: `Entities per page (entity sections only, default ${DEFAULT_PAGE_SIZE})`,
+        description: `Most entities per page (entity sections only, default ${DEFAULT_PAGE_SIZE}). Pages also stop at a size limit; follow \`nextOffset\`.`,
       },
       full: {
         type: "boolean",
@@ -161,25 +183,48 @@ export const loadWorldPackTool: MCPToolEntry = {
     }
 
     if (input.section === "rules" || input.section === "narrativeGuidance") {
+      // Not `content`: the MCP server passes a result with a top-level
+      // `content` through as an already-formatted MCP result.
       return {
         packId: input.packId,
         section: input.section,
-        content: omitInlineData(pack[input.section] ?? null),
+        block: omitInlineData(pack[input.section] ?? null),
       };
     }
 
     if (input.section) {
-      const records = Object.values(sectionRecords(pack, input.section));
-      const entries = records.slice(input.offset, input.offset + input.limit);
-      const nextOffset = input.offset + entries.length;
-      return {
+      const section = input.section;
+      const records = Object.values(sectionRecords(pack, section));
+      const page = (entries: unknown[], nextOffset: number) => ({
         packId: input.packId,
-        section: input.section,
+        section,
         total: records.length,
         offset: input.offset,
-        entries: entries.map(omitInlineData),
+        entries,
         ...(nextOffset < records.length ? { nextOffset } : {}),
-      };
+      });
+
+      // Fill the page up to `limit` entities or the character budget,
+      // whichever comes first. An entity too big for a page of its own is
+      // replaced by a pointer to its lookup tool, so every page fits.
+      const entries: unknown[] = [];
+      let next = input.offset;
+      while (next < records.length && entries.length < input.limit) {
+        const entry = omitInlineData(records[next]);
+        if (sentLength(page([...entries, entry], next + 1)) > PAGE_CHAR_BUDGET) {
+          if (entries.length > 0) break;
+          const { id, name } = records[next] as { id?: string; name?: string };
+          entries.push({
+            id,
+            name,
+            omitted: `Too large for a page (${Math.round(sentLength(entry) / 1024)} KB). Read it with ${LOOKUP_TOOL[section]}.`,
+          });
+        } else {
+          entries.push(entry);
+        }
+        next++;
+      }
+      return page(entries, next);
     }
 
     return {

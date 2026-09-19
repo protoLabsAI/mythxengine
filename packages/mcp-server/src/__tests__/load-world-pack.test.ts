@@ -2,14 +2,18 @@
  * load_world_pack returns bounded results (#796)
  *
  * MCP clients cap tool results (protoAgent: 50,000 characters) and a
- * whole pack is well over that. Runs against the real bundled packs.
+ * whole pack is well over that. Calls go through a real MCP server and
+ * client (in-memory transport), so what is measured is what a client
+ * receives, and a result the SDK would reject fails here. Runs against
+ * the real bundled packs.
  */
 
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
-import type { MCPToolEntry } from "@mythxengine/types";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
 // The state managers open the SQLite database at import time, so the
 // data dir must point somewhere disposable before they load.
@@ -29,17 +33,47 @@ const ENTITY_SECTIONS = [
   "arcs",
 ];
 
-let loadWorldPack: MCPToolEntry;
+let client: Client;
 let packIds: string[];
-const load = (args: Record<string, unknown>) =>
-  loadWorldPack.handler(args) as Promise<Record<string, unknown>>;
+
+interface Sent {
+  text: string;
+  json: Record<string, unknown>;
+}
+
+async function call(args: Record<string, unknown>): Promise<Sent> {
+  const result = await client.callTool({ name: "load_world_pack", arguments: args });
+  const content = result.content as Array<{ type: string; text: string }>;
+  if (result.isError) throw new Error(content[0]?.text);
+  const text = content[0].text;
+  return { text, json: JSON.parse(text) as Record<string, unknown> };
+}
 
 beforeAll(async () => {
   const { importBundledPacks } = await import("../state/bundled-packs.js");
-  const summary = await importBundledPacks();
-  packIds = summary.imported;
-  ({ loadWorldPackTool: loadWorldPack } = await import("../tools/worldpack/manage.js"));
+  packIds = (await importBundledPacks()).imported;
+
+  const { createMCPServer } = await import("../server.js");
+  const { createToolRegistry } = await import("../tools/index.js");
+  const server = createMCPServer(
+    { name: "load-world-pack-test", version: "0" },
+    {
+      tools: createToolRegistry(),
+      onError: (error, toolName) => ({
+        message: `Error in ${toolName}: ${error.message}`,
+        isError: true,
+      }),
+    }
+  );
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverSide);
+  client = new Client({ name: "load-world-pack-test-client", version: "0" });
+  await client.connect(clientSide);
 }, 60_000);
+
+afterAll(async () => {
+  await client?.close();
+});
 
 describe("load_world_pack", () => {
   it("has bundled packs to load", () => {
@@ -48,63 +82,81 @@ describe("load_world_pack", () => {
 
   it("returns meta and section counts by default, well under a client's cap", async () => {
     for (const packId of packIds) {
-      const result = await load({ packId });
+      const { text, json } = await call({ packId });
 
-      expect(result).toMatchObject({ packId, meta: { id: packId }, hasRules: false });
-      expect(Object.keys(result.sections as object)).toEqual(ENTITY_SECTIONS);
-      expect(result).not.toHaveProperty("pack");
-      expect(JSON.stringify(result).length).toBeLessThan(5_000);
+      expect(json).toMatchObject({ packId, meta: { id: packId }, hasRules: false });
+      expect(Object.keys(json.sections as object)).toEqual(ENTITY_SECTIONS);
+      expect(json).not.toHaveProperty("pack");
+      expect(text.length).toBeLessThan(5_000);
     }
   });
 
   it("pages through a section", async () => {
     const packId = packIds[0];
-    const { sections } = await load({ packId });
-    const total = (sections as Record<string, number>).items;
+    const total = ((await call({ packId })).json.sections as Record<string, number>).items;
     expect(total).toBeGreaterThan(4);
 
-    const first = await load({ packId, section: "items", limit: 4 });
+    const { json: first } = await call({ packId, section: "items", limit: 4 });
     expect(first).toMatchObject({ section: "items", total, offset: 0, nextOffset: 4 });
     expect(first.entries).toHaveLength(4);
 
-    const last = await load({ packId, section: "items", offset: total - 2, limit: 4 });
+    const { json: last } = await call({ packId, section: "items", offset: total - 2, limit: 4 });
     expect(last.entries).toHaveLength(2);
     expect(last).not.toHaveProperty("nextOffset");
   });
 
-  it("keeps every default-size page of every bundled pack under the cap", async () => {
+  it("keeps every page of every bundled pack under the cap as sent, at the largest page size", async () => {
     for (const packId of packIds) {
       for (const section of ENTITY_SECTIONS) {
         let offset: number | undefined = 0;
+        let seen = 0;
         while (offset !== undefined) {
-          const page: Record<string, unknown> = await load({ packId, section, offset });
-          const json = JSON.stringify(page);
-          expect(json.length, `${packId} ${section} @${offset}`).toBeLessThan(CLIENT_RESULT_CAP);
-          expect(json).not.toMatch(/"data:[^"]{257}/);
-          offset = page.nextOffset as number | undefined;
+          const { text, json } = await call({ packId, section, offset, limit: 50 });
+          expect(text.length, `${packId} ${section} @${offset}`).toBeLessThan(CLIENT_RESULT_CAP);
+          expect(text).not.toMatch(/"data:[^"]{257}/);
+          seen += (json.entries as unknown[]).length;
+          offset = json.nextOffset as number | undefined;
         }
+        expect(seen, `${packId} ${section}`).toBe(
+          ((await call({ packId })).json.sections as Record<string, number>)[section]
+        );
       }
     }
+  });
+
+  it("points an entity too large for any page at its lookup tool", async () => {
+    const { worldPackManager } = await import("../state/worldpacks.js");
+    const pack = structuredClone(await worldPackManager.get(packIds[0]))!;
+    const [npcId] = Object.keys(pack.npcs);
+    pack.npcs[npcId] = { ...pack.npcs[npcId], description: "x".repeat(60_000) };
+    await worldPackManager.save("oversized", { ...pack, meta: { ...pack.meta, id: "oversized" } });
+
+    const { text, json } = await call({ packId: "oversized", section: "npcs", limit: 50 });
+
+    expect(text.length).toBeLessThan(CLIENT_RESULT_CAP);
+    const entries = json.entries as Array<Record<string, unknown>>;
+    expect(entries[0]).toMatchObject({ id: npcId });
+    expect(entries[0].omitted).toMatch(/Read it with get_npc/);
   });
 
   it("returns the whole pack only when asked", async () => {
     const { worldPackManager } = await import("../state/worldpacks.js");
     const packId = packIds[0];
 
-    const result = await load({ packId, full: true });
+    const { json } = await call({ packId, full: true });
 
-    expect(result.pack).toEqual(await worldPackManager.get(packId));
+    expect(json.pack).toEqual(await worldPackManager.get(packId));
   });
 
-  it("reads the rules and narrative guidance blocks", async () => {
+  it("reads the rules and narrative guidance blocks through the MCP server", async () => {
     const packId = packIds[0];
-    expect(await load({ packId, section: "rules" })).toMatchObject({ content: null });
-    const guidance = await load({ packId, section: "narrativeGuidance" });
-    expect(guidance.content).toHaveProperty("plotHooks");
+    expect((await call({ packId, section: "rules" })).json).toMatchObject({ block: null });
+    const guidance = (await call({ packId, section: "narrativeGuidance" })).json;
+    expect(guidance.block).toHaveProperty("plotHooks");
   });
 
   it("rejects `section` together with `full`", async () => {
-    await expect(load({ packId: packIds[0], section: "npcs", full: true })).rejects.toThrow(
+    await expect(call({ packId: packIds[0], section: "npcs", full: true })).rejects.toThrow(
       /either `section` or `full: true`/
     );
   });
