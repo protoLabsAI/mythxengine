@@ -15,17 +15,30 @@
 
 import type { ToolContext } from "@mythxengine/types";
 
-/** The session a tool call is about: the host's, else the input's. */
-function sessionIdOf(input: unknown, ctx: ToolContext): string | undefined {
-  if (ctx.sessionId) return ctx.sessionId;
-  const id = (input as { sessionId?: unknown } | null)?.sessionId;
-  return typeof id === "string" && id !== "" ? id : undefined;
+/**
+ * The sessions a tool call may have touched: the host's and the input's.
+ * Some transports overwrite the input's id with the host's; others don't,
+ * so both are dropped when they differ.
+ */
+function sessionIdsOf(input: unknown, ctx: ToolContext): string[] {
+  const fromInput = (input as { sessionId?: unknown } | null)?.sessionId;
+  const ids = [ctx.sessionId, typeof fromInput === "string" ? fromInput : undefined];
+  return [...new Set(ids.filter((id): id is string => typeof id === "string" && id !== ""))];
 }
 
-/** Forget the cached snapshot of the call's session, if it has one. */
+/**
+ * Forget the cached snapshot of the call's session(s). Never throws: it
+ * runs while a handler's own error is on its way out, and must not replace
+ * that error (a context without a working `invalidate` just skips it).
+ */
 export function dropSessionSnapshot(input: unknown, ctx: ToolContext): void {
-  const sessionId = sessionIdOf(input, ctx);
-  if (sessionId) ctx.sessions.invalidate(sessionId);
+  for (const sessionId of sessionIdsOf(input, ctx)) {
+    try {
+      ctx.sessions.invalidate(sessionId);
+    } catch {
+      // Best effort: the handler's error is what the caller needs to see
+    }
+  }
 }
 
 /** Run a handler; if it throws, drop the session snapshot and rethrow. */

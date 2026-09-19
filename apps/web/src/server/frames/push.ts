@@ -14,7 +14,12 @@ import { withoutPendingArt } from "@/lib/frame-art";
  */
 
 import { getFitd, type RulesContext } from "@mythxengine/engine";
-import { pushRollTool, PushRollInputSchema, type PushRollEnvelope } from "@mythxengine/tools";
+import {
+  pushRollTool,
+  PushRollInputSchema,
+  runToolHandler,
+  type PushRollEnvelope,
+} from "@mythxengine/tools";
 import type { GameFrame, ToolContext } from "@mythxengine/types";
 import { createSqliteToolContext } from "../../lib/sqlite-tool-context";
 
@@ -83,14 +88,17 @@ export async function runFramePush(
   // From this point onward a failure may follow stress/RNG persistence.
   // The route turns that ambiguity into a durable recovery hold.
   options.onExecutionStart?.();
-  const envelope = (await pushRollTool.handler(
-    PushRollInputSchema.parse({
-      sessionId,
-      characterId: resolution.actorId,
-      originalRoll: resolution.roll.total,
-      originalMargin: resolution.roll.margin,
-    }),
-    { ...ctx, getRules: async () => rules }
+  const pushInput = PushRollInputSchema.parse({
+    sessionId,
+    characterId: resolution.actorId,
+    originalRoll: resolution.roll.total,
+    originalMargin: resolution.roll.margin,
+  });
+  const pushCtx: ToolContext = { ...ctx, getRules: async () => rules };
+  const envelope = (await runToolHandler(
+    () => pushRollTool.handler(pushInput, pushCtx),
+    pushInput,
+    pushCtx
   )) as PushRollEnvelope;
 
   // push_roll mutated and saved the session (stress, RNG, trauma).

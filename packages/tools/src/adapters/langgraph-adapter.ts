@@ -85,7 +85,6 @@ export function toLangGraphTools(
 export function createLangChainTool<TInput extends z.ZodTypeAny, TOutput>(
   sharedTool: SharedToolDefinition<TInput, TOutput>,
   getContext: () => ToolContext,
-
   toolFactory: (
     fn: (input: z.infer<TInput>) => Promise<string>,
     config: { name: string; description: string; schema: TInput }
