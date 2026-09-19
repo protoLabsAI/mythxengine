@@ -365,6 +365,9 @@ export const WorldGenerationSessionSchema = z.object({
 
   /** Assembled world pack ID (if complete) */
   worldPackId: z.string().nullable(),
+
+  /** Fingerprint of the pack this session last saved (see @mythxengine/types) */
+  worldPackHash: z.string().optional(),
 });
 
 export type WorldGenerationSession = z.infer<typeof WorldGenerationSessionSchema>;

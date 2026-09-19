@@ -119,6 +119,14 @@ export interface WorldGenerationSession {
 
   /** Assembled world pack ID (if complete) */
   worldPackId: string | null;
+
+  /**
+   * Fingerprint of the pack this session last saved as `worldPackId`.
+   * Re-assembly replaces that pack only while it still matches: once the
+   * pack is edited, or deleted and its id reused by another world, the
+   * session assembles into a new pack instead.
+   */
+  worldPackHash?: string;
 }
 
 /**

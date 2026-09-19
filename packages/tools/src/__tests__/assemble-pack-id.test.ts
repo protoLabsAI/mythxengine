@@ -6,7 +6,9 @@
  *   - A first assembly saves under the seed id
  *   - A second world with the same seed id gets a suffixed id and leaves
  *     the first world untouched; the result and the pack's meta report it
- *   - Re-assembling a session replaces that session's own pack in place
+ *   - Re-assembling a session replaces that session's own pack in place,
+ *     but only while it is exactly what the session saved: an edited pack,
+ *     or an id reused by another world after a delete, is left alone
  */
 
 import { describe, it, expect, vi } from "vitest";
@@ -150,5 +152,49 @@ describe("assemble_world_pack pack id", () => {
       name: "Another Derelict Station, Revised",
     });
     expect(packs.get("derelict-station")?.meta.name).toBe("Derelict Station");
+  });
+
+  it("leaves another world alone when its own pack was deleted and the id reused", async () => {
+    const { ctx, sessionMap, packs } = createContext([
+      sessionWithSeed("gen-1", "derelict-station", "Derelict Station"),
+      sessionWithSeed("gen-2", "derelict-station", "Another Derelict Station"),
+    ]);
+    await assembleWorldPackTool.handler({ sessionId: "gen-1" }, ctx);
+    await ctx.worldPacks.delete("derelict-station");
+    await assembleWorldPackTool.handler({ sessionId: "gen-2" }, ctx);
+    expect(packs.get("derelict-station")?.meta.name).toBe("Another Derelict Station");
+
+    const again = await assembleWorldPackTool.handler({ sessionId: "gen-1" }, ctx);
+
+    expect(again.packId).toBe("derelict-station-2");
+    expect(again.message).toContain('"derelict-station" has changed');
+    expect(packs.get("derelict-station")?.meta.name).toBe("Another Derelict Station");
+    expect(sessionMap.get("gen-1")?.worldPackId).toBe("derelict-station-2");
+  });
+
+  it("keeps edits made to its pack after assembly", async () => {
+    const { ctx, packs } = createContext([
+      sessionWithSeed("gen-1", "derelict-station", "Derelict Station"),
+    ]);
+    await assembleWorldPackTool.handler({ sessionId: "gen-1" }, ctx);
+    const assembled = packs.get("derelict-station")!;
+    packs.set("derelict-station", { ...assembled, meta: { ...assembled.meta, name: "Edited" } });
+
+    const again = await assembleWorldPackTool.handler({ sessionId: "gen-1" }, ctx);
+
+    expect(again.packId).toBe("derelict-station-2");
+    expect(packs.get("derelict-station")?.meta.name).toBe("Edited");
+  });
+
+  it("re-assembles in place again after re-assembling in place", async () => {
+    const { ctx, packs } = createContext([
+      sessionWithSeed("gen-1", "derelict-station", "Derelict Station"),
+    ]);
+    await assembleWorldPackTool.handler({ sessionId: "gen-1" }, ctx);
+    await assembleWorldPackTool.handler({ sessionId: "gen-1" }, ctx);
+    const third = await assembleWorldPackTool.handler({ sessionId: "gen-1" }, ctx);
+
+    expect(third.packId).toBe("derelict-station");
+    expect([...packs.keys()]).toEqual(["derelict-station"]);
   });
 });

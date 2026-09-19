@@ -4,6 +4,7 @@
  * Combines all generated content into a complete WorldContentPack.
  */
 
+import { createHash } from "crypto";
 import { z } from "zod";
 import { merge } from "lodash-es";
 import { defineSharedTool } from "@mythxengine/types";
@@ -98,6 +99,11 @@ function mergeById<T extends { id: string }>(base: T[], expanded: T[]): T[] {
   return Array.from(result.values());
 }
 
+/** Identifies a pack's exact content, to tell this session's pack from a changed one. */
+function fingerprint(pack: unknown): string {
+  return createHash("sha256").update(JSON.stringify(pack)).digest("hex");
+}
+
 /**
  * Convert array to record by ID
  */
@@ -112,7 +118,7 @@ function toRecord<T extends { id: string }>(items: T[]): Record<string, T> {
 export const assembleWorldPackTool = defineSharedTool({
   name: "assemble_world_pack",
   description:
-    "Combine all generated content into a complete WorldContentPack and save it. Never replaces another world: if the seed's id is taken, the pack is saved under a suffixed id (-2, -3, …), reported as `packId`. Re-assembling the same session updates its own pack.",
+    "Combine all generated content into a complete WorldContentPack and save it. Never replaces another world: if the seed's id is taken, the pack is saved under a suffixed id (-2, -3, …), reported as `packId`. Re-assembling the same session updates its own pack, unless that pack has been edited since, in which case it is saved as a new pack.",
   inputSchema: AssembleWorldPackInputSchema,
 
   handler: async (input, ctx): Promise<AssembleWorldPackOutput> => {
@@ -223,21 +229,36 @@ export const assembleWorldPackTool = defineSharedTool({
     const warningCount = validationIssues.filter((i) => i.type === "warning").length;
 
     // Save the world pack (even with warnings — only block on errors if desired).
-    // Re-assembling replaces this session's own pack. A first assembly never
-    // replaces another world: the seed id is a model-written slug, so two
-    // worlds can share it, and a taken id gets a suffix instead.
+    // Never replace another world. The seed id is a model-written slug, so two
+    // worlds can share it: a taken id gets a suffix instead. Re-assembling
+    // replaces this session's own pack, but only while it is exactly what this
+    // session saved; once edited, or deleted and its id reused, it is no longer
+    // this session's to replace.
     const ownPackId = session.generation.worldPackId;
+    const ownPack = ownPackId ? await ctx.worldPacks.get(ownPackId) : null;
+    const ownPackUnchanged =
+      ownPack != null &&
+      session.generation.worldPackHash !== undefined &&
+      fingerprint(ownPack) === session.generation.worldPackHash;
+
     let packId: string;
-    if (ownPackId && (await ctx.worldPacks.get(ownPackId))) {
+    let saved!: WorldContentPack;
+    if (ownPackId && ownPackUnchanged) {
       packId = ownPackId;
-      await ctx.worldPacks.save(packId, { ...worldPack, meta: { ...meta, id: packId } });
+      saved = { ...worldPack, meta: { ...meta, id: packId } };
+      await ctx.worldPacks.save(packId, saved);
     } else {
-      packId = await ctx.worldPacks.create(worldSeed.id, (id) => ({
-        ...worldPack,
-        meta: { ...meta, id },
-      }));
+      packId = await ctx.worldPacks.create(worldSeed.id, (id) => {
+        saved = { ...worldPack, meta: { ...meta, id } };
+        return saved;
+      });
     }
-    const renamed = packId !== worldSeed.id;
+    const idNote =
+      packId === (ownPackId ?? worldSeed.id)
+        ? ""
+        : ownPack
+          ? ` Saved as "${packId}": "${ownPackId}" has changed since this session assembled it.`
+          : ` Saved as "${packId}" because "${worldSeed.id}" belongs to another world.`;
 
     // Auto-generate archetype portraits if pixelgen is available
     if (ctx.worldMedia) {
@@ -262,6 +283,7 @@ export const assembleWorldPackTool = defineSharedTool({
     // Update session — set both the generation tracker and the top-level worldPackId
     // The top-level field is used by the web app to link sessions to worlds
     session.generation.worldPackId = packId;
+    session.generation.worldPackHash = fingerprint(saved);
     session.generation.status = "complete";
     session.worldPackId = packId;
     await ctx.sessions.save(session);
@@ -272,10 +294,6 @@ export const assembleWorldPackTool = defineSharedTool({
         : warningCount > 0
           ? ` Validation: ${warningCount} warnings (no errors).`
           : " Validation: passed.";
-
-    const idNote = renamed
-      ? ` Saved as "${packId}" because "${worldSeed.id}" belongs to another world.`
-      : "";
 
     return {
       message: `World pack assembled and saved.${idNote}${validSuffix}`,
