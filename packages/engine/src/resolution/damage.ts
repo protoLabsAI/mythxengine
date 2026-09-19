@@ -50,17 +50,19 @@ export function calculateDamage(
   const rawDamage = roll.total + abilityBonus;
 
   // Damage reduction always comes off first, even through anti-armor or
-  // broken armor
-  const damageReduction = Math.min(Math.max(0, options.damageReduction ?? 0), rawDamage);
+  // broken armor. A missing or non-finite reduction counts as none.
+  const reduction = Number.isFinite(options.damageReduction) ? options.damageReduction! : 0;
+  const damageReduction = Math.min(Math.max(0, reduction), Math.max(0, rawDamage));
   const afterReduction = rawDamage - damageReduction;
 
   if (damageConfig.armorBreaks) {
-    // Armor is a threshold: anti-armor ignores and destroys it; a hit below
-    // it is ignored entirely; a hit at or above it destroys it and the rest
-    // of the damage goes through.
+    // Armor is a threshold, replacing subtractArmor: anti-armor ignores and
+    // destroys it; a hit below it is ignored entirely (minimumDamage
+    // included); a hit at or above it destroys it and the rest of the
+    // damage goes through (at least minimumDamage).
     if (options.antiArmor) {
       return {
-        damage: afterReduction,
+        damage: Math.max(damageConfig.minimumDamage, afterReduction),
         roll,
         rawDamage,
         armorReduction: 0,

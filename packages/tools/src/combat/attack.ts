@@ -205,23 +205,26 @@ function buildSummary(
 }
 
 /**
- * Attack tool definition
- */
-/**
- * Zero the armor value combat reads (an explicit `armor` number, else the
- * equipment's), and mark worn armor as destroyed so the sheet says so.
+ * Zero every armor value combat can read (an explicit `armor` number, the
+ * equipment's `armorValue`, or the "+N" in the armor name), and mark worn
+ * armor as destroyed so the sheet says so.
  */
 function breakArmor(defender: Character | Enemy): void {
   const equipment = "equipment" in defender ? defender.equipment : undefined;
   if (typeof defender.armor === "number") {
     defender.armor = 0;
-  } else if (equipment) {
+  }
+  if (equipment && (equipment.armorValue !== undefined || typeof defender.armor !== "number")) {
     equipment.armorValue = 0;
   }
   if (equipment?.armor && !equipment.armor.endsWith("(destroyed)")) {
     equipment.armor = `${equipment.armor} (destroyed)`;
   }
 }
+
+/**
+ * Attack tool definition
+ */
 
 export const attackTool = defineSharedTool({
   name: "attack",
@@ -385,10 +388,20 @@ export const attackTool = defineSharedTool({
           input.sessionId,
           defender as Character,
           session,
-          { hpDelta: -damageDealt },
+          { hpDelta: -damageDealt, ...(result.armorDestroyed ? { armorDestroyed: true } : {}) },
           "attack"
         );
       }
+    } else if (result.armorDestroyed && isPlayerCharacter(session, input.defenderId)) {
+      // A hit that only broke the armor still changes the sheet
+      emitCharacterUpdatedFor(
+        ctx.eventBus,
+        input.sessionId,
+        defender as Character,
+        session,
+        { armorDestroyed: true },
+        "attack"
+      );
     }
 
     // Build roll info with advantage details
@@ -477,7 +490,9 @@ export const attackTool = defineSharedTool({
     return {
       status: "ok",
       outcome: result.outcome,
-      summary: buildSummary(attacker.name, defender.name, weapon.name, result.outcome, defeated),
+      summary:
+        buildSummary(attacker.name, defender.name, weapon.name, result.outcome, defeated) +
+        (result.armorDestroyed ? " (armor destroyed)" : ""),
       result: innerResult,
       state_delta: stateDelta,
       suggested_next: suggestedNext,

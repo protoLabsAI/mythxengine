@@ -34,7 +34,7 @@ function gunner(): Enemy {
   };
 }
 
-function pc(): Character {
+function pc(equipment: Partial<Character["equipment"]> = {}, armor?: number): Character {
   return {
     id: "pc",
     name: "Vasquez",
@@ -48,7 +48,8 @@ function pc(): Character {
     personality: [],
     psychology: { fears: [], goals: [], ambitions: [], bonds: [], flaws: [] },
     archetypeId: "test",
-    equipment: { weapons: [], armor: "Vaccsuit", armorValue: 3, gear: [] },
+    equipment: { weapons: [], armor: "Vaccsuit", armorValue: 3, gear: [], ...equipment },
+    ...(armor === undefined ? {} : { armor }),
   };
 }
 
@@ -56,14 +57,20 @@ function thing(): Enemy {
   return { ...gunner(), id: "thing", name: "The Thing", hp: { current: 50, max: 50 }, armor: 3 };
 }
 
-function setup(rules: RulesContext, seed: number) {
+function setup(rules: RulesContext, seed: number, character: Character = pc(), damage = 20) {
   const session = {
     metadata: { id: "s1", name: "s1", createdAt: "", updatedAt: "" },
     rng: { seed, cursor: 0 },
     seq: 0,
-    characters: { pc: pc() },
+    characters: { pc: character },
     npcs: {},
-    enemies: { gunner: gunner(), thing: thing() },
+    enemies: {
+      gunner: {
+        ...gunner(),
+        attacks: [{ name: "Rifle", damage: `d1+${damage - 1}`, ability: "STR" }],
+      },
+      thing: thing(),
+    },
     combat: null,
     notes: [],
     flags: [],
@@ -79,8 +86,9 @@ function setup(rules: RulesContext, seed: number) {
     delete: vi.fn(),
     list: vi.fn(async () => []),
   };
+  const publish = vi.fn();
   const eventBus: IEventBus = {
-    publish: vi.fn(),
+    publish,
     subscribe: vi.fn(() => () => {}),
     psubscribe: vi.fn(() => () => {}),
   };
@@ -90,7 +98,7 @@ function setup(rules: RulesContext, seed: number) {
     getRules: vi.fn(async () => rules),
     eventBus,
   };
-  return { ctx, saved: () => sessions.get("s1")! };
+  return { ctx, publish, saved: () => sessions.get("s1")! };
 }
 
 const shoot = (defenderId: string) =>
@@ -126,6 +134,48 @@ describe("attack with breaking armor", () => {
     expect(equipment.armor).toBe("Vaccsuit (destroyed)");
     // The equipment is what combat read, so no explicit armor field appears
     expect(armor).toBeUndefined();
+  });
+
+  it("breaks armor that came only from the name's +N", async () => {
+    const seed = await hittingSeed("pc");
+    const { ctx, saved } = setup(
+      breaking(),
+      seed,
+      pc({ armor: "Vaccsuit +3", armorValue: undefined })
+    );
+    const envelope = await attackTool.handler(shoot("pc"), ctx);
+
+    expect(envelope.result.damage).toBe(17);
+    const { equipment } = saved().characters.pc;
+    expect(equipment.armorValue).toBe(0);
+    expect(equipment.armor).toBe("Vaccsuit +3 (destroyed)");
+  });
+
+  it("zeroes an explicit armor value and a stale equipment one together", async () => {
+    const seed = await hittingSeed("pc");
+    const { ctx, saved } = setup(breaking(), seed, pc({ armorValue: 4 }, 3));
+    await attackTool.handler(shoot("pc"), ctx);
+
+    const character = saved().characters.pc;
+    expect(character.armor).toBe(0);
+    expect(character.equipment.armorValue).toBe(0);
+  });
+
+  it("reports a break that does no damage", async () => {
+    const seed = await hittingSeed("pc");
+    // 3 damage against armor 3: the armor breaks and nothing gets through
+    const { ctx, publish, saved } = setup(breaking(), seed, pc(), 3);
+    const envelope = await attackTool.handler(shoot("pc"), ctx);
+
+    expect(envelope.result.damage).toBe(0);
+    expect(envelope.state_delta.armor_destroyed).toBe(true);
+    expect(envelope.summary).toMatch(/\(armor destroyed\)$/);
+    expect(saved().characters.pc.equipment.armorValue).toBe(0);
+    const updates = publish.mock.calls
+      .map(([, event]) => event)
+      .filter((event) => event.type === "CHARACTER_UPDATED");
+    expect(updates).toHaveLength(1);
+    expect(JSON.stringify(updates[0].payload)).toContain("armorDestroyed");
   });
 
   it("leaves armor alone in the default world", async () => {

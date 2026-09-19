@@ -74,6 +74,27 @@ describe("calculateDamage with breaking armor", () => {
       damageReduction: 3,
     });
   });
+
+  it("treats a non-finite damage reduction as none", () => {
+    expect(hit(6, 0, breaking(), { damageReduction: Number.NaN })).toMatchObject({
+      damage: 6,
+      damageReduction: 0,
+    });
+  });
+
+  it("applies minimumDamage to any hit armor doesn't stop", () => {
+    const rules = createRulesContext({
+      mechanics: { damage: { armorBreaks: true, minimumDamage: 1 } },
+    });
+    // Ignored below the armor, minimum or not
+    expect(hit(3, 5, rules)).toMatchObject({ damage: 0, armorDestroyed: false });
+    // Breaking it exactly, or anti-armor soaked by reduction, still deals the minimum
+    expect(hit(5, 5, rules)).toMatchObject({ damage: 1, armorDestroyed: true });
+    expect(hit(3, 4, rules, { damageReduction: 5, antiArmor: true })).toMatchObject({
+      damage: 1,
+      armorDestroyed: true,
+    });
+  });
 });
 
 describe("calculateDamage in the default world", () => {
@@ -115,7 +136,7 @@ function attacker(): Character {
   };
 }
 
-function defender(armor: number): Enemy {
+function defender(armor: number, damageReduction?: number): Enemy {
   return {
     id: "thing",
     name: "The Thing",
@@ -125,14 +146,21 @@ function defender(armor: number): Enemy {
     conditions: [],
     attacks: [],
     armor,
+    ...(damageReduction === undefined ? {} : { damageReduction }),
     threat: "standard",
   };
 }
 
-function attack(seed: number, weapon: Weapon, armor: number, rules = breaking()) {
+function attack(
+  seed: number,
+  weapon: Weapon,
+  armor: number,
+  rules = breaking(),
+  damageReduction?: number
+) {
   return resolveAttack({
     attacker: attacker(),
-    defender: defender(armor),
+    defender: defender(armor, damageReduction),
     weapon,
     rng: createRNG(seed),
     rules,
@@ -140,8 +168,11 @@ function attack(seed: number, weapon: Weapon, armor: number, rules = breaking())
 }
 
 /** First seed whose attack has the given outcome. */
-function seedFor(outcome: "success" | "partial" | "failure", weapon: Weapon): number {
-  const seed = [...Array(200).keys()]
+function seedFor(
+  outcome: "success" | "partial" | "failure" | "critical_success",
+  weapon: Weapon
+): number {
+  const seed = [...Array(500).keys()]
     .map((s) => s + 1)
     .find((s) => attack(s, weapon, 1).outcome === outcome);
   if (seed === undefined) throw new Error(`no ${outcome} seed in range`);
@@ -165,8 +196,23 @@ describe("resolveAttack with breaking armor", () => {
     }
   });
 
+  it("takes the defender's damage reduction off first", () => {
+    const weapon = fixed(20);
+    const seed = seedFor("success", weapon);
+    expect(attack(seed, weapon, 3, breaking(), 2).damage).toBe(15);
+    expect(attack(seed, weapon, 3, getDefaultRulesContext(), 2).damage).toBe(15);
+  });
+
+  it("multiplies a crit after the armor step, so armor still stops it", () => {
+    const weapon = fixed(4);
+    const result = attack(seedFor("critical_success", weapon), weapon, 5);
+    expect(result.outcome).toBe("critical_success");
+    expect(result.damage).toBe(0);
+    expect(result.armorDestroyed).toBeUndefined();
+  });
+
   it("knows an anti-armor weapon by its AA or anti-armor property", () => {
-    for (const property of ["AA", "anti-armor", "Anti Armor"]) {
+    for (const property of ["AA", "anti-armor", "Anti Armor", "[AA]", "anti-armour"]) {
       const weapon = fixed(4, [property]);
       const result = attack(seedFor("success", weapon), weapon, 10);
       expect(result.armorDestroyed).toBe(true);

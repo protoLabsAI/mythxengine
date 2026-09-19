@@ -207,7 +207,7 @@ export const combatChapter: Chapter = {
                 "weapon.damage": "the weapon's damage expression (e.g. `1d8`)",
                 abilityMod: "the attacker's relevant ability score",
                 damageReduction:
-                  "the defender's `damageReduction` (default 0), taken off every hit first and never below 0",
+                  "the defender's `damageReduction` (default 0), taken off every hit first and never below 0. Nothing sets it yet: pack and tool inputs come with the ability-set work (#780). An armor item's `damageReduction` in a world pack is its armor value, not this.",
                 armor: "the defender's armor value (see precedence below)",
                 addAbility: "default true",
                 subtractArmor: "default true",
@@ -239,7 +239,7 @@ export const combatChapter: Chapter = {
               kind: "callout",
               tone: "info",
               title: "Worlds can make armor break",
-              text: "With `mechanics.damage.armorBreaks: true`, armor is a threshold rather than a subtraction. After damage reduction, a hit below the armor value is ignored entirely. A hit at or above it destroys the armor, and the damage beyond the armor goes through. A weapon with an `AA` or `anti-armor` property ignores armor and destroys it. Only a full hit breaks armor: a graze never does. When armor breaks, the `attack` tool zeroes the armor value combat read (`defender.armor`, else `equipment.armorValue`), marks worn armor `(destroyed)`, and reports `armor_destroyed` in its state delta.",
+              text: "With `mechanics.damage.armorBreaks: true`, armor is a threshold rather than a subtraction, and `subtractArmor` no longer applies. After damage reduction, a hit below the armor value is ignored entirely (no `minimumDamage`). A hit at or above it destroys the armor, and the damage beyond the armor goes through, at least `minimumDamage`. A weapon with an `AA` or `anti-armor` property ignores armor and destroys it, also dealing at least `minimumDamage`. Only a full hit breaks armor: a graze never does, and crits multiply after the armor step. When armor breaks, the `attack` tool zeroes every armor value combat can read, marks worn armor `(destroyed)`, adds `(armor destroyed)` to the summary, and reports `armor_destroyed` in its state delta.",
             },
             {
               kind: "callout",

@@ -173,10 +173,11 @@ function getDamageMultiplier(
 
 /**
  * An anti-armor weapon ignores and destroys armor (worlds with
- * `damage.armorBreaks`). Marked by an "AA" or "anti-armor" property.
+ * `damage.armorBreaks`). Marked by an "AA" or "anti-armor" property
+ * ("[AA]", "anti armour" and the like count too).
  */
 function isAntiArmor(weapon: Weapon): boolean {
-  return (weapon.properties ?? []).some((p) => /^(aa|anti[- ]armor)$/i.test(p.trim()));
+  return (weapon.properties ?? []).some((p) => /^\[?(aa|anti[- ]?armou?r)\]?$/i.test(p.trim()));
 }
 
 /**

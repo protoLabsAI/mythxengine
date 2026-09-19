@@ -190,8 +190,14 @@ function buildMechanicsSection(rules: WorldRulesConfig): string {
   if (damage.addAbility !== false) damageComponents.push("ability modifier");
   // Build damage formula with proper subtraction for armor
   let damageFormula = damageComponents.join(" + ");
-  if (damage.subtractArmor !== false) damageFormula += " - armor";
-  lines.push(`- Damage: ${damageFormula} (minimum ${damage.minimumDamage ?? 0})`);
+  if (damage.armorBreaks) {
+    lines.push(
+      `- Damage: ${damageFormula}, less the target's damage reduction. Armor is a threshold: a hit below it does nothing; a hit at or above it destroys the armor and the rest goes through (minimum ${damage.minimumDamage ?? 0}). Anti-armor (AA) weapons ignore and destroy armor.`
+    );
+  } else {
+    if (damage.subtractArmor !== false) damageFormula += " - armor";
+    lines.push(`- Damage: ${damageFormula} (minimum ${damage.minimumDamage ?? 0})`);
+  }
 
   // Resistance/Vulnerability
   const resMult = mechanics?.resistanceMultiplier ?? 0.5;
