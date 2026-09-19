@@ -326,7 +326,7 @@ Defined in `packages/mcp-server/src/tools/`, NOT in shared. Available to MCP cli
 | `export_world_pack`    | Export to JSON / markdown                           | `packages/mcp-server/src/tools/worldpack/export.ts`     |
 | `import_world_pack`    | Import from a JSON file or inline JSON              | `packages/mcp-server/src/tools/worldpack/import.ts`     |
 | `delete_world_pack`    | Remove a world pack                                 | `packages/mcp-server/src/tools/worldpack/manage.ts`     |
-| `load_world_pack`      | Load full world pack                                | `packages/mcp-server/src/tools/worldpack/manage.ts`     |
+| `load_world_pack`      | Meta + counts; pages sections; `full` opt-in        | `packages/mcp-server/src/tools/worldpack/manage.ts`     |
 | `validate_world_pack`  | Check for errors and missing references             | `packages/mcp-server/src/tools/worldpack/validate.ts`   |
 | `generate_world_books` | Generate print-ready books from a world pack        | `packages/mcp-server/src/tools/books/worldbooks.ts`     |
 | `generate_appendices`  | Generate appendices (items, conditions, encounters) | `packages/mcp-server/src/tools/books/worldbooks.ts`     |

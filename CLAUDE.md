@@ -305,7 +305,7 @@ for the presentation model.
 - `export_world_pack` - Export to JSON/markdown
 - `import_world_pack` - Import a pack from a JSON file or inline JSON (validated; refuses to replace an existing id unless `overwrite`)
 - `list_world_packs` - List all world packs
-- `load_world_pack` - Load full world pack
+- `load_world_pack` - Inspect a world pack: meta and section counts by default, a section a page at a time, the whole pack only with `full: true`
 - `load_world_summary` - Load compact GM reference (~15KB)
 - `delete_world_pack` - Remove a world pack
 - `get_archetype` - Get full archetype details
