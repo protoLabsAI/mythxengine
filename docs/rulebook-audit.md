@@ -649,7 +649,14 @@ abilityMod : 0)`.
   - `damage = max(minimumDamage, rawDamage − (subtractArmor ?
 armor : 0))`.
   - Defaults: `addAbility=true, subtractArmor=true,
-minimumDamage=0`.
+minimumDamage=0, armorBreaks=false`.
+  - A defender's `damageReduction` (Character and Enemy, default 0)
+    comes off every hit first (#787).
+  - `armorBreaks` (#787): armor is a threshold. Below it a hit is
+    ignored; at or above it the armor is destroyed and the rest goes
+    through. `AA` / `anti-armor` weapons ignore and destroy armor.
+    Only a full hit breaks armor, and the `attack` tool zeroes the
+    armor value combat read.
 - **Armor source order**
   (`packages/engine/src/resolution/combat.ts:171-189`):
   1. `defender.armor` (Enemy or new Character `armor` field).

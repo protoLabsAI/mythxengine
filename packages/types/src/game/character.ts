@@ -99,6 +99,9 @@ export interface Character {
    */
   armor?: number;
 
+  /** Damage reduction: always taken off a hit first, even through anti-armor or broken armor */
+  damageReduction?: number;
+
   /**
    * Unified inventory system (optional)
    * When present, this takes precedence over `equipment` for item resolution.
@@ -206,6 +209,8 @@ export interface Enemy {
   abilities: Abilities;
   hp: { current: number; max: number };
   armor: number;
+  /** Damage reduction: always taken off a hit first, even through anti-armor or broken armor */
+  damageReduction?: number;
   attacks: Weapon[];
   conditions: Condition[];
   threat: "minion" | "standard" | "elite" | "boss";

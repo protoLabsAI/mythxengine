@@ -109,6 +109,8 @@ export interface AttackResult {
     max: number;
   };
   defeated: boolean;
+  /** The hit destroyed the defender's armor (worlds with damage.armorBreaks) */
+  armorDestroyed?: boolean;
   position: Position;
   /** Effect level used for this attack (mechanical multiplier on damage). */
   effectLevel: EffectLevel;
@@ -123,6 +125,8 @@ export interface AttackStateDelta {
   rng_advanced: true;
   hp_delta: number;
   defender_defeated: boolean;
+  /** The hit destroyed the defender's armor */
+  armor_destroyed?: true;
   clocks_ticked?: ClockTickResult[];
 }
 
@@ -203,6 +207,22 @@ function buildSummary(
 /**
  * Attack tool definition
  */
+/**
+ * Zero the armor value combat reads (an explicit `armor` number, else the
+ * equipment's), and mark worn armor as destroyed so the sheet says so.
+ */
+function breakArmor(defender: Character | Enemy): void {
+  const equipment = "equipment" in defender ? defender.equipment : undefined;
+  if (typeof defender.armor === "number") {
+    defender.armor = 0;
+  } else if (equipment) {
+    equipment.armorValue = 0;
+  }
+  if (equipment?.armor && !equipment.armor.endsWith("(destroyed)")) {
+    equipment.armor = `${equipment.armor} (destroyed)`;
+  }
+}
+
 export const attackTool = defineSharedTool({
   name: "attack",
   description:
@@ -322,6 +342,12 @@ export const attackTool = defineSharedTool({
     }
     const appliedDamage = hpBefore - defender.hp.current;
 
+    // A hit that broke the defender's armor leaves them without it
+    // (worlds with damage.armorBreaks)
+    if (result.armorDestroyed) {
+      breakArmor(defender);
+    }
+
     // Update RNG state
     session.rng = rng.getState();
     await ctx.sessions.save(session);
@@ -421,6 +447,7 @@ export const attackTool = defineSharedTool({
         max: defender.hp.max,
       },
       defeated,
+      ...(result.armorDestroyed ? { armorDestroyed: true } : {}),
       position,
       effectLevel: input.effectLevel ?? "standard",
     };
@@ -433,6 +460,7 @@ export const attackTool = defineSharedTool({
       rng_advanced: true,
       hp_delta: damageDealt > 0 ? -damageDealt : 0,
       defender_defeated: defeated,
+      ...(result.armorDestroyed ? { armor_destroyed: true as const } : {}),
     };
     if (clocksTicked) {
       stateDelta.clocks_ticked = clocksTicked;

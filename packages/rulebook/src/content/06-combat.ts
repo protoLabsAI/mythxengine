@@ -196,16 +196,18 @@ export const combatChapter: Chapter = {
           audience: "both",
           tags: ["combat"],
           summary:
-            "`damage = max(minimumDamage, rollDice(weapon.damage) + ability − armor)`, with each addend toggleable via `mechanics.damage`. Armor is sourced from defender fields in a fixed precedence.",
+            "`damage = max(minimumDamage, rollDice(weapon.damage) + ability − damageReduction − armor)`, with each addend toggleable via `mechanics.damage`. Armor is sourced from defender fields in a fixed precedence. A world can make armor a threshold that breaks instead (`armorBreaks`).",
           body: [
             {
               kind: "formula",
               name: "Damage",
               expression:
-                "damage = max(minimumDamage, rollDice(weapon.damage) + (addAbility ? abilityMod : 0) − (subtractArmor ? armor : 0))",
+                "damage = max(minimumDamage, rollDice(weapon.damage) + (addAbility ? abilityMod : 0) − damageReduction − (subtractArmor ? armor : 0))",
               variables: {
                 "weapon.damage": "the weapon's damage expression (e.g. `1d8`)",
                 abilityMod: "the attacker's relevant ability score",
+                damageReduction:
+                  "the defender's `damageReduction` (default 0), taken off every hit first and never below 0",
                 armor: "the defender's armor value (see precedence below)",
                 addAbility: "default true",
                 subtractArmor: "default true",
@@ -236,6 +238,12 @@ export const combatChapter: Chapter = {
             {
               kind: "callout",
               tone: "info",
+              title: "Worlds can make armor break",
+              text: "With `mechanics.damage.armorBreaks: true`, armor is a threshold rather than a subtraction. After damage reduction, a hit below the armor value is ignored entirely. A hit at or above it destroys the armor, and the damage beyond the armor goes through. A weapon with an `AA` or `anti-armor` property ignores armor and destroys it. Only a full hit breaks armor: a graze never does. When armor breaks, the `attack` tool zeroes the armor value combat read (`defender.armor`, else `equipment.armorValue`), marks worn armor `(destroyed)`, and reports `armor_destroyed` in its state delta.",
+            },
+            {
+              kind: "callout",
+              tone: "info",
               title: "Critical hit interaction",
               text: "Critical-hit multiplication happens *before* resistance / vulnerability multiplication and *before* armor subtraction is reapplied — armor is subtracted once, on the raw damage roll, not after the crit multiplier.",
             },
@@ -243,6 +251,7 @@ export const combatChapter: Chapter = {
           numbers: [
             { name: "Add ability default", value: true, source: "BASE_DAMAGE.addAbility" },
             { name: "Subtract armor default", value: true, source: "BASE_DAMAGE.subtractArmor" },
+            { name: "Armor breaks default", value: false, source: "BASE_DAMAGE.armorBreaks" },
             { name: "Minimum damage", value: 0, source: "BASE_DAMAGE.minimumDamage" },
           ],
           canonicalSource: [

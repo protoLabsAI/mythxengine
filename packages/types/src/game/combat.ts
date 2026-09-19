@@ -52,6 +52,8 @@ export interface AttackResult {
   advantageState: RollAdvantageState;
   /** Damage modification info if resistance/vulnerability applied */
   damageModification?: DamageModification;
+  /** The hit destroyed the defender's armor (worlds with `damage.armorBreaks`) */
+  armorDestroyed?: boolean;
 
   // Three-tier outcome fields (FitD/PbtA style)
   /** Primary outcome - use this instead of hit boolean */

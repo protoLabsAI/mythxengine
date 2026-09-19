@@ -33,6 +33,13 @@ export interface DamageConfig {
   minimumDamage: number;
   /** Multiplier applied to damage on a partial-hit / graze (default: 0.5) */
   grazeMultiplier: number;
+  /**
+   * Armor as a threshold that breaks (default: false, armor subtracts from
+   * every hit). When true, a hit below the armor's value is ignored
+   * entirely; a hit at or above it destroys the armor and the rest of the
+   * damage goes through. Anti-armor weapons ignore and destroy armor.
+   */
+  armorBreaks: boolean;
 }
 
 /**
@@ -195,6 +202,7 @@ export const BASE_DAMAGE: DamageConfig = {
   subtractArmor: true,
   minimumDamage: 0,
   grazeMultiplier: 0.5,
+  armorBreaks: false,
 };
 
 /**

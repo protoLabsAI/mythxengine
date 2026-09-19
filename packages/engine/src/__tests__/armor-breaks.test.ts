@@ -1,0 +1,188 @@
+/**
+ * Armor that breaks (#787): in a world with `damage.armorBreaks`, armor is
+ * a threshold rather than a subtraction. Damage reduction comes off every
+ * hit first, and anti-armor weapons ignore and destroy armor.
+ */
+
+import { describe, it, expect } from "vitest";
+import type { Character, Enemy, Weapon } from "@mythxengine/types";
+import { calculateDamage } from "../resolution/damage.js";
+import { resolveAttack } from "../resolution/combat.js";
+import { createRulesContext, getDefaultRulesContext, type RulesContext } from "../rules/context.js";
+import { createRNG } from "../rng/index.js";
+
+const breaking = () => createRulesContext({ mechanics: { damage: { armorBreaks: true } } });
+
+/** A weapon that always deals exactly `n` damage (d1 + n-1). */
+const fixed = (n: number, properties?: string[]): Weapon => ({
+  name: "Test",
+  damage: `d1+${n - 1}`,
+  ability: "STR",
+  properties,
+});
+
+function hit(
+  damage: number,
+  armor: number,
+  rules: RulesContext,
+  options: { damageReduction?: number; antiArmor?: boolean } = {}
+) {
+  return calculateDamage(fixed(damage), 0, armor, createRNG(1), rules, options);
+}
+
+describe("calculateDamage with breaking armor", () => {
+  it("ignores a hit below the armor, leaving it intact", () => {
+    expect(hit(6, 7, breaking())).toMatchObject({ damage: 0, armorDestroyed: false });
+  });
+
+  it("destroys the armor on a hit at or above it, and the rest goes through", () => {
+    expect(hit(6, 6, breaking())).toMatchObject({ damage: 0, armorDestroyed: true });
+    expect(hit(6, 4, breaking())).toMatchObject({ damage: 2, armorDestroyed: true });
+  });
+
+  it("has nothing to break without armor", () => {
+    expect(hit(6, 0, breaking())).toMatchObject({ damage: 6, armorDestroyed: false });
+  });
+
+  it("lets an anti-armor weapon ignore and destroy armor", () => {
+    expect(hit(6, 10, breaking(), { antiArmor: true })).toMatchObject({
+      damage: 6,
+      armorDestroyed: true,
+    });
+    expect(hit(6, 0, breaking(), { antiArmor: true })).toMatchObject({
+      damage: 6,
+      armorDestroyed: false,
+    });
+  });
+
+  it("takes damage reduction off first, even through anti-armor", () => {
+    // 6 - 2 = 4 is below armor 5
+    expect(hit(6, 5, breaking(), { damageReduction: 2 })).toMatchObject({
+      damage: 0,
+      damageReduction: 2,
+      armorDestroyed: false,
+    });
+    expect(hit(6, 5, breaking(), { damageReduction: 2, antiArmor: true })).toMatchObject({
+      damage: 4,
+      armorDestroyed: true,
+    });
+  });
+
+  it("never lets damage reduction take a hit below zero", () => {
+    expect(hit(3, 0, breaking(), { damageReduction: 5 })).toMatchObject({
+      damage: 0,
+      damageReduction: 3,
+    });
+  });
+});
+
+describe("calculateDamage in the default world", () => {
+  it("still subtracts armor and never breaks it", () => {
+    expect(hit(6, 4, getDefaultRulesContext())).toMatchObject({
+      damage: 2,
+      armorReduction: 4,
+      armorDestroyed: false,
+    });
+    expect(hit(6, 10, getDefaultRulesContext(), { antiArmor: true })).toMatchObject({
+      damage: 0,
+      armorDestroyed: false,
+    });
+  });
+
+  it("takes damage reduction off before armor", () => {
+    expect(hit(6, 4, getDefaultRulesContext(), { damageReduction: 1 })).toMatchObject({
+      damage: 1,
+      damageReduction: 1,
+    });
+  });
+});
+
+function attacker(): Character {
+  return {
+    id: "pc",
+    name: "Vasquez",
+    abilities: { STR: 0, AGI: 0, WIT: 0, CON: 0 },
+    hp: { current: 10, max: 10 },
+    skills: [],
+    specialAbilities: [],
+    conditions: [],
+    flags: [],
+    background: "",
+    personality: [],
+    psychology: { fears: [], goals: [], ambitions: [], bonds: [], flaws: [] },
+    archetypeId: "test",
+    equipment: { weapons: [], armor: null, gear: [] },
+  };
+}
+
+function defender(armor: number): Enemy {
+  return {
+    id: "thing",
+    name: "The Thing",
+    description: "",
+    abilities: { STR: 0, AGI: 0, WIT: 0, CON: 0 },
+    hp: { current: 500, max: 500 },
+    conditions: [],
+    attacks: [],
+    armor,
+    threat: "standard",
+  };
+}
+
+function attack(seed: number, weapon: Weapon, armor: number, rules = breaking()) {
+  return resolveAttack({
+    attacker: attacker(),
+    defender: defender(armor),
+    weapon,
+    rng: createRNG(seed),
+    rules,
+  });
+}
+
+/** First seed whose attack has the given outcome. */
+function seedFor(outcome: "success" | "partial" | "failure", weapon: Weapon): number {
+  const seed = [...Array(200).keys()]
+    .map((s) => s + 1)
+    .find((s) => attack(s, weapon, 1).outcome === outcome);
+  if (seed === undefined) throw new Error(`no ${outcome} seed in range`);
+  return seed;
+}
+
+describe("resolveAttack with breaking armor", () => {
+  it("reports broken armor on a full hit", () => {
+    const weapon = fixed(20);
+    const result = attack(seedFor("success", weapon), weapon, 3);
+    expect(result.armorDestroyed).toBe(true);
+    expect(result.damage).toBe(17);
+  });
+
+  it("doesn't break armor on a graze or a miss", () => {
+    const weapon = fixed(20);
+    for (const outcome of ["partial", "failure"] as const) {
+      const result = attack(seedFor(outcome, weapon), weapon, 3);
+      expect(result.outcome).toBe(outcome);
+      expect(result.armorDestroyed).toBeUndefined();
+    }
+  });
+
+  it("knows an anti-armor weapon by its AA or anti-armor property", () => {
+    for (const property of ["AA", "anti-armor", "Anti Armor"]) {
+      const weapon = fixed(4, [property]);
+      const result = attack(seedFor("success", weapon), weapon, 10);
+      expect(result.armorDestroyed).toBe(true);
+      expect(result.damage).toBe(4);
+    }
+    // Other properties don't count
+    const plain = fixed(4, ["two-handed"]);
+    const blocked = attack(seedFor("success", plain), plain, 10);
+    expect(blocked.armorDestroyed).toBeUndefined();
+    expect(blocked.damage).toBe(0);
+  });
+
+  it("never reports broken armor in the default world", () => {
+    const weapon = fixed(20);
+    const result = attack(seedFor("success", weapon), weapon, 3, getDefaultRulesContext());
+    expect(result.armorDestroyed).toBeUndefined();
+    expect(result.damage).toBe(17);
+  });
+});
