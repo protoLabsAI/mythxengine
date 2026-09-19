@@ -14,6 +14,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb, getWorldCompiled } from "@mythxengine/storage";
+import type { WorldRulesConfig } from "@mythxengine/types";
+import { newStressTracker } from "@/server/sessions/world-stress";
 import { DB_PATH } from "@/lib/data-paths";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireSession } from "@/lib/session-auth";
@@ -78,6 +80,7 @@ export async function POST(
       maxHp?: number;
     } = {};
 
+    let worldRules: WorldRulesConfig | undefined;
     const worldPackId = session.worldPackId;
     if (worldPackId) {
       const db = getDb(DB_PATH);
@@ -86,8 +89,10 @@ export async function POST(
         try {
           const compiled = JSON.parse(compiledJson) as {
             archetypes?: Record<string, { starting?: typeof archetypeStarting }>;
+            rules?: WorldRulesConfig;
           };
           archetypeStarting = compiled?.archetypes?.[archetypeId]?.starting ?? {};
+          worldRules = compiled?.rules;
         } catch {
           // ignore parse errors — use defaults
         }
@@ -118,7 +123,7 @@ export async function POST(
       equipment: { worn: {}, carried: [] },
       personality: {},
       background: "",
-      stress: { current: 0, max: 9, trauma: [] },
+      stress: newStressTracker(worldRules),
     };
 
     // Atomic save: add character + link to player in one write

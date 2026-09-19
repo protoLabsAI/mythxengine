@@ -1,6 +1,7 @@
 /** Shared pure character construction for regular sessions and staged solo setup. */
 import { getWorldCompiled, type Database } from "@mythxengine/storage";
-import type { SessionState } from "@mythxengine/types";
+import type { SessionState, WorldRulesConfig } from "@mythxengine/types";
+import { newStressTracker } from "./world-stress";
 import { z } from "zod";
 
 export const SetupCharacterSchema = z
@@ -31,6 +32,7 @@ export function addSessionCharacter(
     tagline?: string;
   } | null = null;
 
+  let worldRules: WorldRulesConfig | undefined;
   const worldPackId = session.worldPackId;
   if (worldPackId) {
     const compiledJson = getWorldCompiled(db, worldPackId);
@@ -49,7 +51,9 @@ export function addSessionCharacter(
               tagline?: string;
             }
           >;
+          rules?: WorldRulesConfig;
         };
+        worldRules = compiled?.rules;
 
         if (compiled?.archetypes?.[archetypeId]) {
           archetypeData = compiled.archetypes[archetypeId];
@@ -95,7 +99,7 @@ export function addSessionCharacter(
     equipment: { worn: {}, carried: [] },
     personality: {},
     background: "",
-    stress: { current: 0, max: 9, trauma: [] },
+    stress: newStressTracker(worldRules),
   };
 
   const updatedCharacters = {

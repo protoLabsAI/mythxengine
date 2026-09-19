@@ -35,7 +35,7 @@ export const AdjustStressInputSchema = z.object({
     .describe(
       'Stress to add (negative relieves it): a whole number, or dice to roll such as "1d10" or "-1d6". Relief never goes below the character\'s minimum.'
     ),
-  minimum: z
+  minimum: z.coerce
     .number()
     .int()
     .optional()
@@ -211,7 +211,7 @@ export const adjustStressTool = defineSharedTool({
       hint += ` ${overflow} stress past the max came off ${abilityReduced.ability} (now ${abilityReduced.value}).`;
     } else if (overflow > 0 && rules.rules.mechanics.stressConfig.overflow === "reduce_ability") {
       hint += input.ability
-        ? ` ${overflow} stress went past the max; ${input.ability} is already at its minimum, so it was dropped.`
+        ? ` ${overflow} stress went past the max; ${character.name}'s ${input.ability} couldn't go lower, so it was dropped.`
         : ` ${overflow} stress went past the max: take it off the most relevant ability (pass \`ability\` to have it applied).`;
     } else if (overflow > 0) {
       hint += ` ${overflow} stress past the max was dropped.`;
