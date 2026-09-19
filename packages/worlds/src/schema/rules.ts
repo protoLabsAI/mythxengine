@@ -127,6 +127,7 @@ export const DamageConfigSchema = z.object({
   subtractArmor: z.boolean(),
   minimumDamage: z.number().int().min(0),
   grazeMultiplier: z.number().min(0).max(1),
+  armorBreaks: z.boolean(),
 });
 
 export type DamageConfig = z.infer<typeof DamageConfigSchema>;

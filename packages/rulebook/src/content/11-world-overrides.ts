@@ -55,7 +55,7 @@ export const worldOverridesChapter: Chapter = {
                 ],
                 [
                   "`mechanics.damage`",
-                  "Add ability / subtract armor / minimum / graze multiplier",
+                  "Add ability / subtract armor / breaking armor / minimum / graze multiplier",
                   "[6.3 damage](6.3-damage)",
                 ],
                 [

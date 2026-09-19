@@ -109,6 +109,8 @@ export interface AttackResult {
     max: number;
   };
   defeated: boolean;
+  /** The hit destroyed the defender's armor (worlds with damage.armorBreaks) */
+  armorDestroyed?: boolean;
   position: Position;
   /** Effect level used for this attack (mechanical multiplier on damage). */
   effectLevel: EffectLevel;
@@ -123,6 +125,8 @@ export interface AttackStateDelta {
   rng_advanced: true;
   hp_delta: number;
   defender_defeated: boolean;
+  /** The hit destroyed the defender's armor */
+  armor_destroyed?: true;
   clocks_ticked?: ClockTickResult[];
 }
 
@@ -201,8 +205,27 @@ function buildSummary(
 }
 
 /**
+ * Zero every armor value combat can read (an explicit `armor` number, the
+ * equipment's `armorValue`, or the "+N" in the armor name), and mark worn
+ * armor as destroyed so the sheet says so.
+ */
+function breakArmor(defender: Character | Enemy): void {
+  const equipment = "equipment" in defender ? defender.equipment : undefined;
+  if (typeof defender.armor === "number") {
+    defender.armor = 0;
+  }
+  if (equipment && (equipment.armorValue !== undefined || typeof defender.armor !== "number")) {
+    equipment.armorValue = 0;
+  }
+  if (equipment?.armor && !equipment.armor.endsWith("(destroyed)")) {
+    equipment.armor = `${equipment.armor} (destroyed)`;
+  }
+}
+
+/**
  * Attack tool definition
  */
+
 export const attackTool = defineSharedTool({
   name: "attack",
   description:
@@ -322,6 +345,12 @@ export const attackTool = defineSharedTool({
     }
     const appliedDamage = hpBefore - defender.hp.current;
 
+    // A hit that broke the defender's armor leaves them without it
+    // (worlds with damage.armorBreaks)
+    if (result.armorDestroyed) {
+      breakArmor(defender);
+    }
+
     // Update RNG state
     session.rng = rng.getState();
     await ctx.sessions.save(session);
@@ -359,10 +388,20 @@ export const attackTool = defineSharedTool({
           input.sessionId,
           defender as Character,
           session,
-          { hpDelta: -damageDealt },
+          { hpDelta: -damageDealt, ...(result.armorDestroyed ? { armorDestroyed: true } : {}) },
           "attack"
         );
       }
+    } else if (result.armorDestroyed && isPlayerCharacter(session, input.defenderId)) {
+      // A hit that only broke the armor still changes the sheet
+      emitCharacterUpdatedFor(
+        ctx.eventBus,
+        input.sessionId,
+        defender as Character,
+        session,
+        { armorDestroyed: true },
+        "attack"
+      );
     }
 
     // Build roll info with advantage details
@@ -421,6 +460,7 @@ export const attackTool = defineSharedTool({
         max: defender.hp.max,
       },
       defeated,
+      ...(result.armorDestroyed ? { armorDestroyed: true } : {}),
       position,
       effectLevel: input.effectLevel ?? "standard",
     };
@@ -433,6 +473,7 @@ export const attackTool = defineSharedTool({
       rng_advanced: true,
       hp_delta: damageDealt > 0 ? -damageDealt : 0,
       defender_defeated: defeated,
+      ...(result.armorDestroyed ? { armor_destroyed: true as const } : {}),
     };
     if (clocksTicked) {
       stateDelta.clocks_ticked = clocksTicked;
@@ -449,7 +490,9 @@ export const attackTool = defineSharedTool({
     return {
       status: "ok",
       outcome: result.outcome,
-      summary: buildSummary(attacker.name, defender.name, weapon.name, result.outcome, defeated),
+      summary:
+        buildSummary(attacker.name, defender.name, weapon.name, result.outcome, defeated) +
+        (result.armorDestroyed ? " (armor destroyed)" : ""),
       result: innerResult,
       state_delta: stateDelta,
       suggested_next: suggestedNext,

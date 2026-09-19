@@ -172,6 +172,15 @@ function getDamageMultiplier(
 }
 
 /**
+ * An anti-armor weapon ignores and destroys armor (worlds with
+ * `damage.armorBreaks`). Marked by an "AA" or "anti-armor" property
+ * ("[AA]", "anti armour" and the like count too).
+ */
+function isAntiArmor(weapon: Weapon): boolean {
+  return (weapon.properties ?? []).some((p) => /^\[?(aa|anti[- ]?armou?r)\]?$/i.test(p.trim()));
+}
+
+/**
  * Get armor value for a defender
  */
 function getArmorValue(defender: Character | Enemy): number {
@@ -294,7 +303,10 @@ export function resolveAttack(options: AttackOptions): AttackResult {
 
   // Calculate base damage using rules context for damage config
   const armor = getArmorValue(defender);
-  const damageResult = calculateDamage(weapon, attackMod, armor, rng, rules);
+  const damageResult = calculateDamage(weapon, attackMod, armor, rng, rules, {
+    damageReduction: defender.damageReduction,
+    antiArmor: isAntiArmor(weapon),
+  });
 
   // Apply critical damage multiplier from rules context
   const critMultiplier = criticalHit ? criticals.damageMultiplier : 1;
@@ -352,6 +364,7 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     roll: { ...attackRoll, total: attackTotal },
     damage: finalDamage,
     critical: criticalHit ? "hit" : undefined,
+    ...(damageResult.armorDestroyed ? { armorDestroyed: true } : {}),
     defenderHpRemaining,
     advantageState,
     damageModification,
