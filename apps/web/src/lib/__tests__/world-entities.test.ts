@@ -192,6 +192,62 @@ describe("validateEntity", () => {
     expect(result.issues.some((i) => i.path.startsWith("starting.abilities"))).toBe(true);
   });
 
+  it("checks abilities against the world's own rules", () => {
+    const archetype = (abilities: Record<string, number>) => ({
+      id: "x",
+      name: "x",
+      tagline: "x",
+      description: "x",
+      starting: { abilities, hp: 1, maxHp: 1 },
+      startingItems: [],
+      features: [],
+      playstyle: "x",
+      background: "x",
+      flavor: "x",
+    });
+    const withSanity = {
+      abilities: {
+        add: [
+          {
+            id: "SAN",
+            name: "Sanity",
+            description: "",
+            minValue: 0,
+            maxValue: 100,
+            defaultValue: 30,
+          },
+        ],
+      },
+    };
+    const core = { STR: 1, AGI: 0, WIT: 2, CON: 1 };
+
+    expect(validateEntity("archetypes", archetype(core)).ok).toBe(true);
+    const missing = validateEntity("archetypes", archetype(core), withSanity);
+    expect(missing.ok).toBe(false);
+    expect(missing.issues).toContainEqual({
+      path: "starting.abilities",
+      message: "Missing SAN score",
+    });
+    expect(validateEntity("archetypes", archetype({ ...core, SAN: 55 }), withSanity).ok).toBe(true);
+
+    const noStrength = {
+      abilities: {
+        replace: [
+          {
+            id: "GRIT",
+            name: "Grit",
+            description: "",
+            minValue: 0,
+            maxValue: 100,
+            defaultValue: 30,
+          },
+        ],
+      },
+    };
+    const unknown = validateEntity("archetypes", archetype(core), noStrength);
+    expect(unknown.issues.some((i) => i.message.startsWith('Unknown ability "STR"'))).toBe(true);
+  });
+
   it("rejects entirely-wrong shape", () => {
     expect(validateEntity("monsters", null).ok).toBe(false);
     expect(validateEntity("monsters", "not an object").ok).toBe(false);

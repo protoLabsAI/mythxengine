@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@mythxengine/types";
+import { defineSharedTool, type Abilities } from "@mythxengine/types";
 
 /**
  * Input schema for get_character
@@ -24,12 +24,7 @@ export interface GetCharacterOutput {
   id: string;
   name: string;
   archetypeId: string;
-  abilities: {
-    STR: number;
-    AGI: number;
-    WIT: number;
-    CON: number;
-  };
+  abilities: Abilities;
   hp: { current: number; max: number };
   equipment: {
     weapons: string[];

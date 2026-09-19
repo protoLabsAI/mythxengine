@@ -32,7 +32,7 @@ export const foundationsChapter: Chapter = {
           body: [
             {
               kind: "prose",
-              text: "Every roll in MythxEngine is written in standard dice notation: a number of dice (`N`, optional and defaulting to 1), the letter `d`, the number of sides (`S`), and an optional modifier `+M` or `-M`. The modifier may be a literal integer or one of the four core ability ids (`STR`, `AGI`, `WIT`, `CON`), which is resolved against the rolling character at evaluation time.",
+              text: "Every roll in MythxEngine is written in standard dice notation: a number of dice (`N`, optional and defaulting to 1), the letter `d`, the number of sides (`S`), and an optional modifier `+M` or `-M`. The modifier may be a literal integer or any ability id the world defines (`STR`, or a custom id like `SAN`), which is resolved against the rolling character at evaluation time: an exact id match, else a case-insensitive one. An id the character doesn't have is an error.",
             },
             {
               kind: "table",
@@ -54,9 +54,9 @@ export const foundationsChapter: Chapter = {
             },
             {
               kind: "callout",
-              tone: "warning",
+              tone: "info",
               title: "Custom ability ids",
-              text: "The dice parser only recognizes the four core ability ids inline. A world that adds `SPD` or `STRESS` via the rules system can reference those abilities as test inputs, but not inside a dice-expression modifier — use a flat numeric modifier or a custom test instead.",
+              text: "The parser accepts any identifier as an ability modifier (`d20+SAN`), so a world that adds or replaces abilities can use them inline. A modifier that is itself a dice term (`d20+d6`) is rejected: dice arithmetic is not supported.",
             },
           ],
           numbers: [

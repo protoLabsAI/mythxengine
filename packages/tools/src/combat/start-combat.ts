@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, createDefaultAbilities } from "@mythxengine/types";
+import { defineSharedTool, createDefaultAbilitiesRecord } from "@mythxengine/types";
 import { parseWeaponString, getWeaponParseOptions, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
@@ -179,7 +179,7 @@ export const startCombatTool = defineSharedTool({
           name: e.name,
           description: e.name,
           threat: e.threat,
-          abilities: e.abilities || createDefaultAbilities(),
+          abilities: e.abilities || createDefaultAbilitiesRecord(rules.rules.abilities),
           hp: { current: e.hp ?? maxHp, max: maxHp },
           armor: e.armor || 0,
           ...(rules.rules.mechanics.health.model === "health_wounds" && {

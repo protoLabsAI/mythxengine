@@ -17,6 +17,7 @@ import type { RulesContext } from "../rules/context.js";
 import {
   getDefaultRulesContext,
   getFitd,
+  getAbilityScore,
   checkCriticalSuccess,
   checkCriticalFailure,
   getTestDice,
@@ -44,11 +45,16 @@ export interface TestOptions {
 }
 
 /**
- * Get the ability associated with a skill
+ * Get the ability associated with a skill, or the world's default test
+ * ability for a skill the character doesn't have
  */
-function getSkillAbility(character: Character, skillName: string): AbilityName {
+function getSkillAbility(
+  character: Character,
+  skillName: string,
+  rules: RulesContext
+): AbilityName {
   const skill = character.skills.find((s) => s.name.toLowerCase() === skillName.toLowerCase());
-  return skill?.ability ?? "WIT";
+  return skill?.ability ?? rules.rules.defaultTestAbility;
 }
 
 /**
@@ -151,9 +157,11 @@ export function resolveTest(options: TestOptions): TestResult {
     effectLevel,
   } = options;
 
-  // Determine which ability to use
-  const abilityName = ability ?? (skill ? getSkillAbility(character, skill) : "WIT");
-  const abilityMod = character.abilities[abilityName];
+  // Determine which ability to use: the one named, the skill's, or the
+  // world's default test ability
+  const abilityName =
+    ability ?? (skill ? getSkillAbility(character, skill, rules) : rules.rules.defaultTestAbility);
+  const abilityMod = getAbilityScore(rules, character.abilities, abilityName, character.name);
 
   // Get skill bonus if applicable
   const skillBonus = skill ? getSkillBonus(character, skill) : 0;

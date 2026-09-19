@@ -20,7 +20,15 @@ export interface AbilityUsage {
   hp?: boolean;
   /** Used for initiative */
   initiative?: boolean;
+  /** Rolled for a test that names neither an ability nor a skill */
+  defaultTest?: boolean;
 }
+
+/**
+ * What kind of score an ability is. A "save" is rolled to resist (e.g.
+ * Sanity, Fear, Body); a "stat" is everything else.
+ */
+export type AbilityCategory = "stat" | "save";
 
 /**
  * Definition of a single ability
@@ -38,6 +46,8 @@ export interface AbilityDefinition {
   maxValue: number;
   /** Default starting value for new characters */
   defaultValue: number;
+  /** What kind of score this is (default: "stat") */
+  category?: AbilityCategory;
   /** How this ability is used in the system */
   usage?: AbilityUsage;
 }
@@ -49,7 +59,8 @@ export interface AbilitiesConfig {
   /**
    * Replace all base abilities with these.
    * Use this for systems with completely different abilities
-   * (e.g., Mothership's STR/SPD/INT/CMB instead of STR/AGI/WIT/CON)
+   * (e.g., a d100 horror system's four stats and three saves instead of
+   * STR/AGI/WIT/CON)
    */
   replace?: AbilityDefinition[];
 
@@ -77,8 +88,8 @@ export const BASE_ABILITIES: AbilityDefinition[] = [
     id: "STR",
     name: "Strength",
     description: "Physical power, melee damage, carrying capacity",
-    minValue: -3,
-    maxValue: 3,
+    minValue: -5,
+    maxValue: 5,
     defaultValue: 0,
     usage: { meleeAttack: true, damage: true },
   },
@@ -86,8 +97,8 @@ export const BASE_ABILITIES: AbilityDefinition[] = [
     id: "AGI",
     name: "Agility",
     description: "Speed, reflexes, ranged attacks, defense",
-    minValue: -3,
-    maxValue: 3,
+    minValue: -5,
+    maxValue: 5,
     defaultValue: 0,
     usage: { rangedAttack: true, defense: true, initiative: true },
   },
@@ -95,17 +106,17 @@ export const BASE_ABILITIES: AbilityDefinition[] = [
     id: "WIT",
     name: "Wit",
     description: "Intelligence, perception, social skills, magic",
-    minValue: -3,
-    maxValue: 3,
+    minValue: -5,
+    maxValue: 5,
     defaultValue: 0,
-    usage: {},
+    usage: { defaultTest: true },
   },
   {
     id: "CON",
     name: "Constitution",
     description: "Toughness, HP, endurance, resistance",
-    minValue: -3,
-    maxValue: 3,
+    minValue: -5,
+    maxValue: 5,
     defaultValue: 0,
     usage: { hp: true },
   },
@@ -166,9 +177,5 @@ export function isValidAbilityValueForDefinition(
   value: number,
   definition: AbilityDefinition
 ): boolean {
-  return (
-    Number.isInteger(value) &&
-    value >= definition.minValue &&
-    value <= definition.maxValue
-  );
+  return Number.isInteger(value) && value >= definition.minValue && value <= definition.maxValue;
 }

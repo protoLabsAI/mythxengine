@@ -121,23 +121,45 @@ export function isValidAbility(ctx: RulesContext, abilityId: string): boolean {
 }
 
 /**
- * Get the defense ability (AGI by default, or from rules config)
+ * A combatant's score for an ability, checked against the world's rules.
+ * An id the world doesn't define, or a score the combatant doesn't have, is
+ * an error rather than a silent NaN.
+ *
+ * @param who - Name used in the error message
  */
-export function getDefenseAbility(ctx: RulesContext): string {
-  return ctx.rules.mechanics.defense.ability ?? "AGI";
+export function getAbilityScore(
+  ctx: RulesContext,
+  abilities: Record<string, number>,
+  abilityId: string,
+  who: string
+): number {
+  if (!isValidAbility(ctx, abilityId)) {
+    const known = ctx.rules.abilities.map((a) => a.id).join(", ");
+    throw new Error(`Unknown ability "${abilityId}". This world's abilities are: ${known}.`);
+  }
+  const score = abilities[abilityId];
+  if (score === undefined) {
+    throw new Error(`${who} has no ${abilityId} score.`);
+  }
+  return score;
 }
 
 /**
- * Get the initiative ability id.
- *
- * Resolution order:
- *  1. The first ability whose `usage.initiative === true` (per
- *     {@link AbilityDefinition}).
- *  2. Fall back to "AGI" so that the default ability set still works.
+ * The ability added to defense, if any: the world's `defense.ability`, or
+ * the ability flagged `usage.defense` (AGI for the default set). A world
+ * with neither defends with the base value alone.
  */
-export function getInitiativeAbility(ctx: RulesContext): string {
-  const flagged = ctx.rules.abilities.find((a) => a.usage?.initiative === true);
-  return flagged?.id ?? "AGI";
+export function getDefenseAbility(ctx: RulesContext): string | undefined {
+  return ctx.rules.mechanics.defense.ability;
+}
+
+/**
+ * The ability added to initiative, if any: the first ability flagged
+ * `usage.initiative` (AGI for the default set). A world without one rolls
+ * initiative on the die alone.
+ */
+export function getInitiativeAbility(ctx: RulesContext): string | undefined {
+  return ctx.rules.abilities.find((a) => a.usage?.initiative === true)?.id;
 }
 
 /**
@@ -155,8 +177,7 @@ export function calculateDefenseTarget(
   defenderAbilities: Record<string, number>
 ): number {
   const { base, ability } = ctx.rules.mechanics.defense;
-  const abilityId = ability ?? "AGI";
-  const abilityMod = defenderAbilities[abilityId] ?? 0;
+  const abilityMod = ability ? (defenderAbilities[ability] ?? 0) : 0;
   return base + abilityMod;
 }
 

@@ -22,6 +22,7 @@ import type { RulesContext } from "../rules/context.js";
 import {
   getDefaultRulesContext,
   getFitd,
+  getAbilityScore,
   checkCriticalSuccess,
   checkCriticalFailure,
   calculateDefenseTarget,
@@ -242,9 +243,10 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     ? { position: position ?? "risky", effectLevel: effectLevel ?? "standard" }
     : {};
 
-  // Determine attack ability
-  const attackAbility = weapon.ability ?? "STR";
-  const attackMod = attacker.abilities[attackAbility];
+  // Determine attack ability: the weapon's, or the world's default melee ability
+  const attackAbility =
+    weapon.ability ?? rules.rules.mechanics.equipmentParsing.defaultMeleeAbility;
+  const attackMod = getAbilityScore(rules, attacker.abilities, attackAbility, attacker.name);
 
   // Get combat skill bonus
   const skillBonus = getCombatSkillBonus(attacker, weapon.skill);

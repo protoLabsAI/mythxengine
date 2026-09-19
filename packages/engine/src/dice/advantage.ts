@@ -11,6 +11,7 @@
 import type { DiceResult, RollAdvantageState, AdvantageInfo, Abilities } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { parseDice } from "./parser.js";
+import { lookupAbilityModifier } from "./roller.js";
 
 /**
  * Calculate the net advantage state from sources
@@ -120,7 +121,7 @@ export function rollWithAdvantage(
   // Calculate modifier (including ability if specified)
   let modifier = parsed.modifier;
   if (parsed.ability && abilities) {
-    modifier += abilities[parsed.ability];
+    modifier += lookupAbilityModifier(abilities, parsed.ability);
   }
 
   // Calculate total

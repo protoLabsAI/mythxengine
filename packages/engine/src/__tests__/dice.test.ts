@@ -48,9 +48,14 @@ describe("parseDice", () => {
     });
   });
 
-  it("is case insensitive for abilities", () => {
-    expect(parseDice("d20+str").ability).toBe("STR");
-    expect(parseDice("d20+Agi").ability).toBe("AGI");
+  it("accepts any ability id as written", () => {
+    expect(parseDice("d20+str").ability).toBe("str");
+    expect(parseDice("d100+SANITY").ability).toBe("SANITY");
+  });
+
+  it("rejects a dice term as a modifier", () => {
+    expect(() => parseDice("d20+d6")).toThrow();
+    expect(() => parseDice("2d6-1d4")).toThrow();
   });
 
   it("throws on invalid expression", () => {
@@ -125,6 +130,23 @@ describe("rollDice", () => {
   // Critical detection is intentionally NOT a dice-layer concern — it
   // depends on a world's CriticalsConfig and lives at the resolution
   // layer. See resolveTest / resolveAttack tests for crit coverage.
+});
+
+describe("rollDice ability modifiers", () => {
+  it("adds the named ability, matching its id case-insensitively", () => {
+    const withStr = rollDice("d20+str", createRNG(5), { STR: 3 });
+    expect(withStr.modifier).toBe(3);
+    expect(withStr.total).toBe(withStr.natural + 3);
+  });
+
+  it("works for any ability id the roller has", () => {
+    const result = rollDice("d100+SANITY", createRNG(5), { SANITY: 42 });
+    expect(result.modifier).toBe(42);
+  });
+
+  it("throws for an ability the roller doesn't have", () => {
+    expect(() => rollDice("d20+SPD", createRNG(5), { STR: 3 })).toThrow(/Unknown ability "SPD"/);
+  });
 });
 
 describe("rollDie", () => {

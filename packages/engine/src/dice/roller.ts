@@ -7,6 +7,22 @@ import type { RNG } from "../rng/rng.js";
 import { parseDice } from "./parser.js";
 
 /**
+ * The score a dice expression's ability modifier names: an exact id match,
+ * else a case-insensitive one ("d20+str"). An ability the roller doesn't
+ * have is an error rather than a silent NaN.
+ */
+export function lookupAbilityModifier(abilities: Abilities, name: string): number {
+  if (Object.hasOwn(abilities, name)) {
+    return abilities[name];
+  }
+  const key = Object.keys(abilities).find((k) => k.toLowerCase() === name.toLowerCase());
+  if (key === undefined) {
+    throw new Error(`Unknown ability "${name}" in dice expression`);
+  }
+  return abilities[key];
+}
+
+/**
  * Roll a dice expression
  *
  * @param expression - Dice expression (e.g., "2d6+3")
@@ -29,7 +45,7 @@ export function rollDice(expression: string, rng: RNG, abilities?: Abilities): D
   // Calculate modifier (including ability if specified)
   let modifier = parsed.modifier;
   if (parsed.ability && abilities) {
-    modifier += abilities[parsed.ability];
+    modifier += lookupAbilityModifier(abilities, parsed.ability);
   }
 
   // Calculate total

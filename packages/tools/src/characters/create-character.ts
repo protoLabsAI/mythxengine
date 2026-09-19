@@ -7,8 +7,9 @@
 import { z } from "zod";
 import {
   defineSharedTool,
+  type Abilities,
   type Character,
-  createDefaultAbilities,
+  createDefaultAbilitiesRecord,
   createEmptyPsychology,
   createStressTracker,
 } from "@mythxengine/types";
@@ -82,12 +83,7 @@ export interface CreateCharacterOutput {
   character: {
     id: string;
     name: string;
-    abilities: {
-      STR: number;
-      AGI: number;
-      WIT: number;
-      CON: number;
-    };
+    abilities: Abilities;
     hp: { current: number; max: number };
     equipment: {
       weapons: string[];
@@ -128,6 +124,7 @@ export const createCharacterTool = defineSharedTool({
       throw new Error(`Character already exists: ${id}`);
     }
 
+    // A character without explicit abilities starts at the world's defaults.
     // Stress starts from the world's stressConfig; a world where stress is
     // a penalty tracks it for every character. Worlds with Health and
     // Wounds start every character's Wounds.
@@ -140,7 +137,7 @@ export const createCharacterTool = defineSharedTool({
       id,
       name: input.name,
       archetypeId: input.archetypeId || "custom",
-      abilities: input.abilities || createDefaultAbilities(),
+      abilities: input.abilities || createDefaultAbilitiesRecord(rules.rules.abilities),
       hp: { current: input.hp, max: input.hp },
       skills: [],
       specialAbilities: [],

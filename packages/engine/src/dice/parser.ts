@@ -7,13 +7,16 @@
  * - "1d8+3" -> 1d8+3
  * - "d6-1" -> 1d6-1
  * - "d20+STR" -> 1d20+0 with ability: "STR"
+ * - "d100+SANITY" -> any ability id the world defines; ids are checked
+ *   against the roller's abilities when the dice are rolled
  */
 
 import type { ParsedDice, AbilityName } from "@mythxengine/types";
 
-const DICE_REGEX = /^(\d*)d(\d+)(?:([+-])(\d+|STR|AGI|WIT|CON))?$/i;
+const DICE_REGEX = /^(\d*)d(\d+)(?:([+-])(\d+|[A-Za-z_][A-Za-z0-9_]*))?$/i;
 
-const ABILITY_NAMES = new Set(["STR", "AGI", "WIT", "CON"]);
+/** A modifier that is itself a dice term ("d20+d6"): dice arithmetic is not supported. */
+const DICE_TERM_REGEX = /^\d*d\d+$/i;
 
 /**
  * Parse a dice expression string
@@ -45,14 +48,15 @@ export function parseDice(expression: string): ParsedDice {
   let ability: AbilityName | undefined;
 
   if (modifierStr) {
-    const upperMod = modifierStr.toUpperCase();
-    if (ABILITY_NAMES.has(upperMod)) {
-      ability = upperMod as AbilityName;
-    } else {
+    if (/^\d+$/.test(modifierStr)) {
       modifier = parseInt(modifierStr, 10);
       if (sign === "-") {
         modifier = -modifier;
       }
+    } else if (DICE_TERM_REGEX.test(modifierStr)) {
+      throw new Error(`Invalid dice expression: ${expression}`);
+    } else {
+      ability = modifierStr;
     }
   }
 
