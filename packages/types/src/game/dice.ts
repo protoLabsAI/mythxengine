@@ -58,7 +58,10 @@ export interface ParsedDice {
   count: number;
   sides: number;
   modifier: number;
+  /** An ability whose score is added (or, for "d20-STR", subtracted) */
   ability?: AbilityName;
+  /** -1 when the ability is subtracted; set only when `ability` is */
+  abilitySign?: 1 | -1;
 }
 
 /**

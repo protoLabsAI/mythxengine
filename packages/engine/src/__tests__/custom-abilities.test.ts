@@ -117,6 +117,39 @@ describe("resolveRules with a replaced ability set", () => {
     expect(rules.mechanics.defense.ability).toBe("SPD");
   });
 
+  it("merges an override's usage, keeping the ability's other roles", () => {
+    const rules = resolveRules({ abilities: { override: { STR: { usage: { damage: true } } } } });
+    expect(rules.abilityMap.get("STR")?.usage).toEqual({ meleeAttack: true, damage: true });
+    expect(rules.mechanics.equipmentParsing.defaultMeleeAbility).toBe("STR");
+  });
+
+  it("doesn't let an ability's name override a ranged keyword", () => {
+    const rules = resolveRules({
+      abilities: {
+        replace: [
+          {
+            id: "RNG",
+            name: "Ranged",
+            description: "",
+            minValue: 0,
+            maxValue: 100,
+            defaultValue: 30,
+          },
+          {
+            id: "GRIT",
+            name: "Grit",
+            description: "",
+            minValue: 0,
+            maxValue: 100,
+            defaultValue: 30,
+          },
+        ],
+      },
+    });
+    expect(rules.mechanics.equipmentParsing.abilityKeywords.ranged).toBeUndefined();
+    expect(rules.mechanics.equipmentParsing.abilityKeywords.rng).toBe("RNG");
+  });
+
   it("leaves the default world's choices unchanged", () => {
     const rules = resolveRules(undefined);
     expect(rules.defaultTestAbility).toBe("WIT");

@@ -6,7 +6,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool } from "@mythxengine/types";
+import { defineSharedTool, resolveAbilities } from "@mythxengine/types";
 import {
   WorldSeedSchema,
   WorldArchetypeSchema,
@@ -24,6 +24,10 @@ import {
   WorldArcSchema,
   WorldConditionSchema,
   WorldFactionSchema,
+  WorldRulesConfigSchema,
+  checkEntityAbilities,
+  type AbilityBearingEntity,
+  type AbilityBearingKind,
   type WorldSeed,
   type WorldArchetype,
   type WorldMonster,
@@ -141,6 +145,47 @@ function normalizeResult(result: unknown): unknown {
     return clampAbilitiesInContent(result);
   }
   return result;
+}
+
+/** Generation steps whose output is ability-bearing world content. */
+const ABILITY_STEP_KINDS: Record<string, AbilityBearingKind> = {
+  archetypes: "archetypes",
+  monsters: "monsters",
+  items: "items",
+  encounters: "encounters",
+  npcs: "npcs",
+  situations: "situations",
+  expand_archetype: "archetypes",
+  expand_npc: "npcs",
+  expand_monster: "monsters",
+};
+
+/**
+ * Generated content must fit the world's ability set (its seed's rules):
+ * no unknown ability ids, and ability records that cover the whole set
+ * within range. Throws with every problem listed, which fails the step.
+ */
+function assertFitsWorldAbilities(stepType: string, parsed: unknown, worldSeed: unknown): void {
+  const kind = ABILITY_STEP_KINDS[stepType];
+  if (!kind) return;
+  const seedRules =
+    worldSeed && typeof worldSeed === "object"
+      ? (worldSeed as { rules?: unknown }).rules
+      : undefined;
+  const rules = WorldRulesConfigSchema.optional().parse(seedRules);
+  const definitions = resolveAbilities(rules?.abilities);
+  const entities = Array.isArray(parsed) ? parsed : [parsed];
+  const problems = entities.flatMap((entity: { id?: string }) =>
+    // The step's schema parsed `entity` as this kind's entity.
+    checkEntityAbilities({ kind, entity } as AbilityBearingEntity, definitions).map(
+      (issue) => `${entity.id ?? "?"}.${issue.path.join(".")}: ${issue.message}`
+    )
+  );
+  if (problems.length > 0) {
+    throw new Error(
+      `Generated ${kind} don't fit this world's abilities:\n- ${problems.join("\n- ")}`
+    );
+  }
 }
 
 /**
@@ -398,6 +443,7 @@ export const saveGenerationResultTool = defineSharedTool({
 
       // Parse the result based on step type and format
       const { parsed, ids } = parseResultByType(input.result, step.type, campaignSeed);
+      assertFitsWorldAbilities(step.type, parsed, session.generation.worldSeed);
 
       // Ensure generatedContent arrays are initialized (may be missing from loaded sessions)
       if (!session.generation.generatedContent) {

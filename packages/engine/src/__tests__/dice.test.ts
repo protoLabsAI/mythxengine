@@ -45,7 +45,12 @@ describe("parseDice", () => {
       sides: 20,
       modifier: 0,
       ability: "STR",
+      abilitySign: 1,
     });
+  });
+
+  it("records a subtracted ability", () => {
+    expect(parseDice("d20-STR").abilitySign).toBe(-1);
   });
 
   it("accepts any ability id as written", () => {
@@ -146,6 +151,15 @@ describe("rollDice ability modifiers", () => {
 
   it("throws for an ability the roller doesn't have", () => {
     expect(() => rollDice("d20+SPD", createRNG(5), { STR: 3 })).toThrow(/Unknown ability "SPD"/);
+  });
+
+  it("subtracts a subtracted ability", () => {
+    const result = rollDice("d20-STR", createRNG(5), { STR: 3 });
+    expect(result.modifier).toBe(-3);
+  });
+
+  it("throws when an ability term is rolled without abilities", () => {
+    expect(() => rollDice("d20+bonus", createRNG(5))).toThrow(/names an ability \(bonus\)/);
   });
 });
 

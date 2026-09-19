@@ -7,7 +7,7 @@
 import { z } from "zod";
 import type { MCPToolEntry } from "@mythxengine/types";
 import type { WorldContentPack, ValidationResult, ValidationIssue } from "@mythxengine/worlds";
-import { connectionId } from "@mythxengine/worlds";
+import { checkPackAbilities, connectionId } from "@mythxengine/worlds";
 import { sessionManager } from "../../state/manager.js";
 import { worldPackManager } from "../../state/worldpacks.js";
 
@@ -77,6 +77,11 @@ export const validateWorldPackTool: MCPToolEntry = {
  */
 export function validatePack(pack: WorldContentPack): ValidationResult {
   const issues: ValidationIssue[] = [];
+
+  // Ability references must fit the pack's own ability set
+  for (const issue of checkPackAbilities(pack)) {
+    issues.push({ type: "error", path: issue.path.join("."), message: issue.message });
+  }
   const allIds = new Set<string>();
   const seenIds = new Set<string>();
   let missingReferences = 0;

@@ -143,7 +143,9 @@ export function resolveAbilities(config?: AbilitiesConfig): AbilityDefinition[] 
     abilities = abilities.map((ability) => {
       const override = config.override?.[ability.id];
       if (override) {
-        return { ...ability, ...override };
+        // usage merges, so overriding one flag keeps the ability's other roles
+        const usage = override.usage ? { ...ability.usage, ...override.usage } : ability.usage;
+        return { ...ability, ...override, usage };
       }
       return ability;
     });

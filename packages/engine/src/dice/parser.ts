@@ -46,6 +46,7 @@ export function parseDice(expression: string): ParsedDice {
   // Parse modifier
   let modifier = 0;
   let ability: AbilityName | undefined;
+  let abilitySign: 1 | -1 | undefined;
 
   if (modifierStr) {
     if (/^\d+$/.test(modifierStr)) {
@@ -57,10 +58,13 @@ export function parseDice(expression: string): ParsedDice {
       throw new Error(`Invalid dice expression: ${expression}`);
     } else {
       ability = modifierStr;
+      abilitySign = sign === "-" ? -1 : 1;
     }
   }
 
-  return { count, sides, modifier, ability };
+  return ability
+    ? { count, sides, modifier, ability, abilitySign }
+    : { count, sides, modifier, ability };
 }
 
 /**

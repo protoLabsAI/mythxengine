@@ -159,11 +159,11 @@ export function validateEntity(
   if (!rules.success) {
     return { ok: false, issues: [{ path: "rules", message: "The world's rules are invalid" }] };
   }
-  const issues = checkEntityAbilities(
-    type as AbilityBearingKind,
-    result.data as AbilityBearingEntity,
-    resolveAbilities(rules.data?.abilities)
-  ).map((issue) => ({ path: issue.path.join("."), message: issue.message }));
+  // result.data was parsed by ENTITY_SCHEMAS[type], so it is that kind's entity.
+  const target = { kind: type, entity: result.data } as AbilityBearingEntity;
+  const issues = checkEntityAbilities(target, resolveAbilities(rules.data?.abilities)).map(
+    (issue) => ({ path: issue.path.join("."), message: issue.message })
+  );
   return { ok: issues.length === 0, issues };
 }
 

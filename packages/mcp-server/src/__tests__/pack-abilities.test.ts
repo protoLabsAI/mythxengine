@@ -7,7 +7,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
-import { WorldContentPackSchema } from "@mythxengine/worlds";
+import { WorldContentPackSchema, WorldRulesConfigSchema } from "@mythxengine/worlds";
+import { resolveRules } from "@mythxengine/types";
 
 const PACKS_DIR = join(__dirname, "..", "..", "bundled-packs", "packs");
 
@@ -36,6 +37,37 @@ function issuePaths(pack: unknown): string[] {
   const result = WorldContentPackSchema.safeParse(pack);
   return result.success ? [] : result.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
 }
+
+describe("rules through the pack schema", () => {
+  it("keeps ability categories and usage flags", () => {
+    const rules = WorldRulesConfigSchema.parse({
+      abilities: {
+        replace: [
+          {
+            id: "SAN",
+            name: "Sanity",
+            description: "",
+            minValue: 0,
+            maxValue: 100,
+            defaultValue: 30,
+            category: "save",
+          },
+          {
+            id: "INT",
+            name: "Intellect",
+            description: "",
+            minValue: 0,
+            maxValue: 100,
+            defaultValue: 30,
+            usage: { defaultTest: true },
+          },
+        ],
+      },
+    });
+    expect(rules.abilities?.replace?.[0].category).toBe("save");
+    expect(resolveRules(rules).defaultTestAbility).toBe("INT");
+  });
+});
 
 describe("world pack ability checks", () => {
   it("accepts every bundled pack under the default ability set", () => {

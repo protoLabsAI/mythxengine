@@ -146,7 +146,11 @@ export function resolveRules(config?: WorldRulesConfig): ResolvedRules {
 function pickDefaultTestAbility(abilities: AbilityDefinition[]): string {
   const flagged = abilities.find((a) => a.usage?.defaultTest === true);
   const firstStat = abilities.find((a) => (a.category ?? "stat") === "stat");
-  return (flagged ?? firstStat ?? abilities[0]).id;
+  const picked = flagged ?? firstStat ?? abilities[0];
+  if (!picked) {
+    throw new Error("A world needs at least one ability");
+  }
+  return picked.id;
 }
 
 /**
@@ -181,9 +185,13 @@ function applyAbilityRoles(
     for (const [word, id] of Object.entries(BASE_EQUIPMENT_PARSING.abilityKeywords)) {
       if (ids.has(id)) abilityKeywords[word] = id;
     }
+    // An ability's id and name also mark a weapon property as that ability,
+    // unless the word already means "ranged" (e.g. an ability named "Ranged")
+    const ranged = new Set(mechanics.equipmentParsing.rangedKeywords.map((k) => k.toLowerCase()));
     for (const ability of abilities) {
-      abilityKeywords[ability.id.toLowerCase()] = ability.id;
-      abilityKeywords[ability.name.toLowerCase()] = ability.id;
+      for (const word of [ability.id.toLowerCase(), ability.name.toLowerCase()]) {
+        if (!ranged.has(word)) abilityKeywords[word] = ability.id;
+      }
     }
   }
 
