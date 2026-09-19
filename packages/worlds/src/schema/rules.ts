@@ -6,8 +6,10 @@
  */
 
 import { z } from "zod";
-import type { AbilityDefinition as TypesAbilityDefinition } from "@mythxengine/types";
-import { isRollableStressAmount } from "@mythxengine/types";
+import {
+  isRollableStressAmount,
+  type AbilityDefinition as TypesAbilityDefinition,
+} from "@mythxengine/types";
 
 // ============================================================================
 // ABILITY CONFIGURATION
