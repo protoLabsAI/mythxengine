@@ -50,6 +50,14 @@ describe("percentile criticals", () => {
     expect(outcome(11, 30 - 11)).toBe("critical_success");
   });
 
+  it("counts a partial as a failure for a double (a roll-under near miss)", () => {
+    const withPartial = { criticalSuccess: 1000, success: 0, partial: -5 };
+    // 55 against 52: margin -3 is a partial, and the check failed
+    expect(determineOutcomeFromConfig(52 - 55, 55, withPartial, PERCENTILE)).toBe(
+      "critical_failure"
+    );
+  });
+
   it("fails 90–99 however good the target, without making them criticals", () => {
     expect(outcome(95, 100 - 95)).toBe("failure");
     expect(outcome(90, 100 - 90)).toBe("failure");
@@ -94,6 +102,32 @@ describe("percentile criticals", () => {
     });
     expect(errors).toContain("criticals.alwaysFail range [9, 5] is inverted");
     expect(errors).toContain("criticals.alwaysFail and alwaysSucceed ranges overlap");
+  });
+
+  it("rejects contradictions, bands off the die, and doubles without a d100", () => {
+    const d100 = { enabled: true, dice: "d100", zeroBased: true };
+    expect(
+      validateRulesConfig({
+        mechanics: {
+          rollUnder: d100,
+          criticals: { successOn: [95], failureOn: [99], alwaysFail: [[90, 99]] },
+        },
+      })
+    ).toContain(
+      "criticals: 95 can't be a critical of one kind inside a band that forces the other"
+    );
+    expect(
+      validateRulesConfig({
+        mechanics: { rollUnder: d100, criticals: { alwaysFail: [[100, 110]] } },
+      })
+    ).toContain("criticals.alwaysFail range [100, 110] misses the test die (0–99)");
+    expect(validateRulesConfig({ mechanics: { criticals: { doubles: true } } })).toContain(
+      "criticals.doubles needs a d100 test die (mechanics.rollUnder.dice)"
+    );
+    // The documented config is clean
+    expect(validateRulesConfig({ mechanics: { rollUnder: d100, criticals: PERCENTILE } })).toEqual(
+      []
+    );
   });
 
   it("finds doubles by the last two digits", () => {
@@ -169,7 +203,13 @@ describe("resolveTest on a zero-based d100", () => {
 
 describe("attacks keep only the unconditional criticals", () => {
   it("doesn't make a d20 11 a critical in a world with doubles", () => {
-    const rules = createRulesContext({ mechanics: { criticals: { doubles: true } } });
+    // A d100 test die with doubles; attacks still roll a d20
+    const rules = createRulesContext({
+      mechanics: {
+        rollUnder: { enabled: true, dice: "d100", zeroBased: true },
+        criticals: { doubles: true },
+      },
+    });
     const fighter = (id: string): Enemy => ({
       id,
       name: id,

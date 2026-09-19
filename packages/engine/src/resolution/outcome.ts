@@ -77,9 +77,10 @@ export function determineOutcomeFromConfig(
     : inRanges(natural, criticals.alwaysSucceed) && !isSuccessful(byMargin)
       ? "success"
       : byMargin;
-  // 4. A conditional critical (doubles) takes the kind of the check
+  // 4. A conditional critical (doubles) takes the kind of the check: a
+  // partial isn't a success (in roll-under it's a near miss)
   if (isConditionalCritical(natural, criticals)) {
-    return base === "failure" ? "critical_failure" : "critical_success";
+    return isSuccessful(base) ? "critical_success" : "critical_failure";
   }
   return base;
 }

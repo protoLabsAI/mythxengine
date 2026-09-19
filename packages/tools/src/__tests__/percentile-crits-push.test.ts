@@ -14,6 +14,7 @@ import type {
 } from "@mythxengine/types";
 import { createRulesContext, type RulesContext } from "@mythxengine/engine";
 import { rollTestTool, RollTestInputSchema } from "../dice/roll-test.js";
+import { pushRollTool, PushRollInputSchema } from "../stress/push-roll.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
 const d100 = (): RulesContext =>
@@ -107,5 +108,39 @@ describe("push offers in a world with an always-fail band", () => {
       }
     }
     expect(banded && plain).toBe(true);
+  });
+});
+
+describe("push_roll with the original die", () => {
+  it("refuses a roll the band failed before spending stress", async () => {
+    const ctx = setup(1);
+    await expect(
+      pushRollTool.handler(
+        PushRollInputSchema.parse({
+          sessionId: "s1",
+          characterId: "pc",
+          originalRoll: 92,
+          originalMargin: 7,
+          originalNatural: 92,
+        }),
+        ctx
+      )
+    ).rejects.toThrow(/always fails in this world/);
+    const session = await ctx.sessions.get("s1");
+    expect(session?.characters.pc.stress).toBeUndefined();
+  });
+
+  it("classifies an ordinary pushed roll by the world's rules", async () => {
+    const envelope = await pushRollTool.handler(
+      PushRollInputSchema.parse({
+        sessionId: "s1",
+        characterId: "pc",
+        originalRoll: 42,
+        originalMargin: -2,
+        originalNatural: 42,
+      }),
+      setup(1)
+    );
+    expect(envelope.result.previousOutcome).toBe("failure");
   });
 });

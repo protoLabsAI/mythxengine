@@ -357,8 +357,10 @@ with one canonical answer.
     critical. Precedence: unconditional lists, the always ranges, the
     margin, then a conditional critical upgrades the result
     (`determineOutcomeFromConfig` in `resolution/outcome.ts`).
-    `alwaysSucceed` floors at success; a band-failed roll can't be
-    pushed. Attacks use only the unconditional lists until they roll
+    `alwaysSucceed` floors at success; a partial is not a success
+    for a double; a band-failed roll can't be pushed (`roll_test`
+    offers none; `push_roll` refuses with `originalNatural`); doubles
+    need a d100 test die. Attacks use only the unconditional lists until they roll
     the test die (#788); custom tests roll their own dice and keep
     only the unconditional lists.
 - **Drift:** `DiceResult.critical` set by the dice roller is
