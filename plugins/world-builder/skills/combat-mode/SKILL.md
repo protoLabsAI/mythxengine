@@ -41,6 +41,7 @@ allowed-tools:
   # Lookup (combat reference)
   - mcp__rpg__quick_research
   - mcp__rpg__batch_lookup
+  - mcp__rpg__lookup_rule
 ---
 
 # Combat Mode — Focused Tactical Play
@@ -124,7 +125,7 @@ If combat is not yet active:
 
 ## Position & Effect — Setting Stakes
 
-Before significant rolls, set position and effect:
+Before significant rolls, set position and effect. A world can turn them off (`mechanics.fitd.positionEffect: false`; check with `lookup_rule({ tag: "world-overrides" })`): `roll_test` and `attack` results then carry neither, and effect doesn't scale damage. There, leave them out and frame the roll by its ability and difficulty alone.
 
 **Position** (risk to the character):
 
@@ -144,7 +145,7 @@ Communicate position/effect to the player briefly: _"That's risky but could land
 
 ## Stress Mechanics
 
-Characters can spend stress for tactical advantages:
+In worlds that spend stress, characters can spend it for tactical advantages. A world without stress spends (`mechanics.fitd.stressSpends: false`) refuses `push_roll`, `resist_consequence` and `flashback`, and its `roll_test` results always carry `state_delta.push_available: false`; don't offer them there.
 
 - **Push** (`push_roll`): After failure/partial, spend 2 stress for +1d6. Narrate the extra effort.
 - **Resist** (`resist_consequence`): Spend 1–3 stress to reduce incoming consequence severity.
@@ -169,13 +170,13 @@ mcp__rpg__start_situation_clock({
 
 Clocks start hidden. Call `reveal_clock` when the fiction shows the threat to the players.
 
-Tick clocks on partial/failure outcomes. When a clock completes, something changes—reinforce it narratively.
+Tick clocks on partial/failure outcomes. When a clock completes, something changes—reinforce it narratively. `autoTickClockIds` on `roll_test` or `attack` ticks them for you; in a world without auto-tick (`mechanics.fitd.clockAutoTick: false`) they come back as `suggested_next.tick_clocks` instead, for you to tick with `tick_clock`.
 
 ---
 
 ## GM Moves (on partial/failure)
 
-Apply these based on position:
+Apply these based on position. A world without GM moves (`mechanics.fitd.gmMoves: false`) sends no `suggested_next.gm_moves`; draw the consequence from the fiction instead.
 
 | Position   | GM Moves                                                              |
 | ---------- | --------------------------------------------------------------------- |
