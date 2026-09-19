@@ -62,10 +62,8 @@ export function toStructuredTools(
       func: async (input: Record<string, unknown>): Promise<string> => {
         const ctx = getContext();
         // Schema validates input at runtime, handler receives validated data
-        const result = await (t.handler as (input: unknown, ctx: ToolContext) => Promise<unknown>)(
-          input,
-          ctx
-        );
+        const handler = t.handler as (input: unknown, ctx: ToolContext) => Promise<unknown>;
+        const result = await runToolHandler(() => handler(input, ctx), input, ctx);
         return typeof result === "string" ? result : JSON.stringify(result);
       },
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
