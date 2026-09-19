@@ -137,6 +137,12 @@ export const outcomeSystemChapter: Chapter = {
               text: "Setting `autoSuccess: false` is how you build a world where nat 20 is just *cool* — the margin still has to clear `criticalSuccess` for the outcome to be a critical. Most worlds want auto-flags true; that's the default.",
             },
             {
+              kind: "callout",
+              tone: "info",
+              title: "Percentile criticals",
+              text: "Tests can also use criticals whose kind follows the check. With `doubles: true`, a natural whose last two digits match (00, 11 … 99) is a critical success if the test succeeded and a critical failure if it failed; `conditionalOn` lists more such naturals. `alwaysFail` and `alwaysSucceed` are inclusive `[min, max]` ranges of naturals that fail or succeed whatever the margin, without being criticals themselves. Precedence: `successOn` / `failureOn` first, then the always ranges, then the margin, and a conditional critical upgrades the result to a critical of its kind. On a zero-based d100: `successOn: [0]`, `failureOn: [99]`, `alwaysFail: [[90, 99]]`, `doubles: true`. These rules describe the test die, so attacks, which roll a d20 until #788, and custom tests keep only `successOn` / `failureOn`.",
+            },
+            {
               kind: "prose",
               text: "Critical-hit damage applies **before** resistance and vulnerability multipliers, not after. A critical hit on a fire-resistant target still gets multiplied first, then halved.",
             },

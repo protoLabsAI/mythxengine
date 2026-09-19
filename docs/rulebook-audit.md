@@ -351,10 +351,19 @@ with one canonical answer.
   - `autoSuccess: true` / `autoFailure: true` mean nat-20/nat-1
     _override the margin_ (always succeed/fail). When `false`,
     margin alone decides.
+  - Percentile criticals for tests (#782): `doubles` and
+    `conditionalOn` are criticals whose kind follows the check;
+    `alwaysFail` / `alwaysSucceed` ranges force the result without a
+    critical. Precedence: unconditional lists, the always ranges, the
+    margin, then a conditional critical upgrades the result
+    (`determineOutcomeFromConfig` in `resolution/outcome.ts`). Attacks
+    and custom tests use only the unconditional lists until attacks
+    roll the test die (#788).
 - **Drift:** `DiceResult.critical` set by the dice roller is
   unaware of `CriticalsConfig` (Drift item 6).
 - **Extensibility:** ✓ — `successOn` / `failureOn` arrays,
-  `damageMultiplier`, `autoSuccess`, `autoFailure` all per-world.
+  `damageMultiplier`, `autoSuccess`, `autoFailure`, `doubles`,
+  `conditionalOn`, `alwaysFail`, `alwaysSucceed` all per-world.
 - **Gaps:** No "double-down crit" model (e.g. roll bonus dice on
   crit is hard-coded as `damage * 2`). Not currently a problem.
 

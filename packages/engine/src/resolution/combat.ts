@@ -29,7 +29,7 @@ import {
   getResistanceMultiplier,
   getVulnerabilityMultiplier,
 } from "../rules/context.js";
-import { determineOutcomeFromConfig } from "./outcome.js";
+import { determineOutcomeFromConfig, unconditionalCriticals } from "./outcome.js";
 
 export interface AttackOptions {
   attacker: Character | Enemy;
@@ -287,13 +287,15 @@ export function resolveAttack(options: AttackOptions): AttackResult {
   const criticalHit = checkCriticalSuccess(rules, attackRoll.natural);
   const criticalMiss = checkCriticalFailure(rules, attackRoll.natural);
 
-  // Determine three-tier outcome
+  // Determine three-tier outcome. Attacks roll a d20 until M9 (#788)
+  // makes them checks on the test die, so the test die's percentile rules
+  // (doubles, always-fail bands) don't apply to them yet.
   const { criticals, outcomeThresholds } = rules.rules.mechanics;
   const outcome: OutcomeType = determineOutcomeFromConfig(
     attackMargin,
     attackRoll.natural,
     outcomeThresholds,
-    criticals
+    unconditionalCriticals(criticals)
   );
 
   // Handle miss (failure or critical failure)

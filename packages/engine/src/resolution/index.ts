@@ -22,6 +22,10 @@ export { rollInitiative, rollInitiativeDetailed } from "./initiative.js";
 export {
   determineOutcome,
   determineOutcomeFromConfig,
+  isDoubles,
+  isConditionalCritical,
+  inRanges,
+  unconditionalCriticals,
   outcomeToSuccess,
   outcomeToHit,
   outcomeShouldTickClock,

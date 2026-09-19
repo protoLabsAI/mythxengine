@@ -152,12 +152,21 @@ export type DamageConfig = z.infer<typeof DamageConfigSchema>;
 /**
  * Critical hit/miss configuration
  */
+/** An inclusive [min, max] range of natural rolls */
+const NaturalRangeSchema = z
+  .tuple([z.number().int(), z.number().int()])
+  .refine(([min, max]) => min <= max, { message: "min must not exceed max" });
+
 export const CriticalsConfigSchema = z.object({
   successOn: z.array(z.number().int()),
   failureOn: z.array(z.number().int()),
   damageMultiplier: z.number().positive(),
   autoSuccess: z.boolean(),
   autoFailure: z.boolean(),
+  doubles: z.boolean().optional(),
+  conditionalOn: z.array(z.number().int()).optional(),
+  alwaysFail: z.array(NaturalRangeSchema).optional(),
+  alwaysSucceed: z.array(NaturalRangeSchema).optional(),
 });
 
 export type CriticalsConfig = z.infer<typeof CriticalsConfigSchema>;

@@ -66,10 +66,42 @@ export function determineOutcomeFromConfig(
   thresholds: OutcomeThresholdsConfig,
   criticals: CriticalsConfig
 ): OutcomeType {
-  return determineOutcome(margin, natural, thresholds, {
-    success: criticals.autoSuccess ? criticals.successOn : [],
-    failure: criticals.autoFailure ? criticals.failureOn : [],
-  });
+  // 1. Unconditional criticals (e.g. a natural 20; 00 and 99 on a d100)
+  if (criticals.autoSuccess && criticals.successOn.includes(natural)) return "critical_success";
+  if (criticals.autoFailure && criticals.failureOn.includes(natural)) return "critical_failure";
+  // 2. Naturals that always fail or succeed, else 3. the margin
+  const base: OutcomeType = inRanges(natural, criticals.alwaysFail)
+    ? "failure"
+    : inRanges(natural, criticals.alwaysSucceed)
+      ? "success"
+      : determineOutcome(margin, natural, thresholds, { success: [], failure: [] });
+  // 4. A conditional critical (doubles) takes the kind of the check
+  if (isConditionalCritical(natural, criticals)) {
+    return base === "failure" ? "critical_failure" : "critical_success";
+  }
+  return base;
+}
+
+/** A natural whose last two digits match: 00, 11 … 99 */
+export function isDoubles(natural: number): boolean {
+  const lastTwo = ((natural % 100) + 100) % 100;
+  return Math.floor(lastTwo / 10) === lastTwo % 10;
+}
+
+/**
+ * A natural that is a critical whose kind follows the check: doubles (when
+ * the world counts them) or one listed in `conditionalOn`
+ */
+export function isConditionalCritical(natural: number, criticals: CriticalsConfig): boolean {
+  return (
+    (criticals.doubles === true && isDoubles(natural)) ||
+    (criticals.conditionalOn?.includes(natural) ?? false)
+  );
+}
+
+/** Whether a natural falls in any of the inclusive [min, max] ranges */
+export function inRanges(natural: number, ranges: [number, number][] | undefined): boolean {
+  return ranges?.some(([min, max]) => natural >= min && natural <= max) ?? false;
 }
 
 /**
@@ -93,4 +125,14 @@ export function outcomeToHit(outcome: OutcomeType): boolean {
  */
 export function outcomeShouldTickClock(outcome: OutcomeType): boolean {
   return isPartialOrWorse(outcome);
+}
+
+/**
+ * A criticals config without the test die's percentile rules (doubles,
+ * conditional criticals, always-fail/succeed bands), for rolls on another
+ * die: only the unconditional `successOn` / `failureOn` remain.
+ */
+export function unconditionalCriticals(criticals: CriticalsConfig): CriticalsConfig {
+  const { doubles: _d, conditionalOn: _c, alwaysFail: _f, alwaysSucceed: _s, ...rest } = criticals;
+  return rest;
 }

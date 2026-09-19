@@ -134,7 +134,7 @@ export const foundationsChapter: Chapter = {
               kind: "callout",
               tone: "info",
               title: "Critical ranges",
-              text: "Critical-roll detection is uniform across modes — `criticals.successOn` and `failureOn` arrays apply to the natural die regardless of comparator direction. There is no separate `criticalSuccessRange` for roll-under; configure crits the same way you would for d20.",
+              text: "Critical-roll detection is uniform across modes — `criticals.successOn` and `failureOn` arrays apply to the natural die regardless of comparator direction. Percentile systems add doubles, conditional criticals and always-fail bands ([2.2](2.2-criticals)).",
             },
           ],
           canonicalSource: [
