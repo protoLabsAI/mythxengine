@@ -61,7 +61,7 @@ Attack strings parse `Name (damage)` automatically. Inline enemies are written t
 </inline_enemies>
 
 <position_and_effect>
-Both `attack` and `roll_test` take `position` (risk level) and `effectLevel` (impact). Match them to the moment:
+Both `attack` and `roll_test` take `position` (risk level) and `effectLevel` (impact) in worlds that use them. A world can turn them off (`mechanics.fitd.positionEffect: false`): the results then carry neither, and effect doesn't scale damage. Leave them out there. Otherwise, match them to the moment:
 
 | Position          | When                                            |
 | ----------------- | ----------------------------------------------- |
@@ -79,7 +79,7 @@ When the player names a parameter explicitly ("desperate position", "great effec
 </position_and_effect>
 
 <auto_tick_clocks>
-Pass `autoTickClockIds: [clockId, ...]` on `attack` or `roll_test` to advance situation clocks on `partial` / `failure` outcomes. The result's `state_delta.clocks_ticked` reports what advanced; narrate the consequence inline.
+Pass `autoTickClockIds: [clockId, ...]` on `attack` or `roll_test` to advance situation clocks on `partial` / `failure` outcomes. The result's `state_delta.clocks_ticked` reports what advanced; narrate the consequence inline. In a world without auto-tick (`mechanics.fitd.clockAutoTick: false`), the ids come back as `suggested_next.tick_clocks` instead: tick them with `tick_clock` when the outcome should move them.
 
 Use auto-tick for:
 
@@ -100,7 +100,7 @@ Use auto-tick for:
 | `failure`          | Miss, situation shifts         | Pick a GM move from `suggested_next.gm_moves`                    |
 | `critical_failure` | Disaster                       | Severe consequence: weapon damaged, prone, second enemy steps in |
 
-On `partial` / `failure`, `suggested_next.gm_moves` lists position-appropriate moves. Pick one and weave it into the narration so the failure moves the fiction forward.
+On `partial` / `failure`, `suggested_next.gm_moves` lists position-appropriate moves. Pick one and weave it into the narration so the failure moves the fiction forward. A world without GM moves (`mechanics.fitd.gmMoves: false`) sends none; draw the consequence from the fiction.
 </outcome_narration>
 
 <non_combat_damage>
@@ -114,5 +114,5 @@ On `partial` / `failure`, `suggested_next.gm_moves` lists position-appropriate m
 - **Round through `next_turn`** — the round counter, turn order, and condition durations all key off it. The active combatant is `session.combat.currentTurnId`.
 - **Close with `end_combat`** — passing `outcome` records the result and clears `session.combat` so the party can rest / loot / continue.
 - **One scene-frame at combat boundaries** — `frame_scene` once at combat start (or load `image-generation` if the encounter deserves a fresh scene image), once at end. Mid-fight scene images interrupt action.
-- **Stress mechanics live alongside** — `push_roll`, `resist_consequence`, `flashback` all apply during combat. Document the spend in narration.
+- **Stress mechanics live alongside** — in worlds that spend stress, `push_roll`, `resist_consequence` and `flashback` all apply during combat. Document the spend in narration. A world without stress spends (`mechanics.fitd.stressSpends: false`) refuses all three.
 </rules>

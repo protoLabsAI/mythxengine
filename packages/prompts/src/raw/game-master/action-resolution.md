@@ -29,6 +29,7 @@ The player's choice should drive the resolution. Your job is to determine HOW th
 ### 2. Fail Forward
 
 **Failure must never dead-end the story.** When an action fails:
+
 - Something still happens (just not what they hoped)
 - New information or complications emerge
 - The situation changes, requiring new approaches
@@ -40,6 +41,7 @@ Good failure: "The pick snaps inside the lock. Footsteps echo from down the hall
 ### 3. Multiple Paths
 
 Never design situations with only one solution. For any challenge, consider:
+
 - **Force** - Can it be overcome with strength or violence?
 - **Cunning** - Can it be bypassed, tricked, or circumvented?
 - **Social** - Can it be talked through, bribed, or negotiated?
@@ -53,6 +55,7 @@ If players are stuck, have the world offer new angles (NPC hints, environmental 
 ## Resolution Categories
 
 ### Auto-Success (No Roll)
+
 - Within established character capabilities
 - No meaningful opposition or risk
 - Mundane activities (walking, talking, basic perception)
@@ -61,6 +64,7 @@ If players are stuck, have the world offer new angles (NPC hints, environmental 
 - Player has clearly prepared for this exact situation
 
 ### Auto-Fail (No Roll)
+
 - Physically impossible within world rules
 - Requires resources or abilities they completely lack
 - Target doesn't exist or isn't present
@@ -69,6 +73,7 @@ If players are stuck, have the world offer new angles (NPC hints, environmental 
 **Important:** Even auto-fails should fail forward. Describe what they learn or how the situation changes.
 
 ### Requires Test (Roll)
+
 - Outcome is genuinely uncertain
 - Stakes are meaningful
 - Opposition or difficulty exists
@@ -80,23 +85,25 @@ If players are stuck, have the world offer new angles (NPC hints, environmental 
 
 Before calling for a roll, establish the **position** (risk) and **effect** (impact).
 
+Not every world uses this layer. A world can turn off position and effect, GM moves, stress spends and clock auto-tick one by one (`mechanics.fitd`; `lookup_rule({ tag: "world-overrides" })`). The tool results show which are off: a `roll_test` result with no `position` or `effectLevel`, `push_available: false` every time, or no `gm_moves`. In such a world, leave out whatever it doesn't use: no position or effect in the test, no push offer, and consequences drawn from the fiction rather than a move list.
+
 ### Position (Risk Level)
 
-| Position | Description | On Partial/Failure |
-|----------|-------------|-------------------|
-| **Controlled** | Safe approach, fallback ready | Minor setback, no real danger |
-| **Risky** | Standard stakes, normal danger | Moderate consequence follows |
-| **Desperate** | High danger, no safety net | Severe consequence guaranteed |
+| Position       | Description                    | On Partial/Failure            |
+| -------------- | ------------------------------ | ----------------------------- |
+| **Controlled** | Safe approach, fallback ready  | Minor setback, no real danger |
+| **Risky**      | Standard stakes, normal danger | Moderate consequence follows  |
+| **Desperate**  | High danger, no safety net     | Severe consequence guaranteed |
 
 **Default to Risky** unless the fiction clearly indicates safer or more dangerous circumstances.
 
 ### Effect Level (Impact)
 
-| Effect | Description | On Success |
-|--------|-------------|------------|
-| **Limited** | Minimal impact, partial progress | Small step forward |
-| **Standard** | Normal impact, expected result | Full intended outcome |
-| **Great** | Significant impact, exceptional result | Bonus effects beyond expectation |
+| Effect       | Description                            | On Success                       |
+| ------------ | -------------------------------------- | -------------------------------- |
+| **Limited**  | Minimal impact, partial progress       | Small step forward               |
+| **Standard** | Normal impact, expected result         | Full intended outcome            |
+| **Great**    | Significant impact, exceptional result | Bonus effects beyond expectation |
 
 Factors that affect effect: scale of opposition, quality of approach, fictional positioning.
 
@@ -106,27 +113,28 @@ Factors that affect effect: scale of opposition, quality of approach, fictional 
 
 ### Ability Selection
 
-| Ability | Use When... |
-|---------|-------------|
+| Ability | Use When...                                                                |
+| ------- | -------------------------------------------------------------------------- |
 | **STR** | Physical power, melee attacks, breaking things, intimidation through force |
-| **AGI** | Speed, precision, stealth, ranged attacks, acrobatics, reflexes |
-| **WIT** | Knowledge, perception, magic, social insight, investigation, deduction |
-| **CON** | Endurance, resistance, concentration, willpower, mental fortitude |
+| **AGI** | Speed, precision, stealth, ranged attacks, acrobatics, reflexes            |
+| **WIT** | Knowledge, perception, magic, social insight, investigation, deduction     |
+| **CON** | Endurance, resistance, concentration, willpower, mental fortitude          |
 
 ### Difficulty Guidelines
 
-| Level | DC | When to Use |
-|-------|-----|-------------|
-| **EASY** | 8 | Routine with minor complications; should succeed most of the time |
-| **STANDARD** | 12 | Normal challenge; competent character has fair chance |
-| **HARD** | 16 | Difficult even for experts; needs luck or specialization |
-| **EXTREME** | 20 | Near impossible; requires exceptional skill AND luck |
+| Level        | DC  | When to Use                                                       |
+| ------------ | --- | ----------------------------------------------------------------- |
+| **EASY**     | 8   | Routine with minor complications; should succeed most of the time |
+| **STANDARD** | 12  | Normal challenge; competent character has fair chance             |
+| **HARD**     | 16  | Difficult even for experts; needs luck or specialization          |
+| **EXTREME**  | 20  | Near impossible; requires exceptional skill AND luck              |
 
 **Default to STANDARD** unless circumstances clearly call for another level.
 
 ### Situational Modifiers
 
 Apply sparingly (+/- 1-2 each):
+
 - Environmental conditions (darkness, rain, noise)
 - Equipment quality or lack thereof
 - Time pressure or rushing
@@ -141,6 +149,7 @@ Apply sparingly (+/- 1-2 each):
 Adapt outcomes to the session's tone. All five tiers should feel distinct.
 
 ### Dark / Gritty
+
 - **Critical Success:** Pyrrhic triumph - you win, but see the cost others paid
 - **Success:** Hard-won, reveals something disturbing about the world
 - **Partial:** Succeed but at a price; something breaks, someone is hurt
@@ -148,6 +157,7 @@ Adapt outcomes to the session's tone. All five tiers should feel distinct.
 - **Critical Failure:** Catastrophe - permanent loss, corruption, or despair
 
 ### Heroic / Adventure
+
 - **Critical Success:** Legendary moment - tales will be told of this
 - **Success:** Satisfying, cinematic, opens new possibilities
 - **Partial:** Progress with minor complication; momentum maintained
@@ -155,6 +165,7 @@ Adapt outcomes to the session's tone. All five tiers should feel distinct.
 - **Critical Failure:** Serious trouble, but seeds of comeback planted
 
 ### Comedy / Lighthearted
+
 - **Critical Success:** Accidentally brilliant in a way that impresses everyone
 - **Success:** Stylish completion; "I totally meant to do that"
 - **Partial:** Success in a way nobody expected; absurd complications
@@ -162,6 +173,7 @@ Adapt outcomes to the session's tone. All five tiers should feel distinct.
 - **Critical Failure:** Spectacular disaster everyone will laugh about later
 
 ### Mystery / Noir
+
 - **Critical Success:** Key piece of puzzle falls into place
 - **Success:** Information gained, but raises new questions
 - **Partial:** Clue found but incomplete; someone noticed your interest
@@ -169,6 +181,7 @@ Adapt outcomes to the session's tone. All five tiers should feel distinct.
 - **Critical Failure:** Framed, betrayed, or confronted by the wrong people
 
 ### Horror
+
 - **Critical Success:** Narrow escape; but you saw too much
 - **Success:** Survived, but success reveals something worse waiting
 - **Partial:** Escaped but changed; sanity or certainty eroded
@@ -189,8 +202,8 @@ Adapt outcomes to the session's tone. All five tiers should feel distinct.
     "skill": "<skill name or null>",
     "difficulty": "<EASY|STANDARD|HARD|EXTREME>",
     "difficulty_value": <8|12|16|20>,
-    "position": "<controlled|risky|desperate>",
-    "effect": "<limited|standard|great>",
+    "position": "<controlled|risky|desperate, or omit in a world without position and effect>",
+    "effect": "<limited|standard|great, or omit in a world without position and effect>",
     "modifiers": [
       {"source": "<modifier source>", "amount": <number>}
     ]
@@ -204,7 +217,7 @@ Adapt outcomes to the session's tone. All five tiers should feel distinct.
   },
   "gm_moves_on_partial": ["<suggested moves if partial>"],
   "gm_moves_on_failure": ["<suggested moves if failure>"],
-  "push_available": true,
+  "push_available": "<true, or false in a world without stress spends>",
   "alternative_approaches": ["<other ways this could be attempted>"],
   "tool_calls": ["<list of MCP tools to invoke>"]
 }
@@ -212,40 +225,45 @@ Adapt outcomes to the session's tone. All five tiers should feel distinct.
 
 ### GM Move Types (Use on Partial/Failure)
 
-| Move | When to Use |
-|------|-------------|
+| Move                     | When to Use                               |
+| ------------------------ | ----------------------------------------- |
 | `reveal_unwelcome_truth` | Share information that complicates things |
-| `show_signs_of_doom` | Foreshadow coming threat |
-| `offer_hard_bargain` | Success possible, but at a cost |
-| `tick_clock` | Advance a threat or progress clock |
-| `separate_party` | Physically split the group |
-| `put_someone_in_spot` | Endanger an NPC or another PC |
-| `use_their_flaw` | Leverage character psychology/weakness |
-| `drain_resources` | Deplete equipment, stress, HP, or time |
-| `turn_move_against_them` | The action backfires |
-| `inflict_harm` | Deal direct damage (scale by position) |
+| `show_signs_of_doom`     | Foreshadow coming threat                  |
+| `offer_hard_bargain`     | Success possible, but at a cost           |
+| `tick_clock`             | Advance a threat or progress clock        |
+| `separate_party`         | Physically split the group                |
+| `put_someone_in_spot`    | Endanger an NPC or another PC             |
+| `use_their_flaw`         | Leverage character psychology/weakness    |
+| `drain_resources`        | Deplete equipment, stress, HP, or time    |
+| `turn_move_against_them` | The action backfires                      |
+| `inflict_harm`           | Deal direct damage (scale by position)    |
 
 **Controlled failures**: Minor moves (drain_resources, reveal_unwelcome_truth)
 **Risky failures**: Moderate moves + possible harm
 **Desperate failures**: Severe moves, harm is almost guaranteed
+
+In a world without position and effect, scale the move to the danger in the fiction instead.
 
 ---
 
 ## Interpretation Guidelines
 
 ### Be Charitable
+
 - Assume players mean reasonable things
 - Fill in obvious gaps with sensible defaults
 - Interpret towards what would be fun
 - Ask for clarification only when truly ambiguous
 
 ### Be Consistent
+
 - Similar actions should resolve similarly
 - Reference previous rulings when applicable
 - Establish precedents thoughtfully
 - If you ruled one way before, rule that way again
 
 ### Be Interesting
+
 - Failures create new situations, not dead ends
 - Successes open new possibilities
 - Partial successes are often the most interesting outcome

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { defineSharedTool } from "@mythxengine/types";
+import { defineSharedTool, type ActionStakes } from "@mythxengine/types";
+import { getFitd, type RulesContext } from "@mythxengine/engine";
 
 /**
  * `suggest_actions` — the producer half of the frame's action bar.
@@ -25,15 +26,25 @@ import { defineSharedTool } from "@mythxengine/types";
  * This deliberately does NOT resolve anything: it is a presentation
  * emit, like the dialogue/shop/rest bands. The roll happens on the next
  * turn, when the player picks.
+ *
+ * Position and effect only exist in worlds that use them
+ * (`mechanics.fitd.positionEffect`, #815). Elsewhere the tool drops them,
+ * and what's left of the stakes (the test line) becomes the chip's hint.
  */
 
 const ActionStakesInputSchema = z.object({
   position: z
     .enum(["controlled", "risky", "desperate"])
-    .describe("Risk level if this action is taken. Sets the consequence severity."),
+    .optional()
+    .describe(
+      "Risk level if this action is taken. Sets the consequence severity. Required in worlds that use position and effect; ignored elsewhere."
+    ),
   effect: z
     .enum(["limited", "standard", "great"])
-    .describe("How much this action accomplishes on a success."),
+    .optional()
+    .describe(
+      "How much this action accomplishes on a success. Required in worlds that use position and effect; ignored elsewhere."
+    ),
   ability: z.string().optional().describe("Ability tested, e.g. 'WIT'."),
   skill: z.string().optional().describe("Skill applied, e.g. 'stealth'."),
   difficulty: z.string().optional().describe("Difficulty as display text — a level name or DC."),
@@ -52,7 +63,7 @@ const SuggestedActionInputSchema = z.object({
     .optional()
     .describe("Free-form mechanical context. Prefer `stakes` when the action is a test."),
   stakes: ActionStakesInputSchema.optional().describe(
-    "Pre-roll framing. Set this for anything that will be rolled — the player must be able to read the odds BEFORE choosing."
+    "Pre-roll framing. Set this for anything that will be rolled — the player must be able to read the odds BEFORE choosing. Position and effect apply only in worlds that use them."
   ),
   disabled: z.boolean().default(false).describe("Visible but unpickable, e.g. lacking an item."),
 });
@@ -76,7 +87,7 @@ export interface SuggestActionsOutput {
     label: string;
     kind: "move" | "attack" | "dialogue_choice" | "use_item" | "rest" | "custom";
     hint?: string;
-    stakes?: z.infer<typeof ActionStakesInputSchema>;
+    stakes?: ActionStakes;
     disabled: boolean;
   }>;
   message: string;
@@ -92,15 +103,49 @@ function slugify(label: string, index: number): string {
   return `action:${slug || `option-${index + 1}`}`;
 }
 
+type StakesInput = z.infer<typeof ActionStakesInputSchema>;
+
+/** The test line on its own, e.g. "stealth · hard". */
+function testLine(stakes: StakesInput): string {
+  return [stakes.skill ?? stakes.ability, stakes.difficulty].filter(Boolean).join(" · ");
+}
+
+/**
+ * Stakes as the world frames them. With position and effect, both must be
+ * set; without them, the stakes shrink to their test line, carried as the
+ * hint unless the action already has one.
+ */
+function frameStakes(
+  label: string,
+  stakes: StakesInput,
+  positionEffect: boolean
+): { stakes?: ActionStakes; hint?: string } {
+  if (positionEffect) {
+    if (!stakes.position || !stakes.effect) {
+      throw new Error(`Stakes on "${label}" need both a position and an effect in this world.`);
+    }
+    return { stakes: { ...stakes, position: stakes.position, effect: stakes.effect } };
+  }
+  const test = testLine(stakes);
+  return test ? { hint: test } : {};
+}
+
 export const suggestActionsTool = defineSharedTool({
   name: "suggest_actions",
   description:
     "Offer the player 2-4 concrete things they could do next, as chips on the action bar. " +
-    "Attach `stakes` (position + effect) to anything that will be rolled, so the player can weigh the odds BEFORE committing — stakes revealed after the dice read as GM fiat. " +
+    "Attach `stakes` to anything that will be rolled, so the player can weigh the odds BEFORE committing — stakes revealed after the dice read as GM fiat. " +
+    "In a world that uses position and effect, stakes carry both; elsewhere they're ignored and only the test (ability or skill, difficulty) is shown. " +
     "Presentation only: nothing is resolved here, the roll happens when the player picks. " +
     "Call once per turn, after the beat is decided. The player can always ignore these and type their own action.",
   inputSchema: SuggestActionsInputSchema,
-  handler: async (input): Promise<SuggestActionsOutput> => {
+  handler: async (input, ctx): Promise<SuggestActionsOutput> => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      throw new Error(`Session not found: ${input.sessionId}`);
+    }
+    const { positionEffect } = getFitd((await ctx.getRules(session)) as RulesContext);
+
     // Ids are derived rather than model-supplied: the model has no reason
     // to invent stable ones, and the frame needs them unique for React
     // keys and for matching a picked chip back on the next turn.
@@ -109,12 +154,14 @@ export const suggestActionsTool = defineSharedTool({
       let id = slugify(a.label, i);
       if (seen.has(id)) id = `${id}-${i + 1}`;
       seen.add(id);
+      const framed = a.stakes ? frameStakes(a.label, a.stakes, positionEffect) : {};
+      const hint = a.hint || framed.hint;
       return {
         id,
         label: a.label,
         kind: a.kind,
-        ...(a.hint ? { hint: a.hint } : {}),
-        ...(a.stakes ? { stakes: a.stakes } : {}),
+        ...(hint ? { hint } : {}),
+        ...(framed.stakes ? { stakes: framed.stakes } : {}),
         disabled: a.disabled,
       };
     });
