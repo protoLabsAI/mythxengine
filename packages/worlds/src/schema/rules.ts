@@ -249,6 +249,34 @@ export const FitdConfigSchema = z.object({
 export type FitdConfig = z.infer<typeof FitdConfigSchema>;
 
 /**
+ * Wound tables and the health model
+ */
+export const WoundTableEntrySchema = z
+  .object({
+    min: z.number().int(),
+    max: z.number().int(),
+    result: z.string().min(1),
+    deathSave: z.boolean().optional(),
+  })
+  .refine((entry) => entry.min <= entry.max, { message: "min must not exceed max" });
+
+export const WoundTableSchema = z.object({
+  dice: z.string().optional(),
+  entries: z.array(WoundTableEntrySchema).min(1),
+});
+
+export const HealthConfigSchema = z.object({
+  model: z.enum(["hp", "health_wounds"]),
+  maxWounds: z.number().int().min(1),
+  woundDice: z.string(),
+  woundTables: z.record(z.string().min(1), WoundTableSchema),
+  defaultDamageType: z.string().min(1).optional(),
+  deathSaveTestId: z.string().min(1).optional(),
+});
+
+export type HealthConfig = z.infer<typeof HealthConfigSchema>;
+
+/**
  * Full mechanics configuration
  */
 export const MechanicsConfigSchema = z.object({
@@ -267,6 +295,7 @@ export const MechanicsConfigSchema = z.object({
   stressConfig: StressConfigSchema.partial().optional(),
   equipmentParsing: EquipmentParsingConfigSchema.partial().optional(),
   fitd: FitdConfigSchema.partial().optional(),
+  health: HealthConfigSchema.partial().optional(),
 });
 
 export type MechanicsConfig = z.infer<typeof MechanicsConfigSchema>;

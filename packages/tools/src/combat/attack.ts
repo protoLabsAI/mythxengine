@@ -34,6 +34,12 @@ import { emitCombatEvent } from "../events/emitters.js";
 import { emitCharacterUpdatedFor, isPlayerCharacter } from "../events/character-state.js";
 import { autoTickClocks, clocksToTickByHand, type ClockTickResult } from "../clocks/index.js";
 import { requireSkill } from "../skills/load-skill.js";
+import {
+  describeDamage,
+  sufferDamage,
+  weaponDamageType,
+  type WoundTaken,
+} from "../health/suffer-damage.js";
 
 /**
  * Input schema for attack
@@ -58,8 +64,9 @@ export const AttackInputSchema = z.object({
   damageType: z
     .string()
     .optional()
-    .default("physical")
-    .describe("Damage type for resistance/vulnerability calculation"),
+    .describe(
+      "Damage type (defaults to the weapon's, then 'physical'): picks resistance/vulnerability and, in worlds with Health and Wounds, the wound table"
+    ),
   position: z
     .enum(["controlled", "risky", "desperate"])
     .optional()
@@ -114,6 +121,14 @@ export interface AttackResult {
     max: number;
   };
   defeated: boolean;
+  /** The defender's Wounds after the attack (worlds with Health and Wounds) */
+  defenderWounds?: { current: number; max: number };
+  /** Wounds this attack dealt, with their wound-table rolls */
+  woundsTaken?: WoundTaken[];
+  /** A death save is due for the defender */
+  deathSaveRequired?: boolean;
+  /** The world's death-save custom test (roll it with roll_custom_test) */
+  deathSaveTestId?: string;
   /** The hit destroyed the defender's armor (worlds with damage.armorBreaks) */
   armorDestroyed?: boolean;
   /** Present only in worlds that frame rolls by position and effect */
@@ -131,6 +146,10 @@ export interface AttackStateDelta {
   rng_advanced: true;
   hp_delta: number;
   defender_defeated: boolean;
+  /** Wounds the defender took (worlds with Health and Wounds) */
+  wounds_gained?: number;
+  /** A death save is due for the defender */
+  death_save_required?: true;
   /** The hit destroyed the defender's armor */
   armor_destroyed?: true;
   clocks_ticked?: ClockTickResult[];
@@ -327,6 +346,7 @@ export const attackTool = defineSharedTool({
     }
 
     const rng = createRNG(session.rng);
+    const damageType = input.damageType ?? weaponDamageType(weapon, rules);
     const result = resolveAttack({
       attacker,
       defender,
@@ -334,7 +354,7 @@ export const attackTool = defineSharedTool({
       rng,
       advantageSources: input.advantageSources,
       disadvantageSources: input.disadvantageSources,
-      damageType: input.damageType,
+      damageType: damageType ?? "physical",
       rules,
       position: input.position,
       effectLevel: input.effectLevel,
@@ -348,14 +368,17 @@ export const attackTool = defineSharedTool({
     // over-deduct when overkill happens if we leaked the rolled damage
     // through). The rolled value still lives on `result.damage` /
     // `result.grazeDamage` for narration if anyone wants it.
-    const hpBefore = defender.hp.current;
-    if (result.hit && result.damage !== undefined) {
-      defender.hp.current = Math.max(0, defender.hp.current - result.damage);
-    }
-    if (result.outcome === "partial" && result.grazeDamage !== undefined) {
-      defender.hp.current = Math.max(0, defender.hp.current - result.grazeDamage);
-    }
-    const appliedDamage = hpBefore - defender.hp.current;
+    // The world's health model decides what it does: plain HP, or Health
+    // and Wounds with wound-table rolls on this attack's RNG.
+    const rolled =
+      result.hit && result.damage !== undefined
+        ? result.damage
+        : result.outcome === "partial"
+          ? (result.grazeDamage ?? 0)
+          : 0;
+    const harm =
+      rolled > 0 ? sufferDamage(defender, rolled, rules, rng, { damageType }) : undefined;
+    const appliedDamage = harm?.damageTaken ?? 0;
 
     // A hit that broke the defender's armor leaves them without it
     // (worlds with damage.armorBreaks)
@@ -384,7 +407,7 @@ export const attackTool = defineSharedTool({
           critical: result.critical,
           outcome: result.outcome,
           isGraze: result.outcome === "partial",
-          defeated: defender.hp.current <= 0,
+          defeated: harm?.defeated ?? defender.hp.current <= 0,
         },
         "attack",
         ctx.currentTurnId
@@ -400,7 +423,11 @@ export const attackTool = defineSharedTool({
           input.sessionId,
           defender as Character,
           session,
-          { hpDelta: -damageDealt, ...(result.armorDestroyed ? { armorDestroyed: true } : {}) },
+          {
+            hpDelta: -damageDealt,
+            ...(harm?.woundsTaken?.length ? { woundsGained: harm.woundsTaken.length } : {}),
+            ...(result.armorDestroyed ? { armorDestroyed: true } : {}),
+          },
           "attack"
         );
       }
@@ -465,7 +492,7 @@ export const attackTool = defineSharedTool({
       await ctx.sessions.save(session);
     }
 
-    const defeated = defender.hp.current <= 0;
+    const defeated = harm ? harm.defeated : defender.hp.current <= 0;
 
     const innerResult: AttackResult = {
       attacker: attacker.name,
@@ -482,6 +509,12 @@ export const attackTool = defineSharedTool({
         max: defender.hp.max,
       },
       defeated,
+      ...(defender.wounds
+        ? { defenderWounds: { current: defender.wounds.current, max: defender.wounds.max } }
+        : {}),
+      ...(harm?.woundsTaken?.length ? { woundsTaken: harm.woundsTaken } : {}),
+      ...(harm?.deathSaveRequired ? { deathSaveRequired: true } : {}),
+      ...(harm?.deathSaveTestId ? { deathSaveTestId: harm.deathSaveTestId } : {}),
       ...(result.armorDestroyed ? { armorDestroyed: true } : {}),
       ...(position ? { position, effectLevel: result.effectLevel ?? "standard" } : {}),
     };
@@ -494,6 +527,8 @@ export const attackTool = defineSharedTool({
       rng_advanced: true,
       hp_delta: damageDealt > 0 ? -damageDealt : 0,
       defender_defeated: defeated,
+      ...(harm?.woundsTaken?.length ? { wounds_gained: harm.woundsTaken.length } : {}),
+      ...(harm?.deathSaveRequired ? { death_save_required: true as const } : {}),
       ...(result.armorDestroyed ? { armor_destroyed: true as const } : {}),
     };
     if (clocksTicked) {
@@ -519,7 +554,8 @@ export const attackTool = defineSharedTool({
       outcome: result.outcome,
       summary:
         buildSummary(attacker.name, defender.name, weapon.name, result.outcome, defeated) +
-        (result.armorDestroyed ? " (armor destroyed)" : ""),
+        (result.armorDestroyed ? " (armor destroyed)" : "") +
+        (harm && describeDamage(harm) ? ` (${describeDamage(harm)})` : ""),
       result: innerResult,
       state_delta: stateDelta,
       suggested_next: suggestedNext,

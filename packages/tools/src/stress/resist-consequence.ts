@@ -20,6 +20,12 @@ import {
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTraumaGained } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
+import {
+  describeDamage,
+  isDownFromWounds,
+  sufferDamage,
+  type DamageReport,
+} from "../health/suffer-damage.js";
 
 /**
  * Input schema for resist_consequence
@@ -45,8 +51,12 @@ export const ResistConsequenceInputSchema = z.object({
         .boolean()
         .default(false)
         .describe(
-          "True when the damage already hit the character's HP (e.g. a preceding attack envelope applied it) — the tool then refunds the reduction instead of applying the remainder."
+          "True when the damage already hit the character's HP (e.g. a preceding attack envelope applied it) — the tool then refunds the reduction instead of applying the remainder. In worlds with Health and Wounds a Wound can't be refunded: resist before the damage lands."
         ),
+      damageType: z
+        .string()
+        .optional()
+        .describe("Kind of damage, for the wound table in worlds with Health and Wounds"),
     })
     .optional()
     .describe(
@@ -95,6 +105,11 @@ export interface ResistConsequenceStateDelta {
     current: number;
     max: number;
   };
+  /** Wounds the damage dealt, with their table rolls (worlds with Health and Wounds) */
+  wounds?: DamageReport["wounds"];
+  wounds_taken?: DamageReport["woundsTaken"];
+  /** A death save is due */
+  death_save_required?: true;
 }
 
 export interface ResistConsequenceSuggestedNext {
@@ -162,6 +177,20 @@ export const resistConsequenceTool = defineSharedTool({
     requireStressSpends(rules, "Resisting a consequence");
     const stressConfig = rules.rules.mechanics.stressConfig;
 
+    // With Wounds, damage that already landed can be refunded only when it
+    // provably dealt no Wound: Health plus the damage still fits under the
+    // max, and the character isn't down. Checked before anything changes.
+    if (
+      input.damage?.alreadyApplied &&
+      rules.rules.mechanics.health.model === "health_wounds" &&
+      (isDownFromWounds(character, rules) ||
+        character.hp.current + input.damage.amount > character.hp.max)
+    ) {
+      throw new Error(
+        "That damage may already have dealt a Wound, which can't be refunded. In a world with Health and Wounds, resist before the damage lands (without alreadyApplied)."
+      );
+    }
+
     const stress = ensureStressTracker(character, stressConfig);
     const previousStress = stress.current;
 
@@ -202,20 +231,28 @@ export const resistConsequenceTool = defineSharedTool({
     let consequenceDamage: ResistConsequenceStateDelta["consequence_damage"];
     let hpAfter: ResistConsequenceStateDelta["hp"];
     let damageNote: string | undefined;
+    let harm: DamageReport | undefined;
     if (input.damage) {
       const original = input.damage.amount;
       const final = result.reduced ? Math.floor(original / 2) : original;
       const previousHp = character.hp.current;
+      let hpDelta: number;
       if (input.damage.alreadyApplied) {
         // Damage already hit HP — refund the part the resist negated.
         character.hp.current = Math.min(character.hp.max, previousHp + (original - final));
+        hpDelta = character.hp.current - previousHp;
       } else {
-        character.hp.current = Math.max(0, previousHp - final);
+        // By the world's health model: with Wounds, Health can reset, so the
+        // delta is the damage that landed, not the change in Health
+        harm = sufferDamage(character, final, rules, rng, {
+          damageType: input.damage.damageType,
+        });
+        hpDelta = harm.damageTaken > 0 ? -harm.damageTaken : 0;
       }
       consequenceDamage = {
         original,
         final,
-        hp_delta: character.hp.current - previousHp,
+        hp_delta: hpDelta,
       };
       hpAfter = { previous: previousHp, current: character.hp.current, max: character.hp.max };
       damageNote = result.reduced
@@ -223,12 +260,14 @@ export const resistConsequenceTool = defineSharedTool({
           ? `${original} damage negated entirely`
           : `${original} damage reduced to ${final}`
         : `${original} damage lands in full`;
+      const woundNote = harm && describeDamage(harm);
+      if (woundNote) damageNote += ` (${woundNote})`;
     }
 
     session.rng = rng.getState();
     await ctx.sessions.save(session);
 
-    if (consequenceDamage && consequenceDamage.hp_delta !== 0) {
+    if (consequenceDamage && (consequenceDamage.hp_delta !== 0 || harm?.woundsTaken?.length)) {
       emitCharacterUpdatedFor(
         ctx.eventBus,
         input.sessionId,
@@ -237,6 +276,7 @@ export const resistConsequenceTool = defineSharedTool({
         {
           hpDelta: consequenceDamage.hp_delta,
           reason: input.consequence ?? "resisted consequence",
+          ...(harm?.woundsTaken?.length ? { woundsGained: harm.woundsTaken.length } : {}),
         },
         "resist_consequence"
       );
@@ -291,6 +331,11 @@ export const resistConsequenceTool = defineSharedTool({
     if (consequenceDamage) {
       stateDelta.consequence_damage = consequenceDamage;
       stateDelta.hp = hpAfter;
+    }
+    if (harm?.wounds) {
+      stateDelta.wounds = harm.wounds;
+      if (harm.woundsTaken?.length) stateDelta.wounds_taken = harm.woundsTaken;
+      if (harm.deathSaveRequired) stateDelta.death_save_required = true;
     }
 
     // Why hardcoded guidance instead of getGMMoves / buildConsequenceGuidance:

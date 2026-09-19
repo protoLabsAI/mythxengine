@@ -103,6 +103,12 @@ export interface Character {
   damageReduction?: number;
 
   /**
+   * Wounds taken, in worlds whose `mechanics.health.model` is
+   * "health_wounds" (there `hp` is Health, which resets on each Wound)
+   */
+  wounds?: WoundTrack;
+
+  /**
    * Unified inventory system (optional)
    * When present, this takes precedence over `equipment` for item resolution.
    * Supports both narrative and itemized modes.
@@ -146,6 +152,19 @@ export interface Weapon {
   ability: string; // Which ability for attack rolls (e.g. "STR", or a custom id like "INT")
   skill?: string; // Associated skill
   properties?: string[];
+  /**
+   * The kind of damage it deals: picks resistance/vulnerability, and the
+   * wound table in "health_wounds" worlds
+   */
+  damageType?: string;
+}
+
+/**
+ * Wounds taken and the most a character or enemy can take
+ */
+export interface WoundTrack {
+  current: number;
+  max: number;
 }
 
 /**
@@ -211,6 +230,8 @@ export interface Enemy {
   armor: number;
   /** Damage reduction: always taken off a hit first, even through anti-armor or broken armor */
   damageReduction?: number;
+  /** Wounds taken, in worlds with the "health_wounds" health model */
+  wounds?: WoundTrack;
   attacks: Weapon[];
   conditions: Condition[];
   threat: "minion" | "standard" | "elite" | "boss";

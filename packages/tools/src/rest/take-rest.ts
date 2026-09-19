@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
 import { advanceGameTime, recoverStress, type RulesContext } from "@mythxengine/engine";
+import { isDownFromWounds } from "../health/suffer-damage.js";
 import { EventTypes } from "../events/channels.js";
 import { emitGMEvent } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
@@ -150,7 +151,10 @@ export const takeRestTool = defineSharedTool({
       const hpBefore = character.hp.current;
       const hpMax = character.hp.max;
       const hpRecovery = Math.floor(hpMax * config.hpPercent);
-      const hpAfter = Math.min(hpMax, hpBefore + hpRecovery);
+      // A character down at max Wounds gets no Health back from rest
+      const hpAfter = isDownFromWounds(character, rules)
+        ? hpBefore
+        : Math.min(hpMax, hpBefore + hpRecovery);
 
       // Apply HP recovery
       character.hp.current = hpAfter;

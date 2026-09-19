@@ -94,6 +94,11 @@ export const worldOverridesChapter: Chapter = {
                   "[5.1 stress tracker](5.1-stress-tracker)",
                 ],
                 [
+                  "`mechanics.health`",
+                  "Plain HP, or Health and Wounds with wound tables",
+                  "[6.6 health and wounds](6.6-health-wounds)",
+                ],
+                [
                   "`mechanics.equipmentParsing`",
                   "Ranged / ability keyword tables and defaults",
                   "[8.2 weapon parsing](8.2-weapon-parsing)",

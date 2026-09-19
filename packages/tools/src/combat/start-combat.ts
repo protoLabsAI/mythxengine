@@ -47,6 +47,12 @@ const InlineEnemySchema = z.object({
     .default("standard")
     .describe("Threat tier — drives encounter balance and frame display"),
   armor: z.coerce.number().min(0).optional().default(0).describe("Armor/damage reduction"),
+  maxWounds: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe("Max Wounds, in worlds with Health and Wounds (the world's maxWounds otherwise)"),
   abilities: z
     .object({
       STR: z.coerce.number(),
@@ -176,6 +182,9 @@ export const startCombatTool = defineSharedTool({
           abilities: e.abilities || createDefaultAbilities(),
           hp: { current: e.hp ?? maxHp, max: maxHp },
           armor: e.armor || 0,
+          ...(rules.rules.mechanics.health.model === "health_wounds" && {
+            wounds: { current: 0, max: e.maxWounds ?? rules.rules.mechanics.health.maxWounds },
+          }),
           conditions: [],
           attacks: e.attacks.map((a) => {
             const w = parseWeaponString(a, parseOpts);
