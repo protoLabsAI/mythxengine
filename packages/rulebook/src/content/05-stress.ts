@@ -368,7 +368,7 @@ export const stressChapter: Chapter = {
           body: [
             {
               kind: "prose",
-              text: 'The default model is `"currency"`: stress is spent for push, resist and flashback ([5.2](5.2-push-roll)). A world where stress is a penalty sets `model: "penalty"`. Every character then gets a tracker, starting at `startingStress` with a minimum of `startingMinimum`, and a failed or critically failed `roll_test` adds `gainOnFailure` stress. The result reports it as `state_delta.stress_gained`, and the summary ends with a note like "(+1 stress)".',
+              text: 'The default model is `"currency"`: stress is spent for push, resist and flashback ([5.2](5.2-push-roll)). A world where stress is a penalty sets `model: "penalty"`. Every character then gets a tracker, starting at `startingStress` with a minimum of `startingMinimum`, and a failed or critically failed `roll_test` adds `gainOnFailure` stress. The result reports it as `state_delta.stress_gained`, and the summary ends with a note like "(+1 stress)". A penalty world usually also turns stress spends off (`mechanics.fitd.stressSpends: false`): a push past the max takes the currency model\'s trauma path, not `overflow`.',
             },
             {
               kind: "table",
