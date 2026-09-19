@@ -253,12 +253,19 @@ export const assembleWorldPackTool = defineSharedTool({
         return saved;
       });
     }
-    const idNote =
-      packId === (ownPackId ?? worldSeed.id)
-        ? ""
-        : ownPack
-          ? ` Saved as "${packId}": "${ownPackId}" has changed since this session assembled it.`
-          : ` Saved as "${packId}" because "${worldSeed.id}" belongs to another world.`;
+    // Say why the pack didn't land where the caller would expect it.
+    const reasons: string[] = [];
+    if (ownPackId && packId !== ownPackId) {
+      reasons.push(
+        ownPack
+          ? `"${ownPackId}" has changed since this session assembled it`
+          : `"${ownPackId}" no longer exists`
+      );
+    }
+    if (packId !== worldSeed.id && worldSeed.id !== ownPackId) {
+      reasons.push(`"${worldSeed.id}" belongs to another world`);
+    }
+    const idNote = reasons.length > 0 ? ` Saved as "${packId}": ${reasons.join("; ")}.` : "";
 
     // Auto-generate archetype portraits if pixelgen is available
     if (ctx.worldMedia) {

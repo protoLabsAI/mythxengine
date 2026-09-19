@@ -116,7 +116,9 @@ describe("assemble_world_pack pack id", () => {
     const second = await assembleWorldPackTool.handler({ sessionId: "gen-2" }, ctx);
 
     expect(second.packId).toBe("derelict-station-2");
-    expect(second.message).toContain('Saved as "derelict-station-2"');
+    expect(second.message).toContain(
+      'Saved as "derelict-station-2": "derelict-station" belongs to another world.'
+    );
     expect([...packs.keys()].sort()).toEqual(["derelict-station", "derelict-station-2"]);
     expect(packs.get("derelict-station")?.meta).toMatchObject({
       id: "derelict-station",
@@ -170,6 +172,26 @@ describe("assemble_world_pack pack id", () => {
     expect(again.message).toContain('"derelict-station" has changed');
     expect(packs.get("derelict-station")?.meta.name).toBe("Another Derelict Station");
     expect(sessionMap.get("gen-1")?.worldPackId).toBe("derelict-station-2");
+  });
+
+  it("says the old pack is gone when its suffixed pack was deleted and the seed id is free", async () => {
+    const { ctx, packs } = createContext([
+      sessionWithSeed("gen-1", "derelict-station", "Derelict Station"),
+      sessionWithSeed("gen-2", "derelict-station", "Another Derelict Station"),
+    ]);
+    await assembleWorldPackTool.handler({ sessionId: "gen-1" }, ctx);
+    await assembleWorldPackTool.handler({ sessionId: "gen-2" }, ctx);
+    await ctx.worldPacks.delete("derelict-station-2");
+    await ctx.worldPacks.delete("derelict-station");
+
+    const again = await assembleWorldPackTool.handler({ sessionId: "gen-2" }, ctx);
+
+    expect(again.packId).toBe("derelict-station");
+    expect(again.message).toContain(
+      'Saved as "derelict-station": "derelict-station-2" no longer exists.'
+    );
+    expect(again.message).not.toContain("belongs to another world");
+    expect(packs.get("derelict-station")?.meta.name).toBe("Another Derelict Station");
   });
 
   it("keeps edits made to its pack after assembly", async () => {
