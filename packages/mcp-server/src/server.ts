@@ -72,8 +72,15 @@ export function createMCPServer(config: MCPServerConfig, options: MCPServerOptio
       const args = request.params.arguments || {};
       const result = await tool.handler(args);
 
-      // If result already has content field, return as-is
-      if (result && typeof result === "object" && "content" in result) {
+      // A result that is already an MCP result (an array of content
+      // blocks) passes through. Any other result is data, even one with a
+      // top-level `content` field (personalize_content's is a string), and
+      // is wrapped as JSON text like every other result.
+      if (
+        result &&
+        typeof result === "object" &&
+        Array.isArray((result as { content?: unknown }).content)
+      ) {
         return result;
       }
 
