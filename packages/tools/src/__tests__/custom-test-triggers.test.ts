@@ -326,6 +326,39 @@ describe("roll_custom_test applies its effects", () => {
     }
     throw new Error("no failing panic in range");
   });
+
+  it("reads the roller's Wounds in a target formula", async () => {
+    const rules = createRulesContext({
+      mechanics: { health: { maxWounds: 3 } },
+      customTests: {
+        tests: [
+          {
+            id: "hold-on",
+            name: "Hold On",
+            description: "Harder the more hurt you are",
+            triggers: ["manual"],
+            roll: { dice: "d20", difficultyFormula: "{WOUNDS_MAX} * 10 + {WOUNDS}" },
+            outcomes: { success: { description: "Holds" }, failure: { description: "Slips" } },
+          },
+        ],
+      },
+    });
+    const wounded = { ...pc(), wounds: { current: 1, max: 3 } };
+    const { ctx } = setup(rules, 1, wounded);
+    const result = await rollCustomTestTool.handler(
+      { sessionId: "s1", characterId: "pc", testId: "hold-on" },
+      ctx
+    );
+    expect(result.target).toBe(31);
+
+    // Before any Wound, the world's max stands in for the track
+    const { ctx: fresh } = setup(rules, 1, pc());
+    const unhurt = await rollCustomTestTool.handler(
+      { sessionId: "s1", characterId: "pc", testId: "hold-on" },
+      fresh
+    );
+    expect(unhurt.target).toBe(30);
+  });
 });
 
 describe("applyOutcomeEffects", () => {

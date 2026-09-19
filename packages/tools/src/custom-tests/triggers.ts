@@ -93,8 +93,9 @@ function runTest(
   currentTime?: GameTime
 ): TriggeredTestRun {
   // Formulas see the character's trackers as they stand right now
+  const { stressConfig, health } = rules.rules.mechanics;
   const abilities = {
-    ...trackerFormulaValues(character, rules.rules.mechanics.stressConfig),
+    ...trackerFormulaValues(character, stressConfig, health),
     ...character.abilities,
   };
   const result = resolveCustomTest({ test, abilities, rng, ctx: rules });

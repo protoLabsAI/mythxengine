@@ -96,11 +96,32 @@ describe("tracker values in formulas", () => {
       hp: { current: 4, max: 10 },
       stress: { current: 7, max: 20, minimum: 3 },
     } as unknown as Character;
-    expect(trackerFormulaValues(character)).toEqual({
+    expect(trackerFormulaValues(character)).toMatchObject({
       STRESS: 7,
       STRESS_MIN: 3,
       HEALTH: 4,
       HEALTH_MAX: 10,
     });
+  });
+
+  it("adds {WOUNDS} and {WOUNDS_MAX} from the wound track", () => {
+    const character = {
+      hp: { current: 4, max: 10 },
+      wounds: { current: 2, max: 3 },
+    } as unknown as Character;
+    expect(trackerFormulaValues(character, undefined, { maxWounds: 5 })).toMatchObject({
+      WOUNDS: 2,
+      WOUNDS_MAX: 3,
+    });
+  });
+
+  it("reads the world's max Wounds before a character has taken any", () => {
+    const character = { hp: { current: 10, max: 10 } } as unknown as Character;
+    expect(trackerFormulaValues(character, undefined, { maxWounds: 5 })).toMatchObject({
+      WOUNDS: 0,
+      WOUNDS_MAX: 5,
+    });
+    // Nothing is written: the values are read-only
+    expect(character.wounds).toBeUndefined();
   });
 });

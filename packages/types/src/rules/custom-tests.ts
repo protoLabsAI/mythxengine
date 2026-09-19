@@ -48,8 +48,9 @@ export interface CustomTestRoll {
   /**
    * Formula for dynamic difficulty.
    * Variables: any ability ID in braces (e.g., "{SAN}"), plus the roller's
-   * stress as "{STRESS}" and its minimum as "{STRESS_MIN}" (an ability with
-   * the same id takes precedence)
+   * trackers: "{STRESS}", "{STRESS_MIN}", "{HEALTH}", "{HEALTH_MAX}",
+   * "{WOUNDS}" and "{WOUNDS_MAX}" (an ability with the same id takes
+   * precedence)
    * Operators: +, -, *, /
    * Example: "{STRESS} * 2" or "20 - {WIT}"
    */

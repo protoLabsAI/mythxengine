@@ -91,10 +91,11 @@ export const rollCustomTestTool = defineSharedTool({
     const rng = createRNG(session.rng);
 
     // Formulas and ability lookups read the character's abilities, plus its
-    // trackers ({STRESS}, {STRESS_MIN}, {HEALTH}, {HEALTH_MAX}; an ability
-    // with the same id wins)
+    // trackers ({STRESS}, {STRESS_MIN}, {HEALTH}, {HEALTH_MAX}, {WOUNDS},
+    // {WOUNDS_MAX}; an ability with the same id wins)
+    const { stressConfig, health } = rules.rules.mechanics;
     const abilities: Record<string, number> = {
-      ...trackerFormulaValues(character, rules.rules.mechanics.stressConfig),
+      ...trackerFormulaValues(character, stressConfig, health),
       ...character.abilities,
     };
 

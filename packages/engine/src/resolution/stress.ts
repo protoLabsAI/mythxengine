@@ -9,10 +9,12 @@ import type {
   StressConfig,
   StressTracker,
   ConsequenceSeverity,
+  HealthConfig,
 } from "@mythxengine/types";
 import { BASE_STRESS, createStressTracker } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { rollDice } from "../dice/roller.js";
+import { ensureWoundTrack } from "./health.js";
 
 export type { ConsequenceSeverity };
 
@@ -318,17 +320,22 @@ export function stressFormulaValues(
 
 /**
  * A character's trackers as custom-test formula values: its stress
- * (`{STRESS}`, `{STRESS_MIN}`) and Health (`{HEALTH}`, `{HEALTH_MAX}`). A
- * world ability with the same id takes precedence, so callers spread
- * these before the abilities.
+ * (`{STRESS}`, `{STRESS_MIN}`), Health (`{HEALTH}`, `{HEALTH_MAX}`) and
+ * Wounds (`{WOUNDS}`, `{WOUNDS_MAX}`; from the world's max Wounds when it
+ * has no wound track yet). A world ability with the same id takes
+ * precedence, so callers spread these before the abilities.
  */
 export function trackerFormulaValues(
   character: Character,
-  config?: Partial<StressConfig>
+  config?: Partial<StressConfig>,
+  healthConfig?: Partial<HealthConfig>
 ): Record<string, number> {
+  const wounds = ensureWoundTrack(character, healthConfig);
   return {
     ...stressFormulaValues(character, config),
     HEALTH: character.hp.current,
     HEALTH_MAX: character.hp.max,
+    WOUNDS: wounds.current,
+    WOUNDS_MAX: wounds.max,
   };
 }
