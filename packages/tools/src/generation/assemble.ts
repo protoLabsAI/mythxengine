@@ -111,7 +111,8 @@ function toRecord<T extends { id: string }>(items: T[]): Record<string, T> {
 
 export const assembleWorldPackTool = defineSharedTool({
   name: "assemble_world_pack",
-  description: "Combine all generated content into a complete WorldContentPack and save it.",
+  description:
+    "Combine all generated content into a complete WorldContentPack and save it. Never replaces another world: if the seed's id is taken, the pack is saved under a suffixed id (-2, -3, …), reported as `packId`. Re-assembling the same session updates its own pack.",
   inputSchema: AssembleWorldPackInputSchema,
 
   handler: async (input, ctx): Promise<AssembleWorldPackOutput> => {
@@ -221,9 +222,22 @@ export const assembleWorldPackTool = defineSharedTool({
     const errorCount = validationIssues.filter((i) => i.type === "error").length;
     const warningCount = validationIssues.filter((i) => i.type === "warning").length;
 
-    // Save the world pack (even with warnings — only block on errors if desired)
-    const packId = worldSeed.id;
-    await ctx.worldPacks.save(packId, worldPack);
+    // Save the world pack (even with warnings — only block on errors if desired).
+    // Re-assembling replaces this session's own pack. A first assembly never
+    // replaces another world: the seed id is a model-written slug, so two
+    // worlds can share it, and a taken id gets a suffix instead.
+    const ownPackId = session.generation.worldPackId;
+    let packId: string;
+    if (ownPackId && (await ctx.worldPacks.get(ownPackId))) {
+      packId = ownPackId;
+      await ctx.worldPacks.save(packId, { ...worldPack, meta: { ...meta, id: packId } });
+    } else {
+      packId = await ctx.worldPacks.create(worldSeed.id, (id) => ({
+        ...worldPack,
+        meta: { ...meta, id },
+      }));
+    }
+    const renamed = packId !== worldSeed.id;
 
     // Auto-generate archetype portraits if pixelgen is available
     if (ctx.worldMedia) {
@@ -259,8 +273,12 @@ export const assembleWorldPackTool = defineSharedTool({
           ? ` Validation: ${warningCount} warnings (no errors).`
           : " Validation: passed.";
 
+    const idNote = renamed
+      ? ` Saved as "${packId}" because "${worldSeed.id}" belongs to another world.`
+      : "";
+
     return {
-      message: `World pack assembled and saved.${validSuffix}`,
+      message: `World pack assembled and saved.${idNote}${validSuffix}`,
       packId,
       name: meta.name,
       contentCounts: meta.contentCounts,

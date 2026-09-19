@@ -74,6 +74,10 @@ export class WorldPackManager {
     return _sqliteWorldPackManager.save(packId, pack);
   }
 
+  async create(baseId: string, build: (packId: string) => WorldContentPack): Promise<string> {
+    return _sqliteWorldPackManager.create(baseId, build);
+  }
+
   async delete(packId: string): Promise<void> {
     return _sqliteWorldPackManager.delete(packId);
   }

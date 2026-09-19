@@ -6,7 +6,7 @@
  *   worlds/<pack-id>/summary.json (cached compact GM reference)
  */
 
-import { readFile, readdir, rm } from "fs/promises";
+import { mkdir, readFile, readdir, rm } from "fs/promises";
 import { join } from "path";
 import type { IWorldPackManager } from "@mythxengine/types";
 import type { WorldContentPack } from "@mythxengine/worlds";
@@ -54,6 +54,30 @@ export class FileWorldPackManager implements IWorldPackManager {
     await ensureDir(this.packDir(packId));
     await atomicWriteJSON(this.packPath(packId), pack);
     this.cache.set(packId, pack as WorldContentPack);
+  }
+
+  async create(baseId: string, build: (packId: string) => unknown): Promise<string> {
+    await ensureDir(this.worldsDir);
+    // A non-recursive mkdir claims the id atomically: it fails with
+    // EEXIST when the pack (or a concurrent create) already holds it.
+    for (let n = 1; ; n++) {
+      const packId = n === 1 ? baseId : `${baseId}-${n}`;
+      try {
+        await mkdir(this.packDir(packId));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "EEXIST") continue;
+        throw error;
+      }
+      try {
+        const pack = build(packId);
+        await atomicWriteJSON(this.packPath(packId), pack);
+        this.cache.set(packId, pack as WorldContentPack);
+        return packId;
+      } catch (error) {
+        await rm(this.packDir(packId), { recursive: true, force: true });
+        throw error;
+      }
+    }
   }
 
   async delete(packId: string): Promise<void> {

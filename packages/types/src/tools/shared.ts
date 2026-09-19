@@ -122,8 +122,16 @@ export interface IWorldPackManager {
   get(packId: string): Promise<unknown | null>;
   /** Get a compact summary of the world pack */
   getSummary?(packId: string): Promise<unknown | null>;
-  /** Save a world pack */
+  /** Save a world pack, replacing any pack already stored under `packId` */
   save(packId: string, pack: unknown): Promise<void>;
+  /**
+   * Save a new world pack without ever replacing an existing one. Uses
+   * `baseId` if it is free, otherwise the first free `baseId-2`,
+   * `baseId-3`, … `build` receives the chosen id (so the pack's own
+   * `meta.id` can match it) and must be synchronous. Resolves to the id
+   * the pack was saved under.
+   */
+  create(baseId: string, build: (packId: string) => unknown): Promise<string>;
   /** Delete a world pack */
   delete(packId: string): Promise<void>;
   /** List all world pack IDs */

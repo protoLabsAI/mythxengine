@@ -40,6 +40,7 @@ const mockSessionManager: ISessionManager = {
 const mockWorldPackManager: IWorldPackManager = {
   get: vi.fn(),
   save: vi.fn(),
+  create: vi.fn(),
   delete: vi.fn(),
   list: vi.fn(),
 };

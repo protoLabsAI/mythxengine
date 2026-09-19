@@ -62,6 +62,7 @@ function createMockContext(
   const worldPackManager: IWorldPackManager = {
     get: vi.fn(async () => opts.worldPack ?? null),
     save: vi.fn(),
+    create: vi.fn(),
     delete: vi.fn(),
     list: vi.fn(async () => []),
   };

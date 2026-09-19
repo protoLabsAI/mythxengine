@@ -130,6 +130,7 @@ function makeCtx(session: SessionState, pack: unknown = makePack()) {
   const worldPackManager: IWorldPackManager = {
     get: vi.fn(async (packId: string) => (packId === PACK_ID ? pack : null)),
     save: vi.fn(),
+    create: vi.fn(),
     delete: vi.fn(),
     list: vi.fn(async () => [PACK_ID]),
   };
