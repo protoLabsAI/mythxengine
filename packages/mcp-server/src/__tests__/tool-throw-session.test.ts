@@ -14,6 +14,7 @@ import { createEmptySession, defineSharedTool, type ToolContext } from "@mythxen
 import { createDatabase, initializeSchema, SqliteSessionManager } from "@mythxengine/storage";
 import { getDefaultRulesContext } from "@mythxengine/engine";
 import { toMCPTool } from "@mythxengine/tools";
+import { withSnapshotDrop } from "../tools/snapshot-drop.js";
 
 function setup() {
   const db = createDatabase(":memory:");
@@ -77,6 +78,33 @@ describe("a tool that mutates the session and then throws", () => {
     expect(stored.currentLocationId).toBe("harbor");
     expect(stored.flags).not.toContain("phantom");
     expect(stored.rng.cursor).toBe(before!.rng.cursor);
+    db.close();
+  });
+});
+
+describe("a legacy MCP tool that mutates the session and then throws", () => {
+  it("leaves nothing behind for the next reader", async () => {
+    const { db, sessions } = setup();
+    await sessions.create(createEmptySession("s1", "s1"));
+    const before = structuredClone(await sessions.get("s1"));
+
+    // Legacy tools take raw args and reach the session manager directly
+    const legacy = withSnapshotDrop(
+      {
+        name: "legacy_fails_after_mutating",
+        description: "fixture",
+        inputSchema: {},
+        handler: async (args) => {
+          const session = await sessions.get((args as { sessionId: string }).sessionId);
+          session!.flags.push("phantom");
+          throw new Error("failed after mutating");
+        },
+      },
+      sessions
+    );
+
+    await expect(legacy.handler({ sessionId: "s1" })).rejects.toThrow("failed after mutating");
+    expect((await sessions.get("s1"))!.flags).toEqual(before!.flags);
     db.close();
   });
 });

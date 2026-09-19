@@ -19,7 +19,8 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { allSharedTools } from "@mythxengine/tools";
+import { allSharedTools, runToolHandler } from "@mythxengine/tools";
+import type { ToolContext } from "@mythxengine/types";
 import { createSqliteToolContext, getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireSession } from "@/lib/session-auth";
 import { getSessionPlayer } from "@/lib/session-helpers";
@@ -102,8 +103,11 @@ export async function POST(
 
     // Execute the tool
     console.log(`[/api/sessions/${sessionId}/action] Submitting action for player ${playerId}`);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = await (tool.handler as any)(toolInputResult.data, ctx);
+    // A throw drops the session's cached snapshot, so the next tool's save
+    // can't write this one's half-applied change (#828)
+    const handler = tool.handler as (input: unknown, ctx: ToolContext) => Promise<unknown>;
+    const validated = toolInputResult.data;
+    const result = await runToolHandler(() => handler(validated, ctx), validated, ctx);
 
     // Publish PLAYER_ACTION_SUBMITTED event to interrupt channel
     const eventBus = getEventBus();
