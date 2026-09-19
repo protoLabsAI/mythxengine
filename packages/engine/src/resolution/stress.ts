@@ -315,3 +315,20 @@ export function stressFormulaValues(
   const tracker = ensureStressTracker(character, config);
   return { STRESS: tracker.current, STRESS_MIN: tracker.minimum ?? 0 };
 }
+
+/**
+ * A character's trackers as custom-test formula values: its stress
+ * (`{STRESS}`, `{STRESS_MIN}`) and Health (`{HEALTH}`, `{HEALTH_MAX}`). A
+ * world ability with the same id takes precedence, so callers spread
+ * these before the abilities.
+ */
+export function trackerFormulaValues(
+  character: Character,
+  config?: Partial<StressConfig>
+): Record<string, number> {
+  return {
+    ...stressFormulaValues(character, config),
+    HEALTH: character.hp.current,
+    HEALTH_MAX: character.hp.max,
+  };
+}

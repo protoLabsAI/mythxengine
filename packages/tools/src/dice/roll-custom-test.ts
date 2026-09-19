@@ -5,16 +5,18 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type Effect } from "@mythxengine/types";
+import { defineSharedTool, type OutcomeEffect } from "@mythxengine/types";
 import {
   createRNG,
   resolveCustomTest,
   findCustomTest,
-  stressFormulaValues,
+  trackerFormulaValues,
   type RulesContext,
 } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCustomTestResolved } from "../events/emitters.js";
+import { emitCharacterUpdatedFor } from "../events/character-state.js";
+import { applyOutcomeEffects, type AppliedEffect } from "../custom-tests/apply-effects.js";
 
 /**
  * Input schema for roll_custom_test
@@ -50,7 +52,9 @@ export interface RollCustomTestOutput {
     roll: number;
     result: string;
   };
-  effects?: Effect[];
+  effects?: OutcomeEffect[];
+  /** What each effect did to the character (they're applied, not just listed) */
+  applied?: AppliedEffect[];
 }
 
 /**
@@ -59,9 +63,9 @@ export interface RollCustomTestOutput {
 export const rollCustomTestTool = defineSharedTool({
   name: "roll_custom_test",
   description:
-    "Perform a custom test defined in the world pack rules (e.g., panic check, sanity roll). Returns success/failure, any table rolls, and effects to apply.",
+    "Perform a custom test defined in the world pack rules (e.g., panic check, sanity roll). Returns success/failure and any table roll, and applies the outcome's effects (stress, minimum stress, ability changes, conditions) to the character, reporting what each did. Tests with a critical_failure trigger also run on their own after a critical failure.",
   inputSchema: RollCustomTestInputSchema,
-  emits: [EventTypes.CUSTOM_TEST_RESOLVED],
+  emits: [EventTypes.CUSTOM_TEST_RESOLVED, EventTypes.CHARACTER_UPDATED],
 
   handler: async (input, ctx): Promise<RollCustomTestOutput> => {
     const session = await ctx.sessions.get(input.sessionId);
@@ -87,9 +91,10 @@ export const rollCustomTestTool = defineSharedTool({
     const rng = createRNG(session.rng);
 
     // Formulas and ability lookups read the character's abilities, plus its
-    // stress as {STRESS} and {STRESS_MIN} (an ability with the same id wins)
+    // trackers ({STRESS}, {STRESS_MIN}, {HEALTH}, {HEALTH_MAX}; an ability
+    // with the same id wins)
     const abilities: Record<string, number> = {
-      ...stressFormulaValues(character, rules.rules.mechanics.stressConfig),
+      ...trackerFormulaValues(character, rules.rules.mechanics.stressConfig),
       ...character.abilities,
     };
 
@@ -101,6 +106,9 @@ export const rollCustomTestTool = defineSharedTool({
       ctx: rules,
       modifiers: input.modifiers,
     });
+
+    // The outcome's effects land on the character, in the same write
+    const applied = applyOutcomeEffects(character, result.effects, rules, rng);
 
     // Update session RNG
     session.rng = rng.getState();
@@ -127,9 +135,10 @@ export const rollCustomTestTool = defineSharedTool({
       };
     }
 
-    // Include effects to apply
+    // Include the effects and what they did
     if (result.effects.length > 0) {
       response.effects = result.effects;
+      response.applied = applied;
     }
 
     // Emit event for real-time sync — `ctx.currentTurnId` groups
@@ -154,6 +163,17 @@ export const rollCustomTestTool = defineSharedTool({
       "roll_custom_test",
       ctx.currentTurnId
     );
+    if (applied.some((a) => a.applied)) {
+      emitCharacterUpdatedFor(
+        ctx.eventBus,
+        input.sessionId,
+        character,
+        session,
+        { customTest: result.testId, effects: applied.filter((a) => a.applied).map((a) => a.note) },
+        "roll_custom_test",
+        ctx.currentTurnId
+      );
+    }
 
     return response;
   },

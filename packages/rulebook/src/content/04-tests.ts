@@ -149,7 +149,7 @@ export const testsChapter: Chapter = {
           audience: "both",
           tags: ["dice", "world-overrides"],
           summary:
-            "World-defined test types (panic checks, sanity rolls, fear saves) with their own dice, comparator, outcomes, and optional outcome tables. Manual invocation is fully supported; the `triggers[]` array is data for a future automation system.",
+            "World-defined test types (panic checks, sanity rolls, fear saves) with their own dice, comparator, outcomes, and optional outcome tables. The GM runs them with `roll_custom_test`; tests with the `critical_failure` trigger also run on their own after a critical failure. Outcome effects are applied to the roller.",
           body: [
             {
               kind: "prose",
@@ -161,7 +161,10 @@ export const testsChapter: Chapter = {
               headers: ["Field", "Purpose"],
               rows: [
                 ["`id, name, description`", "Identification + display"],
-                ["`triggers[]`", "Declarative trigger ids (data only — no automation today)"],
+                [
+                  "`triggers[]`",
+                  "`critical_failure` fires automatically; other ids are manual for now",
+                ],
                 ["`roll.dice`", "Dice expression for the test (e.g. `d100`, `2d6`)"],
                 [
                   "`roll.ability` / `roll.underAbility`",
@@ -169,7 +172,7 @@ export const testsChapter: Chapter = {
                 ],
                 [
                   "`roll.difficulty` / `roll.difficultyFormula`",
-                  "Target as literal or formula evaluated against the character's abilities, plus `{STRESS}` / `{STRESS_MIN}` from its stress tracker",
+                  "Target as literal or formula evaluated against the character's abilities, plus its trackers: `{STRESS}`, `{STRESS_MIN}`, `{HEALTH}`, `{HEALTH_MAX}`",
                 ],
                 [
                   "`outcomes`",
@@ -177,26 +180,26 @@ export const testsChapter: Chapter = {
                 ],
                 [
                   "`outcomes.*.table`",
-                  "Optional outcome table — rolled after success determination, effects concatenated",
+                  "Optional outcome table, rolled after success is decided; `useCheckRoll: true` reads it with the check's own roll",
                 ],
                 ["`retryable, cooldownMinutes`", "Stored but **not enforced** at runtime today"],
               ],
             },
             {
               kind: "callout",
-              tone: "warning",
-              title: "Triggers don't auto-fire yet",
-              text: "Triggers like `combat_start`, `take_damage`, `witness_horror` are declarative data only. No engine code reads them at runtime — the GM or agent must invoke the custom test manually. The data is there so a future trigger system can pick it up without a schema change.",
+              tone: "info",
+              title: "Critical failures fire tests",
+              text: "After a `roll_test` or `attack` that critically fails, every custom test with the `critical_failure` trigger runs for the roller (a character), on the same roll's RNG and after any stress the failure added. The result lists them in `state_delta.triggered_tests` with what each did, and the summary names the outcome. Other triggers (`combat_start`, `take_damage`, `witness_horror`, …) are still data for the GM to act on with `roll_custom_test`.",
             },
             {
               kind: "callout",
               tone: "tip",
               title: "Roll-under tests",
-              text: "When `roll.underAbility` is set, the comparator flips to `natural ≤ abilities[underAbility]`. Useful for classic Mothership-style Stress Saves where the target is the character's stat.",
+              text: "When `roll.underAbility` is set, the comparator flips to `natural ≤ target`, where the target is `abilities[underAbility]` plus the test's modifiers. Useful for saves where the target is the character's stat.",
             },
             {
               kind: "prose",
-              text: "Effects from the matched outcome and any rolled table entry are concatenated and returned for the tool / agent to apply. The engine does not auto-apply effects — the tool layer is responsible for translating them into character / session mutations.",
+              text: "Effects from the matched outcome and any table row are applied to the roller when the result lands, and reported one by one as `applied`. `MODIFY_ABILITY` changes the score within the ability's range, `MODIFY_STRESS` adds stress (a number or dice; negative relieves it, never below the minimum), `MODIFY_MIN_STRESS` moves the minimum, and `ADD_CONDITION` gives the roller a condition. Effects that only mean something on a condition (advantage, resistance, skill modifiers) are reported as not applied: wrap them in `ADD_CONDITION`.",
             },
           ],
           canonicalSource: [
@@ -209,7 +212,7 @@ export const testsChapter: Chapter = {
             configPath: "customTestMap",
             fullySupported: false,
             notes:
-              "Manual invocation works fully. Trigger automation, retry semantics, and `cooldownMinutes` are unimplemented — the data is stored but no runtime enforcement exists.",
+              "Manual invocation and the critical_failure trigger work, and effects are applied. Other triggers, retry semantics, and `cooldownMinutes` are unimplemented: the data is stored but nothing enforces it.",
           },
           xref: ["4.1-standard-test", "1.3-roll-under", "2.1-outcome-tiers"],
         },

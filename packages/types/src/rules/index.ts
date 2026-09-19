@@ -334,6 +334,14 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
       if (!test.outcomes.success && !test.outcomes.failure) {
         errors.push(`Custom test ${test.id}: at least success or failure outcome is required`);
       }
+
+      for (const [name, outcome] of Object.entries(test.outcomes)) {
+        if (outcome?.table && !outcome.table.useCheckRoll && !outcome.table.dice) {
+          errors.push(
+            `Custom test ${test.id}: the ${name} table needs dice, or useCheckRoll to reuse the check's roll`
+          );
+        }
+      }
     }
   }
 

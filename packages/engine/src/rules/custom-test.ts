@@ -7,8 +7,9 @@
 import type {
   CustomTestDefinition,
   CustomTestOutcome,
+  OutcomeEffect,
+  OutcomeTable,
   TableEntry,
-  Effect,
   CustomTestResult,
 } from "@mythxengine/types";
 import { parseFormula } from "@mythxengine/types";
@@ -117,15 +118,20 @@ function getOutcome(
 }
 
 /**
- * Roll on an outcome table
+ * Roll on an outcome table, or read it with the check's own roll
+ * (`useCheckRoll`)
  */
 function rollOnTable(
-  table: { dice: string; addAbility?: string; entries: TableEntry[] },
+  table: OutcomeTable,
   abilities: Record<string, number>,
-  rng: RNG
-): { roll: number; entry: TableEntry } | undefined {
-  const diceResult = rollDice(table.dice, rng);
-  let roll = diceResult.total;
+  rng: RNG,
+  check: { dice: string; natural: number }
+): { dice: string; roll: number; entry: TableEntry } | undefined {
+  const dice = table.useCheckRoll ? check.dice : table.dice;
+  if (dice === undefined) {
+    throw new Error("An outcome table needs dice, or useCheckRoll to reuse the check's roll");
+  }
+  let roll = table.useCheckRoll ? check.natural : rollDice(dice, rng).total;
 
   // Add ability modifier if specified
   if (table.addAbility && abilities[table.addAbility] !== undefined) {
@@ -139,7 +145,7 @@ function rollOnTable(
     return undefined;
   }
 
-  return { roll, entry };
+  return { dice, roll, entry };
 }
 
 /**
@@ -160,10 +166,12 @@ export function resolveCustomTest(options: CustomTestOptions): CustomTestResult 
   }
 
   const totalMod = abilityMod + modifiers;
-  const total = natural + totalMod;
+  // Roll-under compares the die itself: modifiers move the target instead
+  const isRollUnder = rollConfig.underAbility !== undefined;
+  const total = isRollUnder ? natural : natural + totalMod;
 
   // Calculate target
-  const target = calculateDifficulty(test, abilities);
+  const target = calculateDifficulty(test, abilities) + (isRollUnder ? totalMod : 0);
 
   // Check for criticals
   const isCritSuccess = checkCriticalSuccess(ctx, natural);
@@ -177,7 +185,7 @@ export function resolveCustomTest(options: CustomTestOptions): CustomTestResult 
   const outcome = getOutcome(test, success, isCritical);
 
   // Collect effects
-  const effects: Effect[] = [];
+  const effects: OutcomeEffect[] = [];
 
   // Table roll result
   let tableRoll: CustomTestResult["tableRoll"];
@@ -190,10 +198,13 @@ export function resolveCustomTest(options: CustomTestOptions): CustomTestResult 
 
     // Roll on table if present
     if (outcome.table) {
-      const tableResult = rollOnTable(outcome.table, abilities, rng);
+      const tableResult = rollOnTable(outcome.table, abilities, rng, {
+        dice: rollConfig.dice,
+        natural,
+      });
       if (tableResult) {
         tableRoll = {
-          dice: outcome.table.dice,
+          dice: tableResult.dice,
           roll: tableResult.roll,
           entry: tableResult.entry,
         };

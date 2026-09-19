@@ -29,6 +29,12 @@ import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTestResolved } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
 import { describeStressGain, gainStress, type StressGain } from "../stress/penalty.js";
+import {
+  describeTriggeredTests,
+  emitTriggeredTests,
+  fireTriggeredTests,
+  type TriggeredTest,
+} from "../custom-tests/triggers.js";
 import { autoTickClocks, clocksToTickByHand, type ClockTickResult } from "../clocks/index.js";
 
 /**
@@ -136,6 +142,8 @@ export interface RollTestStateDelta {
   push_available: boolean;
   /** Stress the failure added (worlds with stressConfig.model "penalty") */
   stress_gained?: StressGain;
+  /** Custom tests a critical failure set off (e.g. a panic check), with what they did */
+  triggered_tests?: TriggeredTest[];
 }
 
 /**
@@ -210,7 +218,12 @@ export const rollTestTool = defineSharedTool({
   description:
     "Perform a skill or ability test for a character. Rolls d20 + ability + skill + modifiers vs difficulty. Supports advantage/disadvantage. Returns an envelope with `outcome` (five-tier) and a one-line `summary` as the headline; mechanical detail is in `result`, follow-up moves in `suggested_next`.",
   inputSchema: RollTestInputSchema,
-  emits: [EventTypes.TEST_RESOLVED, EventTypes.STRESS_CHANGED, EventTypes.CHARACTER_UPDATED],
+  emits: [
+    EventTypes.TEST_RESOLVED,
+    EventTypes.STRESS_CHANGED,
+    EventTypes.CHARACTER_UPDATED,
+    EventTypes.CUSTOM_TEST_RESOLVED,
+  ],
 
   // Gate: session must exist + the character must be addressable
   // (by UUID or — same fallback the handler does — by case-insensitive
@@ -310,6 +323,13 @@ export const rollTestTool = defineSharedTool({
         ? gainStress(character, stressConfig.gainOnFailure, rules, result.ability)
         : undefined;
 
+    // A critical failure sets off the world's critical_failure custom tests
+    // (a panic check, say), after the stress it added and on the same RNG
+    const triggeredTests =
+      result.outcome === "critical_failure"
+        ? fireTriggeredTests("critical_failure", character, rules, rng)
+        : [];
+
     // Update session RNG
     session.rng = rng.getState();
     await ctx.sessions.save(session);
@@ -380,6 +400,15 @@ export const rollTestTool = defineSharedTool({
         );
       }
     }
+    emitTriggeredTests(
+      ctx.eventBus,
+      input.sessionId,
+      character,
+      session,
+      triggeredTests,
+      "roll_test",
+      ctx.currentTurnId
+    );
 
     // The world decides which parts of the FitD layer apply (mechanics.fitd).
     const fitd = getFitd(rules);
@@ -454,6 +483,9 @@ export const rollTestTool = defineSharedTool({
     if (stressGained) {
       stateDelta.stress_gained = stressGained;
     }
+    if (triggeredTests.length > 0) {
+      stateDelta.triggered_tests = triggeredTests;
+    }
 
     const suggestedNext: RollTestSuggestedNext = {};
     if (suggestedMoves) {
@@ -479,7 +511,9 @@ export const rollTestTool = defineSharedTool({
           input.difficulty,
           position,
           result.outcome
-        ) + (stressGained ? ` (${describeStressGain(stressGained)})` : ""),
+        ) +
+        (stressGained ? ` (${describeStressGain(stressGained)})` : "") +
+        (triggeredTests.length > 0 ? ` (${describeTriggeredTests(triggeredTests)})` : ""),
       result: innerResult,
       state_delta: stateDelta,
       suggested_next: suggestedNext,
