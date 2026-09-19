@@ -298,8 +298,7 @@ with one canonical answer.
 - **Drift:** Custom tests do not read `RollUnderConfig`: they use
   their own per-test `underAbility`, ignore `rollUnder.dice` and
   `zeroBased`, and compare the raw die without modifiers (#785).
-  Attacks and initiative are always d20 roll-over (#788). Advantage
-  only applies to a d20 (#783).
+  Attacks and initiative are always d20 roll-over (#788).
 - **Extensibility:** partial — `resolveTest` (`roll_test`) honours
   `enabled`, `dice` and `zeroBased`. A d100 world must also rescale
   `outcomeThresholds`: the defaults are sized for a d20.
@@ -1035,7 +1034,6 @@ world tune today, mapped to whether the engine respects it:
 | `mechanics.damage.addAbility / subtractArmor / minimumDamage / grazeMultiplier`                                                                                | same                    | ✓ (in `calculateDamage` and combat resolver)                                                               |
 | `mechanics.criticals.successOn / failureOn / damageMultiplier / autoSuccess / autoFailure`                                                                     | same                    | ✓                                                                                                          |
 | `mechanics.rollUnder.enabled / dice`                                                                                                                           | same                    | partial — `roll_test` rolls the raw die under ability + skill + mods (#781); combat still d20 (#788)       |
-| `mechanics.advantage.dice`                                                                                                                                     | same                    | ✓ (best-of-two on the configured dice)                                                                     |
 | `mechanics.resistanceMultiplier / vulnerabilityMultiplier`                                                                                                     | same                    | ✓ (combat damage path)                                                                                     |
 | `mechanics.outcomeThresholds.criticalSuccess / success / partial`                                                                                              | same                    | ✓ — schema also enforces `criticalSuccess >= success >= partial`                                           |
 | `mechanics.stressConfig.maxStress / pushCost / pushBonus / flashbackCost / resistSeverityCosts / resistThreshold / recoveryPerShortRest / recoveryPerLongRest` | same                    | ✓ all stress tools (#798); `maxStress` only seeds new trackers; web ignores world rules (#779)             |

@@ -194,6 +194,48 @@ describe("resolveTest in roll-under mode", () => {
   });
 });
 
+describe("resolveTest advantage in roll-under mode", () => {
+  const at = (seed: number, sources: { advantage?: string[]; disadvantage?: string[] }) =>
+    resolveTest({
+      character: createCharacter(40),
+      ability: "STR",
+      difficulty: 12,
+      advantageSources: sources.advantage,
+      disadvantageSources: sources.disadvantage,
+      rng: createRNG(seed),
+      rules: rollUnderRules(),
+    });
+
+  it("rolls the d100 twice and keeps the lower die for advantage", () => {
+    for (const seed of SEEDS.slice(0, 100)) {
+      const result = at(seed, { advantage: ["cover"] });
+      const [a, b] = result.roll.advantage!.bothRolls;
+      expect(result.roll.natural).toBe(Math.min(a, b));
+    }
+  });
+
+  it("keeps the higher die for disadvantage", () => {
+    for (const seed of SEEDS.slice(0, 100)) {
+      const result = at(seed, { disadvantage: ["darkness"] });
+      const [a, b] = result.roll.advantage!.bothRolls;
+      expect(result.roll.natural).toBe(Math.max(a, b));
+    }
+  });
+
+  it("succeeds at least as often with advantage and at most as often with disadvantage", () => {
+    let normal = 0;
+    let advantage = 0;
+    let disadvantage = 0;
+    for (const seed of SEEDS) {
+      if (at(seed, {}).success) normal++;
+      if (at(seed, { advantage: ["cover"] }).success) advantage++;
+      if (at(seed, { disadvantage: ["darkness"] }).success) disadvantage++;
+    }
+    expect(advantage).toBeGreaterThan(normal);
+    expect(disadvantage).toBeLessThan(normal);
+  });
+});
+
 describe("rollUnder.zeroBased without roll-under", () => {
   it("changes nothing", () => {
     const run = (zeroBased: boolean) =>

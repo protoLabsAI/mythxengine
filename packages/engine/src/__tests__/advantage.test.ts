@@ -107,6 +107,34 @@ describe("rollWithAdvantage", () => {
     expect(result.rolls).toHaveLength(2);
   });
 
+  it("applies advantage to any single die, e.g. a d100", () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const result = rollWithAdvantage("d100", createRNG(seed), "advantage");
+      const [a, b] = result.advantage!.bothRolls;
+      expect(result.natural).toBe(Math.max(a, b));
+      expect(result.advantage!.selected).toBe("higher");
+    }
+  });
+
+  it("keeps the lower die for advantage when lower is better (roll-under)", () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const advantage = rollWithAdvantage("d100", createRNG(seed), "advantage", undefined, "lower");
+      const [a, b] = advantage.advantage!.bothRolls;
+      expect(advantage.natural).toBe(Math.min(a, b));
+      expect(advantage.advantage!.selected).toBe("lower");
+
+      const disadvantage = rollWithAdvantage(
+        "d100",
+        createRNG(seed),
+        "disadvantage",
+        undefined,
+        "lower"
+      );
+      expect(disadvantage.natural).toBe(Math.max(a, b));
+      expect(disadvantage.advantage!.selected).toBe("higher");
+    }
+  });
+
   it("includes modifier in total", () => {
     const rng = createRNG(42);
     const result = rollWithAdvantage("d20+5", rng, "normal");

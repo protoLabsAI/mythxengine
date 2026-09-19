@@ -118,7 +118,7 @@ export const foundationsChapter: Chapter = {
             },
             {
               kind: "prose",
-              text: "Both conventions feed the same five-tier outcome ladder. When `rollUnder.enabled` is true, the resolver swaps the dice expression (default `d100`) and the modifiers stop being added to the die: ability + skill + situational modifiers become the **target**, and the raw die is compared against it. The named difficulty is not used. A positive margin still means *succeeded by that much*, so the same outcome ladder applies, but the default `outcomeThresholds` are sized for a d20 (critical at margin ≥ 10, a 4-wide partial band): a d100 world should rescale them. Success is `die ≤ target`. For `die < target`, set both `outcomeThresholds.success` and `partial` to 1; with the default `partial: -4`, a die equal to the target would land as a partial. Set `rollUnder.zeroBased` for percentile readings (d100 = 00–99, d10 = 0–9).",
+              text: "Both conventions feed the same five-tier outcome ladder. When `rollUnder.enabled` is true, the resolver swaps the dice expression (default `d100`) and the modifiers stop being added to the die: ability + skill + situational modifiers become the **target**, and the raw die is compared against it. The named difficulty is not used. A positive margin still means *succeeded by that much*, so the same outcome ladder applies, but the default `outcomeThresholds` are sized for a d20 (critical at margin ≥ 10, a 4-wide partial band): a d100 world should rescale them. Success is `die ≤ target`. For `die < target`, set both `outcomeThresholds.success` and `partial` to 1; with the default `partial: -4`, a die equal to the target would land as a partial. Set `rollUnder.zeroBased` for percentile readings (d100 = 00–99, d10 = 0–9). [Advantage](4.3-advantage) rolls the same die twice and keeps the lower result.",
             },
             {
               kind: "formula",
@@ -147,7 +147,7 @@ export const foundationsChapter: Chapter = {
             configPath: "mechanics.rollUnder",
             fullySupported: false,
             notes:
-              "Skill/ability tests (`roll_test`) honour roll-under. Attacks and initiative still roll a d20 roll-over (#788); advantage only applies to a d20 test die, so on a d100 it does nothing even though the result reports it (#783); custom tests use their own per-test `underAbility` and ignore modifiers (#785).",
+              "Skill/ability tests (`roll_test`) honour roll-under. Attacks and initiative still roll a d20 roll-over (#788); custom tests use their own per-test `underAbility` and ignore modifiers (#785).",
           },
           xref: ["2.1-outcome-tiers", "4.2-custom-tests"],
         },

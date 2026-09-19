@@ -215,17 +215,25 @@ export function resolveTest(options: TestOptions): TestResult {
   // Calculate net advantage state
   const advantageState = calculateNetAdvantage(allAdvantageSources, allDisadvantageSources);
 
-  // Roll with advantage/disadvantage (dice type from rules)
-  const dice = getTestDice(rules);
-  const rolled = rollWithAdvantage(dice, rng, advantageState);
-  const roll = usesZeroBasedTestDice(rules) ? toZeroBased(rolled) : rolled;
-
   // Roll-over: the modifiers add to the die and the total has to reach the
   // difficulty. Roll-under: the modifiers ARE the target (ability score +
   // skill + situational), and the raw die has to come in under it. Adding
   // them to the die instead would make a better character less likely to
   // succeed.
   const rollUnder = isRollUnder(rules);
+
+  // Roll with advantage/disadvantage (dice type from rules). Advantage keeps
+  // the better die: the higher one in roll-over, the lower one in roll-under.
+  const dice = getTestDice(rules);
+  const rolled = rollWithAdvantage(
+    dice,
+    rng,
+    advantageState,
+    undefined,
+    rollUnder ? "lower" : "higher"
+  );
+  const roll = usesZeroBasedTestDice(rules) ? toZeroBased(rolled) : rolled;
+
   const target = rollUnder ? totalMod : difficulty;
   const total = rollUnder ? roll.natural : roll.natural + totalMod;
 
