@@ -21,8 +21,14 @@ export const HealCharacterInputSchema = z.object({
   amount: z.coerce
     .number()
     .int()
-    .positive()
-    .describe("Amount of HP to restore. Capped at the character's max HP."),
+    .nonnegative()
+    .describe("Amount of HP (Health) to restore. Capped at the character's max HP."),
+  wounds: z.coerce
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .describe("Wounds to treat, in worlds with Health and Wounds (never below 0)"),
   reason: z.string().optional().describe("Optional narrative reason (e.g. 'rest', 'spell')"),
 });
 
@@ -33,12 +39,14 @@ export interface HealCharacterOutput {
   amountRequested: number;
   amountHealed: number;
   hp: { previous: number; current: number; max: number };
+  /** Wounds before and after, when any were treated */
+  wounds?: { previous: number; current: number; max: number };
 }
 
 export const healCharacterTool = defineSharedTool({
   name: "heal_character",
   description:
-    "Restore HP to a character. Capped at max HP. Use for any HP recovery (rest, spell, potion narration, GM fiat).",
+    "Restore HP to a character. Capped at max HP. Use for any HP recovery (rest, spell, potion narration, GM fiat). In worlds with Health and Wounds, `wounds` treats Wounds (e.g. medical care).",
   inputSchema: HealCharacterInputSchema,
   emits: [EventTypes.CHARACTER_UPDATED],
 
@@ -52,19 +60,34 @@ export const healCharacterTool = defineSharedTool({
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
+    if (input.amount <= 0 && !input.wounds) {
+      throw new Error("Give an amount of HP to restore, a number of wounds to treat, or both.");
+    }
+
     const previous = character.hp.current;
     character.hp.current = Math.min(character.hp.max, previous + input.amount);
     const amountHealed = character.hp.current - previous;
 
+    let wounds: HealCharacterOutput["wounds"];
+    if (input.wounds && character.wounds) {
+      const before = character.wounds.current;
+      character.wounds.current = Math.max(0, before - input.wounds);
+      wounds = { previous: before, current: character.wounds.current, max: character.wounds.max };
+    }
+
     await ctx.sessions.save(session);
 
-    if (amountHealed > 0) {
+    if (amountHealed > 0 || (wounds && wounds.current < wounds.previous)) {
       emitCharacterUpdatedFor(
         ctx.eventBus,
         input.sessionId,
         character,
         session,
-        { hpDelta: amountHealed, reason: input.reason ?? null },
+        {
+          hpDelta: amountHealed,
+          reason: input.reason ?? null,
+          ...(wounds ? { woundsTreated: wounds.previous - wounds.current } : {}),
+        },
         "heal_character"
       );
     }
@@ -74,6 +97,7 @@ export const healCharacterTool = defineSharedTool({
       amountRequested: input.amount,
       amountHealed,
       hp: { previous, current: character.hp.current, max: character.hp.max },
+      ...(wounds ? { wounds } : {}),
     };
   },
 });

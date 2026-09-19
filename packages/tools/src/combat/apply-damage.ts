@@ -6,10 +6,12 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
+import { createRNG, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
 import { emitCharacterUpdatedFor, isPlayerCharacter } from "../events/character-state.js";
 import { getCombatant } from "./helpers.js";
+import { sufferDamage, type WoundTaken } from "../health/suffer-damage.js";
 
 /**
  * Input schema for apply_damage
@@ -18,6 +20,18 @@ export const ApplyDamageInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   targetId: z.string().describe("Target combatant ID"),
   amount: z.coerce.number().nonnegative().describe("Damage amount (must be >= 0)"),
+  wounds: z.coerce
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .describe("Wounds dealt directly, skipping Health (worlds with Health and Wounds)"),
+  damageType: z
+    .string()
+    .optional()
+    .describe(
+      "Kind of damage: picks the wound table in worlds with Health and Wounds (the world's default otherwise)"
+    ),
 });
 
 export type ApplyDamageInput = z.infer<typeof ApplyDamageInputSchema>;
@@ -33,6 +47,12 @@ export interface ApplyDamageOutput {
     current: number;
     max: number;
   };
+  /** Wounds before and after (worlds with Health and Wounds) */
+  wounds?: { previous: number; current: number; max: number };
+  /** Each Wound taken and its wound-table roll */
+  woundsTaken?: WoundTaken[];
+  /** A death save is due */
+  deathSaveRequired?: boolean;
   defeated: boolean;
 }
 
@@ -41,7 +61,8 @@ export interface ApplyDamageOutput {
  */
 export const applyDamageTool = defineSharedTool({
   name: "apply_damage",
-  description: "Apply damage directly to a combatant (bypassing attack roll)",
+  description:
+    "Apply damage directly to a combatant (bypassing attack roll). In worlds with Health and Wounds, damage that reaches 0 Health deals a Wound (rolled on the wound table), and `wounds` deals Wounds directly.",
   inputSchema: ApplyDamageInputSchema,
   emits: [EventTypes.DAMAGE_TAKEN, EventTypes.CHARACTER_UPDATED],
 
@@ -81,8 +102,14 @@ export const applyDamageTool = defineSharedTool({
       throw new Error(`Target not found: ${input.targetId}`);
     }
 
+    const rules = (await ctx.getRules(session)) as RulesContext;
+    const rng = createRNG(session.rng);
     const previousHp = target.hp.current;
-    target.hp.current = Math.max(0, target.hp.current - input.amount);
+    const harm = sufferDamage(target, input.amount, rules, rng, {
+      damageType: input.damageType,
+      wounds: input.wounds,
+    });
+    session.rng = rng.getState();
     await ctx.sessions.save(session);
 
     // Emit damage taken event
@@ -96,7 +123,7 @@ export const applyDamageTool = defineSharedTool({
         damage: input.amount,
         previousHp,
         currentHp: target.hp.current,
-        defeated: target.hp.current <= 0,
+        defeated: harm.defeated,
       },
       "apply_damage",
       ctx.currentTurnId
@@ -112,7 +139,10 @@ export const applyDamageTool = defineSharedTool({
         input.sessionId,
         target,
         session,
-        { hpDelta: -input.amount },
+        {
+          hpDelta: -input.amount,
+          ...(harm.woundsTaken?.length ? { woundsGained: harm.woundsTaken.length } : {}),
+        },
         "apply_damage",
         ctx.currentTurnId
       );
@@ -126,7 +156,10 @@ export const applyDamageTool = defineSharedTool({
         current: target.hp.current,
         max: target.hp.max,
       },
-      defeated: target.hp.current <= 0,
+      ...(harm.wounds ? { wounds: harm.wounds } : {}),
+      ...(harm.woundsTaken?.length ? { woundsTaken: harm.woundsTaken } : {}),
+      ...(harm.deathSaveRequired ? { deathSaveRequired: true } : {}),
+      defeated: harm.defeated,
     };
   },
 });

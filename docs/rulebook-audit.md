@@ -698,6 +698,26 @@ minimumDamage=0, armorBreaks=false`.
   damage-type field. Itemized inventory's damage-type is
   effectively dead at the combat layer.
 
+### 6.6 Health and Wounds (#786)
+
+- **Canonical source:**
+  `packages/engine/src/resolution/health.ts` (`applyHealthDamage`,
+  `applyWounds`, `rollWound`), `packages/tools/src/health/suffer-damage.ts`
+  (the one damage path for `attack`, `damage_character`, `apply_damage`
+  and `resist_consequence`)
+- **Current behavior:** `mechanics.health.model` is `"hp"` (default:
+  HP floors at 0) or `"health_wounds"`: damage reaching 0 Health deals a
+  Wound (rolled on `woundTables[damageType]` with the session RNG),
+  resets Health to max and carries the excess; Wounds stop at max,
+  where Health is 0 and a death save is due. `wounds` on
+  `damage_character` / `apply_damage` deals Wounds directly;
+  `heal_character` treats them. `Weapon.damageType` picks resistance
+  and the wound table.
+- **Extensibility:** ✓ via `MechanicsConfig.health`.
+- **Gaps:** The death save isn't rolled automatically (M6, #785).
+  Wound-table rows carry text and a death-save flag, not applied
+  effects. The web frame's party HUD shows Health, not Wounds (M1d).
+
 ### 6.4 Conditions in combat
 
 See Chapter 7. Combat-specific behavior:

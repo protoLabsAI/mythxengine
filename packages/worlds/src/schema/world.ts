@@ -257,6 +257,8 @@ export const WeaponPropsSchema = z.object({
   damage: z.string(),
   ability: AbilityNameSchema,
   properties: z.array(z.string()).optional(),
+  /** Kind of damage: resistance/vulnerability and, in health_wounds worlds, the wound table */
+  damageType: z.string().min(1).optional(),
 });
 
 export type WeaponProps = z.infer<typeof WeaponPropsSchema>;
@@ -355,6 +357,8 @@ export const MonsterAttackSchema = z.object({
   ability: AbilityNameSchema,
   damage: z.string(),
   properties: z.array(z.string()).optional(),
+  /** Kind of damage: resistance/vulnerability and, in health_wounds worlds, the wound table */
+  damageType: z.string().min(1).optional(),
   flavor: z.string(),
 });
 

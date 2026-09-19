@@ -20,6 +20,7 @@ import {
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTraumaGained } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
+import { sufferDamage } from "../health/suffer-damage.js";
 
 /**
  * Input schema for resist_consequence
@@ -210,7 +211,8 @@ export const resistConsequenceTool = defineSharedTool({
         // Damage already hit HP — refund the part the resist negated.
         character.hp.current = Math.min(character.hp.max, previousHp + (original - final));
       } else {
-        character.hp.current = Math.max(0, previousHp - final);
+        // By the world's health model (Wounds included)
+        sufferDamage(character, final, rules, rng);
       }
       consequenceDamage = {
         original,

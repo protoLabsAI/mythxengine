@@ -216,6 +216,63 @@ export const BASE_FITD: FitdConfig = {
 };
 
 /**
+ * One row of a wound table: the rolls it covers and what happens
+ */
+export interface WoundTableEntry {
+  /** Lowest roll for this row (inclusive) */
+  min: number;
+  /** Highest roll for this row (inclusive) */
+  max: number;
+  /** What the wound does, for the GM to narrate and apply */
+  result: string;
+  /** This wound calls for a death save */
+  deathSave?: boolean;
+}
+
+/**
+ * A wound table for one damage type
+ */
+export interface WoundTable {
+  /** Dice rolled on the table (default: the world's `woundDice`) */
+  dice?: string;
+  entries: WoundTableEntry[];
+}
+
+/**
+ * How damage hurts characters and enemies
+ */
+export interface HealthConfig {
+  /**
+   * "hp" (default): damage comes off HP, which stops at 0.
+   * "health_wounds": damage comes off Health; at 0 the target takes a
+   * Wound (rolled on the wound table for the damage type), Health resets
+   * to its max and the excess carries over. At max Wounds a death save is
+   * due.
+   */
+  model: "hp" | "health_wounds";
+  /** Max Wounds for a new character or enemy (default: 2) */
+  maxWounds: number;
+  /** Dice rolled on a wound table that doesn't set its own (default: "1d10") */
+  woundDice: string;
+  /** Wound tables keyed by damage type (world-pack data) */
+  woundTables: Record<string, WoundTable>;
+  /** The table for damage without a type */
+  defaultDamageType?: string;
+  /** The custom test the GM runs when a death save is due */
+  deathSaveTestId?: string;
+}
+
+/**
+ * Base health configuration: plain HP
+ */
+export const BASE_HEALTH: HealthConfig = {
+  model: "hp",
+  maxWounds: 2,
+  woundDice: "1d10",
+  woundTables: {},
+};
+
+/**
  * Full mechanics configuration for a world pack
  */
 export interface MechanicsConfig {
@@ -241,6 +298,8 @@ export interface MechanicsConfig {
   equipmentParsing?: Partial<EquipmentParsingConfig>;
   /** Which parts of the Forged-in-the-Dark layer the world uses */
   fitd?: Partial<FitdConfig>;
+  /** Health model: plain HP, or Health and Wounds */
+  health?: Partial<HealthConfig>;
 }
 
 /**
@@ -315,6 +374,7 @@ export interface ResolvedMechanics {
   stressConfig: StressConfig;
   equipmentParsing: EquipmentParsingConfig;
   fitd: FitdConfig;
+  health: HealthConfig;
 }
 
 /**
@@ -333,6 +393,7 @@ export function resolveMechanics(config?: MechanicsConfig): ResolvedMechanics {
     stressConfig: { ...BASE_STRESS, ...config?.stressConfig },
     equipmentParsing: { ...BASE_EQUIPMENT_PARSING, ...config?.equipmentParsing },
     fitd: { ...BASE_FITD, ...config?.fitd },
+    health: { ...BASE_HEALTH, ...config?.health },
   };
 }
 

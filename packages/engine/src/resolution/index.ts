@@ -5,6 +5,17 @@
 export { resolveTest, type TestOptions } from "./test.js";
 export { resolveAttack, type AttackOptions } from "./combat.js";
 export { calculateDamage, calculateHealing, type DamageResult } from "./damage.js";
+
+// Health and Wounds
+export {
+  applyHealthDamage,
+  applyWounds,
+  ensureWoundTrack,
+  rollWound,
+  type HealthDamage,
+  type HealthTarget,
+  type WoundRoll,
+} from "./health.js";
 export { rollInitiative, rollInitiativeDetailed } from "./initiative.js";
 
 // Three-tier outcome system

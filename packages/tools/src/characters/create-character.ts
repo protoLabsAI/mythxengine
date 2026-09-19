@@ -64,6 +64,12 @@ export const CreateCharacterInputSchema = z.object({
     .positive()
     .optional()
     .describe("Maximum stress, overriding the world's (default 9)"),
+  maxWounds: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe("Max Wounds, in worlds with Health and Wounds (the world's maxWounds otherwise)"),
 });
 
 export type CreateCharacterInput = z.infer<typeof CreateCharacterInputSchema>;
@@ -123,10 +129,12 @@ export const createCharacterTool = defineSharedTool({
     }
 
     // Stress starts from the world's stressConfig; a world where stress is
-    // a penalty tracks it for every character.
+    // a penalty tracks it for every character. Worlds with Health and
+    // Wounds start every character's Wounds.
     const rules = (await ctx.getRules(session)) as RulesContext;
     const stressConfig = rules.rules.mechanics.stressConfig;
     const tracksStress = input.initializeStress || stressConfig.model === "penalty";
+    const health = rules.rules.mechanics.health;
 
     const character: Character = {
       id,
@@ -151,6 +159,9 @@ export const createCharacterTool = defineSharedTool({
           ...stressConfig,
           ...(input.maxStress !== undefined && { maxStress: input.maxStress }),
         }),
+      }),
+      ...(health.model === "health_wounds" && {
+        wounds: { current: 0, max: input.maxWounds ?? health.maxWounds },
       }),
     };
 

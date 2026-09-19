@@ -15,15 +15,35 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
+import { createRNG, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
 import { requireSkill } from "../skills/load-skill.js";
+import { sufferDamage, type WoundTaken } from "../health/suffer-damage.js";
 
 export const DamageCharacterInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   characterId: z.string().describe("Character to damage"),
-  amount: z.coerce.number().int().positive().describe("Amount of HP to subtract. Floored at 0."),
+  amount: z.coerce
+    .number()
+    .int()
+    .nonnegative()
+    .describe(
+      "Damage to deal. HP stops at 0; in worlds with Health and Wounds, reaching 0 Health deals a Wound."
+    ),
   reason: z.string().optional().describe("Optional narrative reason (e.g. 'trap', 'falling')"),
+  wounds: z.coerce
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .describe("Wounds dealt directly, skipping Health (worlds with Health and Wounds)"),
+  damageType: z
+    .string()
+    .optional()
+    .describe(
+      "Kind of damage: picks the wound table in worlds with Health and Wounds (the world's default otherwise)"
+    ),
 });
 
 export type DamageCharacterInput = z.infer<typeof DamageCharacterInputSchema>;
@@ -32,13 +52,19 @@ export interface DamageCharacterOutput {
   character: string;
   amount: number;
   hp: { previous: number; current: number; max: number };
+  /** Wounds before and after (worlds with Health and Wounds) */
+  wounds?: { previous: number; current: number; max: number };
+  /** Each Wound taken and its wound-table roll */
+  woundsTaken?: WoundTaken[];
+  /** A death save is due */
+  deathSaveRequired?: boolean;
   defeated: boolean;
 }
 
 export const damageCharacterTool = defineSharedTool({
   name: "damage_character",
   description:
-    "Deal damage to a character (narrative/environmental, not from combat resolution). Floors HP at 0 and reports defeat. For combat attacks, use `attack`. For combat-target damage, use `apply_damage`.",
+    "Deal damage to a character (narrative/environmental, not from combat resolution). Floors HP at 0 and reports defeat; in worlds with Health and Wounds, reaching 0 Health deals a Wound (rolled on the wound table) and `wounds` deals Wounds directly. For combat attacks, use `attack`. For combat-target damage, use `apply_damage`.",
   inputSchema: DamageCharacterInputSchema,
   emits: [EventTypes.CHARACTER_UPDATED],
 
@@ -60,19 +86,33 @@ export const damageCharacterTool = defineSharedTool({
       throw new Error(`Character not found: ${input.characterId}`);
     }
 
+    if (input.amount <= 0 && !input.wounds) {
+      throw new Error("Give an amount of damage, a number of wounds, or both.");
+    }
+
+    const rules = (await ctx.getRules(session)) as RulesContext;
+    const rng = createRNG(session.rng);
     const previous = character.hp.current;
-    character.hp.current = Math.max(0, previous - input.amount);
-    const damageDealt = previous - character.hp.current;
+    const harm = sufferDamage(character, input.amount, rules, rng, {
+      damageType: input.damageType,
+      wounds: input.wounds,
+    });
+    const damageDealt = harm.damageTaken;
+    session.rng = rng.getState();
 
     await ctx.sessions.save(session);
 
-    if (damageDealt > 0) {
+    if (damageDealt > 0 || harm.woundsTaken?.length) {
       emitCharacterUpdatedFor(
         ctx.eventBus,
         input.sessionId,
         character,
         session,
-        { hpDelta: -damageDealt, reason: input.reason ?? null },
+        {
+          hpDelta: -damageDealt,
+          reason: input.reason ?? null,
+          ...(harm.woundsTaken?.length ? { woundsGained: harm.woundsTaken.length } : {}),
+        },
         "damage_character"
       );
     }
@@ -81,7 +121,10 @@ export const damageCharacterTool = defineSharedTool({
       character: character.name,
       amount: damageDealt,
       hp: { previous, current: character.hp.current, max: character.hp.max },
-      defeated: character.hp.current <= 0,
+      ...(harm.wounds ? { wounds: harm.wounds } : {}),
+      ...(harm.woundsTaken?.length ? { woundsTaken: harm.woundsTaken } : {}),
+      ...(harm.deathSaveRequired ? { deathSaveRequired: true } : {}),
+      defeated: harm.defeated,
     };
   },
 });
