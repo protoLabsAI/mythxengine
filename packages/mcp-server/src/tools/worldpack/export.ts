@@ -78,7 +78,11 @@ export const exportWorldPackTool: MCPToolEntry = {
     // Export JSON
     if (format === "json" || format === "both") {
       const jsonPath = join(EXPORT_DIR, `${packId}.json`);
-      await writeFile(jsonPath, JSON.stringify(worldPack, null, 2), "utf-8");
+      // The file carries the id it was exported under as meta.id, so
+      // import_world_pack restores the same pack. (Packs made by the web
+      // generator are stored under a uuid but have meta.id "world:<uuid>".)
+      const exported = { ...worldPack, meta: { ...worldPack.meta, id: packId } };
+      await writeFile(jsonPath, JSON.stringify(exported, null, 2), "utf-8");
       exportedFiles.push(jsonPath);
     }
 

@@ -7,6 +7,7 @@
 
 export { validateTools, validateWorldPackTool } from "./validate.js";
 export { exportTools, exportWorldPackTool } from "./export.js";
+export { importTools, importWorldPackTool } from "./import.js";
 export {
   manageTools,
   listWorldPacksTool,
@@ -30,6 +31,7 @@ export {
 
 import { validateTools } from "./validate.js";
 import { exportTools } from "./export.js";
+import { importTools } from "./import.js";
 import { manageTools } from "./manage.js";
 import { summaryTools } from "./summary.js";
 import { lookupTools } from "./lookup.js";
@@ -40,6 +42,7 @@ import { lookupTools } from "./lookup.js";
 export const worldpackTools = [
   ...validateTools,
   ...exportTools,
+  ...importTools,
   ...manageTools,
   ...summaryTools,
   ...lookupTools,

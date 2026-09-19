@@ -5,9 +5,9 @@
 
 The system has three tool surfaces:
 
-1. **`@mythxengine/tools`** — 140 transport-agnostic shared tools (`defineSharedTool`).
-2. **`@mythxengine/mcp-server`** — adapts the 140 shared tools via `toMCPTools()` and adds 15 MCP-only tools (expansion + augmentation + book/rulebook generation + world-pack management). **Total exposed via MCP: 155.**
-3. **AI SDK chat** (`apps/web`) — adapts the 140 shared tools via `toAISDKTools()` and gates them per-phase via `getActiveTools()`. **68 tools active across phases**, ~12 always-on + 16-27 per-phase.
+1. **`@mythxengine/tools`** — 141 transport-agnostic shared tools (`defineSharedTool`).
+2. **`@mythxengine/mcp-server`** — adapts the 141 shared tools via `toMCPTools()` and adds 16 MCP-only tools (expansion + augmentation + book/rulebook generation + world-pack management). **Total exposed via MCP: 157.**
+3. **AI SDK chat** (`apps/web`) — adapts the 141 shared tools via `toAISDKTools()` and gates them per-phase via `getActiveTools()`. **68 tools active across phases**, ~12 always-on + 16-27 per-phase.
 
 This doc is the reference for "what tools exist." For "what gets rendered when a tool runs," see [`agent-dynamic-components-inventory.md`](./agent-dynamic-components-inventory.md).
 
@@ -17,16 +17,16 @@ This doc is the reference for "what tools exist." For "what gets rendered when a
 
 | Surface                               |   Count | Source of truth                                        |
 | ------------------------------------- | ------: | ------------------------------------------------------ |
-| Shared tools (`defineSharedTool`)     | **140** | `packages/tools/src/`                                  |
-| MCP-only tools                        |  **15** | `packages/mcp-server/src/tools/`                       |
-| **Total exposed via MCP**             | **155** | aggregated in `packages/mcp-server/src/tools/index.ts` |
+| Shared tools (`defineSharedTool`)     | **141** | `packages/tools/src/`                                  |
+| MCP-only tools                        |  **16** | `packages/mcp-server/src/tools/`                       |
+| **Total exposed via MCP**             | **157** | aggregated in `packages/mcp-server/src/tools/index.ts` |
 | AI SDK chat tools (across all phases) |  **68** | `apps/web/src/lib/active-tools.ts`                     |
 
 > Earlier audits reported 116 / 141 tool counts. Both are stale. Re-run `grep -rh defineSharedTool packages/tools/src | wc -l` to confirm the live count any time.
 
 ---
 
-## 2. Shared tools by domain (140)
+## 2. Shared tools by domain (141)
 
 27 domains. Each table is name → one-line purpose → file. Names are exact; case-sensitive.
 
@@ -311,7 +311,7 @@ This doc is the reference for "what tools exist." For "what gets rendered when a
 
 ---
 
-## 3. MCP-only tools (15)
+## 3. MCP-only tools (16)
 
 Defined in `packages/mcp-server/src/tools/`, NOT in shared. Available to MCP clients (Claude Desktop, etc.) but not to the AI SDK chat path.
 
@@ -324,6 +324,7 @@ Defined in `packages/mcp-server/src/tools/`, NOT in shared. Available to MCP cli
 | `start_augmentation`   | Begin adding new content to an existing world pack  | `packages/mcp-server/src/tools/augmentation/augment.ts` |
 | `merge_augmentation`   | Merge generated content into world pack             | `packages/mcp-server/src/tools/augmentation/augment.ts` |
 | `export_world_pack`    | Export to JSON / markdown                           | `packages/mcp-server/src/tools/worldpack/export.ts`     |
+| `import_world_pack`    | Import from a JSON file or inline JSON              | `packages/mcp-server/src/tools/worldpack/import.ts`     |
 | `delete_world_pack`    | Remove a world pack                                 | `packages/mcp-server/src/tools/worldpack/manage.ts`     |
 | `load_world_pack`      | Load full world pack                                | `packages/mcp-server/src/tools/worldpack/manage.ts`     |
 | `validate_world_pack`  | Check for errors and missing references             | `packages/mcp-server/src/tools/worldpack/validate.ts`   |
@@ -375,9 +376,9 @@ These are valid shared tools held back from the chat surface to keep the LLM's t
 
 ## 5. Registration coverage
 
-All 140 shared tools register cleanly:
+All 141 shared tools register cleanly:
 
-- **MCP server**: aggregated in `packages/mcp-server/src/tools/index.ts` via `toMCPTools()` per domain → 140 shared + 15 MCP-only = 155.
+- **MCP server**: aggregated in `packages/mcp-server/src/tools/index.ts` via `toMCPTools()` per domain → 141 shared + 16 MCP-only = 157.
 - **AI SDK chat**: `apps/web/src/lib/active-tools.ts` calls `toAISDKTools()` and gates per-phase → 68 active across phases.
 - **World-gen workflow**: `packages/agents/src/subagents/content-generator.ts` filters to its own subset (the 12 `generate_*` tools + `save_generation_result` + `assemble_world_pack`).
 

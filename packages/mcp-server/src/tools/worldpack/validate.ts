@@ -75,7 +75,7 @@ export const validateWorldPackTool: MCPToolEntry = {
 /**
  * Validate a world pack and return issues
  */
-function validatePack(pack: WorldContentPack): ValidationResult {
+export function validatePack(pack: WorldContentPack): ValidationResult {
   const issues: ValidationIssue[] = [];
   const allIds = new Set<string>();
   const seenIds = new Set<string>();
