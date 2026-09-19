@@ -237,6 +237,18 @@ export const EquipmentParsingConfigSchema = z.object({
 export type EquipmentParsingConfig = z.infer<typeof EquipmentParsingConfigSchema>;
 
 /**
+ * Which parts of the Forged-in-the-Dark layer a world uses
+ */
+export const FitdConfigSchema = z.object({
+  positionEffect: z.boolean(),
+  gmMoves: z.boolean(),
+  stressSpends: z.boolean(),
+  clockAutoTick: z.boolean(),
+});
+
+export type FitdConfig = z.infer<typeof FitdConfigSchema>;
+
+/**
  * Full mechanics configuration
  */
 export const MechanicsConfigSchema = z.object({
@@ -254,6 +266,7 @@ export const MechanicsConfigSchema = z.object({
   outcomeThresholds: OutcomeThresholdsConfigBaseSchema.partial().optional(),
   stressConfig: StressConfigSchema.partial().optional(),
   equipmentParsing: EquipmentParsingConfigSchema.partial().optional(),
+  fitd: FitdConfigSchema.partial().optional(),
 });
 
 export type MechanicsConfig = z.infer<typeof MechanicsConfigSchema>;

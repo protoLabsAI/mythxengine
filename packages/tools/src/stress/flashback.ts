@@ -9,6 +9,7 @@ import { defineSharedTool, type Trauma, BASE_STRESS } from "@mythxengine/types";
 import {
   executeFlashback as engineFlashback,
   ensureStressTracker,
+  requireStressSpends,
   type RulesContext,
 } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
@@ -47,7 +48,7 @@ export interface FlashbackOutput {
  */
 export const flashbackTool = defineSharedTool({
   name: "flashback",
-  description: `Execute a flashback to establish retroactive preparation. Costs ${BASE_STRESS.flashbackCost} stress (default; world-overridable).`,
+  description: `Execute a flashback to establish retroactive preparation. Costs ${BASE_STRESS.flashbackCost} stress (default; world-overridable). Not available in worlds that don't spend stress (mechanics.fitd.stressSpends).`,
   inputSchema: FlashbackInputSchema,
   emits: [EventTypes.STRESS_CHANGED, EventTypes.TRAUMA_GAINED],
 
@@ -64,6 +65,7 @@ export const flashbackTool = defineSharedTool({
 
     // The world's stressConfig sets the flashback cost.
     const rules = (await ctx.getRules(session)) as RulesContext;
+    requireStressSpends(rules, "A flashback");
     const stressConfig = rules.rules.mechanics.stressConfig;
 
     // Ensure stress tracker exists

@@ -70,6 +70,12 @@ export const positionEffectChapter: Chapter = {
               title: "Engine vs. tools boundary",
               text: "The engine accepts position only as input metadata — it does not alter margin, damage, or threshold math. Position only takes effect through the tools layer, which calls `getGMMoves(outcome, position)` to suggest consequences. See the engine-vs-tools boundary note in `CLAUDE.md`.",
             },
+            {
+              kind: "callout",
+              tone: "info",
+              title: "Worlds can turn this off",
+              text: "Position and effect frame rolls only in worlds that use them. A world sets `mechanics.fitd.positionEffect: false` to drop them: rolls then carry no position or effect, and effect no longer scales damage.",
+            },
           ],
           canonicalSource: [
             { file: "packages/types/src/game/outcome.ts" },
@@ -112,6 +118,12 @@ export const positionEffectChapter: Chapter = {
               tone: "warning",
               title: "Currently descriptive only",
               text: "Effect level is metadata: no engine code branches on it today. The descriptions above are how the GM and the AI agent should *interpret* it narratively, not how the engine alters numbers. If a future version wires effect level into damage scaling, the rule will land here.",
+            },
+            {
+              kind: "callout",
+              tone: "info",
+              title: "Worlds can turn this off",
+              text: "Effect applies only in worlds that frame rolls by position and effect (`mechanics.fitd.positionEffect`). With it off, attack damage is not scaled.",
             },
           ],
           canonicalSource: [

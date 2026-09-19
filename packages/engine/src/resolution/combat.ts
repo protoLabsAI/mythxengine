@@ -21,6 +21,7 @@ import { calculateDamage } from "./damage.js";
 import type { RulesContext } from "../rules/context.js";
 import {
   getDefaultRulesContext,
+  getFitd,
   checkCriticalSuccess,
   checkCriticalFailure,
   calculateDefenseTarget,
@@ -234,7 +235,12 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     position,
     effectLevel,
   } = options;
-  const effectMultiplier = effectLevelToMultiplier(effectLevel);
+  // Effect scales damage only in worlds that frame rolls by position and effect
+  const { positionEffect } = getFitd(rules);
+  const effectMultiplier = positionEffect ? effectLevelToMultiplier(effectLevel) : 1;
+  const framing = positionEffect
+    ? { position: position ?? "risky", effectLevel: effectLevel ?? "standard" }
+    : {};
 
   // Determine attack ability
   const attackAbility = weapon.ability ?? "STR";
@@ -296,8 +302,7 @@ export function resolveAttack(options: AttackOptions): AttackResult {
       roll: { ...attackRoll, total: attackTotal },
       critical: criticalMiss ? "miss" : undefined,
       advantageState,
-      position: position ?? "risky",
-      effectLevel: effectLevel ?? "standard",
+      ...framing,
     };
   }
 
@@ -347,8 +352,7 @@ export function resolveAttack(options: AttackOptions): AttackResult {
       defenderHpRemaining,
       advantageState,
       damageModification,
-      position: position ?? "risky",
-      effectLevel: effectLevel ?? "standard",
+      ...framing,
     };
   }
 
@@ -368,7 +372,6 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     defenderHpRemaining,
     advantageState,
     damageModification,
-    position: position ?? "risky",
-    effectLevel: effectLevel ?? "standard",
+    ...framing,
   };
 }

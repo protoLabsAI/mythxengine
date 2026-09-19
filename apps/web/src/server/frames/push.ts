@@ -13,6 +13,7 @@ import { withoutPendingArt } from "@/lib/frame-art";
  * One push per roll: `pushed` set (or `pushAvailable` false) → 409.
  */
 
+import { getFitd, type RulesContext } from "@mythxengine/engine";
 import { pushRollTool, PushRollInputSchema, type PushRollEnvelope } from "@mythxengine/tools";
 import type { GameFrame, ToolContext } from "@mythxengine/types";
 import { createSqliteToolContext } from "../../lib/sqlite-tool-context";
@@ -71,6 +72,14 @@ export async function runFramePush(
     throw new FramePushError("Resolution carries no margin to push against", 409);
   }
 
+  // A world without stress spends (mechanics.fitd) refuses the push. Check
+  // here, before execution starts, so the refusal is a plain 409 rather
+  // than a recovery hold; push_roll reuses these rules.
+  const rules = await ctx.getRules(session);
+  if (!getFitd(rules as RulesContext).stressSpends) {
+    throw new FramePushError("This world doesn't spend stress, so rolls can't be pushed", 409);
+  }
+
   // From this point onward a failure may follow stress/RNG persistence.
   // The route turns that ambiguity into a durable recovery hold.
   options.onExecutionStart?.();
@@ -81,7 +90,7 @@ export async function runFramePush(
       originalRoll: resolution.roll.total,
       originalMargin: resolution.roll.margin,
     }),
-    ctx
+    { ...ctx, getRules: async () => rules }
   )) as PushRollEnvelope;
 
   // push_roll mutated and saved the session (stress, RNG, trauma).

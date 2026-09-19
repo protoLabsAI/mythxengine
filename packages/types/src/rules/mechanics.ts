@@ -190,6 +190,32 @@ export const BASE_STRESS: StressConfig = {
 };
 
 /**
+ * The Forged-in-the-Dark layer the default rules run on every roll. A world
+ * whose system has none of it (e.g. a d100 roll-under horror game) turns the
+ * parts off; each is independent.
+ */
+export interface FitdConfig {
+  /** Rolls are framed by position and effect, and effect scales attack damage (default: true) */
+  positionEffect: boolean;
+  /** Rolls suggest GM moves and consequence guidance (default: true) */
+  gmMoves: boolean;
+  /** Stress can be spent to push a roll, resist a consequence or flash back (default: true) */
+  stressSpends: boolean;
+  /** Clocks named on a roll tick on partials and failures (default: true) */
+  clockAutoTick: boolean;
+}
+
+/**
+ * Base FitD layer: all of it on
+ */
+export const BASE_FITD: FitdConfig = {
+  positionEffect: true,
+  gmMoves: true,
+  stressSpends: true,
+  clockAutoTick: true,
+};
+
+/**
  * Full mechanics configuration for a world pack
  */
 export interface MechanicsConfig {
@@ -213,6 +239,8 @@ export interface MechanicsConfig {
   stressConfig?: Partial<StressConfig>;
   /** Equipment-string parser tables and defaults */
   equipmentParsing?: Partial<EquipmentParsingConfig>;
+  /** Which parts of the Forged-in-the-Dark layer the world uses */
+  fitd?: Partial<FitdConfig>;
 }
 
 /**
@@ -286,6 +314,7 @@ export interface ResolvedMechanics {
   outcomeThresholds: OutcomeThresholdsConfig;
   stressConfig: StressConfig;
   equipmentParsing: EquipmentParsingConfig;
+  fitd: FitdConfig;
 }
 
 /**
@@ -303,6 +332,7 @@ export function resolveMechanics(config?: MechanicsConfig): ResolvedMechanics {
     outcomeThresholds: { ...DEFAULT_OUTCOME_THRESHOLDS, ...config?.outcomeThresholds },
     stressConfig: { ...BASE_STRESS, ...config?.stressConfig },
     equipmentParsing: { ...BASE_EQUIPMENT_PARSING, ...config?.equipmentParsing },
+    fitd: { ...BASE_FITD, ...config?.fitd },
   };
 }
 
