@@ -57,7 +57,7 @@ import type { CustomTestsConfig, CustomTestDefinition } from "./custom-tests.js"
 
 import { resolveAbilities, BASE_ABILITIES } from "./abilities.js";
 import { resolveDifficulties } from "./difficulties.js";
-import { resolveMechanics } from "./mechanics.js";
+import { resolveMechanics, BASE_HEALTH } from "./mechanics.js";
 
 /**
  * Complete rules configuration for a world pack
@@ -159,17 +159,10 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
       }
       ids.add(ability.id);
       if (ability.minValue >= ability.maxValue) {
-        errors.push(
-          `Ability ${ability.id}: minValue must be less than maxValue`
-        );
+        errors.push(`Ability ${ability.id}: minValue must be less than maxValue`);
       }
-      if (
-        ability.defaultValue < ability.minValue ||
-        ability.defaultValue > ability.maxValue
-      ) {
-        errors.push(
-          `Ability ${ability.id}: defaultValue must be between minValue and maxValue`
-        );
+      if (ability.defaultValue < ability.minValue || ability.defaultValue > ability.maxValue) {
+        errors.push(`Ability ${ability.id}: defaultValue must be between minValue and maxValue`);
       }
     }
   }
@@ -178,9 +171,7 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
     const baseIds = new Set(BASE_ABILITIES.map((a) => a.id));
     for (const ability of config.abilities.add) {
       if (baseIds.has(ability.id)) {
-        errors.push(
-          `Cannot add ability ${ability.id}: conflicts with base ability`
-        );
+        errors.push(`Cannot add ability ${ability.id}: conflicts with base ability`);
       }
     }
   }
@@ -205,9 +196,7 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
     if (successOn && failureOn) {
       const overlap = successOn.filter((n) => failureOn.includes(n));
       if (overlap.length > 0) {
-        errors.push(
-          `Critical success and failure ranges overlap: ${overlap.join(", ")}`
-        );
+        errors.push(`Critical success and failure ranges overlap: ${overlap.join(", ")}`);
       }
     }
   }
@@ -226,14 +215,66 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
       }
 
       if (!test.outcomes.success && !test.outcomes.failure) {
-        errors.push(
-          `Custom test ${test.id}: at least success or failure outcome is required`
-        );
+        errors.push(`Custom test ${test.id}: at least success or failure outcome is required`);
       }
     }
   }
 
+  // Health and Wounds: tables must be rollable and cover their dice, and
+  // the default type and death-save test must exist
+  const health = config.mechanics?.health;
+  if (health) {
+    const woundDice = health.woundDice ?? BASE_HEALTH.woundDice;
+    if (!diceRange(woundDice)) {
+      errors.push(`mechanics.health.woundDice "${woundDice}" is not a dice expression`);
+    }
+    const tables = health.woundTables ?? {};
+    for (const [type, table] of Object.entries(tables)) {
+      const range = diceRange(table.dice ?? woundDice);
+      if (!range) {
+        errors.push(`Wound table ${type}: "${table.dice}" is not a dice expression`);
+        continue;
+      }
+      for (let roll = range[0]; roll <= range[1]; roll++) {
+        const rows = table.entries.filter((e) => roll >= e.min && roll <= e.max).length;
+        if (rows !== 1) {
+          errors.push(
+            `Wound table ${type}: a roll of ${roll} matches ${rows === 0 ? "no row" : `${rows} rows`}`
+          );
+          break;
+        }
+      }
+    }
+    const hasTable = (t: string) =>
+      Object.keys(tables).some((k) => k.toLowerCase() === t.toLowerCase());
+    if (health.defaultDamageType && !hasTable(health.defaultDamageType)) {
+      errors.push(
+        `mechanics.health.defaultDamageType ${health.defaultDamageType} has no wound table`
+      );
+    }
+    const testIds = new Set((config.customTests?.tests ?? []).map((t) => t.id));
+    if (health.deathSaveTestId && !testIds.has(health.deathSaveTestId)) {
+      errors.push(
+        `mechanics.health.deathSaveTestId ${health.deathSaveTestId} is not a custom test`
+      );
+    }
+  }
+
   return errors;
+}
+
+/**
+ * The lowest and highest totals of a plain dice expression like "1d10" or
+ * "2d6+1", or undefined when it isn't one
+ */
+function diceRange(expression: string): [number, number] | undefined {
+  const match = /^\s*(\d*)d(\d+)\s*(?:([+-])\s*(\d+))?\s*$/i.exec(expression);
+  if (!match) return undefined;
+  const count = match[1] ? Number(match[1]) : 1;
+  const sides = Number(match[2]);
+  const modifier = match[4] ? (match[3] === "-" ? -1 : 1) * Number(match[4]) : 0;
+  if (count < 1 || sides < 1) return undefined;
+  return [count + modifier, count * sides + modifier];
 }
 
 /**

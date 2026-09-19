@@ -11,6 +11,7 @@
  */
 
 import { z } from "zod";
+import type { RulesContext } from "@mythxengine/engine";
 import { defineSharedTool } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
@@ -63,17 +64,29 @@ export const healCharacterTool = defineSharedTool({
     if (input.amount <= 0 && !input.wounds) {
       throw new Error("Give an amount of HP to restore, a number of wounds to treat, or both.");
     }
+    const health = ((await ctx.getRules(session)) as RulesContext).rules.mechanics.health;
+    if (input.wounds && health.model !== "health_wounds") {
+      throw new Error('This world has no Wounds (mechanics.health.model is "hp").');
+    }
+
+    // Wounds first: a character at max Wounds is down, and gets Health back
+    // only once a Wound is treated. Checked before anything changes.
+    const track = character.wounds;
+    const woundsAfter = track ? Math.max(0, track.current - (input.wounds ?? 0)) : 0;
+    if (health.model === "health_wounds" && track && woundsAfter >= track.max && input.amount > 0) {
+      throw new Error(
+        `${character.name} is at max Wounds: treat a Wound (wounds) before restoring Health.`
+      );
+    }
+    let wounds: HealCharacterOutput["wounds"];
+    if (input.wounds && track) {
+      wounds = { previous: track.current, current: woundsAfter, max: track.max };
+      track.current = woundsAfter;
+    }
 
     const previous = character.hp.current;
     character.hp.current = Math.min(character.hp.max, previous + input.amount);
     const amountHealed = character.hp.current - previous;
-
-    let wounds: HealCharacterOutput["wounds"];
-    if (input.wounds && character.wounds) {
-      const before = character.wounds.current;
-      character.wounds.current = Math.max(0, before - input.wounds);
-      wounds = { previous: before, current: character.wounds.current, max: character.wounds.max };
-    }
 
     await ctx.sessions.save(session);
 

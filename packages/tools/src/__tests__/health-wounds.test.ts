@@ -21,6 +21,10 @@ import { startCombatTool, StartCombatInputSchema } from "../combat/start-combat.
 import { damageCharacterTool, DamageCharacterInputSchema } from "../characters/damage-character.js";
 import { healCharacterTool, HealCharacterInputSchema } from "../characters/heal-character.js";
 import { createCharacterTool, CreateCharacterInputSchema } from "../characters/create-character.js";
+import {
+  resistConsequenceTool,
+  ResistConsequenceInputSchema,
+} from "../stress/resist-consequence.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
 /** Two wound tables: "gunshot" rolls 1d10, "sure" always rolls 1. */
@@ -141,14 +145,15 @@ function setup(
 const shoot = (defenderId = "thing") =>
   AttackInputSchema.parse({ sessionId: "s1", attackerId: "gunner", defenderId });
 
-/** A session seed whose first attack is a plain full hit. */
-async function hittingSeed(): Promise<number> {
-  for (let seed = 1; seed <= 100; seed++) {
+/** First session seed whose first attack has the given outcome. */
+async function seedFor(outcome = "success"): Promise<number> {
+  for (let seed = 1; seed <= 400; seed++) {
     const { ctx } = setup(getDefaultRulesContext(), { seed });
-    if ((await attackTool.handler(shoot(), ctx)).outcome === "success") return seed;
+    if ((await attackTool.handler(shoot(), ctx)).outcome === outcome) return seed;
   }
-  throw new Error("no hitting seed in range");
+  throw new Error(`no ${outcome} seed in range`);
 }
+const hittingSeed = () => seedFor("success");
 
 describe("attack with Health and Wounds", () => {
   it("deals a Wound past 0 Health, resets Health and carries the excess", async () => {
@@ -224,7 +229,8 @@ describe("damage_character and apply_damage", () => {
       }),
       ctx
     );
-    expect(direct.hp.current).toBe(9);
+    // Max Wounds: down, with Health 0
+    expect(direct.hp.current).toBe(0);
     expect(direct.wounds).toEqual({ previous: 1, current: 2, max: 2 });
     expect(direct.woundsTaken).toEqual([
       { damageType: "sure", roll: 1, result: "Grazed", deathSave: false },
@@ -313,5 +319,103 @@ describe("healing and starting Wounds", () => {
       ctx
     );
     expect(saved().characters.pc.wounds).toBeUndefined();
+  });
+});
+
+describe("the review's paths", () => {
+  it("wounds a graze and a crit too", async () => {
+    for (const outcome of ["partial", "critical_success"]) {
+      const seed = await seedFor(outcome);
+      // 20 damage on 5 Health: a graze halves it, a crit doubles it
+      const { ctx, saved } = setup(wounds(), { seed, attacker: gunner(20) });
+      const envelope = await attackTool.handler(shoot(), ctx);
+      expect(envelope.outcome).toBe(outcome);
+      expect(envelope.result.woundsTaken?.length).toBeGreaterThan(0);
+      expect(saved().enemies.thing.wounds!.current).toBe(envelope.result.woundsTaken!.length);
+    }
+  });
+
+  it("takes the wound table from a weapon property", async () => {
+    const seed = await hittingSeed();
+    const attacker = gunner(12);
+    attacker.attacks[0].properties = ["Sure"];
+    const { ctx } = setup(wounds(), { seed, attacker });
+    const envelope = await attackTool.handler(shoot(), ctx);
+    expect(envelope.result.woundsTaken![0].damageType).toBe("sure");
+  });
+
+  it("resist_consequence reports the Wounds its damage deals", async () => {
+    const { ctx, saved } = setup(wounds(), { character: pc(5, 0) });
+    const envelope = await resistConsequenceTool.handler(
+      ResistConsequenceInputSchema.parse({
+        sessionId: "s1",
+        characterId: "pc",
+        severity: "minor",
+        resistAbility: "CON",
+        damage: { amount: 30 },
+      }),
+      ctx
+    );
+    const delta = envelope.state_delta;
+    // Whatever the resist did, the damage that landed dealt Wounds
+    expect(delta.consequence_damage!.hp_delta).toBe(-Math.min(delta.consequence_damage!.final, 15));
+    expect(delta.wounds?.current).toBe(saved().characters.pc.wounds!.current);
+    expect(delta.wounds_taken?.length).toBe(delta.wounds!.current);
+  });
+
+  it("zeroes Health when direct Wounds reach the max", async () => {
+    const { ctx, saved } = setup(wounds(), { character: pc(7, 1) });
+    const out = await damageCharacterTool.handler(
+      DamageCharacterInputSchema.parse({
+        sessionId: "s1",
+        characterId: "pc",
+        amount: 0,
+        wounds: 1,
+      }),
+      ctx
+    );
+    expect(out.defeated).toBe(true);
+    expect(out.hp.current).toBe(0);
+    expect(saved().characters.pc.hp.current).toBe(0);
+  });
+
+  it("refuses Health for a character at max Wounds until a Wound is treated", async () => {
+    const { ctx, saved } = setup(wounds(), { character: pc(0, 2) });
+    const heal = (input: Record<string, unknown>) =>
+      healCharacterTool.handler(
+        HealCharacterInputSchema.parse({ sessionId: "s1", characterId: "pc", ...input }),
+        ctx
+      );
+    await expect(heal({ amount: 5 })).rejects.toThrow(/at max Wounds: treat a Wound/);
+    expect(saved().characters.pc.wounds?.current).toBe(2);
+    const out = await heal({ amount: 5, wounds: 1 });
+    expect(out.wounds).toEqual({ previous: 2, current: 1, max: 2 });
+    expect(out.hp.current).toBe(5);
+  });
+
+  it("refuses Wounds in a world without them", async () => {
+    const { ctx } = setup(getDefaultRulesContext());
+    await expect(
+      damageCharacterTool.handler(
+        DamageCharacterInputSchema.parse({
+          sessionId: "s1",
+          characterId: "pc",
+          amount: 0,
+          wounds: 1,
+        }),
+        ctx
+      )
+    ).rejects.toThrow(/This world has no Wounds/);
+    await expect(
+      healCharacterTool.handler(
+        HealCharacterInputSchema.parse({
+          sessionId: "s1",
+          characterId: "pc",
+          amount: 0,
+          wounds: 1,
+        }),
+        ctx
+      )
+    ).rejects.toThrow(/This world has no Wounds/);
   });
 });

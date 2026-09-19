@@ -118,15 +118,21 @@ export interface WoundRoll {
 }
 
 /**
- * Roll on the wound table for a damage type (or the world's default type).
- * Returns undefined when the world has no table for it.
+ * Roll on the wound table for a damage type, matched in any case. A type
+ * without a table (or no type) uses the world's default type. Returns
+ * undefined when neither has a table. `entry` is missing only when the
+ * roll falls in a gap between rows (`validateRulesConfig` rejects those).
  */
 export function rollWound(
   config: HealthConfig,
   damageType: string | undefined,
   rng: RNG
 ): WoundRoll | undefined {
-  const type = damageType ?? config.defaultDamageType;
+  const tableFor = (t: string | undefined) =>
+    t === undefined
+      ? undefined
+      : Object.keys(config.woundTables).find((k) => k.toLowerCase() === t.toLowerCase());
+  const type = tableFor(damageType) ?? tableFor(config.defaultDamageType);
   const table = type === undefined ? undefined : config.woundTables[type];
   if (type === undefined || !table) return undefined;
   const dice = table.dice ?? config.woundDice;

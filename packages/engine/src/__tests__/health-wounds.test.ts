@@ -5,7 +5,12 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { BASE_HEALTH, resolveRules, type HealthConfig } from "@mythxengine/types";
+import {
+  BASE_HEALTH,
+  resolveRules,
+  validateRulesConfig,
+  type HealthConfig,
+} from "@mythxengine/types";
 import {
   applyHealthDamage,
   applyWounds,
@@ -140,10 +145,58 @@ describe("rollWound", () => {
     expect(wound.entry).toEqual(row);
   });
 
-  it("returns nothing for a type without a table", () => {
-    expect(rollWound(WORLD, "acid", createRNG(1))).toBeUndefined();
-    expect(rollWound({ ...WORLD, defaultDamageType: undefined }, undefined, createRNG(1))).toBe(
-      undefined
+  it("matches a type in any case, and falls back to the default type's table", () => {
+    expect(rollWound(WORLD, "SURE", createRNG(1))?.damageType).toBe("sure");
+    expect(rollWound(WORLD, "acid", createRNG(1))?.damageType).toBe("blunt");
+  });
+
+  it("returns nothing when neither the type nor a default has a table", () => {
+    const noDefault = { ...WORLD, defaultDamageType: undefined };
+    expect(rollWound(noDefault, "acid", createRNG(1))).toBeUndefined();
+    expect(rollWound(noDefault, undefined, createRNG(1))).toBeUndefined();
+  });
+});
+
+describe("validateRulesConfig for wound tables", () => {
+  const check = (health: Partial<HealthConfig>, customTests?: string[]) =>
+    validateRulesConfig({
+      mechanics: { health: { model: "health_wounds", ...health } },
+      ...(customTests && {
+        customTests: {
+          tests: customTests.map((id) => ({
+            id,
+            name: id,
+            description: "",
+            triggers: ["manual"],
+            roll: { dice: "d10" },
+            outcomes: { success: { description: "ok" } },
+          })),
+        },
+      }),
+    });
+
+  it("accepts tables that cover their dice exactly once", () => {
+    expect(check({ woundTables: WORLD.woundTables, defaultDamageType: "blunt" })).toEqual([]);
+  });
+
+  it("rejects gaps, overlaps and bad dice", () => {
+    const row = (min: number, max: number) => ({ min, max, result: "x" });
+    expect(check({ woundTables: { gap: { entries: [row(1, 5), row(7, 10)] } } })).toEqual([
+      "Wound table gap: a roll of 6 matches no row",
+    ]);
+    expect(check({ woundTables: { overlap: { entries: [row(1, 6), row(6, 10)] } } })).toEqual([
+      "Wound table overlap: a roll of 6 matches 2 rows",
+    ]);
+    expect(check({ woundDice: "lots" })).toContain(
+      'mechanics.health.woundDice "lots" is not a dice expression'
     );
+  });
+
+  it("rejects a default type without a table, and a death save that isn't a test", () => {
+    expect(check({ defaultDamageType: "acid", deathSaveTestId: "death" })).toEqual([
+      "mechanics.health.defaultDamageType acid has no wound table",
+      "mechanics.health.deathSaveTestId death is not a custom test",
+    ]);
+    expect(check({ deathSaveTestId: "death" }, ["death"])).toEqual([]);
   });
 });

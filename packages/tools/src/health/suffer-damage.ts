@@ -3,7 +3,7 @@
  * Wounds in worlds whose `mechanics.health.model` is "health_wounds".
  */
 
-import type { Character, Enemy } from "@mythxengine/types";
+import type { Character, Enemy, Weapon } from "@mythxengine/types";
 import {
   applyHealthDamage,
   applyWounds,
@@ -50,6 +50,19 @@ export interface SufferDamageOptions {
 }
 
 /**
+ * A weapon's damage type for the wound table: its `damageType`, else the
+ * first property that names one of the world's wound tables, so an
+ * equipment string like "Revolver (2d10, gunshot)" carries its type.
+ */
+export function weaponDamageType(weapon: Weapon, rules: RulesContext): string | undefined {
+  if (weapon.damageType) return weapon.damageType;
+  const tables = Object.keys(rules.rules.mechanics.health.woundTables);
+  return (weapon.properties ?? []).find((p) =>
+    tables.some((t) => t.toLowerCase() === p.trim().toLowerCase())
+  );
+}
+
+/**
  * Apply damage to a character or enemy by the world's health model,
  * rolling wound tables on `rng`. Mutates the target; the caller saves the
  * session and stores the RNG state.
@@ -65,6 +78,11 @@ export function sufferDamage(
   const previous = target.hp.current;
 
   if (health.model !== "health_wounds") {
+    if (options.wounds && options.wounds > 0) {
+      throw new Error(
+        'This world has no Wounds (mechanics.health.model is "hp"): deal damage instead.'
+      );
+    }
     target.hp.current = Math.max(0, previous - Math.max(0, amount));
     return {
       hp: { previous, current: target.hp.current, max: target.hp.max },
@@ -73,26 +91,35 @@ export function sufferDamage(
     };
   }
 
+  // Work on a copy and roll the wound tables (the part that can throw)
+  // before touching the target
   const woundsBefore = target.wounds?.current ?? 0;
+  const scratch = {
+    hp: { ...target.hp },
+    wounds: target.wounds ? { ...target.wounds } : undefined,
+  };
   let gained = 0;
   let atMaxWounds = false;
   let damageTaken = 0;
 
   if (options.wounds && options.wounds > 0) {
-    const direct = applyWounds(target, options.wounds, health);
-    target.wounds = { current: direct.wounds.current, max: direct.wounds.max };
+    const direct = applyWounds(scratch, options.wounds, health);
+    scratch.wounds = { current: direct.wounds.current, max: direct.wounds.max };
     gained += direct.woundsGained;
     atMaxWounds = direct.atMaxWounds;
   }
   if (amount > 0) {
-    const hit = applyHealthDamage(target, amount, health);
-    target.hp.current = hit.health.current;
-    target.wounds = { current: hit.wounds.current, max: hit.wounds.max };
+    const hit = applyHealthDamage(scratch, amount, health);
+    scratch.hp.current = hit.health.current;
+    scratch.wounds = { current: hit.wounds.current, max: hit.wounds.max };
     gained += hit.woundsGained;
     atMaxWounds = hit.atMaxWounds;
     damageTaken = hit.absorbed;
   }
-  const track = target.wounds ?? { current: 0, max: health.maxWounds };
+  const track = scratch.wounds ?? { current: 0, max: health.maxWounds };
+  // At max Wounds the target is down, and Health is 0 however it got there
+  const down = atMaxWounds || track.current >= track.max;
+  if (down && scratch.wounds) scratch.hp.current = 0;
 
   const woundsTaken: WoundTaken[] = [];
   for (let i = 0; i < gained; i++) {
@@ -104,13 +131,16 @@ export function sufferDamage(
     });
   }
 
+  target.hp.current = scratch.hp.current;
+  if (scratch.wounds) target.wounds = scratch.wounds;
+
   return {
     hp: { previous, current: target.hp.current, max: target.hp.max },
     damageTaken,
     wounds: { previous: woundsBefore, current: track.current, max: track.max },
     woundsTaken,
-    deathSaveRequired: atMaxWounds || woundsTaken.some((w) => w.deathSave),
-    defeated: atMaxWounds,
+    deathSaveRequired: gained > 0 && (atMaxWounds || woundsTaken.some((w) => w.deathSave)),
+    defeated: down,
   };
 }
 

@@ -34,7 +34,12 @@ import { emitCombatEvent } from "../events/emitters.js";
 import { emitCharacterUpdatedFor, isPlayerCharacter } from "../events/character-state.js";
 import { autoTickClocks, clocksToTickByHand, type ClockTickResult } from "../clocks/index.js";
 import { requireSkill } from "../skills/load-skill.js";
-import { describeDamage, sufferDamage, type WoundTaken } from "../health/suffer-damage.js";
+import {
+  describeDamage,
+  sufferDamage,
+  weaponDamageType,
+  type WoundTaken,
+} from "../health/suffer-damage.js";
 
 /**
  * Input schema for attack
@@ -339,7 +344,7 @@ export const attackTool = defineSharedTool({
     }
 
     const rng = createRNG(session.rng);
-    const damageType = input.damageType ?? weapon.damageType;
+    const damageType = input.damageType ?? weaponDamageType(weapon, rules);
     const result = resolveAttack({
       attacker,
       defender,
