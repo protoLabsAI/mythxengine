@@ -324,6 +324,7 @@ Defined in `packages/mcp-server/src/tools/`, NOT in shared. Available to MCP cli
 | `start_augmentation`   | Begin adding new content to an existing world pack  | `packages/mcp-server/src/tools/augmentation/augment.ts` |
 | `merge_augmentation`   | Merge generated content into world pack             | `packages/mcp-server/src/tools/augmentation/augment.ts` |
 | `export_world_pack`    | Export to JSON / markdown                           | `packages/mcp-server/src/tools/worldpack/export.ts`     |
+| `import_world_pack`    | Import from a JSON file or inline JSON              | `packages/mcp-server/src/tools/worldpack/import.ts`     |
 | `delete_world_pack`    | Remove a world pack                                 | `packages/mcp-server/src/tools/worldpack/manage.ts`     |
 | `load_world_pack`      | Load full world pack                                | `packages/mcp-server/src/tools/worldpack/manage.ts`     |
 | `validate_world_pack`  | Check for errors and missing references             | `packages/mcp-server/src/tools/worldpack/validate.ts`   |

@@ -147,7 +147,7 @@ for the presentation model.
 > — what landed, the open human gates, the ordered next-sprint queue, and
 > the traps that cost the most time (read §6 before debugging).
 
-## MCP Tools (160 tools)
+## MCP Tools (161 tools)
 
 **Architecture Note:** Most MCP tools are now adapters over shared transport-agnostic tool implementations from `@mythxengine/tools`. The MCP server uses the `toMCPTools()` adapter to convert shared tools to MCP format, providing dependency injection for session management, world packs, and rules context. This allows the same tool logic to be used across MCP, LangGraph, and other transports.
 
@@ -299,10 +299,11 @@ for the presentation model.
 - `start_augmentation` - Begin adding new content to existing world pack
 - `merge_augmentation` - Merge generated content into world pack
 
-### World Pack Tools (16)
+### World Pack Tools (17)
 
 - `validate_world_pack` - Check for errors and missing references
 - `export_world_pack` - Export to JSON/markdown
+- `import_world_pack` - Import a pack from a JSON file or inline JSON (validated; refuses to replace an existing id unless `overwrite`)
 - `list_world_packs` - List all world packs
 - `load_world_pack` - Load full world pack
 - `load_world_summary` - Load compact GM reference (~15KB)

@@ -1,0 +1,102 @@
+/**
+ * import_world_pack (#795)
+ *
+ * The round trip for export_world_pack, run on a real bundled pack.
+ */
+
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { MCPToolEntry } from "@mythxengine/types";
+import type { WorldContentPack } from "@mythxengine/worlds";
+
+// The state managers open the SQLite database at import time, so the
+// data dir must point somewhere disposable before they load.
+const DATA_DIR = mkdtempSync(join(tmpdir(), "mythx-import-world-pack-test-"));
+process.env.RPG_MCP_DATA_DIR = DATA_DIR;
+
+let importPack: MCPToolEntry;
+let exportPack: MCPToolEntry;
+let packs: { get(id: string): Promise<WorldContentPack | null>; delete(id: string): Promise<void> };
+let sourceId: string;
+
+const run = (tool: MCPToolEntry, args: Record<string, unknown>) =>
+  tool.handler(args) as Promise<Record<string, unknown>>;
+
+beforeAll(async () => {
+  const { importBundledPacks } = await import("../state/bundled-packs.js");
+  sourceId = (await importBundledPacks()).imported[0];
+  ({ importWorldPackTool: importPack } = await import("../tools/worldpack/import.js"));
+  ({ exportWorldPackTool: exportPack } = await import("../tools/worldpack/export.js"));
+  ({ worldPackManager: packs } = await import("../state/worldpacks.js"));
+}, 60_000);
+
+describe("import_world_pack", () => {
+  it("round-trips an exported pack losslessly", async () => {
+    const original = structuredClone(await packs.get(sourceId));
+    const exported = await run(exportPack, { packId: sourceId, format: "json" });
+    const [file] = exported.files as string[];
+    await packs.delete(sourceId);
+
+    const result = await run(importPack, { path: file });
+
+    expect(result).toMatchObject({ packId: sourceId, action: "created" });
+    expect(await packs.get(sourceId)).toEqual(original);
+  });
+
+  it("reads a relative path from the export directory", async () => {
+    await run(exportPack, { packId: sourceId, format: "json" });
+
+    const result = await run(importPack, {
+      path: `${sourceId}.json`,
+      packId: "relative-copy",
+    });
+
+    expect(result).toMatchObject({ packId: "relative-copy", action: "created" });
+  });
+
+  it("refuses to replace an existing pack unless asked", async () => {
+    const pack = await packs.get(sourceId);
+
+    await expect(run(importPack, { pack })).rejects.toThrow(/already exists.*overwrite: true/);
+
+    const renamed = { ...pack!, meta: { ...pack!.meta, name: "Renamed" } };
+    const result = await run(importPack, { pack: renamed, overwrite: true });
+    expect(result).toMatchObject({ packId: sourceId, action: "replaced" });
+    expect((await packs.get(sourceId))?.meta.name).toBe("Renamed");
+  });
+
+  it("imports under another id, leaving the original alone", async () => {
+    const pack = await packs.get(sourceId);
+
+    await run(importPack, { pack, packId: "a-copy" });
+
+    expect((await packs.get("a-copy"))?.meta.id).toBe("a-copy");
+    expect((await packs.get(sourceId))?.meta.id).toBe(sourceId);
+  });
+
+  it("refuses a pack that fails the world-pack schema and saves nothing", async () => {
+    const file = join(DATA_DIR, "broken.json");
+    writeFileSync(file, JSON.stringify({ meta: { id: "broken", name: "Broken" } }));
+
+    await expect(run(importPack, { path: file })).rejects.toThrow(/Not a valid world pack/);
+    expect(await packs.get("broken")).toBeNull();
+  });
+
+  it("refuses a pack with validation errors", async () => {
+    const pack = structuredClone(await packs.get(sourceId))!;
+    const [firstItem] = Object.values(pack.items);
+    pack.monsters["dupe"] = { ...Object.values(pack.monsters)[0], id: firstItem.id };
+
+    await expect(run(importPack, { pack, packId: "dupes" })).rejects.toThrow(/Duplicate ID/);
+    expect(await packs.get("dupes")).toBeNull();
+  });
+
+  it("takes exactly one of path or pack", async () => {
+    await expect(run(importPack, {})).rejects.toThrow(/exactly one of `path` or `pack`/);
+    await expect(run(importPack, { path: "x.json", pack: {} })).rejects.toThrow(
+      /exactly one of `path` or `pack`/
+    );
+  });
+});
