@@ -31,7 +31,8 @@ const fixture = await vi.hoisted(async () => {
 });
 
 vi.mock("@/lib/data-paths", () => ({ DATA_DIR: fixture.directory, DB_PATH: fixture.dbPath }));
-vi.mock("@mythxengine/tools", () => ({
+vi.mock("@mythxengine/tools", async (original) => ({
+  ...(await original<typeof import("@mythxengine/tools")>()),
   generateSceneImageTool: { handler: (...args: unknown[]) => fixture.generate(...args) },
 }));
 vi.mock("@/server/eventBus", async (original) => ({

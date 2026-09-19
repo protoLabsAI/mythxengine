@@ -26,7 +26,7 @@ import {
   SessionWriteFenceError,
 } from "@mythxengine/storage";
 import type { Database, SessionWriteFence } from "@mythxengine/storage";
-import { getDefaultRulesContext } from "@mythxengine/engine";
+import { createWorldRulesResolver } from "@mythxengine/tools";
 import { getEventBus } from "../server/eventBus";
 import { DB_PATH, DATA_DIR } from "./data-paths";
 import { getRuntimeImageGenConfig } from "../server/imagegen-config";
@@ -167,18 +167,17 @@ function createEventBusAdapter(): IEventBus {
   };
 }
 
+let _getRules: GetRulesFunction | null = null;
+
 /**
- * Default rules getter — returns the engine's full default
- * `RulesContext` so consumers like `roll_test` can read
- * `rules.mechanics.criticals` etc. without null-checking. The
- * previous implementation returned `{ rules: {} }` (empty) which
- * crashed every roll with "Cannot read properties of undefined
- * (reading 'rollUnder')" once the engine looked at mechanics.
- *
- * Sessions whose world pack carries its own `rules` block can pass
- * a custom `getRules` via `createSqliteToolContext({ getRules })`.
+ * Resolve a session's rules from its world pack (the same resolver the
+ * MCP server uses), so a pack plays by its own `rules` block here too,
+ * and a changed block takes effect on the next call.
  */
-const defaultGetRules: GetRulesFunction = async () => getDefaultRulesContext();
+function getRules(): GetRulesFunction {
+  if (!_getRules) _getRules = createWorldRulesResolver(getWorldPackManager());
+  return _getRules;
+}
 
 /**
  * Create a ToolContext backed by SQLite
@@ -209,15 +208,12 @@ function fencedSessions(fence: SessionWriteFence): ToolContext["sessions"] {
   };
 }
 
-export function createSqliteToolContext(options?: {
-  getRules?: GetRulesFunction;
-  writeFence?: SessionWriteFence;
-}): ToolContext {
+export function createSqliteToolContext(options?: { writeFence?: SessionWriteFence }): ToolContext {
   return {
     sessions: options?.writeFence ? fencedSessions(options.writeFence) : getSessionManager(),
     worldPacks: getWorldPackManager(),
     eventBus: createEventBusAdapter(),
-    getRules: options?.getRules || defaultGetRules,
+    getRules: getRules(),
     worldMedia: getWorldMediaManager(),
     sessionMedia: getSessionMediaManager(),
     // Scene art, portraits and item art resolve their provider from here on

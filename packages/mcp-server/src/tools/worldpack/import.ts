@@ -14,7 +14,6 @@ import type { ZodIssue } from "zod";
 import type { MCPToolEntry } from "@mythxengine/types";
 import { WorldContentPackSchema } from "@mythxengine/worlds";
 import { worldPackManager } from "../../state/worldpacks.js";
-import { clearRulesCache } from "../../state/rules.js";
 import { EXPORT_DIR } from "../../config/paths.js";
 import { validatePack } from "./validate.js";
 
@@ -187,8 +186,6 @@ export const importWorldPackTool: MCPToolEntry = {
     }
 
     await worldPackManager.save(packId, pack);
-    // Rules are cached per pack id; a replaced pack may bring new ones.
-    clearRulesCache(packId);
 
     const warnings = validation.issues.filter((issue) => issue.type === "warning");
     return {
