@@ -201,6 +201,11 @@ export type OutcomeThresholdsConfig = z.infer<typeof OutcomeThresholdsConfigSche
  * Stress mechanics configuration
  */
 export const StressConfigSchema = z.object({
+  model: z.enum(["currency", "penalty"]),
+  gainOnFailure: z.number().int().min(0),
+  startingStress: z.number().int().min(0),
+  startingMinimum: z.number().int().min(0),
+  overflow: z.enum(["cap", "reduce_ability"]),
   maxStress: z.number().int().min(1),
   pushCost: z.number().int().min(0),
   pushBonus: z.string(),

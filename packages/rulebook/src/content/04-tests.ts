@@ -169,7 +169,7 @@ export const testsChapter: Chapter = {
                 ],
                 [
                   "`roll.difficulty` / `roll.difficultyFormula`",
-                  "Target as literal or formula evaluated against the character's abilities",
+                  "Target as literal or formula evaluated against the character's abilities, plus `{STRESS}` / `{STRESS_MIN}` from its stress tracker",
                 ],
                 [
                   "`outcomes`",

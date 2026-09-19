@@ -85,7 +85,7 @@ export const worldOverridesChapter: Chapter = {
                 ],
                 [
                   "`mechanics.stressConfig`",
-                  "Max / push / resist / flashback / rest costs",
+                  "Currency or penalty model / max / minimum / push / resist / flashback / rest costs",
                   "[5.1 stress tracker](5.1-stress-tracker)",
                 ],
                 [

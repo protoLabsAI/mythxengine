@@ -2,7 +2,7 @@
  * Stress and Trauma types for FitD-style meta-currency mechanics
  */
 
-import { BASE_STRESS } from "../rules/mechanics.js";
+import { BASE_STRESS, type StressConfig } from "../rules/mechanics.js";
 
 /**
  * Stress tracker for FitD-style meta-currency mechanics.
@@ -36,10 +36,15 @@ import { BASE_STRESS } from "../rules/mechanics.js";
  * @see {@link Trauma} for permanent consequences
  */
 export interface StressTracker {
-  /** Current stress level (0 to max) */
+  /** Current stress level (minimum to max) */
   current: number;
   /** Maximum stress before trauma (default: 9) */
   max: number;
+  /**
+   * The lowest rest and recovery can take stress (absent means 0). In the
+   * penalty model it rises over a campaign (adjust_stress).
+   */
+  minimum?: number;
 }
 
 /**
@@ -101,12 +106,15 @@ export type ConsequenceSeverity = "minor" | "moderate" | "severe";
 export type RestType = "short" | "long";
 
 /**
- * Create an empty stress tracker
+ * A new stress tracker for a world's stressConfig: starting stress, max,
+ * and (when above 0) the starting minimum.
  */
-export function createStressTracker(max: number = BASE_STRESS.maxStress): StressTracker {
+export function createStressTracker(config: Partial<StressConfig> = {}): StressTracker {
+  const { startingStress, startingMinimum, maxStress } = { ...BASE_STRESS, ...config };
   return {
-    current: 0,
-    max,
+    current: startingStress,
+    max: maxStress,
+    ...(startingMinimum > 0 ? { minimum: startingMinimum } : {}),
   };
 }
 

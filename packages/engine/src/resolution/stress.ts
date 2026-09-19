@@ -1,5 +1,6 @@
 /**
- * Stress mechanics for FitD-style push/resist
+ * Stress mechanics: FitD-style push/resist/flashback (the "currency"
+ * model) and stress as an accumulating penalty (the "penalty" model)
  */
 
 import type {
@@ -9,7 +10,7 @@ import type {
   StressTracker,
   ConsequenceSeverity,
 } from "@mythxengine/types";
-import { BASE_STRESS } from "@mythxengine/types";
+import { BASE_STRESS, createStressTracker } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { rollDice } from "../dice/roller.js";
 
@@ -180,8 +181,9 @@ export function recoverStress(options: RecoveryOptions): RecoveryResult {
   // Add any bonuses (from abilities, conditions, etc.)
   recovery += options.bonuses ?? 0;
 
-  // Can't recover more than current stress
-  const actualRecovered = Math.min(recovery, currentStress);
+  // Can't recover below the character's minimum stress
+  const minimum = options.character.stress?.minimum ?? 0;
+  const actualRecovered = Math.max(0, Math.min(recovery, currentStress - minimum));
 
   return {
     recovered: actualRecovered,
@@ -239,11 +241,54 @@ export function ensureStressTracker(
   if (character.stress) {
     return character.stress;
   }
-  const resolved = { ...BASE_STRESS, ...config };
+  return createStressTracker(config);
+}
+
+/**
+ * Result of changing a tracker's stress
+ */
+export interface StressChange {
+  previous: number;
+  current: number;
+  /** Stress that would have gone past the max (0 when none) */
+  overflow: number;
+}
+
+/**
+ * Change a tracker's stress by `amount` (negative relieves it). Stress
+ * stays between the tracker's minimum and its max; what would have gone
+ * past the max comes back as `overflow`, for the caller to apply by the
+ * world's `stressConfig.overflow`. Pure: the caller stores `current`.
+ */
+export function changeStress(tracker: StressTracker, amount: number): StressChange {
+  const minimum = tracker.minimum ?? 0;
+  const target = tracker.current + amount;
   return {
-    current: 0,
-    max: resolved.maxStress,
+    previous: tracker.current,
+    current: Math.min(tracker.max, Math.max(minimum, target)),
+    overflow: Math.max(0, target - tracker.max),
   };
+}
+
+/**
+ * Result of changing a tracker's minimum
+ */
+export interface StressMinimumChange {
+  previousMinimum: number;
+  minimum: number;
+  /** Stress after the change: raised to the new minimum if it was below */
+  current: number;
+}
+
+/**
+ * Change a tracker's minimum by `delta`, keeping it between 0 and the
+ * max. Stress below the new minimum rises to it. Pure: the caller stores
+ * `minimum` and `current`.
+ */
+export function changeStressMinimum(tracker: StressTracker, delta: number): StressMinimumChange {
+  const previousMinimum = tracker.minimum ?? 0;
+  const minimum = Math.min(tracker.max, Math.max(0, previousMinimum + delta));
+  return { previousMinimum, minimum, current: Math.max(tracker.current, minimum) };
 }
 
 /**
@@ -255,4 +300,18 @@ export function canAffordStress(character: Character, cost: number): boolean {
   const current = character.stress?.current ?? 0;
   const max = character.stress?.max ?? BASE_STRESS.maxStress;
   return current + cost <= max;
+}
+
+/**
+ * A character's stress as custom-test formula values: `{STRESS}` is its
+ * current stress and `{STRESS_MIN}` its minimum (from the world's starting
+ * values when it has no tracker yet). A world ability with the same id
+ * takes precedence, so callers spread these before the abilities.
+ */
+export function stressFormulaValues(
+  character: Character,
+  config?: Partial<StressConfig>
+): Record<string, number> {
+  const tracker = ensureStressTracker(character, config);
+  return { STRESS: tracker.current, STRESS_MIN: tracker.minimum ?? 0 };
 }

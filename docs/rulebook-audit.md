@@ -507,7 +507,8 @@ witness_horror, ability_threshold, rest, scene_start, …` —
   `packages/engine/src/resolution/stress.ts:258-281`
   (`ensureStressTracker`, `canAffordStress`)
 - **Current behavior:**
-  - `StressTracker = { current, max }`. Default `max = 9`.
+  - `StressTracker = { current, max, minimum? }`. Default `max = 9`;
+    rest and recovery never take `current` below `minimum` (#784).
   - When `current + cost > max`, the excess triggers
     `traumaTriggered = true`. Engine clamps stress to `max` and
     surfaces the flag; the tool layer is responsible for
@@ -598,6 +599,29 @@ conditions, 12h`.
   a roleplay hook.
 - **Extensibility:** ❌ (no enum / list of canonical trauma
   names).
+
+### 5.7 Stress as a penalty (#784)
+
+- **Canonical source:**
+  `packages/engine/src/resolution/stress.ts` (`changeStress`,
+  `changeStressMinimum`, `stressFormulaValues`),
+  `packages/tools/src/stress/penalty.ts` (`gainStress`),
+  `packages/tools/src/stress/adjust-stress.ts`,
+  `packages/tools/src/dice/roll-test.ts`
+- **Current behavior:** `stressConfig.model` is `"currency"`
+  (default) or `"penalty"`. In the penalty model a failed or
+  critically failed `roll_test` adds `gainOnFailure` (default 1),
+  reported as `state_delta.stress_gained`; every character gets a
+  tracker from `startingStress` / `startingMinimum` / `maxStress`;
+  stress past the max follows `overflow` (`"cap"` drops it,
+  `"reduce_ability"` takes it off the tested ability).
+  `adjust_stress` adds (number or dice), relieves (floored at the
+  minimum) and moves the minimum. Custom-test formulas read
+  `{STRESS}` / `{STRESS_MIN}`.
+- **Extensibility:** ✓ via `MechanicsConfig.stressConfig`.
+- **Gaps:** Only `roll_test` adds stress on failure; attacks
+  become checks in M9 (#788), and custom tests (saves, panic) are
+  wired in M6 (#785).
 
 ---
 

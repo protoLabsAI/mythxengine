@@ -107,7 +107,7 @@ export interface StressChangedEvent {
   previousStress: number;
   newStress: number;
   maxStress: number;
-  reason: "push" | "resist" | "flashback" | "recovery" | "other";
+  reason: "push" | "resist" | "flashback" | "recovery" | "failure" | "adjusted" | "other";
   cost?: number;
   recovered?: number;
 }

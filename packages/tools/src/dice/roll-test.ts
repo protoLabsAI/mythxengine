@@ -26,7 +26,8 @@ import {
 } from "@mythxengine/types";
 import { createRNG, resolveTest, type RulesContext } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
-import { emitTestResolved } from "../events/emitters.js";
+import { emitStressChanged, emitTestResolved } from "../events/emitters.js";
+import { describeStressGain, gainStress, type StressGain } from "../stress/penalty.js";
 import { autoTickClocks, type ClockTickResult } from "../clocks/index.js";
 
 /**
@@ -121,6 +122,8 @@ export interface RollTestStateDelta {
   rng_advanced: true;
   clocks_ticked?: ClockTickResult[];
   push_available: boolean;
+  /** Stress the failure added (worlds with stressConfig.model "penalty") */
+  stress_gained?: StressGain;
 }
 
 /**
@@ -279,9 +282,34 @@ export const rollTestTool = defineSharedTool({
       effectLevel: input.effectLevel,
     });
 
+    // In a world where stress is a penalty, a failed roll adds stress. It
+    // is saved with the RNG, in the same write.
+    const stressConfig = rules.rules.mechanics.stressConfig;
+    const failed = result.outcome === "failure" || result.outcome === "critical_failure";
+    const stressGained =
+      stressConfig.model === "penalty" && failed && stressConfig.gainOnFailure > 0
+        ? gainStress(character, stressConfig.gainOnFailure, rules, result.ability)
+        : undefined;
+
     // Update session RNG
     session.rng = rng.getState();
     await ctx.sessions.save(session);
+
+    if (stressGained) {
+      emitStressChanged(
+        ctx.eventBus,
+        input.sessionId,
+        {
+          characterId: character.id,
+          characterName: character.name,
+          previousStress: stressGained.previous,
+          newStress: stressGained.current,
+          maxStress: stressGained.max,
+          reason: "failure",
+        },
+        "roll_test"
+      );
+    }
 
     // Critical status is derived from the rules-aware outcome, not the
     // raw dice roll (a world's CriticalsConfig may differ from nat 20/1).
@@ -381,6 +409,9 @@ export const rollTestTool = defineSharedTool({
     if (clocksTicked) {
       stateDelta.clocks_ticked = clocksTicked;
     }
+    if (stressGained) {
+      stateDelta.stress_gained = stressGained;
+    }
 
     const suggestedNext: RollTestSuggestedNext = {};
     if (suggestedMoves) {
@@ -393,13 +424,14 @@ export const rollTestTool = defineSharedTool({
     return {
       status: "ok",
       outcome: result.outcome,
-      summary: buildSummary(
-        character.name,
-        result.skill || result.ability,
-        input.difficulty,
-        position,
-        result.outcome
-      ),
+      summary:
+        buildSummary(
+          character.name,
+          result.skill || result.ability,
+          input.difficulty,
+          position,
+          result.outcome
+        ) + (stressGained ? ` (${describeStressGain(stressGained)})` : ""),
       result: innerResult,
       state_delta: stateDelta,
       suggested_next: suggestedNext,

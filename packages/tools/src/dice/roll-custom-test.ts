@@ -10,6 +10,7 @@ import {
   createRNG,
   resolveCustomTest,
   findCustomTest,
+  stressFormulaValues,
   type RulesContext,
 } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
@@ -85,8 +86,12 @@ export const rollCustomTestTool = defineSharedTool({
 
     const rng = createRNG(session.rng);
 
-    // Build abilities record from character
-    const abilities: Record<string, number> = { ...character.abilities };
+    // Formulas and ability lookups read the character's abilities, plus its
+    // stress as {STRESS} and {STRESS_MIN} (an ability with the same id wins)
+    const abilities: Record<string, number> = {
+      ...stressFormulaValues(character, rules.rules.mechanics.stressConfig),
+      ...character.abilities,
+    };
 
     // Resolve the custom test
     const result = resolveCustomTest({
