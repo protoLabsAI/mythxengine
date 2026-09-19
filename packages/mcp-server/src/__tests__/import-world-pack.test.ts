@@ -4,7 +4,7 @@
  * The round trip for export_world_pack, run on a real bundled pack.
  */
 
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -18,7 +18,11 @@ process.env.RPG_MCP_DATA_DIR = DATA_DIR;
 
 let importPack: MCPToolEntry;
 let exportPack: MCPToolEntry;
-let packs: { get(id: string): Promise<WorldContentPack | null>; delete(id: string): Promise<void> };
+let packs: {
+  get(id: string): Promise<WorldContentPack | null>;
+  save(id: string, pack: WorldContentPack): Promise<void>;
+  delete(id: string): Promise<void>;
+};
 let sourceId: string;
 
 const run = (tool: MCPToolEntry, args: Record<string, unknown>) =>
@@ -43,6 +47,60 @@ describe("import_world_pack", () => {
 
     expect(result).toMatchObject({ packId: sourceId, action: "created" });
     expect(await packs.get(sourceId)).toEqual(original);
+  });
+
+  it("restores a pack stored under an id other than its meta.id", async () => {
+    // The web generator stores packs under a uuid with meta.id "world:<uuid>".
+    const pack = structuredClone(await packs.get(sourceId))!;
+    await packs.save("5f0c-uuid", { ...pack, meta: { ...pack.meta, id: "world:5f0c-uuid" } });
+    const exported = await run(exportPack, { packId: "5f0c-uuid", format: "json" });
+    const [file] = exported.files as string[];
+    await packs.delete("5f0c-uuid");
+
+    expect(await run(importPack, { path: file })).toMatchObject({
+      packId: "5f0c-uuid",
+      action: "created",
+    });
+    expect(await run(importPack, { path: file, overwrite: true })).toMatchObject({
+      packId: "5f0c-uuid",
+      action: "replaced",
+    });
+    expect(await packs.get("world:5f0c-uuid")).toBeNull();
+  });
+
+  it("refuses fields a world pack doesn't have instead of dropping them", async () => {
+    const pack = structuredClone(await packs.get(sourceId))!;
+    const withExtras = { ...pack, homebrew: { tables: [] }, meta: { ...pack.meta, author: "me" } };
+
+    await expect(run(importPack, { pack: withExtras, packId: "extras" })).rejects.toThrow(
+      /2 field\(s\) a world pack doesn't have:\n(homebrew\nmeta\.author|meta\.author\nhomebrew)/
+    );
+    expect(await packs.get("extras")).toBeNull();
+  });
+
+  it("does not echo the file's values in schema errors", async () => {
+    const pack = structuredClone(await packs.get(sourceId))!;
+    const probe = {
+      ...pack,
+      meta: { ...pack.meta, settings: { ...pack.meta.settings, lethality: "PROBE-SECRET-42" } },
+    };
+
+    const error = await run(importPack, { pack: probe, packId: "probe" }).catch((e: Error) => e);
+
+    expect(String(error)).toMatch(/meta\.settings\.lethality: invalid enum value/);
+    expect(String(error)).not.toContain("PROBE-SECRET-42");
+  });
+
+  it("keeps a relative path inside the export directory", async () => {
+    await expect(run(importPack, { path: "../outside.json" })).rejects.toThrow(
+      /must stay inside the export directory/
+    );
+  });
+
+  it("reads only regular files", async () => {
+    const dir = join(DATA_DIR, "not-a-file.json");
+    mkdirSync(dir);
+    await expect(run(importPack, { path: dir })).rejects.toThrow(/not a regular file/);
   });
 
   it("reads a relative path from the export directory", async () => {

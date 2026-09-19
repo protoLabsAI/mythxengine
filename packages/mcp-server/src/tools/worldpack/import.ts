@@ -8,8 +8,9 @@
  */
 
 import { z } from "zod";
-import { readFile } from "fs/promises";
-import { isAbsolute, resolve } from "path";
+import { readFile, stat } from "fs/promises";
+import { isAbsolute, relative, resolve } from "path";
+import type { ZodIssue } from "zod";
 import type { MCPToolEntry } from "@mythxengine/types";
 import { WorldContentPackSchema } from "@mythxengine/worlds";
 import { worldPackManager } from "../../state/worldpacks.js";
@@ -31,6 +32,9 @@ const ImportWorldPackInput = z
 /** Issues listed in the result; the counts always cover all of them. */
 const MAX_LISTED_ISSUES = 20;
 
+/** Largest pack file read. Bundled packs, images inline, are about 4 MB. */
+const MAX_PACK_BYTES = 64 * 1024 * 1024;
+
 /**
  * Pack ids end up in file names (export_world_pack writes `<id>.json`),
  * so no path separators or dots: letters, digits, `-`, `_` and `:`. The
@@ -41,9 +45,20 @@ const MAX_LISTED_ISSUES = 20;
 const PACK_ID = /^[A-Za-z0-9][A-Za-z0-9_:-]*$/;
 
 async function readPackFile(path: string): Promise<unknown> {
+  // An absolute path is the caller's explicit choice; a relative one is
+  // read from the export directory and may not leave it.
   const fullPath = isAbsolute(path) ? path : resolve(EXPORT_DIR, path);
+  if (!isAbsolute(path) && relative(EXPORT_DIR, fullPath).startsWith("..")) {
+    throw new Error(`A relative path must stay inside the export directory: ${path}`);
+  }
   let text: string;
   try {
+    // Only a regular file of bounded size: a FIFO or device would block.
+    const info = await stat(fullPath);
+    if (!info.isFile()) throw new Error("not a regular file");
+    if (info.size > MAX_PACK_BYTES) {
+      throw new Error(`larger than ${MAX_PACK_BYTES / 1024 / 1024} MB`);
+    }
     text = await readFile(fullPath, "utf-8");
   } catch (err) {
     throw new Error(`Cannot read ${fullPath}: ${err instanceof Error ? err.message : String(err)}`);
@@ -53,6 +68,39 @@ async function readPackFile(path: string): Promise<unknown> {
   } catch {
     throw new Error(`${fullPath} is not valid JSON`);
   }
+}
+
+/**
+ * Describe a schema issue by where it is and what kind it is, never by the
+ * offending value: the file is the caller's, but an error should not echo
+ * its contents back.
+ */
+function describeIssue(issue: ZodIssue): string {
+  const where = issue.path.join(".") || "(root)";
+  if (issue.code === "invalid_type") {
+    return `${where}: expected ${issue.expected}, got ${issue.received}`;
+  }
+  return `${where}: ${issue.code.replace(/_/g, " ")}`;
+}
+
+/**
+ * Paths present in the input that the schema dropped: fields a world pack
+ * doesn't have. Importing them silently would make the round trip lossy.
+ */
+function droppedPaths(raw: unknown, parsed: unknown, path: string[] = []): string[] {
+  if (Array.isArray(raw) && Array.isArray(parsed)) {
+    return raw.flatMap((item, i) => droppedPaths(item, parsed[i], [...path, String(i)]));
+  }
+  if (raw && typeof raw === "object" && parsed && typeof parsed === "object") {
+    return Object.entries(raw).flatMap(([key, value]) =>
+      value === undefined
+        ? []
+        : key in parsed
+          ? droppedPaths(value, (parsed as Record<string, unknown>)[key], [...path, key])
+          : [[...path, key].join(".")]
+    );
+  }
+  return [];
 }
 
 /**
@@ -92,11 +140,17 @@ export const importWorldPackTool: MCPToolEntry = {
     const raw = input.path !== undefined ? await readPackFile(input.path) : input.pack;
     const parsed = WorldContentPackSchema.safeParse(raw);
     if (!parsed.success) {
-      const problems = parsed.error.issues
-        .slice(0, MAX_LISTED_ISSUES)
-        .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`);
+      const problems = parsed.error.issues.slice(0, MAX_LISTED_ISSUES).map(describeIssue);
       throw new Error(
         `Not a valid world pack (${parsed.error.issues.length} schema issue(s)):\n${problems.join("\n")}`
+      );
+    }
+
+    const dropped = droppedPaths(raw, parsed.data);
+    if (dropped.length > 0) {
+      throw new Error(
+        `Not a valid world pack: ${dropped.length} field(s) a world pack doesn't have:\n` +
+          dropped.slice(0, MAX_LISTED_ISSUES).join("\n")
       );
     }
 
