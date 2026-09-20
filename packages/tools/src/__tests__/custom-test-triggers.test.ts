@@ -28,6 +28,7 @@ import { applyOutcomeEffects } from "../custom-tests/apply-effects.js";
 import type { TriggeredTest, TriggeredTestRun } from "../custom-tests/triggers.js";
 import { attackTool, AttackInputSchema } from "../combat/attack.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 /** A triggered test that ran (and didn't fail) */
 function ran(test: TriggeredTest | undefined): TriggeredTestRun {
@@ -121,12 +122,7 @@ function setup(rules: RulesContext, seed = 1, character: Character = pc()) {
     currentLocationId: null,
   } as unknown as SessionState;
   const sessions = new Map<string, SessionState>([["s1", session]]);
-  const worldPacks: IWorldPackManager = {
-    get: vi.fn(async () => null),
-    save: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => []),
-  };
+  const worldPacks: IWorldPackManager = createWorldPackManagerDouble();
   const publish = vi.fn();
   const eventBus: IEventBus = {
     publish,
