@@ -148,7 +148,7 @@ If yes / yes / yes — send it.
 
 # Rules you know as a player
 
-Use these to inform your declared attempts and stress-spend / push / resist decisions. Don't narrate the rolls themselves; the system handles that.
+Use these to inform your declared attempts and, in worlds that allow them, your stress-spend / push / resist decisions. Some worlds leave out position and effect or stress spends; if the GM never offers them, don't ask for them. Don't narrate the rolls themselves; the system handles that.
 
 ${renderForAudience(rulebook, "player")}`;
 

@@ -7,14 +7,30 @@
  * these ids as React keys and to match a picked chip on the next turn.
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { createEmptySession, type SessionState, type ToolContext } from "@mythxengine/types";
+import { createRulesContext, getDefaultRulesContext, type RulesContext } from "@mythxengine/engine";
 import { suggestActionsTool, type SuggestActionsOutput } from "../scene-framing/suggest-actions.js";
+import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 
-const run = (input: unknown) =>
+function contextFor(rules: RulesContext): ToolContext {
+  const sessions = new Map<string, SessionState>([["s1", createEmptySession("s1", "s1")]]);
+  return {
+    sessions: createSessionManagerDouble(sessions),
+    getRules: vi.fn(async () => rules),
+  } as unknown as ToolContext;
+}
+
+const runIn = (rules: RulesContext, input: unknown) =>
   suggestActionsTool.handler(
     suggestActionsTool.inputSchema.parse(input),
-    {} as never
+    contextFor(rules)
   ) as Promise<SuggestActionsOutput>;
+
+const run = (input: unknown) => runIn(getDefaultRulesContext(), input);
+
+/** A world without position and effect (a roll-under horror world, say). */
+const noPositionEffect = createRulesContext({ mechanics: { fitd: { positionEffect: false } } });
 
 describe("suggest_actions", () => {
   it("carries pre-roll stakes through onto the chip", async () => {
@@ -83,5 +99,107 @@ describe("suggest_actions", () => {
         actions: Array.from({ length: 7 }, (_, i) => ({ label: `Option ${i}` })),
       })
     ).toThrow();
+  });
+
+  it("defaults a missing position or effect the way roll_test does", async () => {
+    // A partial stakes object must not cost the turn its chips
+    const out = await run({
+      sessionId: "s1",
+      actions: [
+        { label: "Pick the lock", stakes: { position: "desperate", ability: "WIT" } },
+        { label: "Bluff", stakes: { effect: "great", skill: "deceive" } },
+        { label: "Wait" },
+      ],
+    });
+
+    expect(out.actions[0].stakes).toEqual({
+      position: "desperate",
+      effect: "standard",
+      ability: "WIT",
+    });
+    expect(out.actions[1].stakes).toEqual({ position: "risky", effect: "great", skill: "deceive" });
+    expect(out.actions[2].stakes).toBeUndefined();
+    expect(out.message).toContain("3 actions (2 with pre-roll stakes)");
+  });
+
+  it("keeps the default framing when the world's rules won't load", async () => {
+    // The frame has no affordances at all if this throws, so a broken pack
+    // costs the turn its chips
+    const ctx = contextFor(getDefaultRulesContext());
+    (ctx.getRules as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new Error("world pack is not JSON")
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const out = (await suggestActionsTool.handler(
+      suggestActionsTool.inputSchema.parse({
+        sessionId: "s1",
+        actions: [{ label: "Pick the lock", stakes: { ability: "WIT", difficulty: "hard" } }],
+      }),
+      ctx
+    )) as SuggestActionsOutput;
+
+    expect(out.actions[0].stakes).toEqual({
+      position: "risky",
+      effect: "standard",
+      ability: "WIT",
+      difficulty: "hard",
+    });
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("refuses an unknown session", async () => {
+    await expect(run({ sessionId: "nope", actions: [{ label: "Wait" }] })).rejects.toThrow(
+      "Session not found: nope"
+    );
+  });
+});
+
+describe("suggest_actions in a world without position and effect", () => {
+  it("drops position and effect and keeps the test line as the stakes", async () => {
+    const out = await runIn(noPositionEffect, {
+      sessionId: "s1",
+      actions: [
+        {
+          label: "Force the airlock",
+          stakes: { position: "desperate", effect: "great", ability: "STR", difficulty: "hard" },
+        },
+        { label: "Look around" },
+      ],
+    });
+
+    // The chip still shows the test, so the player reads the odds first
+    expect(out.actions[0].stakes).toEqual({ ability: "STR", difficulty: "hard" });
+    expect(out.actions[0].hint).toBeUndefined();
+    expect(out.message).toContain("2 actions (1 with pre-roll stakes)");
+  });
+
+  it("keeps the GM's hint alongside the test line", async () => {
+    const out = await runIn(noPositionEffect, {
+      sessionId: "s1",
+      actions: [
+        {
+          label: "Sprint for the lift",
+          hint: "Two rounds before the doors seal",
+          stakes: { position: "risky", skill: "athletics", difficulty: "hard" },
+        },
+      ],
+    });
+
+    expect(out.actions[0]).toMatchObject({
+      hint: "Two rounds before the doors seal",
+      stakes: { skill: "athletics", difficulty: "hard" },
+    });
+  });
+
+  it("drops stakes that held only position and effect", async () => {
+    const out = await runIn(noPositionEffect, {
+      sessionId: "s1",
+      actions: [{ label: "Hide", stakes: { position: "controlled", effect: "limited" } }],
+    });
+
+    expect(out.actions[0].stakes).toBeUndefined();
+    expect(out.message).not.toContain("pre-roll");
   });
 });

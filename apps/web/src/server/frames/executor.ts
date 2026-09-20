@@ -548,7 +548,11 @@ export async function runFrameTurn(
           "  revealed after the dice land as fiat, and a failure framed up front",
           "  is the one that feels fair.",
         ]
-      : []),
+      : [
+          "- Attach `stakes` (the ability or skill, and the difficulty) to",
+          "  anything you would roll, so the player can read the odds BEFORE",
+          "  committing. This world has no position or effect.",
+        ]),
     "",
     "Keep the world moving:",
     "- Call `advance_time` after meaningful actions (scenes, travel,",
@@ -596,12 +600,13 @@ export async function runFrameTurn(
   // provider step the resolver below narrows this to the current phase after
   // re-reading session state. A start_combat/end_combat result therefore
   // changes the tools visible on the following step without exposing world-gen.
-  const tools = getToolDefinitionsForPhases(allSharedTools, ["exploration", "combat"]);
+  // Tools the world can't use (stress spends, say) are never registered.
+  const tools = getToolDefinitionsForPhases(allSharedTools, ["exploration", "combat"], fitd);
   const resolveActiveToolNames = async (): Promise<string[]> => {
     const current = await ctx.sessions.get(sessionId);
     if (!current) throw new Error(`Session disappeared during turn: ${sessionId}`);
     const phase: GamePhase = current.combat?.active ? "combat" : "exploration";
-    return getActiveToolDefinitions(tools, phase).map((definition) => definition.name);
+    return getActiveToolDefinitions(tools, phase, fitd).map((definition) => definition.name);
   };
 
   // ── Streaming plumbing ───────────────────────────────────────────────

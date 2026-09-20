@@ -163,6 +163,20 @@ describe("StakesChips (static render)", () => {
     );
     expect(html).toContain("--error");
   });
+
+  it.each(["inline", "chips"] as const)(
+    "%s variant shows just the test line when there's no position or effect",
+    (variant) => {
+      // A world without position and effect frames a roll by its test alone
+      const html = renderToStaticMarkup(
+        <StakesChips variant={variant} stakes={{ ability: "STR", difficulty: "hard" }} />
+      );
+      expect(html).toContain("STR · hard");
+      for (const word of ["risky", "standard", "undefined", "--warning", "--foreground-muted"]) {
+        expect(html).not.toContain(word);
+      }
+    }
+  );
 });
 
 describe("TypewriterText (static render)", () => {

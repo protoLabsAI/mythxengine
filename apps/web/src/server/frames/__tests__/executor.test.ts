@@ -7,6 +7,7 @@ import {
   type SessionState,
 } from "@mythxengine/types";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
+import { createRulesContext } from "@mythxengine/engine";
 import { rmSync } from "node:fs";
 import type { HostGMTurnPort, HostGMTurnRequest } from "../../gm-turn/host-turn";
 
@@ -19,6 +20,7 @@ const fixture = await vi.hoisted(async () => {
     directory,
     dbPath: join(directory, "fixture.db"),
     model: undefined as unknown,
+    rules: undefined as unknown,
     publish: vi.fn(),
     endSpan: vi.fn(),
     attributes: vi.fn(),
@@ -45,6 +47,18 @@ vi.mock("../../eventBus", async (original) => ({
   ...(await original<typeof import("../../eventBus")>()),
   getEventBus: () => ({ publish: fixture.publish }),
 }));
+// A test can stand in a world's rules; the web doesn't apply a pack's rules
+// block yet (#779), so every context otherwise gets the engine defaults.
+vi.mock("../../../lib/sqlite-tool-context", async (original) => {
+  const actual = await original<typeof import("../../../lib/sqlite-tool-context")>();
+  return {
+    ...actual,
+    createSqliteToolContext: (options?: Parameters<typeof actual.createSqliteToolContext>[0]) =>
+      actual.createSqliteToolContext(
+        fixture.rules ? { ...options, getRules: async () => fixture.rules as never } : options
+      ),
+  };
+});
 
 const { getSessionManager, getWorldPackManager, createSqliteToolContext } =
   await import("../../../lib/sqlite-tool-context");
@@ -119,6 +133,7 @@ let sessionId: string;
 let counter = 0;
 beforeEach(async () => {
   vi.clearAllMocks();
+  fixture.rules = undefined;
   sessionId = `executor-${++counter}`;
   const session = createEmptySession(sessionId, "Executor fixture");
   session.characters.hero = {
@@ -157,6 +172,31 @@ function finished() {
 function providerToolNames(model: MockLanguageModelV3, step: number): string[] {
   return model.doStreamCalls[step]?.tools?.map((tool) => tool.name) ?? [];
 }
+
+describe("runFrameTurn in a world without the FitD layer (#815)", () => {
+  const STRESS_SPEND = ["push_roll", "resist_consequence", "flashback"];
+
+  it("offers the stress-spend tools by default", async () => {
+    const model = scriptedModel([{ text: "Nothing stirs." }]);
+    await runFrameTurn(sessionId, { text: "Wait" });
+    expect(providerToolNames(model, 0)).toEqual(expect.arrayContaining(STRESS_SPEND));
+  });
+
+  it("registers none of them, and asks for test-only stakes", async () => {
+    fixture.rules = createRulesContext({
+      mechanics: { fitd: { positionEffect: false, stressSpends: false } },
+    });
+    const model = scriptedModel([{ text: "Nothing stirs." }]);
+    await runFrameTurn(sessionId, { text: "Wait" });
+
+    const names = providerToolNames(model, 0);
+    expect(names).toContain("roll_test");
+    for (const tool of STRESS_SPEND) expect(names).not.toContain(tool);
+    const prompt = JSON.stringify(model.doStreamCalls[0]?.prompt);
+    expect(prompt).toContain("This world has no position or effect");
+    expect(prompt).not.toContain("Attach `stakes` (position + effect)");
+  });
+});
 
 describe("runFrameTurn with the real SDK, tools, and persisted projection", () => {
   function loadFlows(): ScriptStep {

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { defineSharedTool } from "@mythxengine/types";
+import { BASE_FITD, defineSharedTool, type ActionStakes } from "@mythxengine/types";
+import { getFitd, type RulesContext } from "@mythxengine/engine";
 
 /**
  * `suggest_actions` — the producer half of the frame's action bar.
@@ -25,15 +26,26 @@ import { defineSharedTool } from "@mythxengine/types";
  * This deliberately does NOT resolve anything: it is a presentation
  * emit, like the dialogue/shop/rest bands. The roll happens on the next
  * turn, when the player picks.
+ *
+ * Position and effect only exist in worlds that use them
+ * (`mechanics.fitd.positionEffect`, #815). There, a missing one defaults
+ * like `roll_test`'s (risky, standard). Elsewhere the tool drops them and
+ * the stakes keep just the test line, which the chip still shows.
  */
 
 const ActionStakesInputSchema = z.object({
   position: z
     .enum(["controlled", "risky", "desperate"])
-    .describe("Risk level if this action is taken. Sets the consequence severity."),
+    .optional()
+    .describe(
+      "Risk level if this action is taken. Sets the consequence severity. Defaults to risky; ignored in worlds without position and effect."
+    ),
   effect: z
     .enum(["limited", "standard", "great"])
-    .describe("How much this action accomplishes on a success."),
+    .optional()
+    .describe(
+      "How much this action accomplishes on a success. Defaults to standard; ignored in worlds without position and effect."
+    ),
   ability: z.string().optional().describe("Ability tested, e.g. 'WIT'."),
   skill: z.string().optional().describe("Skill applied, e.g. 'stealth'."),
   difficulty: z.string().optional().describe("Difficulty as display text — a level name or DC."),
@@ -52,7 +64,7 @@ const SuggestedActionInputSchema = z.object({
     .optional()
     .describe("Free-form mechanical context. Prefer `stakes` when the action is a test."),
   stakes: ActionStakesInputSchema.optional().describe(
-    "Pre-roll framing. Set this for anything that will be rolled — the player must be able to read the odds BEFORE choosing."
+    "Pre-roll framing. Set this for anything that will be rolled — the player must be able to read the odds BEFORE choosing. Position and effect apply only in worlds that use them."
   ),
   disabled: z.boolean().default(false).describe("Visible but unpickable, e.g. lacking an item."),
 });
@@ -76,7 +88,7 @@ export interface SuggestActionsOutput {
     label: string;
     kind: "move" | "attack" | "dialogue_choice" | "use_item" | "rest" | "custom";
     hint?: string;
-    stakes?: z.infer<typeof ActionStakesInputSchema>;
+    stakes?: ActionStakes;
     disabled: boolean;
   }>;
   message: string;
@@ -92,15 +104,50 @@ function slugify(label: string, index: number): string {
   return `action:${slug || `option-${index + 1}`}`;
 }
 
+type StakesInput = z.infer<typeof ActionStakesInputSchema>;
+
+/** The test line on its own, e.g. "stealth · hard". */
+function testLine(stakes: StakesInput): string {
+  return [stakes.skill ?? stakes.ability, stakes.difficulty].filter(Boolean).join(" · ");
+}
+
+/**
+ * Stakes as the world frames them. With position and effect, a missing one
+ * takes `roll_test`'s default. Without them, the stakes shrink to their
+ * test line, or to nothing when that's all they held.
+ */
+function frameStakes(stakes: StakesInput, positionEffect: boolean): ActionStakes | undefined {
+  const { position, effect, ...test } = stakes;
+  if (positionEffect) {
+    return { ...test, position: position ?? "risky", effect: effect ?? "standard" };
+  }
+  return testLine(stakes) ? test : undefined;
+}
+
 export const suggestActionsTool = defineSharedTool({
   name: "suggest_actions",
   description:
     "Offer the player 2-4 concrete things they could do next, as chips on the action bar. " +
-    "Attach `stakes` (position + effect) to anything that will be rolled, so the player can weigh the odds BEFORE committing — stakes revealed after the dice read as GM fiat. " +
+    "Attach `stakes` to anything that will be rolled, so the player can weigh the odds BEFORE committing — stakes revealed after the dice read as GM fiat. " +
+    "In a world that uses position and effect, set both (they default to risky and standard); elsewhere they're ignored and only the test (ability or skill, difficulty) is shown. " +
     "Presentation only: nothing is resolved here, the roll happens when the player picks. " +
     "Call once per turn, after the beat is decided. The player can always ignore these and type their own action.",
   inputSchema: SuggestActionsInputSchema,
-  handler: async (input): Promise<SuggestActionsOutput> => {
+  handler: async (input, ctx): Promise<SuggestActionsOutput> => {
+    const session = await ctx.sessions.get(input.sessionId);
+    if (!session) {
+      throw new Error(`Session not found: ${input.sessionId}`);
+    }
+    // A world that won't load shouldn't cost the turn its chips: the frame
+    // falls back to free text with no affordances at all. Keep the default
+    // framing instead, as the chat route does when its rules load fails.
+    let positionEffect = BASE_FITD.positionEffect;
+    try {
+      positionEffect = getFitd((await ctx.getRules(session)) as RulesContext).positionEffect;
+    } catch (err) {
+      console.warn(`[suggest_actions] rules load failed for ${input.sessionId}:`, err);
+    }
+
     // Ids are derived rather than model-supplied: the model has no reason
     // to invent stable ones, and the frame needs them unique for React
     // keys and for matching a picked chip back on the next turn.
@@ -109,12 +156,13 @@ export const suggestActionsTool = defineSharedTool({
       let id = slugify(a.label, i);
       if (seen.has(id)) id = `${id}-${i + 1}`;
       seen.add(id);
+      const stakes = a.stakes && frameStakes(a.stakes, positionEffect);
       return {
         id,
         label: a.label,
         kind: a.kind,
         ...(a.hint ? { hint: a.hint } : {}),
-        ...(a.stakes ? { stakes: a.stakes } : {}),
+        ...(stakes ? { stakes } : {}),
         disabled: a.disabled,
       };
     });

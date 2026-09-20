@@ -270,7 +270,7 @@ import {
   TypewriterText, useTypewriter,   // char-reveal narration; click-to-skip, reduced-motion aware
   SegmentClock,                    // situation clocks: segment / compact / pie, paused + redacted (▓▓▓▓▓)
   OutcomeBadge, OUTCOME_TIERS,     // five-tier outcome badge + tier metadata (labels/icons/tokens)
-  StakesChips,                     // position/effect (+ "WIT · hard" test line) chips
+  StakesChips,                     // position/effect (+ "WIT · hard" test line) chips; either part optional
   GrainVignette,                   // film-grain + vignette overlay wash (mount once)
   useReducedMotion,                // framer-free matchMedia hook (also on /motion)
 } from "@mythxengine/glyphkit";
@@ -279,6 +279,7 @@ import {
 <SegmentClock label="The Ritual Completes" filled={4} total={6} mode="countdown" />
 <OutcomeBadge outcome="partial" />
 <StakesChips stakes={{ position: "risky", effect: "standard", ability: "WIT", difficulty: "hard" }} />
+<StakesChips stakes={{ ability: "STR", difficulty: "hard" }} /> {/* a world without position/effect */}
 <GrainVignette grain={0.06} vignette={0.55} />
 ```
 

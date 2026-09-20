@@ -32,6 +32,7 @@ import {
   createUIMessageStreamResponse,
 } from "ai";
 import { allSharedTools, EventTypes, GameChannels } from "@mythxengine/tools";
+import { getFitd, type RulesContext } from "@mythxengine/engine";
 import type { FrameSceneOutput } from "@mythxengine/tools";
 import { createHash, randomUUID } from "crypto";
 import { getModel } from "@/lib/ai-provider";
@@ -234,7 +235,18 @@ export async function POST(req: Request) {
         ? (toolPhaseOverride as ToolPhase)
         : undefined;
     const toolPhase: ToolPhase = requestedToolPhase ?? selectToolPhase(phase, session);
-    const activeTools = getActiveTools(allAITools, toolPhase);
+    // The world's FitD switches drop tools it can't use (stress spends).
+    // Without a session, or if its rules won't load, every tool stays: the
+    // tools themselves still refuse what the world doesn't allow.
+    let fitd: ReturnType<typeof getFitd> | undefined;
+    if (session) {
+      try {
+        fitd = getFitd((await toolContext.getRules(session)) as RulesContext);
+      } catch (error) {
+        console.warn(`[Chat] rules load failed for ${sessionId}; keeping every tool`, error);
+      }
+    }
+    const activeTools = getActiveTools(allAITools, toolPhase, fitd);
 
     // Merge in client-side interactive tools (no execute = stream pauses)
     const clientTools = getClientTools();

@@ -104,7 +104,7 @@ A few still need a `show*` companion call: `roll_dice` → `showDiceRoll`, `gene
 - **Auto-Fail** — physically impossible / violates world rules / lacks resources. No roll.
 - **Roll** — outcome uncertain, stakes meaningful, opposition exists.
 
-**Set position + effect before rolling.**
+**Set position + effect before rolling**, in worlds that use them. A world can turn off position and effect, GM moves, stress spends and clock auto-tick (`mechanics.fitd`; `lookup_rule({ tag: "world-overrides" })`). A `roll_test` result without `position` means that world has none: frame the roll by its test alone and draw consequences from the fiction.
 
 | Position       | Description                   | On Partial/Failure   |
 | -------------- | ----------------------------- | -------------------- |
@@ -158,7 +158,7 @@ Controlled failures → minor moves. Risky → moderate + possible harm. Despera
 - **WIT** — investigation, perception, knowledge, social reading
 - **CON** — endurance, resistance, concentration, willpower
 
-**Stress mechanics:** PC has stress (max 9). After a partial/failure, player can `push_roll` (cost 2) for +1d6. `resist_consequence` spends 1-3 stress to reduce a consequence. `flashback` spends 2 to establish retroactive prep. Stress over max → trauma (narrative consequence).
+**Stress mechanics:** In worlds that spend stress, a PC has stress (max 9). After a partial/failure, player can `push_roll` (cost 2) for +1d6. `resist_consequence` spends 1-3 stress to reduce a consequence. `flashback` spends 2 to establish retroactive prep. Stress over max → trauma (narrative consequence). A world can turn stress spends off (`mechanics.fitd.stressSpends: false`); `push_available` is then always false and those three tools are refused.
 </resolution>
 
 <combat>

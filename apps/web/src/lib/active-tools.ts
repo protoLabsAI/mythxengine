@@ -16,6 +16,7 @@
  */
 
 import type { ToolSet } from "ai";
+import type { FitdConfig } from "@mythxengine/types";
 
 /**
  * Game phases that determine which tools are active
@@ -255,14 +256,29 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
 };
 
 /**
+ * Tools that only spend stress. A world without stress spends
+ * (`mechanics.fitd.stressSpends: false`) refuses them at call time, so
+ * they're left out of its tool list rather than offered and refused.
+ */
+const STRESS_SPEND_TOOLS: ReadonlySet<string> = new Set([
+  "push_roll",
+  "resist_consequence",
+  "flashback",
+]);
+
+/** The world's switches that shape the tool list. Omitted: every tool stays. */
+export type ToolWorld = Pick<FitdConfig, "stressSpends">;
+
+/**
  * Select tools appropriate for the current game phase.
  *
  * @param allTools - Full ToolSet from toAISDKTools()
  * @param phase - Current game phase
+ * @param world - The world's FitD switches; tools it can't use are dropped
  * @returns Filtered ToolSet (~30-40 tools including client tools)
  */
-export function getActiveTools(allTools: ToolSet, phase: GamePhase): ToolSet {
-  const allowedNames = new Set<string>([...CORE_TOOLS, ...PHASE_TOOLS[phase]]);
+export function getActiveTools(allTools: ToolSet, phase: GamePhase, world?: ToolWorld): ToolSet {
+  const allowedNames = new Set(getActiveToolNames(phase, world));
 
   const result: ToolSet = {};
   for (const [name, toolDef] of Object.entries(allTools)) {
@@ -276,24 +292,29 @@ export function getActiveTools(allTools: ToolSet, phase: GamePhase): ToolSet {
 /**
  * Get tool names active for a given phase (for debugging/logging).
  */
-export function getActiveToolNames(phase: GamePhase): string[] {
-  return [...CORE_TOOLS, ...PHASE_TOOLS[phase]];
+export function getActiveToolNames(phase: GamePhase, world?: ToolWorld): string[] {
+  const names = [...CORE_TOOLS, ...PHASE_TOOLS[phase]];
+  return world?.stressSpends === false
+    ? names.filter((name) => !STRESS_SPEND_TOOLS.has(name))
+    : names;
 }
 
 /** Select transport-neutral host tool definitions with the same phase policy. */
 export function getActiveToolDefinitions<T extends { name: string }>(
   allTools: readonly T[],
-  phase: GamePhase
+  phase: GamePhase,
+  world?: ToolWorld
 ): T[] {
-  const allowedNames = new Set(getActiveToolNames(phase));
+  const allowedNames = new Set(getActiveToolNames(phase, world));
   return allTools.filter((definition) => allowedNames.has(definition.name));
 }
 
 /** Select the bounded union needed when a host may move between phases. */
 export function getToolDefinitionsForPhases<T extends { name: string }>(
   allTools: readonly T[],
-  phases: readonly GamePhase[]
+  phases: readonly GamePhase[],
+  world?: ToolWorld
 ): T[] {
-  const allowedNames = new Set(phases.flatMap(getActiveToolNames));
+  const allowedNames = new Set(phases.flatMap((phase) => getActiveToolNames(phase, world)));
   return allTools.filter((definition) => allowedNames.has(definition.name));
 }
