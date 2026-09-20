@@ -153,6 +153,31 @@ describe("apply_damage CHARACTER_UPDATED emission", () => {
     expect(payload.changes).toMatchObject({ hpDelta: -3 });
   });
 
+  it("reports the HP actually lost, not the amount asked for", async () => {
+    // Overkill costs the target only the HP it had: a consumer reading
+    // hpDelta to adjust a bar must not deduct more than that (#844)
+    const session = createMockSession("s1");
+    session.characters.hero.hp.current = 3;
+    const { ctx, publishedEvents } = createMockContext(session);
+
+    const out = await applyDamageTool.handler(
+      { sessionId: "s1", targetId: "hero", amount: 10 },
+      ctx
+    );
+
+    expect(out.hp).toMatchObject({ previous: 3, current: 0 });
+    expect(out.damage).toBe(3);
+    const changes = (
+      publishedEvents.find((p) => p.event.type === "CHARACTER_UPDATED")!.event
+        .payload as CharacterUpdatedPayload
+    ).changes;
+    expect(changes).toMatchObject({ hpDelta: -3 });
+    const taken = publishedEvents.find((p) => p.event.type === "DAMAGE_TAKEN")!.event.payload as {
+      damage: number;
+    };
+    expect(taken.damage).toBe(3);
+  });
+
   it("does NOT emit CHARACTER_UPDATED for an enemy target", async () => {
     const session = createMockSession("s1");
     const { ctx, publishedEvents } = createMockContext(session);
