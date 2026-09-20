@@ -33,6 +33,59 @@ describe("SqliteWorldPackManager", () => {
   });
 
   worldPackManagerContractTests(factory);
+
+  describe("save() over an existing pack (#806)", () => {
+    interface Row {
+      status: string;
+      compiled_version: number;
+      created_at: string;
+      quota_gate: string | null;
+      start_input_hash: string | null;
+    }
+    const readRow = (id: string) =>
+      db
+        .prepare(
+          "SELECT status, compiled_version, created_at, quota_gate, start_input_hash FROM world_packs WHERE id = ?"
+        )
+        .get(id) as Row;
+
+    it("updates the pack's own data and leaves the rest of the row alone", async () => {
+      const manager = await factory.create();
+      // The licence store adds these columns to world_packs in its own migration.
+      db.exec("ALTER TABLE world_packs ADD COLUMN quota_gate TEXT");
+      db.exec("ALTER TABLE world_packs ADD COLUMN start_input_hash TEXT");
+
+      await manager.save("w", createTestWorldPack("w", "Version 1"));
+      db.prepare(
+        `UPDATE world_packs SET status = 'published', compiled_version = 7,
+           created_at = '2026-01-01T00:00:00.000Z',
+           quota_gate = 'generate_new_world', start_input_hash = 'abc' WHERE id = ?`
+      ).run("w");
+
+      await manager.save("w", createTestWorldPack("w", "Version 2"));
+
+      expect(readRow("w")).toEqual({
+        status: "published",
+        compiled_version: 8,
+        created_at: "2026-01-01T00:00:00.000Z",
+        quota_gate: "generate_new_world",
+        start_input_hash: "abc",
+      });
+      const name = db.prepare("SELECT name FROM world_packs WHERE id = ?").get("w") as {
+        name: string;
+      };
+      expect(name.name).toBe("Version 2");
+      expect(((await manager.get("w")) as { meta: { name: string } }).meta.name).toBe("Version 2");
+    });
+
+    it("inserts a new pack as a draft at version 0", async () => {
+      const manager = await factory.create();
+      await manager.save("fresh", createTestWorldPack("fresh"));
+      expect(
+        db.prepare("SELECT status, compiled_version FROM world_packs WHERE id = ?").get("fresh")
+      ).toMatchObject({ status: "draft", compiled_version: 0 });
+    });
+  });
 });
 
 describe("SqliteWorldPackManager across processes", () => {

@@ -33,7 +33,6 @@ export class SqliteWorldPackManager implements IWorldPackManager {
   private db: Database;
   private stmts: {
     get: Statement;
-    getSummary: Statement;
     exists: Statement;
     insert: Statement;
     update: Statement;
@@ -46,9 +45,6 @@ export class SqliteWorldPackManager implements IWorldPackManager {
     this.db = db;
     this.stmts = {
       get: db.prepare("SELECT compiled FROM world_packs WHERE id = ?"),
-      getSummary: db.prepare(
-        "SELECT id, name, tagline, tier, status, created_at, updated_at FROM world_packs WHERE id = ?"
-      ),
       exists: db.prepare("SELECT 1 FROM world_packs WHERE id = ?"),
       insert: db.prepare(`
         INSERT INTO world_packs (id, name, tagline, tier, status, compiled, created_at, updated_at)
@@ -61,9 +57,20 @@ export class SqliteWorldPackManager implements IWorldPackManager {
             compiled_version = COALESCE(compiled_version, 0) + 1
         WHERE id = ?
       `),
+      // Updating an existing pack touches only the pack's own data. Other
+      // writers own the rest of the row: status (generation, publishing)
+      // and the licence columns. compiled_version is bumped like every
+      // other compiled write, so it never goes backwards (see queries.ts).
       upsert: db.prepare(`
-        INSERT OR REPLACE INTO world_packs (id, name, tagline, tier, status, compiled, created_at, updated_at)
+        INSERT INTO world_packs (id, name, tagline, tier, status, compiled, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          name = excluded.name,
+          tagline = excluded.tagline,
+          tier = excluded.tier,
+          compiled = excluded.compiled,
+          updated_at = excluded.updated_at,
+          compiled_version = COALESCE(world_packs.compiled_version, 0) + 1
       `),
       del: db.prepare("DELETE FROM world_packs WHERE id = ?"),
       list: db.prepare("SELECT id FROM world_packs ORDER BY updated_at DESC"),
@@ -92,20 +99,7 @@ export class SqliteWorldPackManager implements IWorldPackManager {
     const now = new Date().toISOString();
     const { name, tagline, tier } = indexedColumns(packId, pack);
 
-    // Check if row exists for created_at preservation
-    const existing = this.stmts.getSummary.get(packId) as { created_at: string } | undefined;
-    const createdAt = existing?.created_at ?? now;
-
-    this.stmts.upsert.run(
-      packId,
-      name,
-      tagline,
-      tier,
-      "draft",
-      JSON.stringify(pack),
-      createdAt,
-      now
-    );
+    this.stmts.upsert.run(packId, name, tagline, tier, "draft", JSON.stringify(pack), now, now);
 
     this.cache.set(packId, pack as WorldContentPack);
   }
