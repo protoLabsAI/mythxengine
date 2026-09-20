@@ -31,9 +31,42 @@ const baseFrame: GameFrame = {
   hints: [],
 };
 
+/** A PC with room to spend, which is what the standing chip keys off. */
+const withStress = (frame: GameFrame): GameFrame => ({
+  ...frame,
+  party: [
+    {
+      id: "pc",
+      name: "Marlowe",
+      hp: 7,
+      maxHp: 7,
+      conditions: [],
+      isPlayer: true,
+      stress: { current: 0, max: 9 },
+    },
+  ],
+});
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+describe("FrameSurface's standing Flashback chip", () => {
+  it("is offered in a world that spends stress", () => {
+    render(<FrameSurface frame={withStress(baseFrame)} instantNarration />);
+    expect(screen.getByText("Flashback")).toBeTruthy();
+  });
+
+  it("is not offered where stress can't be spent", () => {
+    // A penalty-stress world gives every character a tracker, and the GM
+    // isn't offered `flashback` there, so the chip would promise a beat
+    // that can't happen (#815)
+    render(
+      <FrameSurface frame={{ ...withStress(baseFrame), stressSpends: false }} instantNarration />
+    );
+    expect(screen.queryByText("Flashback")).toBeNull();
+  });
 });
 
 describe("FrameSurface", () => {

@@ -301,7 +301,11 @@ export function FrameSurface({
   // Exploration only: mid-combat and mid-dialogue a retroactive
   // preparation beat reads as an escape hatch rather than a flourish.
   const pc = frame.party[0];
+  // Not in a world that doesn't spend stress: a penalty-stress world gives
+  // every character a tracker, and the GM isn't offered `flashback` there
+  // (#815), so the chip would promise a beat that can't happen.
   const canFlashback =
+    frame.stressSpends !== false &&
     frame.sceneType === "exploration" &&
     !readOnly &&
     !!pc?.stress &&

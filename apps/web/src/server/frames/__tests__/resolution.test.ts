@@ -47,6 +47,24 @@ function rollTestEnvelope(overrides: Record<string, unknown> = {}) {
   };
 }
 
+describe("resolutionOf in a roll-under world", () => {
+  it("labels the target as a target, not a DC", () => {
+    // `difficulty` there is the number the roll must come in under
+    // (ability + skill + modifiers), not a difficulty class (#781)
+    const results: ToolResultLike[] = [
+      {
+        toolName: "roll_test",
+        output: rollTestEnvelope({
+          result: { ability: "STR", difficulty: 45, roll: { natural: 12, total: 12 } },
+        }),
+      },
+    ];
+
+    expect(resolutionOf(results, undefined, undefined, true)?.testLabel).toBe("STR · under 45");
+    expect(resolutionOf(results, undefined, undefined, false)?.testLabel).toBe("STR · DC 45");
+  });
+});
+
 describe("resolutionOf", () => {
   it("projects a roll_test envelope: tier, stakes, GM moves, clock ticks, push gate", () => {
     const results: ToolResultLike[] = [{ toolName: "roll_test", output: rollTestEnvelope() }];
