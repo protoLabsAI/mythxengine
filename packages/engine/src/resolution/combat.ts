@@ -360,8 +360,13 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     let grazeBreaksArmor = false;
     if (breaks) {
       const beforeArmor = damageResult.rawDamage - damageResult.damageReduction;
+      // Same multipliers as the hit path, in the same order: crit, then
+      // resistance/vulnerability, then effect. A world whose criticals are
+      // conditional (#782) can mark a partial critical, and that graze
+      // must still carry its multiplier.
       const rawGraze = Math.floor(
         Math.floor(beforeArmor * rules.rules.mechanics.damage.grazeMultiplier) *
+          critMultiplier *
           damageMultiplierInfo.multiplier *
           effectMultiplier
       );

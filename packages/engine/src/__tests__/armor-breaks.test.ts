@@ -218,6 +218,29 @@ describe("resolveAttack with breaking armor", () => {
     expect(big.grazeDamage).toBe(7);
   });
 
+  it("keeps the critical multiplier on a graze", () => {
+    // `criticalHit` reads the natural roll, not the outcome band, so a
+    // world with a wide critical range can crit on a partial. The graze
+    // has to carry the multiplier the hit path applies (#824).
+    const weapon = fixed(6);
+    const crits = createRulesContext({
+      mechanics: {
+        damage: { armorBreaks: true },
+        criticals: { successOn: [...Array(20).keys()].map((n) => n + 1), autoSuccess: false },
+      },
+    });
+    const plain = createRulesContext({ mechanics: { damage: { armorBreaks: true } } });
+    const seed = [...Array(500).keys()]
+      .map((n) => n + 1)
+      .find((n) => attack(n, weapon, 2, crits).outcome === "partial");
+    if (seed === undefined) throw new Error("no partial seed in range");
+
+    // 6 × 0.5 = 3, doubled by the crit = 6, less armor 2
+    expect(attack(seed, weapon, 2, crits).grazeDamage).toBe(4);
+    // The same roll without the critical: 3 − 2
+    expect(attack(seed, weapon, 2, plain).grazeDamage).toBe(1);
+  });
+
   it("lets an anti-armor graze through, and breaks the armor anyway", () => {
     // The weapon is defined by getting through: a graze of 3 against armor
     // 5 would otherwise be stopped by armor the weapon ignores
