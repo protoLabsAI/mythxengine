@@ -461,20 +461,26 @@ effectLevel?, rules?`.
 skill?), outcomes (criticalSuccess/success/failure/criticalFailure),
 retryable?, cooldownMinutes?`.
   - Roll-under: when `roll.underAbility` is set, target =
-    `abilities[underAbility]`; success = `natural ≤ target`.
+    `abilities[underAbility]` + modifiers (#785); success =
+    `natural ≤ target`.
   - Roll-over: target from `roll.difficulty` or `parseFormula(
 roll.difficultyFormula)(abilities)`; success = `total ≥ target`.
   - Outcome may include an `OutcomeTable` rolled after success
-    determination (e.g. panic-table).
-  - Effects from outcome and table entry are concatenated and
-    returned for the tool/agent to apply.
+    determination (e.g. panic-table); `useCheckRoll` reads it with
+    the check's own roll (#785).
+  - Formulas read the roller's trackers too: `{STRESS}`,
+    `{STRESS_MIN}` (#784), `{HEALTH}`, `{HEALTH_MAX}` (#785).
+  - Effects from outcome and table entry are applied to the roller
+    (`packages/tools/src/custom-tests/apply-effects.ts`) and
+    reported per effect; condition-only effects are reported as not
+    applied (#785).
 - **Triggers** are declarative strings: `manual, combat_start,
 combat_end, take_damage, critical_failure, witness_death,
-witness_horror, ability_threshold, rest, scene_start, …` —
-  but **no engine code currently fires custom tests
-  automatically** based on triggers. The `triggers[]` array is
-  data for a future trigger system; today only manual invocation
-  works.
+witness_horror, ability_threshold, rest, scene_start, …`.
+  `critical_failure` fires automatically after a critical failure
+  on `roll_test` or `attack` (#785,
+  `packages/tools/src/custom-tests/triggers.ts`); the rest are
+  still manual.
 - **Drift:** `cooldownMinutes` and `retryable` are stored but
   not enforced by the tool / engine.
 - **Extensibility:** ✓ this is the world-pack rules system's
@@ -1034,7 +1040,7 @@ world tune today, mapped to whether the engine respects it:
 | `mechanics.outcomeThresholds.criticalSuccess / success / partial`                                                                                              | same                    | ✓ — schema also enforces `criticalSuccess >= success >= partial`                                           |
 | `mechanics.stressConfig.maxStress / pushCost / pushBonus / flashbackCost / resistSeverityCosts / resistThreshold / recoveryPerShortRest / recoveryPerLongRest` | same                    | ✓ all stress tools (#798); `maxStress` only seeds new trackers; web ignores world rules (#779)             |
 | `mechanics.equipmentParsing.rangedKeywords / abilityKeywords / defaultMeleeAbility / defaultRangedAbility / defaultDamage`                                     | same                    | ✓ — `attack` and `start_combat` thread these through `parseWeapons`                                        |
-| `customTests.tests[]`                                                                                                                                          | `rules/custom-tests.ts` | ✓ for manual invocation; ❌ for trigger automation (still aspirational)                                    |
+| `customTests.tests[]`                                                                                                                                          | `rules/custom-tests.ts` | ✓ manual invocation; ✓ `critical_failure` fires automatically (#785); other triggers manual                |
 
 **Not in `WorldRulesConfig` today (deferred — would change the type
 system significantly):**

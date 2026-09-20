@@ -6,7 +6,10 @@
  */
 
 import { z } from "zod";
-import type { AbilityDefinition as TypesAbilityDefinition } from "@mythxengine/types";
+import {
+  isRollableStressAmount,
+  type AbilityDefinition as TypesAbilityDefinition,
+} from "@mythxengine/types";
 
 // ============================================================================
 // ABILITY CONFIGURATION
@@ -390,12 +393,45 @@ export const EffectSchema = z.discriminatedUnion("type", [
 ]);
 
 /**
+ * An effect a custom-test outcome or table row applies the moment it lands
+ * (see `OutcomeEffect` in @mythxengine/types)
+ */
+export const OutcomeEffectSchema = z.discriminatedUnion("type", [
+  ModifyAbilityEffectSchema,
+  ModifySkillEffectSchema,
+  GrantAdvantageEffectSchema,
+  GrantDisadvantageEffectSchema,
+  ResistanceEffectSchema,
+  VulnerabilityEffectSchema,
+  z.object({
+    type: z.literal("MODIFY_STRESS"),
+    amount: z.union([z.number().int(), z.string().min(1)]).refine(isRollableStressAmount, {
+      message: 'A stress amount is a whole number or plain dice like "1d10" or "-1d6"',
+    }),
+  }),
+  z.object({ type: z.literal("MODIFY_MIN_STRESS"), amount: z.number().int() }),
+  z.object({
+    type: z.literal("ADD_CONDITION"),
+    condition: z.object({
+      id: z.string().min(1),
+      name: z.string().min(1),
+      description: z.string(),
+      duration: z
+        .union([z.number().int().positive(), z.literal("permanent"), z.literal("until_rest")])
+        .optional(),
+      effects: z.array(EffectSchema).optional(),
+      stackable: z.boolean().optional(),
+    }),
+  }),
+]);
+
+/**
  * A single entry in an outcome table
  */
 export const TableEntrySchema = z.object({
   range: z.tuple([z.number().int(), z.number().int()]),
   description: z.string(),
-  effects: z.array(EffectSchema).optional(),
+  effects: z.array(OutcomeEffectSchema).optional(),
 });
 
 export type TableEntry = z.infer<typeof TableEntrySchema>;
@@ -403,11 +439,16 @@ export type TableEntry = z.infer<typeof TableEntrySchema>;
 /**
  * A table of outcomes
  */
-export const OutcomeTableSchema = z.object({
-  dice: z.string().min(1),
-  addAbility: z.string().optional(),
-  entries: z.array(TableEntrySchema),
-});
+export const OutcomeTableSchema = z
+  .object({
+    dice: z.string().min(1).optional(),
+    useCheckRoll: z.boolean().optional(),
+    addAbility: z.string().optional(),
+    entries: z.array(TableEntrySchema),
+  })
+  .refine((table) => table.useCheckRoll || table.dice, {
+    message: "A table needs dice, or useCheckRoll to reuse the check's roll",
+  });
 
 export type OutcomeTable = z.infer<typeof OutcomeTableSchema>;
 
@@ -416,7 +457,7 @@ export type OutcomeTable = z.infer<typeof OutcomeTableSchema>;
  */
 export const CustomTestOutcomeSchema = z.object({
   description: z.string(),
-  effects: z.array(EffectSchema).optional(),
+  effects: z.array(OutcomeEffectSchema).optional(),
   table: OutcomeTableSchema.optional(),
 });
 

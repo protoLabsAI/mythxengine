@@ -58,6 +58,7 @@ import type { CustomTestsConfig, CustomTestDefinition } from "./custom-tests.js"
 import { resolveAbilities, BASE_ABILITIES } from "./abilities.js";
 import { resolveDifficulties } from "./difficulties.js";
 import { resolveMechanics, BASE_HEALTH, BASE_EQUIPMENT_PARSING } from "./mechanics.js";
+import { isRollableStressAmount } from "../game/stress.js";
 
 /**
  * Complete rules configuration for a world pack
@@ -223,17 +224,15 @@ export function getDefaultRules(): ResolvedRules {
 export function validateRulesConfig(config: WorldRulesConfig): string[] {
   const errors: string[] = [];
 
-  // Validate abilities
-  if (config.abilities?.replace) {
-    if (config.abilities.replace.length === 0) {
-      errors.push("abilities.replace cannot be empty");
-    }
-    const ids = new Set<string>();
-    for (const ability of config.abilities.replace) {
-      if (ids.has(ability.id)) {
+  // Validate abilities. The same checks apply wherever a world declares
+  // one: an added ability with an inverted range breaks the same way a
+  // replaced one does.
+  const checkAbilities = (abilities: AbilityDefinition[], seen: Set<string>): void => {
+    for (const ability of abilities) {
+      if (seen.has(ability.id)) {
         errors.push(`Duplicate ability ID: ${ability.id}`);
       }
-      ids.add(ability.id);
+      seen.add(ability.id);
       if (ability.minValue >= ability.maxValue) {
         errors.push(`Ability ${ability.id}: minValue must be less than maxValue`);
       }
@@ -241,6 +240,13 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
         errors.push(`Ability ${ability.id}: defaultValue must be between minValue and maxValue`);
       }
     }
+  };
+
+  if (config.abilities?.replace) {
+    if (config.abilities.replace.length === 0) {
+      errors.push("abilities.replace cannot be empty");
+    }
+    checkAbilities(config.abilities.replace, new Set<string>());
   }
 
   if (config.abilities?.add) {
@@ -250,6 +256,11 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
         errors.push(`Cannot add ability ${ability.id}: conflicts with base ability`);
       }
     }
+    // An id already taken by `replace` is a duplicate too
+    checkAbilities(
+      config.abilities.add,
+      new Set((config.abilities.replace ?? []).map((a) => a.id))
+    );
   }
 
   if (config.abilities?.override) {
@@ -333,6 +344,27 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
 
       if (!test.outcomes.success && !test.outcomes.failure) {
         errors.push(`Custom test ${test.id}: at least success or failure outcome is required`);
+      }
+
+      for (const [name, outcome] of Object.entries(test.outcomes)) {
+        if (outcome?.table && !outcome.table.useCheckRoll && !outcome.table.dice) {
+          errors.push(
+            `Custom test ${test.id}: the ${name} table needs dice, or useCheckRoll to reuse the check's roll`
+          );
+        }
+        // A stress amount must be a number or plain dice, or it would
+        // throw when the effect lands
+        const effects = [
+          ...(outcome?.effects ?? []),
+          ...(outcome?.table?.entries.flatMap((e) => e.effects ?? []) ?? []),
+        ];
+        for (const effect of effects) {
+          if (effect.type === "MODIFY_STRESS" && !isRollableStressAmount(effect.amount)) {
+            errors.push(
+              `Custom test ${test.id}: the ${name} outcome's stress amount "${effect.amount}" is not a number or dice`
+            );
+          }
+        }
       }
     }
   }

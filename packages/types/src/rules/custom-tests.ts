@@ -5,7 +5,29 @@
  * panic rolls, sanity checks, corruption tests, etc.
  */
 
-import type { Effect } from "../game/conditions.js";
+import type { Condition, Effect } from "../game/conditions.js";
+
+/**
+ * An effect a custom-test outcome or table row applies to the roller the
+ * moment it lands (a condition's `Effect`s, by contrast, modify rolls for
+ * as long as the condition lasts).
+ *
+ * - MODIFY_ABILITY changes the score itself, within the ability's range.
+ * - MODIFY_STRESS adds stress (a number or dice; negative relieves it).
+ * - MODIFY_MIN_STRESS moves the stress minimum.
+ * - ADD_CONDITION gives the roller a condition.
+ * - The other `Effect`s only mean something on a condition, so they're
+ *   reported as not applied: wrap them in ADD_CONDITION instead.
+ */
+export type OutcomeEffect =
+  | Effect
+  | { type: "MODIFY_STRESS"; amount: number | string }
+  | { type: "MODIFY_MIN_STRESS"; amount: number }
+  | {
+      type: "ADD_CONDITION";
+      condition: Pick<Condition, "id" | "name" | "description"> &
+        Partial<Pick<Condition, "duration" | "effects" | "stackable">>;
+    };
 
 /**
  * Roll configuration for a custom test
@@ -26,8 +48,9 @@ export interface CustomTestRoll {
   /**
    * Formula for dynamic difficulty.
    * Variables: any ability ID in braces (e.g., "{SAN}"), plus the roller's
-   * stress as "{STRESS}" and its minimum as "{STRESS_MIN}" (an ability with
-   * the same id takes precedence)
+   * trackers: "{STRESS}", "{STRESS_MIN}", "{HEALTH}", "{HEALTH_MAX}",
+   * "{WOUNDS}" and "{WOUNDS_MAX}" (an ability with the same id takes
+   * precedence)
    * Operators: +, -, *, /
    * Example: "{STRESS} * 2" or "20 - {WIT}"
    */
@@ -46,15 +69,23 @@ export interface TableEntry {
   /** Description of what happens */
   description: string;
   /** Effects to apply */
-  effects?: Effect[];
+  effects?: OutcomeEffect[];
 }
 
 /**
  * A table of outcomes rolled on after the test
  */
 export interface OutcomeTable {
-  /** Dice to roll on the table */
-  dice: string;
+  /**
+   * Dice to roll on the table. Ignored with `useCheckRoll`; required
+   * without it.
+   */
+  dice?: string;
+  /**
+   * Pick the row with the check's own natural roll instead of rolling
+   * again (one roll decides both, as in a panic check)
+   */
+  useCheckRoll?: boolean;
   /** Ability to add to table roll (optional) */
   addAbility?: string;
   /** Table entries */
@@ -68,7 +99,7 @@ export interface CustomTestOutcome {
   /** Description of what happens */
   description: string;
   /** Effects to apply immediately */
-  effects?: Effect[];
+  effects?: OutcomeEffect[];
   /** Table to roll on (for complex outcomes like panic tables) */
   table?: OutcomeTable;
 }
@@ -176,7 +207,7 @@ export interface CustomTestResult {
     entry: TableEntry;
   };
   /** Effects to apply */
-  effects: Effect[];
+  effects: OutcomeEffect[];
 }
 
 /**

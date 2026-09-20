@@ -140,3 +140,22 @@ export function calculateOverflow(tracker: StressTracker, amount: number): numbe
 export function wouldCauseTrauma(tracker: StressTracker, amount: number): boolean {
   return calculateOverflow(tracker, amount) > 0;
 }
+
+/**
+ * Whether a stress amount can be rolled: a whole number (3, "3", "+2",
+ * "-2") or plain dice ("1d10", "-1d6", "2d6+1"): 1–100 dice of 1–100
+ * sides, an optional whole-number modifier, no spaces inside and no
+ * ability terms. A leading minus relieves the whole roll. Mirrors the
+ * engine's dice parser, so an amount this accepts never throws when it's
+ * applied.
+ */
+export function isRollableStressAmount(amount: number | string): boolean {
+  if (typeof amount === "number") return Number.isInteger(amount);
+  const text = amount.trim();
+  if (/^[+-]?\d+$/.test(text)) return true;
+  const match = /^[+-]?(\d*)d(\d+)(?:[+-]\d+)?$/i.exec(text);
+  if (!match) return false;
+  const count = match[1] ? Number(match[1]) : 1;
+  const sides = Number(match[2]);
+  return count >= 1 && count <= 100 && sides >= 1 && sides <= 100;
+}

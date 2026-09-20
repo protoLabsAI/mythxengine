@@ -13,15 +13,12 @@ import {
   changeStressMinimum,
   createRNG,
   ensureStressTracker,
-  parseDice,
-  rollDice,
-  type RNG,
   type RulesContext,
 } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
-import { gainStress } from "./penalty.js";
+import { gainStress, resolveStressAmount } from "./penalty.js";
 
 /**
  * Input schema for adjust_stress
@@ -73,30 +70,6 @@ export interface AdjustStressOutput {
   /** The ability the overflow came off */
   abilityReduced?: { ability: string; by: number; value: number };
   hint: string;
-}
-
-/**
- * The stress change `amount` asks for: a number, a numeric string ("3",
- * "-2"), or dice ("1d10", "-1d6") rolled on `rng`. Throws before anything
- * changes on an expression it can't roll, including one that names an
- * ability (there is no roller's score to add here).
- */
-function resolveAmount(
-  amount: number | string,
-  rng: RNG
-): { value: number; rolled?: { expression: string; total: number } } {
-  if (typeof amount === "number") return { value: amount };
-  const text = amount.trim();
-  if (/^[+-]?\d+$/.test(text)) return { value: Number(text) };
-  const sign = text.startsWith("-") ? -1 : 1;
-  const expression = text.replace(/^[+-]\s*/, "");
-  if (parseDice(expression).ability) {
-    throw new Error(
-      `"${amount}" names an ability, which adjust_stress can't roll: give a number or plain dice.`
-    );
-  }
-  const total = rollDice(expression, rng).total;
-  return { value: sign * total, rolled: { expression: amount, total: sign * total } };
 }
 
 /**
@@ -152,7 +125,7 @@ export const adjustStressTool = defineSharedTool({
     const { value: amount, rolled } =
       input.amount === undefined
         ? { value: 0, rolled: undefined }
-        : resolveAmount(input.amount, rng);
+        : resolveStressAmount(input.amount, rng);
     session.rng = rng.getState();
 
     const tracker = ensureStressTracker(character, rules.rules.mechanics.stressConfig);

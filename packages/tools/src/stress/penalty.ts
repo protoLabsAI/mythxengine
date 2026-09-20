@@ -3,8 +3,14 @@
  * to a character and applying what goes past the max by the world's rule.
  */
 
-import type { Character } from "@mythxengine/types";
-import { changeStress, ensureStressTracker, type RulesContext } from "@mythxengine/engine";
+import { isRollableStressAmount, type Character } from "@mythxengine/types";
+import {
+  changeStress,
+  ensureStressTracker,
+  rollDice,
+  type RNG,
+  type RulesContext,
+} from "@mythxengine/engine";
 
 /**
  * What a stress gain did to a character
@@ -82,4 +88,29 @@ export function describeStressGain(gain: StressGain): string {
     parts.push("stress at max");
   }
   return parts.join(", ");
+}
+
+/**
+ * The stress change an amount asks for: a number, a numeric string ("3",
+ * "-2"), or dice ("1d10", "-1d6") rolled on `rng`. Throws on an expression
+ * it can't roll, including one that names an ability (there is no
+ * roller's score to add), so callers resolve it before changing anything.
+ */
+export function resolveStressAmount(
+  amount: number | string,
+  rng: RNG
+): { value: number; rolled?: { expression: string; total: number } } {
+  if (!isRollableStressAmount(amount)) {
+    throw new Error(
+      `"${amount}" is not a stress amount: give a whole number or plain dice like "1d10" or "-1d6" (no ability terms).`
+    );
+  }
+  if (typeof amount === "number") return { value: amount };
+  const text = amount.trim();
+  if (/^[+-]?\d+$/.test(text)) return { value: Number(text) };
+  // A leading minus relieves the whole roll
+  const sign = text.startsWith("-") ? -1 : 1;
+  const expression = text.replace(/^[+-]/, "");
+  const total = rollDice(expression, rng).total;
+  return { value: sign * total, rolled: { expression: amount, total: sign * total } };
 }

@@ -316,9 +316,11 @@ describe("adjust_stress", () => {
   it("refuses dice it can't roll before changing anything", async () => {
     const { ctx, saved } = setup(penalty(), pc({ current: 2, max: 20, minimum: 2 }));
     await expect(adjust(ctx, { minimum: 3, amount: "1d6+STR" })).rejects.toThrow(
-      /names an ability/
+      /is not a stress amount/
     );
-    await expect(adjust(ctx, { minimum: 3, amount: "lots" })).rejects.toThrow(/Invalid dice/);
+    await expect(adjust(ctx, { minimum: 3, amount: "lots" })).rejects.toThrow(
+      /is not a stress amount/
+    );
     // Same object the session manager hands out: nothing moved
     expect(saved().characters.pc.stress).toEqual({ current: 2, max: 20, minimum: 2 });
     expect(saved().rng.cursor).toBe(0);

@@ -43,6 +43,7 @@ export {
   changeStress,
   changeStressMinimum,
   stressFormulaValues,
+  trackerFormulaValues,
   type StressChange,
   type StressMinimumChange,
   type PushResult,

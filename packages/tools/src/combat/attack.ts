@@ -40,6 +40,12 @@ import {
   weaponDamageType,
   type WoundTaken,
 } from "../health/suffer-damage.js";
+import {
+  describeTriggeredTests,
+  emitTriggeredTests,
+  fireTriggeredTests,
+  type TriggeredTest,
+} from "../custom-tests/triggers.js";
 
 /**
  * Input schema for attack
@@ -153,6 +159,8 @@ export interface AttackStateDelta {
   /** The hit destroyed the defender's armor */
   armor_destroyed?: true;
   clocks_ticked?: ClockTickResult[];
+  /** Custom tests the attacker's critical failure set off, with what they did */
+  triggered_tests?: TriggeredTest[];
 }
 
 /**
@@ -262,7 +270,7 @@ export const attackTool = defineSharedTool({
   description:
     "Perform an attack against a target. Supports advantage/disadvantage and damage type for resistance/vulnerability. Returns an envelope with `outcome` (five-tier) and a one-line `summary` as the headline; mechanical detail is in `result`, follow-up moves in `suggested_next`.",
   inputSchema: AttackInputSchema,
-  emits: [EventTypes.DAMAGE_DEALT, EventTypes.CHARACTER_UPDATED],
+  emits: [EventTypes.DAMAGE_DEALT, EventTypes.CHARACTER_UPDATED, EventTypes.CUSTOM_TEST_RESOLVED],
 
   // Gate: composed — combat-runner skill prerequisite first, then the
   // mechanical invariants (active combat + both combatants in turn
@@ -386,9 +394,29 @@ export const attackTool = defineSharedTool({
       breakArmor(defender);
     }
 
+    // A character's critical failure sets off the world's critical_failure
+    // custom tests for them (a panic check, say), on the same RNG
+    const attackingCharacter = session.characters?.[input.attackerId];
+    const triggeredTests =
+      result.outcome === "critical_failure" && attackingCharacter
+        ? fireTriggeredTests("critical_failure", attackingCharacter, rules, rng, session.gameTime)
+        : [];
+
     // Update RNG state
     session.rng = rng.getState();
     await ctx.sessions.save(session);
+
+    if (attackingCharacter) {
+      emitTriggeredTests(
+        ctx.eventBus,
+        input.sessionId,
+        attackingCharacter,
+        session,
+        triggeredTests,
+        "attack",
+        ctx.currentTurnId
+      );
+    }
 
     // Emit damage event if damage was applied (full hit or graze)
     const damageDealt = appliedDamage > 0 ? appliedDamage : 0;
@@ -534,6 +562,9 @@ export const attackTool = defineSharedTool({
     if (clocksTicked) {
       stateDelta.clocks_ticked = clocksTicked;
     }
+    if (triggeredTests.length > 0) {
+      stateDelta.triggered_tests = triggeredTests;
+    }
 
     const suggestedNext: AttackSuggestedNext = {};
     if (suggestedMoves) {
@@ -555,7 +586,8 @@ export const attackTool = defineSharedTool({
       summary:
         buildSummary(attacker.name, defender.name, weapon.name, result.outcome, defeated) +
         (result.armorDestroyed ? " (armor destroyed)" : "") +
-        (harm && describeDamage(harm) ? ` (${describeDamage(harm)})` : ""),
+        (harm && describeDamage(harm) ? ` (${describeDamage(harm)})` : "") +
+        (triggeredTests.length > 0 ? ` (${describeTriggeredTests(triggeredTests)})` : ""),
       result: innerResult,
       state_delta: stateDelta,
       suggested_next: suggestedNext,
