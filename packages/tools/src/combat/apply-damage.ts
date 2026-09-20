@@ -41,6 +41,11 @@ export type ApplyDamageInput = z.infer<typeof ApplyDamageInputSchema>;
  */
 export interface ApplyDamageOutput {
   target: string;
+  /**
+   * The damage that landed: the HP lost. Less than the amount asked for
+   * when the target had less HP left, or when armor absorbed part of it,
+   * as `damage_character` reports it.
+   */
   damage: number;
   hp: {
     previous: number;
@@ -122,7 +127,7 @@ export const applyDamageTool = defineSharedTool({
       {
         targetId: input.targetId,
         targetName: target.name,
-        damage: input.amount,
+        damage: harm.damageTaken,
         previousHp,
         currentHp: target.hp.current,
         defeated: harm.defeated,
@@ -142,7 +147,10 @@ export const applyDamageTool = defineSharedTool({
         target,
         session,
         {
-          hpDelta: -input.amount,
+          // What the target actually lost, not what was asked for: an
+          // overkill hit costs it only the HP it had, and armor can absorb
+          // part of a hit. `attack` reports the same way (#844).
+          hpDelta: -harm.damageTaken,
           ...(harm.woundsTaken?.length ? { woundsGained: harm.woundsTaken.length } : {}),
         },
         "apply_damage",
@@ -152,7 +160,7 @@ export const applyDamageTool = defineSharedTool({
 
     return {
       target: target.name,
-      damage: input.amount,
+      damage: harm.damageTaken,
       hp: {
         previous: previousHp,
         current: target.hp.current,
