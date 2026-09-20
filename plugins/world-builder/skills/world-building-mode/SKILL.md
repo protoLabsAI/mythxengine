@@ -96,16 +96,16 @@ options:
     description: "A prompt like 'grimdark fantasy city-state at war' or 'hopepunk post-apocalypse'"
 ```
 
-Generate the seed:
+Generate the seed. Use a descriptive slug as the session ID (e.g. `"grimdark-city-state"`); the tool creates the session if it doesn't exist. Every later call in this workflow takes the same `sessionId`.
 
 ```
-mcp__rpg__generate_world_seed({ prompt: "<user prompt>" })
+mcp__rpg__generate_world_seed({ sessionId: "<id>", campaignSeed: "<user prompt>", tier: "medium" })
 ```
 
-Save the result immediately:
+It returns a prompt and a `stepId`. Execute the prompt, then save the result immediately:
 
 ```
-mcp__rpg__save_generation_result({ type: "world_seed", data: <result> })
+mcp__rpg__save_generation_result({ sessionId: "<id>", stepId: "<stepId>", result: <llm_output> })
 ```
 
 ---
@@ -157,9 +157,11 @@ mcp__rpg__get_generation_status({ sessionId: "<id>" })
 ### Phase 4: Assemble and Validate
 
 ```
-mcp__rpg__assemble_world_pack({ worldSeedId: "<id>", name: "<world name>" })
-mcp__rpg__validate_world_pack({ packId: "<id>" })
+mcp__rpg__assemble_world_pack({ sessionId: "<id>" })
+mcp__rpg__validate_world_pack({ packId: "<packId>" })
 ```
+
+Use the `packId` that `assemble_world_pack` returns from here on. Don't assume it matches the session id or the seed's id.
 
 Fix any validation errors before proceeding.
 
@@ -168,12 +170,12 @@ Fix any validation errors before proceeding.
 ### Phase 5: Review and Export
 
 ```
-mcp__rpg__load_world_summary({ packId: "<id>" })
+mcp__rpg__load_world_summary({ packId: "<packId>" })
 ```
 
 Present a summary of what was built. Offer to:
 
-- Export: `mcp__rpg__export_world_pack({ packId: "<id>", format: "json" | "markdown" })`
+- Export: `mcp__rpg__export_world_pack({ packId: "<packId>", format: "json" | "markdown" })`
 - Expand specific content (see Expansion section below)
 - Augment with more content (`/augment-world`)
 
@@ -181,13 +183,13 @@ Present a summary of what was built. Offer to:
 
 ## Workflow: Expanding Existing Content
 
-Use expansion tools to add depth to specific entities:
+Use expansion tools to add depth to specific entities. They work on the world-building session, not the assembled pack: each returns a prompt and a `stepId` to execute and save with `save_generation_result`, like the generators. Then run `assemble_world_pack` again to fold the expansions into the pack.
 
 ```
-mcp__rpg__expand_location({ packId: "<id>", locationId: "<id>" })
-mcp__rpg__expand_archetype({ packId: "<id>", archetypeId: "<id>" })
-mcp__rpg__expand_npc({ packId: "<id>", npcId: "<id>" })
-mcp__rpg__expand_monster({ packId: "<id>", monsterId: "<id>" })
+mcp__rpg__expand_location({ sessionId: "<id>", locationId: "<id>" })
+mcp__rpg__expand_archetype({ sessionId: "<id>", archetypeId: "<id>" })
+mcp__rpg__expand_npc({ sessionId: "<id>", npcId: "<id>" })
+mcp__rpg__expand_monster({ sessionId: "<id>", monsterId: "<id>" })
 ```
 
 Expansion adds sub-locations, move sets, NPC backstory, lair actions, etc.
@@ -199,7 +201,7 @@ Expansion adds sub-locations, move sets, NPC backstory, lair actions, etc.
 If generation was interrupted:
 
 ```
-mcp__rpg__resume_generation({ worldSeedId: "<id>" })
+mcp__rpg__resume_generation({ sessionId: "<id>" })
 ```
 
 The tool reports which phases completed and which need to be re-run.

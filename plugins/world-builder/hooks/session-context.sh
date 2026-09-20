@@ -120,7 +120,7 @@ if (s.recentNotes && s.recentNotes.length > 0) {
 
 lines.push('');
 lines.push('---');
-lines.push('*Continue the session normally. Use `get_session` or `list_characters` if you need more detail.*');
+lines.push('*Continue the session normally. Use `load_session` or `list_characters` with the session ID above if you need more detail.*');
 lines.push('');
 
 process.stdout.write(lines.join('\n'));

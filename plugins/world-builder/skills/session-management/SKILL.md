@@ -7,7 +7,7 @@ allowed-tools:
   - AskUserQuestion
   # Session tools
   - mcp__rpg__create_session
-  - mcp__rpg__get_session
+  - mcp__rpg__load_session
   - mcp__rpg__list_sessions
   - mcp__rpg__add_note
   - mcp__rpg__search_notes
@@ -45,16 +45,19 @@ You are a session coordinator. Your mandate is to create, configure, and manage 
 ## Session Manager Mindset
 
 ### Get the Table Ready First
+
 - Create and configure sessions before anyone rolls dice
 - Assign every player to a character before starting turns
 - Set starting time before play begins — time consistency matters
 
 ### AI Players Are First-Class
+
 - AI players need personas, goals, and context to act well
 - Use `get_ai_player_context` before submitting AI actions
 - Set clear personas so AI players feel distinct
 
 ### Turn Order Is Sacred
+
 - Start turns once, advance consistently
 - Human players must submit before advancing
 - End turns cleanly before switching to free-form play
@@ -67,18 +70,22 @@ You are a session coordinator. Your mandate is to create, configure, and manage 
 
 ```
 mcp__rpg__create_session({
+  sessionId: "<descriptive-slug>",
   name: "<session name>",
-  worldPackId: "<pack id>",   // optional — attach a world pack
-  description: "<brief premise>"
+  worldPackId: "<pack id>"
 })
 ```
+
+Record the premise with `add_note` in Step 5.
 
 ### Step 2: Set Starting Time
 
 ```
 mcp__rpg__set_time({
   sessionId: "<id>",
-  time: { day: 1, hour: 8, minute: 0 }
+  day: 1,
+  hour: 8,
+  minute: 0
 })
 ```
 
@@ -89,8 +96,10 @@ For each human player:
 ```
 mcp__rpg__create_player({
   sessionId: "<id>",
+  id: "<player id>",
   name: "<player name>",
-  type: "human"
+  role: "pc",
+  controlType: "human"
 })
 ```
 
@@ -99,9 +108,14 @@ For each AI player:
 ```
 mcp__rpg__create_player({
   sessionId: "<id>",
+  id: "<player id>",
   name: "<character name>",
-  type: "ai",
-  persona: "<description of personality, goals, and voice>"
+  role: "pc",
+  controlType: "ai",
+  aiPersona: {
+    playstyle: "tactical" | "roleplay" | "cautious" | "reckless",
+    personalityNotes: "<personality, goals, and voice>"
+  }
 })
 ```
 
@@ -135,10 +149,10 @@ mcp__rpg__add_note({
 
 If a session ID is provided as argument:
 
-1. `mcp__rpg__get_session(sessionId)` — load current state
+1. `mcp__rpg__load_session({ sessionId })` — load current state
 2. `mcp__rpg__list_players({ sessionId })` — see who's in
-3. `mcp__rpg__get_time(sessionId)` — get current time and deadlines
-4. `mcp__rpg__search_notes({ sessionId, tags: ["plot"] })` — recall recent developments
+3. `mcp__rpg__get_time({ sessionId })` — get current time and deadlines
+4. `mcp__rpg__search_notes({ sessionId, query: "plot", tags: ["plot"] })` — recall recent developments
 
 Summarize the session state clearly:
 
@@ -260,6 +274,7 @@ mcp__rpg__search_notes({ sessionId: "<id>", query: "ritual", tags: ["plot"] })
 ```
 
 Tag conventions:
+
 - `#setup` — session configuration
 - `#plot` — story developments
 - `#npc:<name>` — NPC interactions
