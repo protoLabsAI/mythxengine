@@ -59,5 +59,6 @@ export const removeItemTool = getToolOrThrow("remove_item");
 export const modifyGoldTool = getToolOrThrow("modify_gold");
 export const equipItemTool = getToolOrThrow("equip_item");
 export const unequipItemTool = getToolOrThrow("unequip_item");
+export const repairItemTool = getToolOrThrow("repair_item");
 export const useItemTool = getToolOrThrow("use_item");
 export const transferItemTool = getToolOrThrow("transfer_item");

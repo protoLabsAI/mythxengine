@@ -18,35 +18,18 @@ export {
   type NarrativeEquipmentSummary,
 } from "./list-inventory.js";
 
-export {
-  addItemTool,
-  type AddItemInput,
-  type AddItemOutput,
-} from "./add-item.js";
+export { addItemTool, type AddItemInput, type AddItemOutput } from "./add-item.js";
 
-export {
-  removeItemTool,
-  type RemoveItemInput,
-  type RemoveItemOutput,
-} from "./remove-item.js";
+export { removeItemTool, type RemoveItemInput, type RemoveItemOutput } from "./remove-item.js";
 
-export {
-  modifyGoldTool,
-  type ModifyGoldInput,
-  type ModifyGoldOutput,
-} from "./modify-gold.js";
+export { modifyGoldTool, type ModifyGoldInput, type ModifyGoldOutput } from "./modify-gold.js";
 
-export {
-  equipItemTool,
-  type EquipItemInput,
-  type EquipItemOutput,
-} from "./equip-item.js";
+export { equipItemTool, type EquipItemInput, type EquipItemOutput } from "./equip-item.js";
 
-export {
-  unequipItemTool,
-  type UnequipItemInput,
-  type UnequipItemOutput,
-} from "./unequip-item.js";
+export { unequipItemTool, type UnequipItemInput, type UnequipItemOutput } from "./unequip-item.js";
+
+export { repairItemTool, type RepairItemInput, type RepairItemOutput } from "./repair-item.js";
+export { packItemToInventoryItem } from "./pack-item.js";
 
 export {
   useItemTool,
@@ -76,6 +59,7 @@ import { removeItemTool } from "./remove-item.js";
 import { modifyGoldTool } from "./modify-gold.js";
 import { equipItemTool } from "./equip-item.js";
 import { unequipItemTool } from "./unequip-item.js";
+import { repairItemTool } from "./repair-item.js";
 import { useItemTool } from "./use-item.js";
 import { transferItemTool } from "./transfer-item.js";
 
@@ -90,6 +74,7 @@ export const inventoryTools = [
   modifyGoldTool,
   equipItemTool,
   unequipItemTool,
+  repairItemTool,
   useItemTool,
   transferItemTool,
 ];

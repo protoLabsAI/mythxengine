@@ -37,12 +37,7 @@ export type WeightTracker = z.infer<typeof WeightTrackerSchema>;
 /**
  * Encumbrance status derived from weight
  */
-export const EncumbranceStatusSchema = z.enum([
-  "light",
-  "normal",
-  "heavy",
-  "overloaded",
-]);
+export const EncumbranceStatusSchema = z.enum(["light", "normal", "heavy", "overloaded"]);
 export type EncumbranceStatus = z.infer<typeof EncumbranceStatusSchema>;
 
 /**
@@ -110,9 +105,7 @@ export type NarrativeInventory = CharacterInventory & { mode: "narrative" };
 /**
  * Create a new narrative-mode inventory from existing CharacterEquipment
  */
-export function createNarrativeInventory(
-  equipment: CharacterEquipment
-): CharacterInventory {
+export function createNarrativeInventory(equipment: CharacterEquipment): CharacterInventory {
   return {
     mode: "narrative",
     narrative: {
@@ -170,9 +163,7 @@ export function createItemizedInventory(options?: {
 /**
  * Check if inventory is in itemized mode (type predicate for narrowing)
  */
-export function isItemizedInventory(
-  inventory: CharacterInventory
-): inventory is ItemizedInventory {
+export function isItemizedInventory(inventory: CharacterInventory): inventory is ItemizedInventory {
   return inventory.mode === "itemized";
 }
 
@@ -188,10 +179,7 @@ export function isNarrativeInventory(
 /**
  * Get an item from inventory by ID
  */
-export function getInventoryItem(
-  inventory: CharacterInventory,
-  itemId: string
-): Item | undefined {
+export function getInventoryItem(inventory: CharacterInventory, itemId: string): Item | undefined {
   if (inventory.mode !== "itemized") {
     return undefined;
   }
@@ -235,11 +223,24 @@ export function getEquippedItems(inventory: CharacterInventory): Item[] {
 }
 
 /**
+ * The armor the equipped items provide: every equipped armor piece that
+ * isn't broken, summed. Shields count, since a shield occupies its own
+ * slot. Returns undefined when the character has no itemized inventory or
+ * no armor equipped, so the caller can fall back to the legacy fields.
+ */
+export function equippedArmorValue(inventory?: CharacterInventory): number | undefined {
+  if (!inventory || inventory.mode !== "itemized") return undefined;
+  const armor = getEquippedItems(inventory).filter(
+    (item): item is Item & { armorValue?: number; broken?: boolean } => item.type === "armor"
+  );
+  if (armor.length === 0) return undefined;
+  return armor.reduce((total, item) => (item.broken ? total : total + (item.armorValue ?? 0)), 0);
+}
+
+/**
  * Calculate current encumbrance status
  */
-export function getEncumbranceStatus(
-  inventory: CharacterInventory
-): EncumbranceStatus {
+export function getEncumbranceStatus(inventory: CharacterInventory): EncumbranceStatus {
   if (!inventory.weight) {
     return "normal";
   }
@@ -281,9 +282,7 @@ export function hasInventorySpace(
   // If a templateId is provided, check if stackable item can merge into existing stack
   if (templateId) {
     const existingStack = inventory.items.find(
-      (item) =>
-        item.stackable &&
-        (item.templateId === templateId || item.id === templateId)
+      (item) => item.stackable && (item.templateId === templateId || item.id === templateId)
     );
     if (existingStack) {
       // Item can merge into existing stack, no new slot needed

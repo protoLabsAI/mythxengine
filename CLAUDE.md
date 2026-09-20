@@ -147,7 +147,7 @@ for the presentation model.
 > — what landed, the open human gates, the ordered next-sprint queue, and
 > the traps that cost the most time (read §6 before debugging).
 
-## MCP Tools (161 tools)
+## MCP Tools (162 tools)
 
 **Architecture Note:** Most MCP tools are now adapters over shared transport-agnostic tool implementations from `@mythxengine/tools`. The MCP server uses the `toMCPTools()` adapter to convert shared tools to MCP format, providing dependency injection for session management, world packs, and rules context. This allows the same tool logic to be used across MCP, LangGraph, and other transports.
 

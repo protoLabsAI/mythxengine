@@ -29,6 +29,7 @@ import {
   getWeaponParseOptions,
   type RulesContext,
 } from "@mythxengine/engine";
+import { equippedArmorValue, getEquippedItems } from "@mythxengine/types";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
 import { emitCharacterUpdatedFor, isPlayerCharacter } from "../events/character-state.js";
@@ -249,6 +250,18 @@ function buildSummary(
  * armor as destroyed so the sheet says so.
  */
 function breakArmor(defender: Character | Enemy): void {
+  // Armor the character wears is marked broken rather than zeroed, so it
+  // keeps its identity and can be repaired or replaced (#824). The legacy
+  // fields are still zeroed for a character without itemized armor.
+  const inventory = "inventory" in defender ? defender.inventory : undefined;
+  const worn = equippedArmorValue(inventory);
+  if (worn !== undefined) {
+    for (const item of getEquippedItems(inventory!)) {
+      if (item.type === "armor") (item as { broken?: boolean }).broken = true;
+    }
+    return;
+  }
+
   const equipment = "equipment" in defender ? defender.equipment : undefined;
   if (typeof defender.armor === "number") {
     defender.armor = 0;

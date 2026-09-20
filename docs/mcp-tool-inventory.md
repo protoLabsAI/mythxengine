@@ -5,9 +5,9 @@
 
 The system has three tool surfaces:
 
-1. **`@mythxengine/tools`** — 141 transport-agnostic shared tools (`defineSharedTool`).
-2. **`@mythxengine/mcp-server`** — adapts the 141 shared tools via `toMCPTools()` and adds 16 MCP-only tools (expansion + augmentation + book/rulebook generation + world-pack management). **Total exposed via MCP: 157.**
-3. **AI SDK chat** (`apps/web`) — adapts the 141 shared tools via `toAISDKTools()` and gates them per-phase via `getActiveTools()`. **68 tools active across phases**, ~12 always-on + 16-27 per-phase.
+1. **`@mythxengine/tools`** — 142 transport-agnostic shared tools (`defineSharedTool`).
+2. **`@mythxengine/mcp-server`** — adapts the 142 shared tools via `toMCPTools()` and adds 16 MCP-only tools (expansion + augmentation + book/rulebook generation + world-pack management). **Total exposed via MCP: 158.**
+3. **AI SDK chat** (`apps/web`) — adapts the 142 shared tools via `toAISDKTools()` and gates them per-phase via `getActiveTools()`. **68 tools active across phases**, ~12 always-on + 16-27 per-phase.
 
 This doc is the reference for "what tools exist." For "what gets rendered when a tool runs," see [`agent-dynamic-components-inventory.md`](./agent-dynamic-components-inventory.md).
 
@@ -17,9 +17,9 @@ This doc is the reference for "what tools exist." For "what gets rendered when a
 
 | Surface                               |   Count | Source of truth                                        |
 | ------------------------------------- | ------: | ------------------------------------------------------ |
-| Shared tools (`defineSharedTool`)     | **141** | `packages/tools/src/`                                  |
+| Shared tools (`defineSharedTool`)     | **142** | `packages/tools/src/`                                  |
 | MCP-only tools                        |  **16** | `packages/mcp-server/src/tools/`                       |
-| **Total exposed via MCP**             | **157** | aggregated in `packages/mcp-server/src/tools/index.ts` |
+| **Total exposed via MCP**             | **158** | aggregated in `packages/mcp-server/src/tools/index.ts` |
 | AI SDK chat tools (across all phases) |  **68** | `apps/web/src/lib/active-tools.ts`                     |
 
 > Earlier audits reported 116 / 141 tool counts. Both are stale. Re-run `grep -rh defineSharedTool packages/tools/src | wc -l` to confirm the live count any time.
@@ -140,11 +140,12 @@ This doc is the reference for "what tools exist." For "what gets rendered when a
 | `flashback`          | FitD-style retroactive preparation                   | `packages/tools/src/stress/flashback.ts`          |
 | `adjust_stress`      | Add/relieve stress, move the minimum (penalty model) | `packages/tools/src/stress/adjust-stress.ts`      |
 
-### inventory (9)
+### inventory (10)
 
 | Tool                | Purpose                                                    | File                                                |
 | ------------------- | ---------------------------------------------------------- | --------------------------------------------------- |
 | `list_inventory`    | List items with equipped status, weight, gold              | `packages/tools/src/inventory/list-inventory.ts`    |
+| `repair_item`       | Mend broken armor so it protects again once worn           | `packages/tools/src/inventory/repair-item.ts`       |
 | `add_item`          | Add an item from world pack template or inline             | `packages/tools/src/inventory/add-item.ts`          |
 | `remove_item`       | Remove (specific qty for stackables)                       | `packages/tools/src/inventory/remove-item.ts`       |
 | `use_item`          | Use a consumable; applies effects, decrements uses         | `packages/tools/src/inventory/use-item.ts`          |

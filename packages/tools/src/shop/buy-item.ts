@@ -15,6 +15,7 @@ import {
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
 import { upgradeCharacterToItemized } from "../inventory/helpers.js";
 import { requireSkill } from "../skills/load-skill.js";
+import { packItemToInventoryItem } from "../inventory/pack-item.js";
 
 export const BuyItemInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
@@ -87,6 +88,12 @@ export const buyItemTool = defineSharedTool({
       );
     }
 
+    // The pack's own entry, when the session has one: bought armor has to
+    // carry its armor value or it protects nothing (#824). Without a pack,
+    // or an unknown id, the caller's fields stand as before.
+    const pack = session.worldPackId ? await ctx.worldPacks.get(session.worldPackId) : null;
+    const template = (pack as { items?: Record<string, unknown> } | null)?.items?.[input.itemId];
+
     const previousGold = inventory.gold;
 
     // Deduct gold
@@ -104,8 +111,7 @@ export const buyItemTool = defineSharedTool({
       if (existingItem && existingItem.quantity !== undefined) {
         existingItem.quantity += 1;
       } else {
-        // Construct item with common fields; use `as unknown as Item` matching add-item pattern
-        const newItem = {
+        const base = {
           id: `${input.itemId}-${Date.now()}-${i}`,
           templateId: input.itemId,
           name: input.itemName,
@@ -119,6 +125,10 @@ export const buyItemTool = defineSharedTool({
           rarity: "common" as const,
           usable: false,
         } as unknown as Item;
+        // The pack entry carries what the shop line can't: a weapon's
+        // damage, an armor's value. The caller's name, price and category
+        // still win — it is the one selling the thing.
+        const newItem = template ? packItemToInventoryItem(template, base) : base;
 
         inventory.items.push(newItem);
       }

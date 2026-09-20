@@ -196,7 +196,7 @@ export const combatChapter: Chapter = {
           audience: "both",
           tags: ["combat"],
           summary:
-            "`damage = max(minimumDamage, rollDice(weapon.damage) + ability − damageReduction − armor)`, with each addend toggleable via `mechanics.damage`. Armor is sourced from defender fields in a fixed precedence. A world can make armor a threshold that breaks instead (`armorBreaks`).",
+            "`damage = max(minimumDamage, rollDice(weapon.damage) + ability − damageReduction − armor)`, with each addend toggleable via `mechanics.damage`. Armor is sourced in a fixed precedence: an enemy's own `armor`, then the armor a character wears (equipped, unbroken items), then the legacy equipment fields. A world can make armor a threshold that breaks instead (`armorBreaks`).",
           body: [
             {
               kind: "formula",
@@ -239,7 +239,7 @@ export const combatChapter: Chapter = {
               kind: "callout",
               tone: "info",
               title: "Worlds can make armor break",
-              text: "With `mechanics.damage.armorBreaks: true`, armor is a threshold rather than a subtraction, and `subtractArmor` no longer applies. After damage reduction, a hit below the armor value is ignored entirely (no `minimumDamage`). A hit at or above it destroys the armor, and the damage beyond the armor goes through, at least `minimumDamage`. A weapon with an `AA` or `anti-armor` property ignores armor and destroys it, also dealing at least `minimumDamage`. Only a full hit breaks armor: a graze never does, and crits multiply after the armor step. When armor breaks, the `attack` tool zeroes every armor value combat can read, marks worn armor `(destroyed)`, adds `(armor destroyed)` to the summary, and reports `armor_destroyed` in its state delta.",
+              text: "With `mechanics.damage.armorBreaks: true`, armor is a threshold rather than a subtraction, and `subtractArmor` no longer applies. After damage reduction, a hit below the armor value is ignored entirely (no `minimumDamage`). A hit at or above it destroys the armor, and the damage beyond the armor goes through, at least `minimumDamage`. A weapon with an `AA` or `anti-armor` property ignores armor and destroys it, also dealing at least `minimumDamage`. A graze meets the threshold too: the graze is taken from the damage before armor, and under the armor it does nothing while at or above it breaks the armor like any other hit. Crits multiply after the armor step. When armor breaks, the `attack` tool marks the character's worn armor broken — it keeps its name and value, and `repair_item` mends it — and for a character without itemized armor it zeroes the legacy armor values and marks the armor `(destroyed)`. Either way the summary gains `(armor destroyed)` and the state delta reports `armor_destroyed`.",
             },
             {
               kind: "callout",
