@@ -14,6 +14,7 @@ import type { ZodIssue } from "zod";
 import type { MCPToolEntry } from "@mythxengine/types";
 import { WorldContentPackSchema } from "@mythxengine/worlds";
 import { worldPackManager } from "../../state/worldpacks.js";
+import { assertSafePackId } from "../../state/pack-id.js";
 import { EXPORT_DIR } from "../../config/paths.js";
 import { validatePack } from "./validate.js";
 
@@ -33,15 +34,6 @@ const MAX_LISTED_ISSUES = 20;
 
 /** Largest pack file read. Bundled packs, images inline, are about 4 MB. */
 const MAX_PACK_BYTES = 64 * 1024 * 1024;
-
-/**
- * Pack ids end up in file names (export_world_pack writes `<id>.json`),
- * so no path separators or dots: letters, digits, `-`, `_` and `:`. The
- * colon stays because bundled pack ids use it (`world:bundled-…`), and an
- * exported bundled pack must import back; on Windows a colon can't be in
- * a file name, which is export_world_pack's to handle.
- */
-const PACK_ID = /^[A-Za-z0-9][A-Za-z0-9_:-]*$/;
 
 async function readPackFile(path: string): Promise<unknown> {
   // An absolute path is the caller's explicit choice; a relative one is
@@ -157,13 +149,7 @@ export const importWorldPackTool: MCPToolEntry = {
     }
 
     const packId = input.packId ?? parsed.data.meta.id;
-    if (!PACK_ID.test(packId)) {
-      const shown = packId.length > 40 ? `${packId.slice(0, 40)}…` : packId;
-      throw new Error(
-        `Pack id "${shown}" can only use letters, digits, "-", "_" and ":"` +
-          (input.packId ? "" : "; pass packId to import it under another id")
-      );
-    }
+    assertSafePackId(packId, input.packId ? "" : "; pass packId to import it under another id");
     const pack = { ...parsed.data, meta: { ...parsed.data.meta, id: packId } };
 
     const validation = validatePack(pack);

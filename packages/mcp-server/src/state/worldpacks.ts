@@ -10,6 +10,7 @@ import type { WorldContentPack } from "@mythxengine/worlds";
 import type { ReplaceIfUnchangedResult } from "@mythxengine/types";
 import { getDb, SqliteWorldPackManager } from "@mythxengine/storage";
 import { DB_PATH, BOOKS_DIR, RULES_DIR } from "../config/paths.js";
+import { assertSafePackId } from "./pack-id.js";
 
 // ============================================================================
 // World Pack Manager (SQLite-backed via @mythxengine/storage)
@@ -18,9 +19,14 @@ import { DB_PATH, BOOKS_DIR, RULES_DIR } from "../config/paths.js";
 const _sqliteWorldPackManager = new SqliteWorldPackManager(getDb(DB_PATH));
 
 /**
- * Get the directory for a world's generated books
+ * Get the directory for a world's generated books.
+ *
+ * The id is one path segment, checked here so every writer is covered by
+ * one guard: `save_book_result` and the rulebook writer both take a pack
+ * id straight from their input (#840).
  */
 export function getWorldBooksDir(packId: string): string {
+  assertSafePackId(packId);
   return join(BOOKS_DIR, packId);
 }
 
