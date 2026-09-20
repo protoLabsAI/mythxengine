@@ -12,6 +12,7 @@ import type { ToolContext, IWorldPackManager, IEventBus, SessionState } from "@m
 import { getDefaultRulesContext } from "@mythxengine/engine";
 import { saveGenerationResultTool } from "../generation/save-result.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 const PACK = join(
   __dirname,
@@ -53,14 +54,7 @@ function setup(seedRules?: unknown) {
     },
   } as unknown as SessionState;
   const sessions = new Map<string, SessionState>([["gen", session]]);
-  const worldPacks: IWorldPackManager = {
-    get: vi.fn(async () => null),
-    save: vi.fn(),
-    create: vi.fn(),
-    replaceIfUnchanged: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => []),
-  };
+  const worldPacks: IWorldPackManager = createWorldPackManagerDouble();
   const eventBus: IEventBus = {
     publish: vi.fn(),
     subscribe: vi.fn(() => () => {}),

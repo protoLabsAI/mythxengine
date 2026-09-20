@@ -12,47 +12,16 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import type { IEventBus, IWorldPackManager, SessionState, ToolContext } from "@mythxengine/types";
+import type { IEventBus, SessionState, ToolContext } from "@mythxengine/types";
 import { createEmptyGenerationSession, createEmptySession } from "@mythxengine/types";
 import { getDefaultRulesContext } from "@mythxengine/engine";
 import { assembleWorldPackTool } from "../generation/assemble.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
+/** Just enough of a stored pack for these assertions. */
 interface StoredPack {
   meta: { id: string; name: string };
-}
-
-/**
- * Map-backed world-pack store with the never-replace `create` and the
- * conditional `replaceIfUnchanged` contracts the real managers implement
- * (see the storage contract tests). A pack's fingerprint is its JSON.
- */
-function createWorldPackDouble(packs: Map<string, StoredPack>): IWorldPackManager {
-  const fingerprint = (pack: unknown) => JSON.stringify(pack);
-  return {
-    get: vi.fn(async (id: string) => packs.get(id) ?? null),
-    save: vi.fn(async (id: string, pack: unknown) => {
-      packs.set(id, pack as StoredPack);
-    }),
-    create: vi.fn(async (baseId: string, build: (id: string) => unknown) => {
-      let packId = baseId;
-      for (let n = 2; packs.has(packId); n++) packId = `${baseId}-${n}`;
-      const pack = build(packId) as StoredPack;
-      packs.set(packId, pack);
-      return { packId, fingerprint: fingerprint(pack) };
-    }),
-    replaceIfUnchanged: vi.fn(async (id: string, expected: string, pack: unknown) => {
-      const stored = packs.get(id);
-      if (!stored) return { status: "missing" as const };
-      if (fingerprint(stored) !== expected) return { status: "changed" as const };
-      packs.set(id, pack as StoredPack);
-      return { status: "replaced" as const, fingerprint: fingerprint(pack) };
-    }),
-    delete: vi.fn(async (id: string) => {
-      packs.delete(id);
-    }),
-    list: vi.fn(async () => [...packs.keys()]),
-  };
 }
 
 function worldSeed(seedId: string, name: string) {
@@ -92,7 +61,7 @@ function createContext(sessions: SessionState[]) {
   };
   const ctx: ToolContext = {
     sessions: createSessionManagerDouble(sessionMap),
-    worldPacks: createWorldPackDouble(packs),
+    worldPacks: createWorldPackManagerDouble(packs),
     getRules: vi.fn(async () => getDefaultRulesContext()),
     eventBus,
   };

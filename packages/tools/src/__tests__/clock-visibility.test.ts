@@ -32,6 +32,7 @@ import { StartSituationClockInputSchema } from "../clocks/start-situation-clock.
 import { autoTickClocks } from "../clocks/auto-tick.js";
 import { EventTypes } from "../events/channels.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 function makeClock(overrides: Partial<ActiveClock> = {}): ActiveClock {
   return {
@@ -103,14 +104,7 @@ function makeCtx(session: SessionState) {
 
   const sessionManager = createSessionManagerDouble(sessions);
 
-  const worldPackManager: IWorldPackManager = {
-    get: vi.fn(async () => null),
-    save: vi.fn(),
-    create: vi.fn(),
-    replaceIfUnchanged: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => []),
-  };
+  const worldPackManager: IWorldPackManager = createWorldPackManagerDouble();
 
   const eventBus: IEventBus = {
     publish: vi.fn(),

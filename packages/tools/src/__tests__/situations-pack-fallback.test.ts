@@ -27,6 +27,7 @@ import {
   ImportLeadsAsCluesInputSchema,
 } from "../portable-clues/import-leads-as-clues.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 const PACK_ID = "world:test-pack";
 
@@ -127,14 +128,9 @@ function makeCtx(session: SessionState, pack: unknown = makePack()) {
 
   const sessionManager = createSessionManagerDouble(sessions);
 
-  const worldPackManager: IWorldPackManager = {
-    get: vi.fn(async (packId: string) => (packId === PACK_ID ? pack : null)),
-    save: vi.fn(),
-    create: vi.fn(),
-    replaceIfUnchanged: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => [PACK_ID]),
-  };
+  const worldPackManager: IWorldPackManager = createWorldPackManagerDouble(
+    new Map([[PACK_ID, pack]])
+  );
 
   const eventBus: IEventBus = {
     publish: vi.fn(),
