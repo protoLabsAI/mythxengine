@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineSharedTool, type ActionStakes } from "@mythxengine/types";
+import { BASE_FITD, defineSharedTool, type ActionStakes } from "@mythxengine/types";
 import { getFitd, type RulesContext } from "@mythxengine/engine";
 
 /**
@@ -138,7 +138,15 @@ export const suggestActionsTool = defineSharedTool({
     if (!session) {
       throw new Error(`Session not found: ${input.sessionId}`);
     }
-    const { positionEffect } = getFitd((await ctx.getRules(session)) as RulesContext);
+    // A world that won't load shouldn't cost the turn its chips: the frame
+    // falls back to free text with no affordances at all. Keep the default
+    // framing instead, as the chat route does when its rules load fails.
+    let positionEffect = BASE_FITD.positionEffect;
+    try {
+      positionEffect = getFitd((await ctx.getRules(session)) as RulesContext).positionEffect;
+    } catch (err) {
+      console.warn(`[suggest_actions] rules load failed for ${input.sessionId}:`, err);
+    }
 
     // Ids are derived rather than model-supplied: the model has no reason
     // to invent stable ones, and the frame needs them unique for React

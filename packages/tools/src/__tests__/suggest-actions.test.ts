@@ -122,6 +122,33 @@ describe("suggest_actions", () => {
     expect(out.message).toContain("3 actions (2 with pre-roll stakes)");
   });
 
+  it("keeps the default framing when the world's rules won't load", async () => {
+    // The frame has no affordances at all if this throws, so a broken pack
+    // costs the turn its chips
+    const ctx = contextFor(getDefaultRulesContext());
+    (ctx.getRules as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new Error("world pack is not JSON")
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const out = (await suggestActionsTool.handler(
+      suggestActionsTool.inputSchema.parse({
+        sessionId: "s1",
+        actions: [{ label: "Pick the lock", stakes: { ability: "WIT", difficulty: "hard" } }],
+      }),
+      ctx
+    )) as SuggestActionsOutput;
+
+    expect(out.actions[0].stakes).toEqual({
+      position: "risky",
+      effect: "standard",
+      ability: "WIT",
+      difficulty: "hard",
+    });
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it("refuses an unknown session", async () => {
     await expect(run({ sessionId: "nope", actions: [{ label: "Wait" }] })).rejects.toThrow(
       "Session not found: nope"
