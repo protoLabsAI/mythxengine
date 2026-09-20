@@ -14,7 +14,7 @@ import type {
   Position,
   EffectLevel,
 } from "@mythxengine/types";
-import { effectLevelToMultiplier } from "@mythxengine/types";
+import { effectLevelToMultiplier, equippedArmorValue } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
 import { calculateDamage } from "./damage.js";
@@ -191,6 +191,12 @@ function getArmorValue(defender: Character | Enemy): number {
     return defender.armor;
   }
 
+  // A character with an itemized inventory is armoured by what it wears:
+  // equipping replaces, and broken armor protects nothing until repaired
+  // (#824). Only when nothing is equipped do the legacy fields speak.
+  const worn = equippedArmorValue((defender as Character).inventory);
+  if (worn !== undefined) return worn;
+
   // For characters, check explicit armorValue in equipment
   const equipment = (defender as Character).equipment;
   if (equipment?.armorValue !== undefined) {
@@ -343,7 +349,29 @@ export function resolveAttack(options: AttackOptions): AttackResult {
   // bites, a "limited" graze can round to zero on small numbers.
   if (outcome === "partial") {
     const baseGraze = Math.floor(baseDamage * rules.rules.mechanics.damage.grazeMultiplier);
-    const grazeDamage = Math.floor(baseGraze * effectMultiplier);
+    // Where armor is a threshold, a graze meets it like any other hit
+    // (#824). `baseDamage` is already past the armor, so the graze is
+    // taken from the damage *before* it and then measured against the
+    // armor: under it the graze does nothing, at or above it the armor
+    // breaks and the rest goes through. Without this, a run of grazes
+    // chipped a character down through armor that never broke.
+    const breaks = rules.rules.mechanics.damage.armorBreaks && armor > 0;
+    let grazeDamage: number;
+    let grazeBreaksArmor = false;
+    if (breaks) {
+      const beforeArmor = damageResult.rawDamage - damageResult.damageReduction;
+      const rawGraze = Math.floor(
+        Math.floor(beforeArmor * rules.rules.mechanics.damage.grazeMultiplier) *
+          damageMultiplierInfo.multiplier *
+          effectMultiplier
+      );
+      grazeBreaksArmor = rawGraze >= armor;
+      grazeDamage = grazeBreaksArmor
+        ? Math.max(rules.rules.mechanics.damage.minimumDamage, rawGraze - armor)
+        : 0;
+    } else {
+      grazeDamage = Math.floor(baseGraze * effectMultiplier);
+    }
     const defenderHpRemaining = defender.hp.current - grazeDamage;
 
     return {
@@ -351,6 +379,7 @@ export function resolveAttack(options: AttackOptions): AttackResult {
       outcome,
       roll: { ...attackRoll, total: attackTotal },
       grazeDamage,
+      ...(grazeBreaksArmor ? { armorDestroyed: true } : {}),
       defenderHpRemaining,
       advantageState,
       damageModification,

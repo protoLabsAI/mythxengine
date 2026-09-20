@@ -223,6 +223,21 @@ export function getEquippedItems(inventory: CharacterInventory): Item[] {
 }
 
 /**
+ * The armor the equipped items provide: every equipped armor piece that
+ * isn't broken, summed. Shields count, since a shield occupies its own
+ * slot. Returns undefined when the character has no itemized inventory or
+ * no armor equipped, so the caller can fall back to the legacy fields.
+ */
+export function equippedArmorValue(inventory?: CharacterInventory): number | undefined {
+  if (!inventory || inventory.mode !== "itemized") return undefined;
+  const armor = getEquippedItems(inventory).filter(
+    (item): item is Item & { armorValue?: number; broken?: boolean } => item.type === "armor"
+  );
+  if (armor.length === 0) return undefined;
+  return armor.reduce((total, item) => (item.broken ? total : total + (item.armorValue ?? 0)), 0);
+}
+
+/**
  * Calculate current encumbrance status
  */
 export function getEncumbranceStatus(inventory: CharacterInventory): EncumbranceStatus {

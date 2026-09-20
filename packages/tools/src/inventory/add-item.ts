@@ -20,6 +20,7 @@ import {
   ArmorCategorySchema,
 } from "@mythxengine/types";
 import { EventTypes, emitInventoryEvent } from "../events/index.js";
+import { packItemToInventoryItem } from "./pack-item.js";
 import { generateItemId } from "./helpers.js";
 
 /**
@@ -280,13 +281,13 @@ export const addItemTool = defineSharedTool({
         throw new Error(`Inventory full (${inventory.maxSlots} slots)`);
       }
 
-      // Create new item instance from template
-      newItem = {
-        ...template,
+      // Create new item instance from template, in the inventory's shape:
+      // a pack describes items its own way (#824)
+      newItem = packItemToInventoryItem(template, {
         id: generateItemId(),
         templateId: input.templateId,
         quantity: input.quantity,
-      } as Item;
+      });
     } else if (input.customItem) {
       // Create custom item
       const custom = input.customItem;

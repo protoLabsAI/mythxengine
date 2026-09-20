@@ -121,6 +121,13 @@ export const WeaponFieldsSchema = EquipmentFieldsSchema.extend({
 export const ArmorFieldsSchema = EquipmentFieldsSchema.extend({
   armorCategory: ArmorCategorySchema.optional(),
   armorValue: z.number().int().nonnegative().default(0),
+  /**
+   * Broken armor protects nothing until it's repaired or replaced. A hit
+   * that meets or exceeds its armor value breaks it in worlds with
+   * `mechanics.damage.armorBreaks` (#787); `repair_item` clears it. The
+   * item keeps its identity and value rather than being zeroed (#824).
+   */
+  broken: z.boolean().optional(),
 });
 
 /**

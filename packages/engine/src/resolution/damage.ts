@@ -70,7 +70,9 @@ export function calculateDamage(
         armorDestroyed: armor > 0,
       };
     }
-    if (afterReduction < armor) {
+    // Only when there is armor: with none, a hit below zero is just a
+    // small hit, and minimumDamage still applies (#824)
+    if (armor > 0 && afterReduction < armor) {
       return {
         damage: 0,
         roll,

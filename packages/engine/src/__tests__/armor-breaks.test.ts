@@ -44,6 +44,18 @@ describe("calculateDamage with breaking armor", () => {
     expect(hit(6, 0, breaking())).toMatchObject({ damage: 6, armorDestroyed: false });
   });
 
+  it("doesn't take the below-armor branch when there is no armor", () => {
+    // A negative modifier can take a roll below zero; with no armor that's
+    // a small hit, and minimumDamage still applies (#824)
+    const floored = createRulesContext({
+      mechanics: { damage: { armorBreaks: true, minimumDamage: 1 } },
+    });
+    expect(calculateDamage(fixed(1), -5, 0, createRNG(1), floored)).toMatchObject({
+      damage: 1,
+      armorDestroyed: false,
+    });
+  });
+
   it("lets an anti-armor weapon ignore and destroy armor", () => {
     expect(hit(6, 10, breaking(), { antiArmor: true })).toMatchObject({
       damage: 6,
@@ -187,13 +199,32 @@ describe("resolveAttack with breaking armor", () => {
     expect(result.damage).toBe(17);
   });
 
-  it("doesn't break armor on a graze or a miss", () => {
+  it("doesn't break armor on a miss", () => {
     const weapon = fixed(20);
-    for (const outcome of ["partial", "failure"] as const) {
-      const result = attack(seedFor(outcome, weapon), weapon, 3);
-      expect(result.outcome).toBe(outcome);
-      expect(result.armorDestroyed).toBeUndefined();
-    }
+    const result = attack(seedFor("failure", weapon), weapon, 3);
+    expect(result.outcome).toBe("failure");
+    expect(result.armorDestroyed).toBeUndefined();
+  });
+
+  it("measures a graze against the armor like any other hit (#824)", () => {
+    // A graze of 20 × 0.5 = 10 is well past armor 3, so it breaks it and
+    // 7 gets through. Before #824 the graze was taken from the already
+    // post-armor damage and never broke anything, so a run of grazes
+    // chipped a character down through armor that stayed intact.
+    const weapon = fixed(20);
+    const big = attack(seedFor("partial", weapon), weapon, 3);
+    expect(big.outcome).toBe("partial");
+    expect(big.armorDestroyed).toBe(true);
+    expect(big.grazeDamage).toBe(7);
+  });
+
+  it("a graze under the armor does nothing and leaves it intact", () => {
+    // 6 × 0.5 = 3, under armor 5
+    const weapon = fixed(6);
+    const small = attack(seedFor("partial", weapon), weapon, 5);
+    expect(small.outcome).toBe("partial");
+    expect(small.grazeDamage).toBe(0);
+    expect(small.armorDestroyed).toBeUndefined();
   });
 
   it("takes the defender's damage reduction off first", () => {
