@@ -9,6 +9,12 @@
  * new one, so a changed `rules` block takes effect on the next call with
  * no invalidation step and no restart — including when another process
  * wrote the change.
+ *
+ * That freshness is the store's half of the contract: a store that serves
+ * one cached object for a pack id regardless of what was written (as
+ * `FileWorldPackManager.get()` does) makes this cache stale with it.
+ * `SqliteWorldPackManager` holds up its end by checking the row's
+ * revision on every `get()`.
  */
 
 import type { IWorldPackManager, SessionState } from "@mythxengine/types";
