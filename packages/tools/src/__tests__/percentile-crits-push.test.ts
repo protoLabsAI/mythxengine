@@ -16,6 +16,7 @@ import { createRulesContext, type RulesContext } from "@mythxengine/engine";
 import { rollTestTool, RollTestInputSchema } from "../dice/roll-test.js";
 import { pushRollTool, PushRollInputSchema } from "../stress/push-roll.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 const d100 = (): RulesContext =>
   createRulesContext({
@@ -57,12 +58,7 @@ function setup(seed: number) {
     deadlines: [],
     currentLocationId: null,
   } as unknown as SessionState;
-  const worldPacks: IWorldPackManager = {
-    get: vi.fn(async () => null),
-    save: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => []),
-  };
+  const worldPacks: IWorldPackManager = createWorldPackManagerDouble();
   const eventBus: IEventBus = {
     publish: vi.fn(),
     subscribe: vi.fn(() => () => {}),
