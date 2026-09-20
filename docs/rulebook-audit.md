@@ -282,21 +282,27 @@ with one canonical answer.
 - **Canonical source:**
   `packages/types/src/rules/mechanics.ts` (`RollUnderConfig`),
   `packages/engine/src/rules/context.ts` (`isRollUnder`, `getTestDice`),
-  `packages/engine/src/resolution/test.ts` (margin flip),
+  `packages/engine/src/resolution/test.ts` (roll-under target),
   `packages/engine/src/rules/custom-test.ts` (custom-test comparator)
 - **Current behavior:** Default is roll-over d20; world packs can
   enable roll-under by setting
   `mechanics.rollUnder = { enabled: true, dice: "d100" }`.
-  - `resolveTest` picks dice via `getTestDice()` and flips the
-    margin to `difficulty - total` when `rollUnder.enabled`, so the
-    same five-tier ladder applies (positive margin = succeeded by
-    that much).
+  - `resolveTest` picks dice via `getTestDice()`. When
+    `rollUnder.enabled`, ability + skill + modifiers are the target
+    and the raw die is compared against it: `margin = target - die`,
+    so the same five-tier ladder applies (positive margin = succeeded
+    by that much). The named difficulty is not used. `rollUnder.zeroBased`
+    reads the die 0-based (d100 = 00–99). (#781)
   - Custom tests still use the explicit under-the-target comparator
     when `roll.underAbility` is set (`custom-test.ts`).
-- **Drift:** None — the comparator-flip in `resolveTest` matches
-  the custom-test path; both honor `RollUnderConfig`.
-- **Extensibility:** ✓ — full `RollUnderConfig`, honored by both
-  `resolveTest` and `resolveCustomTest`.
+- **Drift:** Custom tests do not read `RollUnderConfig`: they use
+  their own per-test `underAbility`, ignore `rollUnder.dice` and
+  `zeroBased`, and compare the raw die without modifiers (#785).
+  Attacks and initiative are always d20 roll-over (#788). Advantage
+  only applies to a d20 (#783).
+- **Extensibility:** partial — `resolveTest` (`roll_test`) honours
+  `enabled`, `dice` and `zeroBased`. A d100 world must also rescale
+  `outcomeThresholds`: the defaults are sized for a d20.
 
 ---
 
@@ -1022,7 +1028,7 @@ world tune today, mapped to whether the engine respects it:
 | `mechanics.defense.base / ability`                                                                                                                             | `rules/mechanics.ts`    | ✓ (`formula` was removed as it was never honored)                                                          |
 | `mechanics.damage.addAbility / subtractArmor / minimumDamage / grazeMultiplier`                                                                                | same                    | ✓ (in `calculateDamage` and combat resolver)                                                               |
 | `mechanics.criticals.successOn / failureOn / damageMultiplier / autoSuccess / autoFailure`                                                                     | same                    | ✓                                                                                                          |
-| `mechanics.rollUnder.enabled / dice`                                                                                                                           | same                    | ✓ — `resolveTest` now flips margin to `difficulty - total` when enabled; `resolveCustomTest` already did   |
+| `mechanics.rollUnder.enabled / dice`                                                                                                                           | same                    | partial — `roll_test` rolls the raw die under ability + skill + mods (#781); combat still d20 (#788)       |
 | `mechanics.advantage.dice`                                                                                                                                     | same                    | ✓ (best-of-two on the configured dice)                                                                     |
 | `mechanics.resistanceMultiplier / vulnerabilityMultiplier`                                                                                                     | same                    | ✓ (combat damage path)                                                                                     |
 | `mechanics.outcomeThresholds.criticalSuccess / success / partial`                                                                                              | same                    | ✓ — schema also enforces `criticalSuccess >= success >= partial`                                           |
@@ -1132,6 +1138,10 @@ Resolved alongside the drift items on `consolidate/rulebook-prep`:
   flips its margin (`difficulty - total`) when `rollUnder.enabled`,
   so `roll_test` produces correct outcomes in d100 systems and
   matches the comparator already used in `resolveCustomTest`.
+  _Correction (#781): that flip still added the modifiers to the die
+  and compared against a fixed difficulty, so bonuses made success
+  harder. `resolveTest` now uses ability + skill + modifiers as the
+  target._
 - **Dead `MechanicsConfig` options pruned (Ch. 4.3 / Ch. 11).**
   Removed `defense.formula`, `advantage.advantageMethod`,
   `advantage.bonusAmount`, `rollUnder.criticalSuccessRange`, and

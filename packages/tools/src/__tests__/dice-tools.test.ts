@@ -12,7 +12,12 @@ import type {
   Character,
 } from "@mythxengine/types";
 import { rollDiceTool, rollTestTool, rollCustomTestTool } from "../dice/index.js";
-import { getDefaultRulesContext, resetDefaultRulesCache } from "@mythxengine/engine";
+import { RollTestInputSchema } from "../dice/roll-test.js";
+import {
+  createRulesContext,
+  getDefaultRulesContext,
+  resetDefaultRulesCache,
+} from "@mythxengine/engine";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
@@ -255,6 +260,38 @@ describe("rollTestTool", () => {
     expect(result.roll.advantage?.bothRolls).toHaveLength(2);
   });
 
+  it("rolls under ability + modifiers in a roll-under world and ignores difficulty", async () => {
+    const { ctx, sessions } = createMockContext();
+    ctx.getRules = vi.fn(async () =>
+      createRulesContext({
+        mechanics: { rollUnder: { enabled: true, dice: "d100", zeroBased: true } },
+      })
+    );
+    sessions.set("test-session", createMockSession("test-session"));
+
+    const envelope = await rollTestTool.handler(
+      {
+        sessionId: "test-session",
+        characterId: "hero",
+        ability: "STR",
+        difficulty: "hard",
+        modifiers: [{ source: "training", amount: 40 }],
+        position: "risky",
+        effectLevel: "standard",
+      },
+      ctx
+    );
+
+    const result = envelope.result;
+    expect(result.difficulty).toBe(42); // STR 2 + 40
+    expect(result.roll.total).toBe(result.roll.natural);
+    expect(result.roll.natural).toBeGreaterThanOrEqual(0);
+    expect(result.roll.natural).toBeLessThanOrEqual(99);
+    expect(result.margin).toBe(42 - result.roll.natural);
+    expect(envelope.summary).toContain("risky");
+    expect(envelope.summary).not.toContain("hard");
+  });
+
   it("throws on invalid session", async () => {
     const { ctx } = createMockContext();
 
@@ -289,6 +326,79 @@ describe("rollTestTool", () => {
         ctx
       )
     ).rejects.toThrow("Character not found");
+  });
+});
+
+describe("rollTestTool character resolution", () => {
+  const test = (sessionId: string, characterId: string) =>
+    RollTestInputSchema.parse({ sessionId, characterId, ability: "STR" });
+
+  /** A session with a second character, optionally sharing the first's name. */
+  function twoCharacters(sameName: boolean) {
+    const { ctx, sessions } = createMockContext();
+    const session = createMockSession("s1");
+    const twin = createMockCharacter("hero-2", sameName ? "Test Hero" : "Other Hero");
+    session.characters[twin.id] = twin;
+    sessions.set("s1", session);
+    return { ctx, sessions };
+  }
+
+  // The gate runs before the handler: its denial reasons are what the model
+  // reads to fix its next call, so they carry the available names.
+  describe("the gate", () => {
+    it("denies an unknown session", async () => {
+      const { ctx } = createMockContext();
+      await expect(rollTestTool.gate!(test("nope", "hero"), ctx)).resolves.toEqual({
+        allow: false,
+        reason: "Session not found: nope.",
+      });
+    });
+
+    it("allows the canonical id", async () => {
+      const { ctx } = twoCharacters(false);
+      await expect(rollTestTool.gate!(test("s1", "hero"), ctx)).resolves.toEqual({ allow: true });
+    });
+
+    it("allows a name in any case, with surrounding space", async () => {
+      const { ctx } = twoCharacters(false);
+      await expect(rollTestTool.gate!(test("s1", "  tEsT hErO "), ctx)).resolves.toEqual({
+        allow: true,
+      });
+    });
+
+    it("denies an ambiguous name and asks for the UUID", async () => {
+      const { ctx } = twoCharacters(true);
+      const decision = await rollTestTool.gate!(test("s1", "test hero"), ctx);
+      if (decision.allow) throw new Error("expected a denial");
+      expect(decision.reason).toContain('Ambiguous character "test hero"');
+      expect(decision.reason).toContain("matches 2 characters");
+    });
+
+    it("denies an unknown name and lists the ones there are", async () => {
+      const { ctx } = twoCharacters(false);
+      const decision = await rollTestTool.gate!(test("s1", "Nobody"), ctx);
+      if (decision.allow) throw new Error("expected a denial");
+      expect(decision.reason).toContain('Character not found: "Nobody"');
+      expect(decision.reason).toContain('"Test Hero"');
+      expect(decision.reason).toContain('"Other Hero"');
+    });
+  });
+
+  describe("the handler", () => {
+    it("takes a name in any case and reports the canonical id", async () => {
+      const { ctx } = twoCharacters(false);
+      const envelope = await rollTestTool.handler(test("s1", "TEST HERO"), ctx);
+      // The envelope keys by character.id, not by what the caller passed
+      expect(envelope.result.characterId).toBe("hero");
+      expect(envelope.summary).toContain("Test Hero");
+    });
+
+    it("refuses an ambiguous name rather than picking one", async () => {
+      const { ctx } = twoCharacters(true);
+      await expect(rollTestTool.handler(test("s1", "test hero"), ctx)).rejects.toThrow(
+        /Ambiguous character name "test hero" matches 2 characters/
+      );
+    });
   });
 });
 

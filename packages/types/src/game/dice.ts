@@ -90,6 +90,7 @@ export interface TestResult {
   skillBonus: number;
   otherMods: number;
   totalMod: number;
+  /** The number the roll was compared against: the difficulty in roll-over, the target (ability + skill + modifiers) in roll-under. */
   difficulty: number;
   roll: DiceResult;
   /** @deprecated Use outcome instead. Kept for backwards compatibility. */

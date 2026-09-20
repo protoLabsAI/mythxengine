@@ -63,7 +63,8 @@ export const testsChapter: Chapter = {
                 },
                 {
                   id: "margin",
-                  label: "margin = total − difficulty (or `difficulty − total` for roll-under)",
+                  label:
+                    "margin = total − difficulty (roll-under: target − die, where target = ability + skill + modifiers)",
                   next: ["outcome"],
                 },
                 {
