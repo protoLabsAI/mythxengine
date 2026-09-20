@@ -17,7 +17,12 @@ const config: StorybookConfig = {
     getAbsolutePath("@storybook/addon-vitest"),
   ],
   framework: getAbsolutePath("@storybook/react-vite"),
-  staticDirs: ["../storybook-public"],
+  staticDirs: [
+    "../storybook-public",
+    // globals.css (pulled in by stories/storybook.css) loads the pixel fonts from
+    // /fonts. Only the fonts — the web app's sw.js and manifest stay out.
+    { from: "../apps/web/public/fonts", to: "/fonts" },
+  ],
 
   async viteFinal(config) {
     const { mergeConfig } = await import("vite");

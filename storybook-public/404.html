@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>404 — GlyphKit Storybook</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #0a0a0c;
+        color: #f0f0f5;
+        font-family: ui-monospace, monospace;
+      }
+      a {
+        color: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      Load-bearing: without a 404.html, Cloudflare Pages answers every missing
+      path with index.html (200) plus its modulepreload Link headers. Those
+      relative links resolve against the missing path, each one falls back to
+      index.html again, and the browser preloads itself to death.
+    -->
+    <p>404 — not found. <a href="/">Back to GlyphKit Storybook</a></p>
+  </body>
+</html>
