@@ -16,6 +16,7 @@ import type {
 import { createRulesContext, getDefaultRulesContext, type RulesContext } from "@mythxengine/engine";
 import { attackTool, AttackInputSchema } from "../combat/attack.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 const breaking = () => createRulesContext({ mechanics: { damage: { armorBreaks: true } } });
 
@@ -80,14 +81,7 @@ function setup(rules: RulesContext, seed: number, character: Character = pc(), d
     currentLocationId: null,
   } as unknown as SessionState;
   const sessions = new Map<string, SessionState>([["s1", session]]);
-  const worldPacks: IWorldPackManager = {
-    get: vi.fn(async () => null),
-    save: vi.fn(),
-    create: vi.fn(),
-    replaceIfUnchanged: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => []),
-  };
+  const worldPacks: IWorldPackManager = createWorldPackManagerDouble();
   const publish = vi.fn();
   const eventBus: IEventBus = {
     publish,

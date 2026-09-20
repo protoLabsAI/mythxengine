@@ -25,6 +25,7 @@ import {
   AddCombatConditionInputSchema,
 } from "../combat/add-combat-condition.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 const score = (id: string, name: string, category: "stat" | "save"): AbilityDefinition => ({
   id,
@@ -56,14 +57,7 @@ const sheet = { STR: 35, SPD: 40, INT: 45, CMB: 30, SAN: 25, FEAR: 30, BODY: 28 
 
 function setup(rules: RulesContext) {
   const sessions = new Map<string, SessionState>();
-  const worldPacks: IWorldPackManager = {
-    get: vi.fn(async () => null),
-    save: vi.fn(),
-    create: vi.fn(),
-    replaceIfUnchanged: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => []),
-  };
+  const worldPacks: IWorldPackManager = createWorldPackManagerDouble();
   const eventBus: IEventBus = {
     publish: vi.fn(),
     subscribe: vi.fn(() => () => {}),

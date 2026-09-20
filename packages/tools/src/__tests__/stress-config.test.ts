@@ -19,6 +19,7 @@ import { flashbackTool } from "../stress/flashback.js";
 import { recoverStressTool } from "../stress/recover-stress.js";
 import { getStressTool } from "../stress/get-stress.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 function makeSession(stress?: { current: number; max: number }): SessionState {
   return {
@@ -53,14 +54,7 @@ function makeSession(stress?: { current: number; max: number }): SessionState {
 
 function makeCtx(session: SessionState, stressConfig: Partial<StressConfig>) {
   const sessions = new Map<string, SessionState>([[session.metadata.id, session]]);
-  const worldPacks: IWorldPackManager = {
-    get: vi.fn(async () => null),
-    save: vi.fn(),
-    create: vi.fn(),
-    replaceIfUnchanged: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => []),
-  };
+  const worldPacks: IWorldPackManager = createWorldPackManagerDouble();
   const eventBus: IEventBus = {
     publish: vi.fn(),
     subscribe: vi.fn(() => () => {}),

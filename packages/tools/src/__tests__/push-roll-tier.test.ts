@@ -20,6 +20,7 @@ import { DEFAULT_OUTCOME_THRESHOLDS } from "@mythxengine/types";
 import { getDefaultRulesContext, determineOutcome } from "@mythxengine/engine";
 import { pushRollTool, PushRollInputSchema } from "../stress/push-roll.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 function makeSession(id: string, opts: Partial<SessionState> = {}): SessionState {
   return {
@@ -57,14 +58,7 @@ function makeCtx(session: SessionState) {
 
   const sessionManager = createSessionManagerDouble(sessions);
 
-  const worldPackManager: IWorldPackManager = {
-    get: vi.fn(async () => null),
-    save: vi.fn(),
-    create: vi.fn(),
-    replaceIfUnchanged: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => []),
-  };
+  const worldPackManager: IWorldPackManager = createWorldPackManagerDouble();
 
   const eventBus: IEventBus = {
     publish: vi.fn(),

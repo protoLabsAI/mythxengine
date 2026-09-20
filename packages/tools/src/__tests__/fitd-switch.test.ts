@@ -23,6 +23,7 @@ import {
 import { flashbackTool } from "../stress/flashback.js";
 import { getStressTool } from "../stress/get-stress.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 const OFF = { positionEffect: false, gmMoves: false, stressSpends: false, clockAutoTick: false };
 
@@ -94,14 +95,7 @@ function setup(rules: RulesContext, seed = 3) {
     activeClocks: [clock()],
   } as unknown as SessionState;
   const sessions = new Map<string, SessionState>([["s1", session]]);
-  const worldPacks: IWorldPackManager = {
-    get: vi.fn(async () => null),
-    save: vi.fn(),
-    create: vi.fn(),
-    replaceIfUnchanged: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => []),
-  };
+  const worldPacks: IWorldPackManager = createWorldPackManagerDouble();
   const eventBus: IEventBus = {
     publish: vi.fn(),
     subscribe: vi.fn(() => () => {}),

@@ -22,6 +22,7 @@ import { recoverStressTool } from "../stress/recover-stress.js";
 import { getStressTool } from "../stress/get-stress.js";
 import { adjustStressTool, AdjustStressInputSchema } from "../stress/adjust-stress.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 /** A penalty-model world: stress and its minimum start at 2, max 20. */
 function penalty(overrides: Partial<StressConfig> = {}): RulesContext {
@@ -89,14 +90,7 @@ function setup(rules: RulesContext, character: Character | null = pc(), seed = 1
     currentLocationId: null,
   } as unknown as SessionState;
   const sessions = new Map<string, SessionState>([["s1", session]]);
-  const worldPacks: IWorldPackManager = {
-    get: vi.fn(async () => null),
-    save: vi.fn(),
-    create: vi.fn(),
-    replaceIfUnchanged: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => []),
-  };
+  const worldPacks: IWorldPackManager = createWorldPackManagerDouble();
   const publish = vi.fn();
   const eventBus: IEventBus = {
     publish,

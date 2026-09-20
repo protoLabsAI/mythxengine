@@ -28,6 +28,7 @@ import {
 import { takeRestTool, TakeRestInputSchema } from "../rest/take-rest.js";
 import { useItemTool } from "../inventory/use-item.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 /** Two wound tables: "gunshot" rolls 1d10, "sure" always rolls 1. */
 const wounds = (): RulesContext =>
@@ -124,14 +125,7 @@ function setup(
     currentLocationId: null,
   } as unknown as SessionState;
   const sessions = new Map<string, SessionState>([["s1", session]]);
-  const worldPacks: IWorldPackManager = {
-    get: vi.fn(async () => null),
-    save: vi.fn(),
-    create: vi.fn(),
-    replaceIfUnchanged: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => []),
-  };
+  const worldPacks: IWorldPackManager = createWorldPackManagerDouble();
   const eventBus: IEventBus = {
     publish: vi.fn(),
     subscribe: vi.fn(() => () => {}),

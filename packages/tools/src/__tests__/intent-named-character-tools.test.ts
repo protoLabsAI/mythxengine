@@ -25,6 +25,7 @@ import {
 import { ApplyConditionInputSchema } from "../characters/apply-condition.js";
 import { getDefaultRulesContext } from "@mythxengine/engine";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 function createMockCharacter(id: string, name: string): Character {
   return {
@@ -83,14 +84,7 @@ function createMockContext(session: SessionState): {
   const publishedEvents: PublishedEvent[] = [];
 
   const sessionManager = createSessionManagerDouble(sessions);
-  const worldPackManager: IWorldPackManager = {
-    get: vi.fn(async () => null),
-    save: vi.fn(),
-    create: vi.fn(),
-    replaceIfUnchanged: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => []),
-  };
+  const worldPackManager: IWorldPackManager = createWorldPackManagerDouble();
   const eventBus: IEventBus = {
     publish: vi.fn((channel: string, event: BusEvent) => {
       publishedEvents.push({ channel, event });

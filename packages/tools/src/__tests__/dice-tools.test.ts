@@ -14,6 +14,7 @@ import type {
 import { rollDiceTool, rollTestTool, rollCustomTestTool } from "../dice/index.js";
 import { getDefaultRulesContext, resetDefaultRulesCache } from "@mythxengine/engine";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
+import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
 
 // Create a proper mock character with full type
 function createMockCharacter(id: string, name: string): Character {
@@ -95,14 +96,7 @@ function createMockContext(): {
     },
   });
 
-  const worldPackManager: IWorldPackManager = {
-    get: vi.fn(async () => null),
-    save: vi.fn(),
-    create: vi.fn(),
-    replaceIfUnchanged: vi.fn(),
-    delete: vi.fn(),
-    list: vi.fn(async () => []),
-  };
+  const worldPackManager: IWorldPackManager = createWorldPackManagerDouble();
 
   const eventBus: IEventBus = {
     publish: vi.fn(),
