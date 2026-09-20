@@ -122,6 +122,27 @@ describe("resistConsequence", () => {
     expect(minorResult.stressCost).toBeLessThanOrEqual(1);
   });
 
+  it("never charges more for a reduced resist than the world's own cost", () => {
+    // A world can price a severity at 0; succeeding at the roll must not
+    // turn that into 1
+    const character = createTestCharacter({
+      abilities: { STR: 2, AGI: 1, WIT: 3, CON: 4 },
+      stress: { current: 0, max: 9 },
+    });
+    const config = { resistSeverityCosts: { minor: 0, moderate: 2, severe: 3 } };
+
+    for (let seed = 1; seed <= 50; seed++) {
+      const result = resistConsequence({
+        character,
+        resistAbility: "CON",
+        severity: "minor",
+        rng: createRNG(seed),
+        config,
+      });
+      expect(result.stressCost).toBe(0);
+    }
+  });
+
   it("can reduce cost on high ability roll (>= 5)", () => {
     const character = createTestCharacter({
       abilities: { STR: 2, AGI: 1, WIT: 3, CON: 4 }, // High CON

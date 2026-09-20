@@ -134,7 +134,9 @@ export function resistConsequence(options: ResistOptions): ResistResult {
   const resistTotal = rollResult.total + abilityMod;
 
   const reduced = resistTotal >= config.resistThreshold;
-  const finalCost = reduced ? Math.max(1, baseCost - 1) : baseCost;
+  // A reduction never costs more than not reducing: the floor of 1 is for
+  // costs there is something to reduce, and a world can set a cost of 0.
+  const finalCost = reduced ? Math.min(baseCost, Math.max(1, baseCost - 1)) : baseCost;
 
   const newStress = currentStress + finalCost;
   const traumaTriggered = newStress > maxStress;

@@ -224,17 +224,15 @@ export function getDefaultRules(): ResolvedRules {
 export function validateRulesConfig(config: WorldRulesConfig): string[] {
   const errors: string[] = [];
 
-  // Validate abilities
-  if (config.abilities?.replace) {
-    if (config.abilities.replace.length === 0) {
-      errors.push("abilities.replace cannot be empty");
-    }
-    const ids = new Set<string>();
-    for (const ability of config.abilities.replace) {
-      if (ids.has(ability.id)) {
+  // Validate abilities. The same checks apply wherever a world declares
+  // one: an added ability with an inverted range breaks the same way a
+  // replaced one does.
+  const checkAbilities = (abilities: AbilityDefinition[], seen: Set<string>): void => {
+    for (const ability of abilities) {
+      if (seen.has(ability.id)) {
         errors.push(`Duplicate ability ID: ${ability.id}`);
       }
-      ids.add(ability.id);
+      seen.add(ability.id);
       if (ability.minValue >= ability.maxValue) {
         errors.push(`Ability ${ability.id}: minValue must be less than maxValue`);
       }
@@ -242,6 +240,13 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
         errors.push(`Ability ${ability.id}: defaultValue must be between minValue and maxValue`);
       }
     }
+  };
+
+  if (config.abilities?.replace) {
+    if (config.abilities.replace.length === 0) {
+      errors.push("abilities.replace cannot be empty");
+    }
+    checkAbilities(config.abilities.replace, new Set<string>());
   }
 
   if (config.abilities?.add) {
@@ -251,6 +256,11 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
         errors.push(`Cannot add ability ${ability.id}: conflicts with base ability`);
       }
     }
+    // An id already taken by `replace` is a duplicate too
+    checkAbilities(
+      config.abilities.add,
+      new Set((config.abilities.replace ?? []).map((a) => a.id))
+    );
   }
 
   if (config.abilities?.override) {

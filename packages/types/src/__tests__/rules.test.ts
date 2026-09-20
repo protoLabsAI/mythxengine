@@ -327,6 +327,74 @@ describe("Full Rules Resolution", () => {
       expect(errors).toContain("Duplicate ability ID: STR");
     });
 
+    it("checks an added ability the same way as a replaced one", () => {
+      // A world that adds SAN with an inverted range breaks exactly as a
+      // replaced ability would, so validation can't only look at `replace`
+      const errors = validateRulesConfig({
+        abilities: {
+          add: [
+            {
+              id: "SAN",
+              name: "Sanity",
+              description: "",
+              minValue: 10,
+              maxValue: 5,
+              defaultValue: 7,
+            },
+            {
+              id: "FEAR",
+              name: "Fear",
+              description: "",
+              minValue: 0,
+              maxValue: 20,
+              defaultValue: 99,
+            },
+            {
+              id: "SAN",
+              name: "Sanity again",
+              description: "",
+              minValue: 0,
+              maxValue: 9,
+              defaultValue: 1,
+            },
+          ],
+        },
+      });
+
+      expect(errors).toContain("Ability SAN: minValue must be less than maxValue");
+      expect(errors).toContain("Ability FEAR: defaultValue must be between minValue and maxValue");
+      expect(errors).toContain("Duplicate ability ID: SAN");
+    });
+
+    it("detects an added ability whose id a replaced one already took", () => {
+      const errors = validateRulesConfig({
+        abilities: {
+          replace: [
+            {
+              id: "GRIT",
+              name: "Grit",
+              description: "",
+              minValue: 0,
+              maxValue: 9,
+              defaultValue: 1,
+            },
+          ],
+          add: [
+            {
+              id: "GRIT",
+              name: "Grit again",
+              description: "",
+              minValue: 0,
+              maxValue: 9,
+              defaultValue: 1,
+            },
+          ],
+        },
+      });
+
+      expect(errors).toContain("Duplicate ability ID: GRIT");
+    });
+
     it("detects invalid ability ranges", () => {
       const errors = validateRulesConfig({
         abilities: {
