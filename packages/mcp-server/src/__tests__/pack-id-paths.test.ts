@@ -18,12 +18,17 @@ const DATA_DIR = mkdtempSync(join(tmpdir(), "mythx-pack-id-paths-test-"));
 process.env.RPG_MCP_DATA_DIR = DATA_DIR;
 
 let saveBook: MCPToolEntry;
+let exportPack: MCPToolEntry;
 let getWorldBooksDir: (packId: string) => string;
+let packs: { save(id: string, pack: unknown): Promise<void> };
 
 beforeAll(async () => {
-  ({ getWorldBooksDir } = await import("../state/worldpacks.js"));
+  const state = await import("../state/worldpacks.js");
+  getWorldBooksDir = state.getWorldBooksDir;
+  packs = state.worldPackManager as typeof packs;
   const books = await import("../tools/books/worldbooks.js");
   saveBook = books.saveBookResultTool;
+  exportPack = (await import("../tools/worldpack/export.js")).exportWorldPackTool;
 });
 
 /** Ids that would leave the books directory, or aren't a path segment. */
@@ -64,6 +69,17 @@ describe("pack ids that reach the filesystem", () => {
 
     expect(wouldLandAt.startsWith(join(DATA_DIR, "books"))).toBe(false);
     expect(existsSync(wouldLandAt)).toBe(false);
+  });
+
+  it("export_world_pack refuses to write a stored pack whose id isn't safe", async () => {
+    // A pack stored before the guard existed can still carry one, so the
+    // id is checked at the write rather than trusted for coming from the
+    // store
+    const packId = "../escaped-export";
+    await packs.save(packId, { meta: { id: packId, name: "Legacy" }, npcs: {} });
+
+    await expect(exportPack.handler({ packId })).rejects.toThrow(/Pack id/);
+    expect(existsSync(resolve(join(DATA_DIR, "exports"), packId + ".json"))).toBe(false);
   });
 
   it("save_book_result still writes under a real id", async () => {
