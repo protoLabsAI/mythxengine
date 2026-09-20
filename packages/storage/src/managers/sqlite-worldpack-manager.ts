@@ -2,7 +2,12 @@
  * SQLite-backed world pack manager
  *
  * Implements IWorldPackManager using a shared SQLite database.
- * Same in-memory cache pattern as FileWorldPackManager.
+ *
+ * Parsed packs are cached, but only served while the row's revision
+ * (compiled_version + updated_at) is unchanged. The database is shared
+ * with other processes (the MCP server and the web app), so a pack
+ * another process rewrote is re-read on the next get() instead of being
+ * served stale until a restart.
  */
 
 import { createHash } from "node:crypto";
@@ -18,6 +23,20 @@ function fingerprintOf(compiled: string): string {
   return createHash("sha256").update(compiled).digest("hex");
 }
 
+interface RevisionRow {
+  compiled_version: number | null;
+  updated_at: string;
+}
+
+/**
+ * Changes on every compiled write: each one bumps compiled_version. The
+ * timestamp tells apart a pack deleted and recreated under the same id,
+ * which starts again at version 0.
+ */
+function revisionOf(row: RevisionRow): string {
+  return `${row.compiled_version ?? 0}:${row.updated_at}`;
+}
+
 /** Indexed columns stored alongside the compiled blob. */
 function indexedColumns(packId: string, pack: unknown) {
   const wcp = pack as WorldContentPack;
@@ -29,10 +48,11 @@ function indexedColumns(packId: string, pack: unknown) {
 }
 
 export class SqliteWorldPackManager implements IWorldPackManager {
-  private cache = new Map<string, WorldContentPack>();
+  private cache = new Map<string, { pack: WorldContentPack; revision: string }>();
   private db: Database;
   private stmts: {
     get: Statement;
+    revision: Statement;
     exists: Statement;
     insert: Statement;
     update: Statement;
@@ -44,7 +64,10 @@ export class SqliteWorldPackManager implements IWorldPackManager {
   constructor(db: Database) {
     this.db = db;
     this.stmts = {
-      get: db.prepare("SELECT compiled FROM world_packs WHERE id = ?"),
+      get: db.prepare(
+        "SELECT compiled, compiled_version, updated_at FROM world_packs WHERE id = ?"
+      ),
+      revision: db.prepare("SELECT compiled_version, updated_at FROM world_packs WHERE id = ?"),
       exists: db.prepare("SELECT 1 FROM world_packs WHERE id = ?"),
       insert: db.prepare(`
         INSERT INTO world_packs (id, name, tagline, tier, status, compiled, created_at, updated_at)
@@ -79,13 +102,20 @@ export class SqliteWorldPackManager implements IWorldPackManager {
 
   async get(packId: string): Promise<WorldContentPack | null> {
     const cached = this.cache.get(packId);
-    if (cached) return cached;
+    if (cached) {
+      const current = this.stmts.revision.get(packId) as RevisionRow | null | undefined;
+      if (current != null && revisionOf(current) === cached.revision) return cached.pack;
+      this.cache.delete(packId);
+    }
 
-    const row = this.stmts.get.get(packId) as { compiled: string } | undefined;
-    if (!row || !row.compiled) return null;
+    const row = this.stmts.get.get(packId) as
+      | (RevisionRow & { compiled: string | null })
+      | null
+      | undefined;
+    if (row == null || !row.compiled) return null;
 
     const pack = JSON.parse(row.compiled) as WorldContentPack;
-    this.cache.set(packId, pack);
+    this.cache.set(packId, { pack, revision: revisionOf(row) });
     return pack;
   }
 
@@ -101,7 +131,8 @@ export class SqliteWorldPackManager implements IWorldPackManager {
 
     this.stmts.upsert.run(packId, name, tagline, tier, "draft", JSON.stringify(pack), now, now);
 
-    this.cache.set(packId, pack as WorldContentPack);
+    // Re-read on the next get(), which also records the new revision.
+    this.cache.delete(packId);
   }
 
   async create(
@@ -122,14 +153,13 @@ export class SqliteWorldPackManager implements IWorldPackManager {
       const compiled = JSON.stringify(pack);
       const now = new Date().toISOString();
       this.stmts.insert.run(packId, name, tagline, tier, "draft", compiled, now, now);
-      return { packId, pack, fingerprint: fingerprintOf(compiled) };
+      return { packId, fingerprint: fingerprintOf(compiled) };
     });
 
     for (let attempt = 1; ; attempt++) {
       try {
-        const { packId, pack, fingerprint } = tryCreate();
-        this.cache.set(packId, pack as WorldContentPack);
-        return { packId, fingerprint };
+        // Not cached here: get() reads it back with its revision.
+        return tryCreate();
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         if (!message.includes("UNIQUE") || attempt >= CREATE_ATTEMPTS) throw err;

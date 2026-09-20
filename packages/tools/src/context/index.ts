@@ -4,10 +4,7 @@
  * Context factories for different transport layers.
  */
 
-export {
-  createMCPContext,
-  createMCPContextFactory,
-} from "./mcp-context.js";
+export { createMCPContext, createMCPContextFactory } from "./mcp-context.js";
 export type { MCPContextConfig } from "./mcp-context.js";
 
 export {
@@ -16,6 +13,8 @@ export {
   createInMemoryEventBus,
 } from "./langgraph-context.js";
 export type { LangGraphContextConfig } from "./langgraph-context.js";
+
+export { createWorldRulesResolver } from "./world-rules.js";
 
 export { createEventCollector } from "./event-collector.js";
 export type { EventCollector } from "./event-collector.js";
