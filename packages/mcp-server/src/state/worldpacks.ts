@@ -7,6 +7,7 @@
 
 import { join } from "path";
 import type { WorldContentPack } from "@mythxengine/worlds";
+import type { ReplaceIfUnchangedResult } from "@mythxengine/types";
 import { getDb, SqliteWorldPackManager } from "@mythxengine/storage";
 import { DB_PATH, BOOKS_DIR, RULES_DIR } from "../config/paths.js";
 
@@ -72,6 +73,21 @@ export class WorldPackManager {
 
   async save(packId: string, pack: WorldContentPack): Promise<void> {
     return _sqliteWorldPackManager.save(packId, pack);
+  }
+
+  async create(
+    baseId: string,
+    build: (packId: string) => WorldContentPack
+  ): Promise<{ packId: string; fingerprint: string }> {
+    return _sqliteWorldPackManager.create(baseId, build);
+  }
+
+  async replaceIfUnchanged(
+    packId: string,
+    expectedFingerprint: string,
+    pack: WorldContentPack
+  ): Promise<ReplaceIfUnchangedResult> {
+    return _sqliteWorldPackManager.replaceIfUnchanged(packId, expectedFingerprint, pack);
   }
 
   async delete(packId: string): Promise<void> {

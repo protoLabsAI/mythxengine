@@ -111,7 +111,8 @@ function toRecord<T extends { id: string }>(items: T[]): Record<string, T> {
 
 export const assembleWorldPackTool = defineSharedTool({
   name: "assemble_world_pack",
-  description: "Combine all generated content into a complete WorldContentPack and save it.",
+  description:
+    "Combine all generated content into a complete WorldContentPack and save it. Never replaces another world: if the seed's id is taken, the pack is saved under a suffixed id (-2, -3, …), reported as `packId`. Re-assembling the same session updates its own pack, unless that pack has been edited since, in which case it is saved as a new pack.",
   inputSchema: AssembleWorldPackInputSchema,
 
   handler: async (input, ctx): Promise<AssembleWorldPackOutput> => {
@@ -221,9 +222,57 @@ export const assembleWorldPackTool = defineSharedTool({
     const errorCount = validationIssues.filter((i) => i.type === "error").length;
     const warningCount = validationIssues.filter((i) => i.type === "warning").length;
 
-    // Save the world pack (even with warnings — only block on errors if desired)
-    const packId = worldSeed.id;
-    await ctx.worldPacks.save(packId, worldPack);
+    // Save the world pack (even with warnings — only block on errors if desired).
+    // Never replace another world. The seed id is a model-written slug, so two
+    // worlds can share it: a taken id gets a suffix instead. Re-assembling
+    // replaces this session's own pack, but only while the store still holds
+    // exactly what this session saved (checked by the store itself, so an edit
+    // or a delete-and-reuse from another process counts); otherwise it
+    // assembles into a new pack.
+    const ownPackId = session.generation.worldPackId;
+    const ownFingerprint = session.generation.worldPackHash;
+    let own: "replaced" | "changed" | "missing" | null = null;
+    let saved: { packId: string; fingerprint: string } | null = null;
+    if (ownPackId && ownFingerprint) {
+      const replace = await ctx.worldPacks.replaceIfUnchanged(ownPackId, ownFingerprint, {
+        ...worldPack,
+        meta: { ...meta, id: ownPackId },
+      });
+      own = replace.status;
+      if (replace.status === "replaced") {
+        saved = { packId: ownPackId, fingerprint: replace.fingerprint };
+      }
+    } else if (ownPackId) {
+      own = "changed"; // no record of what this session saved
+    }
+    saved ??= await ctx.worldPacks.create(worldSeed.id, (id) => ({
+      ...worldPack,
+      meta: { ...meta, id },
+    }));
+    const packId = saved.packId;
+
+    // Record the pack on the session straight away, so a failure below
+    // cannot leave a pack this session doesn't know it owns.
+    // The top-level worldPackId is what the web app uses to link sessions to worlds.
+    session.generation.worldPackId = packId;
+    session.generation.worldPackHash = saved.fingerprint;
+    session.generation.status = "complete";
+    session.worldPackId = packId;
+    await ctx.sessions.save(session);
+
+    // Say why the pack didn't land where the caller would expect it.
+    const reasons: string[] = [];
+    if (ownPackId && packId !== ownPackId) {
+      reasons.push(
+        own === "missing"
+          ? `"${ownPackId}" no longer exists`
+          : `"${ownPackId}" has changed since this session assembled it`
+      );
+    }
+    if (packId !== worldSeed.id && worldSeed.id !== ownPackId) {
+      reasons.push(`"${worldSeed.id}" belongs to another world`);
+    }
+    const idNote = reasons.length > 0 ? ` Saved as "${packId}": ${reasons.join("; ")}.` : "";
 
     // Auto-generate archetype portraits if pixelgen is available
     if (ctx.worldMedia) {
@@ -245,13 +294,6 @@ export const assembleWorldPackTool = defineSharedTool({
       }
     }
 
-    // Update session — set both the generation tracker and the top-level worldPackId
-    // The top-level field is used by the web app to link sessions to worlds
-    session.generation.worldPackId = packId;
-    session.generation.status = "complete";
-    session.worldPackId = packId;
-    await ctx.sessions.save(session);
-
     const validSuffix =
       errorCount > 0
         ? ` Validation: ${errorCount} errors, ${warningCount} warnings.`
@@ -260,7 +302,7 @@ export const assembleWorldPackTool = defineSharedTool({
           : " Validation: passed.";
 
     return {
-      message: `World pack assembled and saved.${validSuffix}`,
+      message: `World pack assembled and saved.${idNote}${validSuffix}`,
       packId,
       name: meta.name,
       contentCounts: meta.contentCounts,

@@ -47,6 +47,104 @@ export function worldPackManagerContractTests(factory: WorldPackManagerFactory):
     });
   });
 
+  describe("create()", () => {
+    const metaOf = async (packId: string) =>
+      ((await manager.get(packId)) as Record<string, { id: string; name: string }> | null)?.meta;
+
+    it("saves under the base id when it is free", async () => {
+      const { packId, fingerprint } = await manager.create("fresh", (id) =>
+        createTestWorldPack(id, "Fresh")
+      );
+      expect(packId).toBe("fresh");
+      expect(fingerprint).toMatch(/\S/);
+      expect(await metaOf("fresh")).toMatchObject({ id: "fresh", name: "Fresh" });
+    });
+
+    it("never replaces an existing pack; takes the next free suffix instead", async () => {
+      await manager.save("taken", createTestWorldPack("taken", "First"));
+      await manager.save("taken-2", createTestWorldPack("taken-2", "Second"));
+
+      const { packId } = await manager.create("taken", (id) => createTestWorldPack(id, "Third"));
+
+      expect(packId).toBe("taken-3");
+      expect(await metaOf("taken")).toMatchObject({ id: "taken", name: "First" });
+      expect(await metaOf("taken-2")).toMatchObject({ id: "taken-2", name: "Second" });
+      expect(await metaOf("taken-3")).toMatchObject({ id: "taken-3", name: "Third" });
+    });
+
+    it("gives concurrent creates of the same base id distinct ids", async () => {
+      const ids = (
+        await Promise.all(
+          ["A", "B", "C"].map((name) =>
+            manager.create("race", (id) => createTestWorldPack(id, `World ${name}`))
+          )
+        )
+      ).map((created) => created.packId);
+
+      expect(new Set(ids).size).toBe(3);
+      expect((await manager.list()).filter((id) => id.startsWith("race")).sort()).toEqual(
+        [...ids].sort()
+      );
+    });
+  });
+
+  describe("replaceIfUnchanged()", () => {
+    const nameOf = async (packId: string) =>
+      ((await manager.get(packId)) as { meta: { name: string } } | null)?.meta.name;
+
+    it("replaces a pack that still has the expected fingerprint", async () => {
+      const { fingerprint } = await manager.create("mine", (id) => createTestWorldPack(id, "v1"));
+
+      const first = await manager.replaceIfUnchanged(
+        "mine",
+        fingerprint,
+        createTestWorldPack("mine", "v2")
+      );
+      expect(first).toMatchObject({ status: "replaced" });
+      expect(await nameOf("mine")).toBe("v2");
+
+      // The new fingerprint chains; the old one no longer matches.
+      const next = first.status === "replaced" ? first.fingerprint : "";
+      expect(
+        await manager.replaceIfUnchanged("mine", fingerprint, createTestWorldPack("mine", "v3"))
+      ).toEqual({ status: "changed" });
+      expect(
+        await manager.replaceIfUnchanged("mine", next, createTestWorldPack("mine", "v3"))
+      ).toMatchObject({ status: "replaced" });
+      expect(await nameOf("mine")).toBe("v3");
+    });
+
+    it("leaves a pack alone once it was saved over", async () => {
+      const { fingerprint } = await manager.create("edited", (id) =>
+        createTestWorldPack(id, "Assembled")
+      );
+      await manager.save("edited", createTestWorldPack("edited", "Edited by hand"));
+
+      const result = await manager.replaceIfUnchanged(
+        "edited",
+        fingerprint,
+        createTestWorldPack("edited", "Re-assembled")
+      );
+
+      expect(result).toEqual({ status: "changed" });
+      expect(await nameOf("edited")).toBe("Edited by hand");
+    });
+
+    it("reports a deleted pack as missing and does not recreate it", async () => {
+      const { fingerprint } = await manager.create("gone", (id) => createTestWorldPack(id));
+      await manager.delete("gone");
+
+      const result = await manager.replaceIfUnchanged(
+        "gone",
+        fingerprint,
+        createTestWorldPack("gone")
+      );
+
+      expect(result).toEqual({ status: "missing" });
+      expect(await manager.get("gone")).toBeNull();
+    });
+  });
+
   describe("delete()", () => {
     it("removes pack", async () => {
       const pack = createTestWorldPack("delete-me");

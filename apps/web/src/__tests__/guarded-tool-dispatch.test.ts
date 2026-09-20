@@ -20,6 +20,8 @@ function context(sessionId?: string): ToolContext {
     worldPacks: {
       get: vi.fn().mockResolvedValue(null),
       save: vi.fn().mockResolvedValue(undefined),
+      create: vi.fn(),
+      replaceIfUnchanged: vi.fn(),
       delete: vi.fn().mockResolvedValue(undefined),
       list: vi.fn().mockResolvedValue([]),
     },
