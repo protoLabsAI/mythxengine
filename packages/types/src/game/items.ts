@@ -7,13 +7,7 @@ import { z } from "zod";
 /**
  * Item rarity levels affecting visual treatment and drop rates
  */
-export const ItemRaritySchema = z.enum([
-  "common",
-  "uncommon",
-  "rare",
-  "epic",
-  "legendary",
-]);
+export const ItemRaritySchema = z.enum(["common", "uncommon", "rare", "epic", "legendary"]);
 export type ItemRarity = z.infer<typeof ItemRaritySchema>;
 
 /**
@@ -65,13 +59,7 @@ export type WeaponCategory = z.infer<typeof WeaponCategorySchema>;
 /**
  * Armor subcategories
  */
-export const ArmorCategorySchema = z.enum([
-  "light",
-  "medium",
-  "heavy",
-  "cloth",
-  "shield",
-]);
+export const ArmorCategorySchema = z.enum(["light", "medium", "heavy", "cloth", "shield"]);
 export type ArmorCategory = z.infer<typeof ArmorCategorySchema>;
 
 /**
@@ -92,10 +80,7 @@ export type ItemStatModifier = z.infer<typeof ItemStatModifierSchema>;
  */
 export const BaseItemSchema = z.object({
   id: z.string().describe("Unique item instance ID"),
-  templateId: z
-    .string()
-    .optional()
-    .describe("Reference to item template/definition"),
+  templateId: z.string().optional().describe("Reference to item template/definition"),
   name: z.string().describe("Display name"),
   description: z.string().describe("Flavor text and mechanics description"),
   type: ItemTypeSchema,
@@ -114,14 +99,8 @@ export const BaseItemSchema = z.object({
 export const EquipmentFieldsSchema = z.object({
   equipSlot: EquipmentSlotSchema,
   stats: z.array(ItemStatModifierSchema).default([]),
-  requirements: z
-    .record(z.string(), z.number())
-    .optional()
-    .describe("Stat requirements to equip"),
-  twoHanded: z
-    .boolean()
-    .default(false)
-    .describe("Whether weapon requires both hands"),
+  requirements: z.record(z.string(), z.number()).optional().describe("Stat requirements to equip"),
+  twoHanded: z.boolean().default(false).describe("Whether weapon requires both hands"),
 });
 
 /**
@@ -150,17 +129,9 @@ export const ArmorFieldsSchema = EquipmentFieldsSchema.extend({
 export const ConsumableFieldsSchema = z.object({
   uses: z.number().int().positive().default(1),
   maxUses: z.number().int().positive().default(1),
-  effect: z
-    .string()
-    .optional()
-    .describe("Effect key or description when used"),
+  effect: z.string().optional().describe("Effect key or description when used"),
   healAmount: z.number().int().optional().describe("HP restored if healing item"),
-  cooldown: z
-    .number()
-    .int()
-    .nonnegative()
-    .optional()
-    .describe("Turns before can use again"),
+  cooldown: z.number().int().nonnegative().optional().describe("Turns before can use again"),
 });
 
 /**
@@ -182,9 +153,7 @@ export type ArmorItem = z.infer<typeof ArmorItemSchema>;
 /**
  * Full consumable item
  */
-export const ConsumableItemSchema = BaseItemSchema.merge(
-  ConsumableFieldsSchema
-).extend({
+export const ConsumableItemSchema = BaseItemSchema.merge(ConsumableFieldsSchema).extend({
   type: z.literal("consumable"),
 });
 export type ConsumableItem = z.infer<typeof ConsumableItemSchema>;
@@ -195,10 +164,7 @@ export type ConsumableItem = z.infer<typeof ConsumableItemSchema>;
 export const SimpleItemSchema = BaseItemSchema.extend({
   type: z.enum(["key", "quest", "misc", "material"]),
   questId: z.string().optional().describe("Associated quest if quest item"),
-  usable: z
-    .boolean()
-    .default(false)
-    .describe("Whether item can be used from inventory"),
+  usable: z.boolean().default(false).describe("Whether item can be used from inventory"),
   effect: z.string().optional().describe("Effect when used"),
 });
 export type SimpleItem = z.infer<typeof SimpleItemSchema>;
@@ -206,9 +172,7 @@ export type SimpleItem = z.infer<typeof SimpleItemSchema>;
 /**
  * Accessory item (rings, amulets, etc.)
  */
-export const AccessoryItemSchema = BaseItemSchema.merge(
-  EquipmentFieldsSchema
-).extend({
+export const AccessoryItemSchema = BaseItemSchema.merge(EquipmentFieldsSchema).extend({
   type: z.literal("accessory"),
 });
 export type AccessoryItem = z.infer<typeof AccessoryItemSchema>;
