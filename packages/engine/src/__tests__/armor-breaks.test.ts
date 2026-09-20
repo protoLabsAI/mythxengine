@@ -218,6 +218,16 @@ describe("resolveAttack with breaking armor", () => {
     expect(big.grazeDamage).toBe(7);
   });
 
+  it("lets an anti-armor graze through, and breaks the armor anyway", () => {
+    // The weapon is defined by getting through: a graze of 3 against armor
+    // 5 would otherwise be stopped by armor the weapon ignores
+    const weapon = fixed(6, ["AA"]);
+    const result = attack(seedFor("partial", weapon), weapon, 5);
+    expect(result.outcome).toBe("partial");
+    expect(result.grazeDamage).toBe(3);
+    expect(result.armorDestroyed).toBe(true);
+  });
+
   it("a graze under the armor does nothing and leaves it intact", () => {
     // 6 × 0.5 = 3, under armor 5
     const weapon = fixed(6);

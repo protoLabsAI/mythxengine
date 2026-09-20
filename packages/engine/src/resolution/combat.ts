@@ -365,10 +365,17 @@ export function resolveAttack(options: AttackOptions): AttackResult {
           damageMultiplierInfo.multiplier *
           effectMultiplier
       );
-      grazeBreaksArmor = rawGraze >= armor;
-      grazeDamage = grazeBreaksArmor
-        ? Math.max(rules.rules.mechanics.damage.minimumDamage, rawGraze - armor)
-        : 0;
+      if (isAntiArmor(weapon)) {
+        // Anti-armor ignores the armor and destroys it, on a graze as on a
+        // hit: the weapon is defined by getting through (#824)
+        grazeBreaksArmor = true;
+        grazeDamage = Math.max(rules.rules.mechanics.damage.minimumDamage, rawGraze);
+      } else {
+        grazeBreaksArmor = rawGraze >= armor;
+        grazeDamage = grazeBreaksArmor
+          ? Math.max(rules.rules.mechanics.damage.minimumDamage, rawGraze - armor)
+          : 0;
+      }
     } else {
       grazeDamage = Math.floor(baseGraze * effectMultiplier);
     }
