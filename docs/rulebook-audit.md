@@ -295,13 +295,21 @@ with one canonical answer.
     reads the die 0-based (d100 = 00–99). (#781)
   - Custom tests still use the explicit under-the-target comparator
     when `roll.underAbility` is set (`custom-test.ts`).
-- **Drift:** Custom tests do not read `RollUnderConfig`: they use
-  their own per-test `underAbility`, ignore `rollUnder.dice` and
-  `zeroBased`, and compare the raw die without modifiers (#785).
-  Attacks and initiative are always d20 roll-over (#788).
-- **Extensibility:** partial — `resolveTest` (`roll_test`) honours
-  `enabled`, `dice` and `zeroBased`. A d100 world must also rescale
-  `outcomeThresholds`: the defaults are sized for a d20.
+  - Attacks and initiative follow the same die when the world asks
+    them to (`mechanics.combat`, Ch.6) — an attack is an ordinary
+    check of the weapon's ability (#788).
+- **Drift:** Custom tests do not read `RollUnderConfig`: they roll
+  whatever `roll.dice` names, compare against their own
+  `underAbility`, and are never zero-based (#785). That is usually
+  what you want — a panic check on a d20 inside a d100 world — but a
+  custom test that _is_ meant to be the world's own d100 check reads
+  1–100 while every other roll reads 00–99.
+- **Extensibility:** ✓ — `resolveTest`, `attack` and `rollInitiative`
+  all honour `enabled`, `dice` and `zeroBased`. A d100 world must
+  also rescale `outcomeThresholds`, whose defaults are sized for a
+  d20, and **close the partial band by setting `partial` equal to
+  `success`** — a lower value opens a band that swallows every
+  failure, and stress accrues only on a `failure` outcome (#790).
 
 ---
 
@@ -359,9 +367,11 @@ with one canonical answer.
     `alwaysSucceed` floors at success; a partial is not a success
     for a double; a band-failed roll can't be pushed (`roll_test`
     offers none; `push_roll` refuses with `originalNatural`); doubles
-    need a d100 test die. Attacks use only the unconditional lists until they roll
-    the test die (#788); custom tests roll their own dice and keep
-    only the unconditional lists.
+    need a d100 test die. An attack that rolls the test die
+    (`mechanics.combat.attack: "check"`) carries the same rules,
+    doubles included; one left on `"d20"` keeps only the
+    unconditional lists, as do custom tests, which roll their own
+    dice (#788).
 - **Drift:** `DiceResult.critical` set by the dice roller is
   unaware of `CriticalsConfig` (Drift item 6).
 - **Extensibility:** ✓ — `successOn` / `failureOn` arrays,
@@ -508,19 +518,18 @@ witness_horror, ability_threshold, rest, scene_start, …`.
   sources)
 - **Current behavior:**
   - Net advantage = sources cancel; multiple ad/dis don't stack.
-  - Implementation: roll 2d20, take higher (advantage) / lower
-    (disadvantage). Only applies to single-d20 rolls (multi-die
-    or non-d20 expressions are rolled normally).
+  - Implementation: roll the test die twice and keep the better
+    result. "Better" follows the direction of the test (#783): the
+    higher die in roll-over, the **lower** die in roll-under, so
+    advantage helps in both. Works on the world's die, not only a
+    d20; multi-die expressions are still rolled normally.
   - Sources: explicit (via tool input), or derived from active
     `Condition.effects` of type `GRANT_ADVANTAGE` / `GRANT_DISADVANTAGE`
     matching scope (`attacks | defense | skill_tests | all`).
-- **Drift:** `MechanicsConfig.advantage.advantageMethod` declares
-  three methods (`best_of_two`, `reroll_failures`, `bonus`) and a
-  `bonusAmount`, but the engine **only implements `best_of_two`**.
-  A world pack setting `advantageMethod: "bonus"` will silently
-  do nothing different. (`packages/engine/src/dice/advantage.ts:53-76`
-  is hard-coded to max/min selection.)
-- **Extensibility:** ✓ structurally, ❌ effectively.
+- **Extensibility:** ✓. The declared-but-unimplemented
+  `advantage.advantageMethod` / `bonusAmount` that this section used
+  to warn about were removed rather than implemented — `best_of_two`
+  is the only method, and now it is the only one a world can ask for.
 
 ---
 
@@ -646,9 +655,12 @@ conditions, 12h`.
   minimum) and moves the minimum. Custom-test formulas read
   `{STRESS}` / `{STRESS_MIN}`.
 - **Extensibility:** ✓ via `MechanicsConfig.stressConfig`.
-- **Gaps:** Only `roll_test` adds stress on failure; attacks
-  become checks in M9 (#788), and custom tests (saves, panic) are
-  wired in M6 (#785).
+- **Gaps:** `roll_test` and `attack` both add stress on a failed
+  roll (#788). A failed **custom** test does not add stress on its
+  own — the test's own outcome or table effects do, which is what a
+  panic table wants. A world whose `outcomeThresholds.partial` sits
+  below `success` gains no stress at all, because nothing ever
+  resolves as `failure` (#790).
 
 ---
 
@@ -1039,19 +1051,23 @@ What `WorldRulesConfig`
 (`packages/worlds/src/schema/rules.ts:395-402`) actually lets a
 world tune today, mapped to whether the engine respects it:
 
-| Knob                                                                                                                                                           | Where defined           | Engine respects                                                                                            |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `abilities.replace / add / override`                                                                                                                           | `rules/abilities.ts`    | ✓ via `ResolvedRules.abilityMap` (custom-test resolver, defense calc); `initiative` now honors it (Ch.6.1) |
-| `difficulties.replace / add`                                                                                                                                   | `rules/difficulties.ts` | ✓ — `roll_test` resolves via `difficultyMap` (Ch.4.1)                                                      |
-| `mechanics.defense.base / ability`                                                                                                                             | `rules/mechanics.ts`    | ✓ (`formula` was removed as it was never honored)                                                          |
-| `mechanics.damage.addAbility / subtractArmor / minimumDamage / grazeMultiplier`                                                                                | same                    | ✓ (in `calculateDamage` and combat resolver)                                                               |
-| `mechanics.criticals.successOn / failureOn / damageMultiplier / autoSuccess / autoFailure`                                                                     | same                    | ✓                                                                                                          |
-| `mechanics.rollUnder.enabled / dice`                                                                                                                           | same                    | partial — `roll_test` rolls the raw die under ability + skill + mods (#781); combat still d20 (#788)       |
-| `mechanics.resistanceMultiplier / vulnerabilityMultiplier`                                                                                                     | same                    | ✓ (combat damage path)                                                                                     |
-| `mechanics.outcomeThresholds.criticalSuccess / success / partial`                                                                                              | same                    | ✓ — schema also enforces `criticalSuccess >= success >= partial`                                           |
-| `mechanics.stressConfig.maxStress / pushCost / pushBonus / flashbackCost / resistSeverityCosts / resistThreshold / recoveryPerShortRest / recoveryPerLongRest` | same                    | ✓ all stress tools (#798); `maxStress` only seeds new trackers; web ignores world rules (#779)             |
-| `mechanics.equipmentParsing.rangedKeywords / abilityKeywords / defaultMeleeAbility / defaultRangedAbility / defaultDamage`                                     | same                    | ✓ — `attack` and `start_combat` thread these through `parseWeapons`                                        |
-| `customTests.tests[]`                                                                                                                                          | `rules/custom-tests.ts` | ✓ manual invocation; ✓ `critical_failure` fires automatically (#785); other triggers manual                |
+| Knob                                                                                                                                              | Where defined           | Engine respects                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `abilities.replace / add / override`                                                                                                              | `rules/abilities.ts`    | ✓ via `ResolvedRules.abilityMap` (custom-test resolver, defense calc); `initiative` now honors it (Ch.6.1) |
+| `difficulties.replace / add`                                                                                                                      | `rules/difficulties.ts` | ✓ — `roll_test` resolves via `difficultyMap` (Ch.4.1)                                                      |
+| `mechanics.defense.base / ability`                                                                                                                | `rules/mechanics.ts`    | ✓ (`formula` was removed as it was never honored)                                                          |
+| `mechanics.damage.addAbility / subtractArmor / minimumDamage / grazeMultiplier`                                                                   | same                    | ✓ (in `calculateDamage` and combat resolver)                                                               |
+| `mechanics.criticals.successOn / failureOn / damageMultiplier / autoSuccess / autoFailure / doubles / conditionalOn / alwaysFail / alwaysSucceed` | same                    | ✓ — percentile criticals land too (#782): doubles take the kind of the roll, bands override the margin     |
+| `mechanics.rollUnder.enabled / dice / zeroBased`                                                                                                  | same                    | ✓ — `roll_test`, `attack` and `rollInitiative` all roll the world's die under the target (#781, #788)      |
+| `mechanics.resistanceMultiplier / vulnerabilityMultiplier`                                                                                        | same                    | ✓ (combat damage path)                                                                                     |
+| `mechanics.outcomeThresholds.criticalSuccess / success / partial`                                                                                 | same                    | ✓ — schema also enforces `criticalSuccess >= success >= partial`                                           |
+| `mechanics.stressConfig.model / gainOnFailure / startingStress / startingMinimum / overflow` + the currency knobs above                           | same                    | ✓ — `model: "penalty"` gains stress on a failed roll and reduces an ability on overflow (#784)             |
+| `mechanics.equipmentParsing.rangedKeywords / abilityKeywords / defaultMeleeAbility / defaultRangedAbility / defaultDamage`                        | same                    | ✓ — `attack` and `start_combat` thread these through `parseWeapons`                                        |
+| `mechanics.combat.attack / defense / initiative / defenseAbility / initiativeAbility`                                                             | same                    | ✓ — attacks as checks, defense none/target/opposed, initiative by check (#788)                             |
+| `mechanics.damage.armorBreaks`                                                                                                                    | same                    | ✓ — a hit meeting the armor value breaks it; the item is marked broken, `repair_item` restores it (#787)   |
+| `mechanics.health.model / maxWounds / woundDice / woundTables / defaultDamageType / deathSaveTestId`                                              | same                    | ✓ — Health, then a Wound off the type's table, then a death save (#786)                                    |
+| `mechanics.fitd.positionEffect / gmMoves / stressSpends / clockAutoTick`                                                                          | same                    | ✓ — each turns its part of the Forged-in-the-Dark layer off per world (#789)                               |
+| `customTests.tests[]`                                                                                                                             | `rules/custom-tests.ts` | ✓ manual; `critical_failure` fires from `roll_test` and `attack` (#785). `thresholdTrigger` is still inert |
 
 **Not in `WorldRulesConfig` today (deferred — would change the type
 system significantly):**
@@ -1063,7 +1079,7 @@ system significantly):**
 - Trauma name pool
 - Itemized inventory rarity, type, damage-type, slot enums
 - Encumbrance thresholds
-- Custom-test trigger automation (data exists but no runtime trigger system)
+- Custom-test triggers other than `critical_failure` (`thresholdTrigger`, cooldowns and retry semantics are declared but have no runtime)
 
 ---
 

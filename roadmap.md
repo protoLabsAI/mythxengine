@@ -31,19 +31,30 @@ Extend dice parser to support advanced rolling mechanics.
 
 ---
 
-### Roll-Under System Support
+### Roll-Under System Support — shipped
 
-Full support for percentile/d100 roll-under systems.
+Full support for percentile/d100 roll-under systems landed with the
+d100-horror ruleset epic (#778).
 
-**Current state:** Basic support in RulesContext (d100 dice, roll-under detection)
+**Current state:** `mechanics.rollUnder` (`enabled`, `dice`, `zeroBased`)
+is honoured by `roll_test`, `attack` and `rollInitiative`; the margin
+gives degrees of success against `outcomeThresholds`; percentile
+criticals (doubles, conditional criticals, always-fail bands) are in
+`mechanics.criticals`. A reference world and end-to-end tests live in
+`packages/engine/src/__tests__/fixtures/d100-horror-rules.ts` and
+`packages/mcp-server/src/__tests__/d100-horror-world.test.ts`.
 
 **Remaining work:**
 
-- Update MCP `roll_test` tool to handle roll-under
-- Degrees of success/failure calculation
-- Pushed rolls (reroll with consequences)
+- Pushed rolls in a roll-under world. `push_roll` belongs to the
+  Forged-in-the-Dark layer and spends stress, so a world with
+  `fitd.stressSpends` off has no push at all — a d100 horror world
+  wanting its own reroll needs a different mechanism.
+- Custom tests still roll their own `roll.dice` and are never
+  zero-based, so a custom test meant to be the world's own d100 check
+  reads 1–100 while every other roll reads 00–99.
 
-**Priority:** Medium - Needed for Mothership/CoC style worlds
+**Priority:** Low - the systems this was for now run
 
 ---
 
@@ -62,7 +73,7 @@ Allow world packs to define new effect types beyond the base 14.
 
 **Potential additions:**
 
-- TRIGGER_CUSTOM_TEST (auto-trigger panic check, etc.)
+- TRIGGER_CUSTOM_TEST. The use case it was filed for — a panic check firing on its own — is covered: a custom test declares `triggers: ["critical_failure"]` and `roll_test`/`attack` fire it (#785). An effect type would extend that to any outcome or table row.
 - MODIFY_RESOURCE (for custom resources like Stress)
 - TRANSFORM (polymorph, shapechange)
 
