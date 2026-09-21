@@ -42,6 +42,16 @@
       "tier": "medium",
       "seedFile": "seeds/treehouse-anthology.seed.md",
       "packFile": "packs/treehouse-anthology.world.json"
+    },
+    {
+      "id": "world:bundled-cold-salvage",
+      "slug": "cold-salvage",
+      "name": "Cold Salvage",
+      "tagline": "The company insured the cargo, not the crew.",
+      "tone": "Working-class dread. Nobody here is a hero; everybody here is owed money.",
+      "tier": "medium",
+      "seedFile": "seeds/cold-salvage.seed.md",
+      "packFile": "packs/cold-salvage.world.json"
     }
   ]
 }
