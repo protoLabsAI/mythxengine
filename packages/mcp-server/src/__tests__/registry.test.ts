@@ -10,7 +10,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
 import type { MCPToolEntry, MCPToolRegistry } from "@mythxengine/types";
 
 // The state managers open the SQLite database at import time, so the
@@ -49,15 +49,33 @@ const BRIDGED_DOMAINS: Record<string, string[]> = {
 
 let allTools: MCPToolEntry[];
 let registry: MCPToolRegistry;
+let sessions: { invalidate(sessionId?: string): void };
 
 beforeAll(async () => {
   // Dynamic import so the env var above is set before module evaluation.
   const tools = await import("../tools/index.js");
   allTools = tools.allTools;
   registry = tools.createToolRegistry();
+  sessions = (await import("../state/index.js")).sessionManager;
 });
 
 describe("tool registry", () => {
+  // The wrapper itself is covered in tool-throw-session.test.ts; this
+  // covers the wiring — that createToolRegistry applies it to every entry
+  // rather than only to the tools someone remembered. #830 landed the
+  // boundary and missed the callers, which is the seam this guards (#828).
+  it("wraps a legacy tool so a throw drops the session's snapshot", async () => {
+    // expand_monster reaches sessionManager directly rather than through
+    // the shared adapter, so it records no invalidate of its own
+    const entry = registry.get("expand_monster")!;
+    const invalidate = vi.spyOn(sessions, "invalidate");
+
+    await expect(entry.handler({ sessionId: "nope", monsterId: "x" })).rejects.toThrow();
+
+    expect(invalidate).toHaveBeenCalledWith("nope");
+    invalidate.mockRestore();
+  });
+
   it("has no duplicate tool names", () => {
     const names = allTools.map((t) => t.name);
     const dupes = names.filter((name, i) => names.indexOf(name) !== i);

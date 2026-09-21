@@ -11,6 +11,10 @@
  * This covers the sequential case. A tool running concurrently that already
  * holds the object can still save it, so a handler should still finish
  * everything that can fail before it mutates the session.
+ *
+ * It also covers only a throw. A handler that mutates the session and then
+ * returns without saving leaves the change cached just the same, and the
+ * next save writes it: a handler that changes the session must save it.
  */
 
 import type { ToolContext } from "@mythxengine/types";

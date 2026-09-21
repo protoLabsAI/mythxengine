@@ -3,6 +3,8 @@
  */
 
 import type { MCPToolRegistry } from "@mythxengine/types";
+import { sessionManager } from "../state/index.js";
+import { withSnapshotDrop } from "./snapshot-drop.js";
 import { diceTools } from "./dice.js";
 import { characterTools } from "./characters.js";
 import { sessionTools } from "./sessions.js";
@@ -74,14 +76,18 @@ export const allTools = [
 export function createToolRegistry(): MCPToolRegistry {
   const registry: MCPToolRegistry = new Map();
 
+  // A throw drops the session's cached snapshot (#828). The shared tools'
+  // adapter already does; this covers the legacy tools too.
   for (const tool of allTools) {
-    registry.set(tool.name, tool);
+    registry.set(tool.name, withSnapshotDrop(tool, sessionManager));
   }
 
   return registry;
 }
 
-// Re-export individual tool modules
+// Re-export the raw tool modules, for tests and tooling that inspect the
+// definitions. They are unwrapped: a tool runs through createToolRegistry
+// above, which is what the server registers and what adds the snapshot drop.
 export { diceTools } from "./dice.js";
 export { characterTools } from "./characters.js";
 export { sessionTools } from "./sessions.js";

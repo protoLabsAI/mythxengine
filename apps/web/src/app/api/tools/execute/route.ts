@@ -13,7 +13,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { allSharedTools } from "@mythxengine/tools";
+import { allSharedTools, runToolHandler } from "@mythxengine/tools";
+import type { ToolContext } from "@mythxengine/types";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 
 // Request body schema
@@ -24,9 +25,15 @@ const ExecuteRequestSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  let body: unknown;
   try {
-    const body = await req.json();
+    body = await req.json();
+  } catch {
+    // A malformed body is the caller's error, not a server failure
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
 
+  try {
     // Validate request body
     const parseResult = ExecuteRequestSchema.safeParse(body);
     if (!parseResult.success) {
@@ -70,8 +77,11 @@ export async function POST(req: NextRequest) {
 
     // Execute the tool
     console.log(`[ToolExecute] Executing ${toolName} for session ${sessionId}`);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = await (tool.handler as any)(toolInputResult.data, ctx);
+    // A throw drops the session's cached snapshot, so the next tool's save
+    // can't write this one's half-applied change (#828)
+    const handler = tool.handler as (input: unknown, ctx: ToolContext) => Promise<unknown>;
+    const validated = toolInputResult.data;
+    const result = await runToolHandler(() => handler(validated, ctx), validated, ctx);
 
     // If persist is enabled and there's a session, the changes are already saved
     // via the session manager in the context
