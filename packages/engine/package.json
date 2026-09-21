@@ -8,6 +8,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./test-fixtures": {
+      "types": "./dist/__tests__/fixtures/d100-horror-rules.d.ts",
+      "import": "./dist/__tests__/fixtures/d100-horror-rules.js",
+      "default": "./dist/__tests__/fixtures/d100-horror-rules.js"
     }
   },
   "files": [

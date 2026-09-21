@@ -9,6 +9,7 @@ export { getCombatant, type CombatSession } from "./helpers.js";
 
 export {
   startCombatTool,
+  StartCombatInputSchema,
   type StartCombatInput,
   type StartCombatEnvelope,
   type StartCombatResult,
