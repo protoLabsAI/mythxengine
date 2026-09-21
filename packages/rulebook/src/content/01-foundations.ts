@@ -145,9 +145,9 @@ export const foundationsChapter: Chapter = {
           extensibility: {
             kind: "world-overridable",
             configPath: "mechanics.rollUnder",
-            fullySupported: false,
+            fullySupported: true,
             notes:
-              "Skill/ability tests (`roll_test`) honour roll-under. Attacks and initiative still roll a d20 roll-over (#788); custom tests use their own per-test `underAbility` and ignore modifiers (#785).",
+              "Tests, attacks and initiative all roll the world's die under the target (#781, #788). Custom tests are the exception by design: they roll whatever `roll.dice` names, compare against their own `underAbility`, and are never zero-based (#785). A d100 world should also rescale `outcomeThresholds` and close the partial band by setting `partial` equal to `success` (#790).",
           },
           xref: ["2.1-outcome-tiers", "4.2-custom-tests"],
         },

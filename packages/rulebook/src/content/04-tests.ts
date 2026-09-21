@@ -215,7 +215,7 @@ export const testsChapter: Chapter = {
             configPath: "customTestMap",
             fullySupported: false,
             notes:
-              "Manual invocation and the critical_failure trigger work, and effects are applied. Other triggers, retry semantics, and `cooldownMinutes` are unimplemented: the data is stored but nothing enforces it.",
+              "Manual invocation works, and `roll_test` and `attack` both fire the critical_failure trigger, applying the outcome's effects. Other triggers, `thresholdTrigger`, retry semantics and `cooldownMinutes` are unimplemented: the data is stored but nothing enforces it.",
           },
           xref: ["4.1-standard-test", "1.3-roll-under", "2.1-outcome-tiers"],
         },
