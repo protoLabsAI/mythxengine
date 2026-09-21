@@ -30,6 +30,7 @@ import {
   type RulesContext,
 } from "@mythxengine/engine";
 import { equippedArmorValue, getEquippedItems } from "@mythxengine/types";
+import { describeStressGain, gainStress, type StressGain } from "../stress/penalty.js";
 import { EventTypes } from "../events/channels.js";
 import { emitCombatEvent } from "../events/emitters.js";
 import { emitCharacterUpdatedFor, isPlayerCharacter } from "../events/character-state.js";
@@ -138,6 +139,22 @@ export interface AttackResult {
   deathSaveTestId?: string;
   /** The hit destroyed the defender's armor (worlds with damage.armorBreaks) */
   armorDestroyed?: boolean;
+  /**
+   * What the attack was measured against, where attacks are checks
+   * (mechanics.combat.attack: "check"): the roll-under target, or the
+   * difficulty in a roll-over world.
+   */
+  target?: number;
+  /** How far the attack came in under (or over) its target. */
+  margin?: number;
+  /** The defender's own roll, in a world whose defense is opposed. */
+  defense?: {
+    ability: string;
+    roll: { natural: number; total: number };
+    target: number;
+    margin: number;
+    success: boolean;
+  };
   /** Present only in worlds that frame rolls by position and effect */
   position?: Position;
   /** Effect level used for this attack (mechanical multiplier on damage); present only in worlds that frame rolls by position and effect */
@@ -153,6 +170,8 @@ export interface AttackStateDelta {
   rng_advanced: true;
   hp_delta: number;
   defender_defeated: boolean;
+  /** Stress the attacker gained from a failed attack check (penalty worlds) */
+  stress_gained?: StressGain;
   /** Wounds the defender took (worlds with Health and Wounds) */
   wounds_gained?: number;
   /** A death save is due for the defender */
@@ -407,9 +426,28 @@ export const attackTool = defineSharedTool({
       breakArmor(defender);
     }
 
+    // Where the attack is a check, it is a check in every way a penalty
+    // world cares about: a failed one adds stress exactly as roll_test's
+    // does (#784), and it is saved with the RNG in the same write.
+    const attackingCharacter = session.characters?.[input.attackerId];
+    const stressConfig = rules.rules.mechanics.stressConfig;
+    const attackFailed = result.outcome === "failure" || result.outcome === "critical_failure";
+    const stressGained =
+      rules.rules.mechanics.combat.attack === "check" &&
+      attackingCharacter &&
+      stressConfig.model === "penalty" &&
+      attackFailed &&
+      stressConfig.gainOnFailure > 0
+        ? gainStress(
+            attackingCharacter,
+            stressConfig.gainOnFailure,
+            rules,
+            weapon.ability ?? rules.rules.mechanics.equipmentParsing.defaultMeleeAbility
+          )
+        : undefined;
+
     // A character's critical failure sets off the world's critical_failure
     // custom tests for them (a panic check, say), on the same RNG
-    const attackingCharacter = session.characters?.[input.attackerId];
     const triggeredTests =
       result.outcome === "critical_failure" && attackingCharacter
         ? fireTriggeredTests("critical_failure", attackingCharacter, rules, rng, session.gameTime)
@@ -557,6 +595,22 @@ export const attackTool = defineSharedTool({
       ...(harm?.deathSaveRequired ? { deathSaveRequired: true } : {}),
       ...(harm?.deathSaveTestId ? { deathSaveTestId: harm.deathSaveTestId } : {}),
       ...(result.armorDestroyed ? { armorDestroyed: true } : {}),
+      ...(result.target !== undefined ? { target: result.target } : {}),
+      ...(result.margin !== undefined ? { margin: result.margin } : {}),
+      ...(result.defense
+        ? {
+            defense: {
+              ability: result.defense.ability,
+              roll: {
+                natural: result.defense.roll.natural,
+                total: result.defense.roll.total,
+              },
+              target: result.defense.target,
+              margin: result.defense.margin,
+              success: result.defense.success,
+            },
+          }
+        : {}),
       ...(position ? { position, effectLevel: result.effectLevel ?? "standard" } : {}),
     };
 
@@ -575,6 +629,10 @@ export const attackTool = defineSharedTool({
     if (clocksTicked) {
       stateDelta.clocks_ticked = clocksTicked;
     }
+    if (stressGained) {
+      stateDelta.stress_gained = stressGained;
+    }
+
     if (triggeredTests.length > 0) {
       stateDelta.triggered_tests = triggeredTests;
     }
@@ -600,6 +658,7 @@ export const attackTool = defineSharedTool({
         buildSummary(attacker.name, defender.name, weapon.name, result.outcome, defeated) +
         (result.armorDestroyed ? " (armor destroyed)" : "") +
         (harm && describeDamage(harm) ? ` (${describeDamage(harm)})` : "") +
+        (stressGained ? ` (${describeStressGain(stressGained)})` : "") +
         (triggeredTests.length > 0 ? ` (${describeTriggeredTests(triggeredTests)})` : ""),
       result: innerResult,
       state_delta: stateDelta,

@@ -127,6 +127,17 @@ export type DifficultiesConfig = z.infer<typeof DifficultiesConfigSchema>;
 // ============================================================================
 
 /**
+ * How combat rolls: attacks, defense and initiative
+ */
+export const CombatConfigSchema = z.object({
+  attack: z.enum(["d20", "check"]),
+  defense: z.enum(["target", "none", "opposed"]),
+  initiative: z.enum(["d20", "check"]),
+  defenseAbility: z.string().min(1).optional(),
+  initiativeAbility: z.string().min(1).optional(),
+});
+
+/**
  * Defense calculation configuration
  */
 export const DefenseConfigSchema = z.object({
@@ -300,6 +311,7 @@ export type HealthConfig = z.infer<typeof HealthConfigSchema>;
  * Full mechanics configuration
  */
 export const MechanicsConfigSchema = z.object({
+  combat: CombatConfigSchema.partial().optional(),
   defense: DefenseConfigSchema.partial().optional(),
   damage: DamageConfigSchema.partial().optional(),
   criticals: CriticalsConfigSchema.partial().optional(),

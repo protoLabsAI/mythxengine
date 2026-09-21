@@ -15,6 +15,7 @@ import type {
   EffectLevel,
 } from "@mythxengine/types";
 import { effectLevelToMultiplier, equippedArmorValue } from "@mythxengine/types";
+import type { DiceResult } from "@mythxengine/types";
 import type { RNG } from "../rng/rng.js";
 import { rollWithAdvantage, calculateNetAdvantage } from "../dice/advantage.js";
 import { calculateDamage } from "./damage.js";
@@ -29,7 +30,8 @@ import {
   getResistanceMultiplier,
   getVulnerabilityMultiplier,
 } from "../rules/context.js";
-import { determineOutcomeFromConfig, unconditionalCriticals } from "./outcome.js";
+import { determineOutcomeFromConfig, isSuccessful, unconditionalCriticals } from "./outcome.js";
+import { rollCheck } from "./test.js";
 
 export interface AttackOptions {
   attacker: Character | Enemy;
@@ -213,6 +215,55 @@ function getArmorValue(defender: Character | Enemy): number {
 }
 
 /**
+ * What an attack check is measured against in a roll-over world.
+ *
+ * `"target"` is the defense target as ever. `"none"` means the defender's
+ * numbers aren't a target — the check stands against the world's base
+ * difficulty alone. In a roll-under world the target comes from the
+ * attacker, so this is ignored (and `validateRulesConfig` refuses
+ * `defense: "target"` there, where a target number has no meaning).
+ */
+function attackDifficulty(rules: RulesContext, defender: Character | Enemy): number {
+  const { combat, defense } = rules.rules.mechanics;
+  return combat.defense === "target"
+    ? calculateDefenseTarget(rules, defender.abilities)
+    : defense.base;
+}
+
+/** The defender's own roll, in a world where defense is opposed. */
+export interface DefenseRoll {
+  ability: string;
+  roll: DiceResult;
+  target: number;
+  margin: number;
+  success: boolean;
+}
+
+function rollOpposedDefense(
+  defender: Character | Enemy,
+  rules: RulesContext,
+  rng: RNG
+): DefenseRoll {
+  const { combat, defense } = rules.rules.mechanics;
+  const ability = combat.defenseAbility ?? defense.ability ?? rules.rules.defaultTestAbility;
+  const mod = getAbilityScore(rules, defender.abilities, ability, defender.name);
+  const check = rollCheck({
+    totalMod: mod,
+    difficulty: defense.base,
+    advantageState: "normal",
+    rng,
+    rules,
+  });
+  return {
+    ability,
+    roll: check.roll,
+    target: check.target,
+    margin: check.margin,
+    success: isSuccessful(check.outcome),
+  };
+}
+
+/**
  * Resolve an attack
  *
  * Attack roll: d20 + ability + skill vs 10 + defender AGI
@@ -282,27 +333,86 @@ export function resolveAttack(options: AttackOptions): AttackResult {
   // Calculate net advantage state
   const advantageState = calculateNetAdvantage(allAdvantageSources, allDisadvantageSources);
 
-  // Roll attack with advantage/disadvantage
-  const attackRoll = rollWithAdvantage("d20", rng, advantageState);
-  const attackTotal = attackRoll.natural + totalAttackMod;
+  const { criticals, outcomeThresholds, combat } = rules.rules.mechanics;
 
-  // Calculate attack margin
-  const attackMargin = attackTotal - defenseTarget;
+  let attackRoll: DiceResult;
+  let attackTotal: number;
+  let attackMargin: number;
+  let criticalHit: boolean;
+  let criticalMiss: boolean;
+  let outcome: OutcomeType;
+  let defenseRoll: DefenseRoll | undefined;
+  let checkTarget = 0;
 
-  // Check for critical using rules context
-  const criticalHit = checkCriticalSuccess(rules, attackRoll.natural);
-  const criticalMiss = checkCriticalFailure(rules, attackRoll.natural);
+  if (combat.attack === "check") {
+    // The attack is an ordinary check of the weapon's ability on the
+    // world's test die (#788), so it carries that die's critical rules —
+    // doubles and always-ranges included — rather than the d20 subset.
+    const check = rollCheck({
+      totalMod: totalAttackMod,
+      difficulty: attackDifficulty(rules, defender),
+      advantageState,
+      rng,
+      rules,
+    });
+    attackRoll = check.roll;
+    attackTotal = check.total;
+    checkTarget = check.target;
+    attackMargin = check.margin;
+    outcome = check.outcome;
+    // The outcome already applied the world's full critical rules —
+    // doubles and conditional criticals included (#782) — so the label
+    // and the damage multiplier follow it rather than the explicit
+    // successOn/failureOn lists alone.
+    criticalHit = outcome === "critical_success";
+    criticalMiss = outcome === "critical_failure";
 
-  // Determine three-tier outcome. Attacks roll a d20 until M9 (#788)
-  // makes them checks on the test die, so the test die's percentile rules
-  // (doubles, always-fail bands) don't apply to them yet.
-  const { criticals, outcomeThresholds } = rules.rules.mechanics;
-  const outcome: OutcomeType = determineOutcomeFromConfig(
-    attackMargin,
-    attackRoll.natural,
-    outcomeThresholds,
-    unconditionalCriticals(criticals)
-  );
+    if (combat.defense === "opposed") {
+      // The defender tests too, and the attacker only lands by succeeding
+      // with the better result: a defender who also succeeds turns a hit
+      // into a miss, and one who fails can't save a failed attack.
+      const opposed = rollOpposedDefense(defender, rules, rng);
+      defenseRoll = opposed;
+      const attackerSucceeded = isSuccessful(outcome);
+      const defenderWins = opposed.success && (!attackerSucceeded || opposed.margin > attackMargin);
+      if (defenderWins) {
+        outcome = criticalMiss ? "critical_failure" : "failure";
+        criticalHit = false;
+      }
+    }
+  } else {
+    // Roll attack with advantage/disadvantage
+    attackRoll = rollWithAdvantage("d20", rng, advantageState);
+    attackTotal = attackRoll.natural + totalAttackMod;
+
+    // Calculate attack margin
+    attackMargin = attackTotal - defenseTarget;
+
+    // Check for critical using rules context
+    criticalHit = checkCriticalSuccess(rules, attackRoll.natural);
+    criticalMiss = checkCriticalFailure(rules, attackRoll.natural);
+
+    // A d20 attack doesn't carry the test die's percentile rules (doubles,
+    // always-fail bands): those belong to the die it isn't rolling.
+    outcome = determineOutcomeFromConfig(
+      attackMargin,
+      attackRoll.natural,
+      outcomeThresholds,
+      unconditionalCriticals(criticals)
+    );
+  }
+
+  // An attack that is a check reports what a check reports: what it was
+  // measured against, how far it came in, and the defender's roll when the
+  // world opposes it (#788). A d20 attack says none of that.
+  const checkReport =
+    combat.attack === "check"
+      ? {
+          target: checkTarget,
+          margin: attackMargin,
+          ...(defenseRoll ? { defense: defenseRoll } : {}),
+        }
+      : {};
 
   // Handle miss (failure or critical failure)
   if (outcome === "failure" || outcome === "critical_failure") {
@@ -311,6 +421,7 @@ export function resolveAttack(options: AttackOptions): AttackResult {
       outcome,
       roll: { ...attackRoll, total: attackTotal },
       critical: criticalMiss ? "miss" : undefined,
+      ...checkReport,
       advantageState,
       ...framing,
     };
@@ -394,6 +505,7 @@ export function resolveAttack(options: AttackOptions): AttackResult {
       roll: { ...attackRoll, total: attackTotal },
       grazeDamage,
       ...(grazeBreaksArmor ? { armorDestroyed: true } : {}),
+      ...checkReport,
       defenderHpRemaining,
       advantageState,
       damageModification,
@@ -413,6 +525,7 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     roll: { ...attackRoll, total: attackTotal },
     damage: finalDamage,
     critical: criticalHit ? "hit" : undefined,
+    ...checkReport,
     ...(damageResult.armorDestroyed ? { armorDestroyed: true } : {}),
     defenderHpRemaining,
     advantageState,

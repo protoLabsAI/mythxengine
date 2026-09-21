@@ -51,6 +51,10 @@ export const combatChapter: Chapter = {
               title: "No surprise / ambush rules",
               text: "There is no built-in surprise round or group-initiative model. Surprise narratively translates to a free action before initiative, or to a `desperate` position on the first round — the GM owns the framing.",
             },
+            {
+              kind: "prose",
+              text: 'A world can make initiative a check instead (`mechanics.combat.initiative: "check"`). Each character then tests the initiative ability — `mechanics.combat.initiativeAbility`, or the `usage.initiative` ability — and those who pass act before the enemies while those who fail act after. The enemies keep their own order between them, so turn order falls out of the checks rather than a separate roll.',
+            },
           ],
           numbers: [
             { name: "Initiative die", value: "d20", source: "engine/resolution/initiative" },
@@ -83,6 +87,14 @@ export const combatChapter: Chapter = {
             {
               kind: "prose",
               text: "Attack resolution mirrors the [standard test](4.1-standard-test) — same advantage handling, same modifier sum, same outcome ladder — but compares against a defense target instead of a difficulty.",
+            },
+            {
+              kind: "prose",
+              text: "A world can make the attack an ordinary check instead (`mechanics.combat.attack: \"check\"`). It then rolls the world's test die in the world's direction — roll-under included ([4.2](4.2-roll-under)) — against the weapon ability's target, and carries that die's critical rules, doubles and always-ranges included ([2.2](2.2-criticals)). A d20 attack carries only the explicit critical numbers, because the percentile rules belong to a die it isn't rolling. Where stress is a penalty, a failed attack check adds stress exactly as a failed test does ([5.7](5.7-stress-as-penalty)).",
+            },
+            {
+              kind: "prose",
+              text: '`mechanics.combat.defense` says what the check is measured against. `"target"` keeps the defense target below. `"none"` lets the attack check alone decide — the defender\'s numbers live in the fiction rather than in a target — and is what a roll-under world normally uses, since there the target comes from the attacker (`validateRulesConfig` refuses `"target"` with attack checks in a roll-under world). `"opposed"` has the defender test `combat.defenseAbility` too: the attacker lands only by succeeding with the better margin, so a defender who also succeeds turns a hit into a miss, and one who fails can\'t rescue an attack that already missed. The attack reports its `target`, its `margin`, and the defender\'s roll when opposed.',
             },
             {
               kind: "formula",

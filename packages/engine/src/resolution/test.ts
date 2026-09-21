@@ -5,8 +5,11 @@
 import type {
   Character,
   AbilityName,
+  RollAdvantageState,
+  CriticalsConfig,
   DiceResult,
   Modifier,
+  OutcomeType,
   TestResult,
   Effect,
   Position,
@@ -167,6 +170,79 @@ function toZeroBased(roll: DiceResult): DiceResult {
  * - Conditions with GRANT_ADVANTAGE/GRANT_DISADVANTAGE effects
  * - Advantage + disadvantage cancel to normal roll
  */
+/**
+ * One check, rolled the world's way.
+ *
+ * Both a skill test and — in a world where attacks are checks (#788) — an
+ * attack come through here, so there is one definition of how a check is
+ * rolled: which die, which direction advantage keeps, what the target is,
+ * and how the margin becomes an outcome.
+ */
+export interface CheckOptions {
+  /** Ability + skill + conditions + situational modifiers. */
+  totalMod: number;
+  /** The number to beat in roll-over. Ignored in roll-under. */
+  difficulty: number;
+  advantageState: RollAdvantageState;
+  rng: RNG;
+  rules: RulesContext;
+  /** Criticals to apply, when they differ from the world's (attacks, #782). */
+  criticals?: CriticalsConfig;
+}
+
+export interface CheckOutcome {
+  roll: DiceResult;
+  /** What the roll is measured against: the target in roll-under, the difficulty in roll-over. */
+  target: number;
+  total: number;
+  margin: number;
+  outcome: OutcomeType;
+  isCritSuccess: boolean;
+  isCritFail: boolean;
+  rollUnder: boolean;
+}
+
+export function rollCheck(options: CheckOptions): CheckOutcome {
+  const { totalMod, difficulty, advantageState, rng, rules } = options;
+
+  // Roll-over: the modifiers add to the die and the total has to reach the
+  // difficulty. Roll-under: the modifiers ARE the target (ability score +
+  // skill + situational), and the raw die has to come in under it. Adding
+  // them to the die instead would make a better character less likely to
+  // succeed.
+  const rollUnder = isRollUnder(rules);
+
+  // Roll with advantage/disadvantage (dice type from rules). Advantage keeps
+  // the better die: the higher one in roll-over, the lower one in roll-under.
+  const dice = getTestDice(rules);
+  const rolled = rollWithAdvantage(
+    dice,
+    rng,
+    advantageState,
+    undefined,
+    rollUnder ? "lower" : "higher"
+  );
+  const roll = usesZeroBasedTestDice(rules) ? toZeroBased(rolled) : rolled;
+
+  const target = rollUnder ? totalMod : difficulty;
+  const total = rollUnder ? roll.natural : roll.natural + totalMod;
+
+  // Check for criticals using rules context
+  const isCritSuccess = checkCriticalSuccess(rules, roll.natural);
+  const isCritFail = checkCriticalFailure(rules, roll.natural);
+
+  // Margin ≥ 0 is a success in both modes, so determineOutcomeFromConfig
+  // works unchanged. In roll-under that means die ≤ target; a world that
+  // needs die < target sets outcomeThresholds.success and .partial to 1.
+  const margin = rollUnder ? target - total : total - target;
+
+  const { outcomeThresholds } = rules.rules.mechanics;
+  const criticals = options.criticals ?? rules.rules.mechanics.criticals;
+  const outcome = determineOutcomeFromConfig(margin, roll.natural, outcomeThresholds, criticals);
+
+  return { roll, target, total, margin, outcome, isCritSuccess, isCritFail, rollUnder };
+}
+
 export function resolveTest(options: TestOptions): TestResult {
   const {
     character,
@@ -215,40 +291,13 @@ export function resolveTest(options: TestOptions): TestResult {
   // Calculate net advantage state
   const advantageState = calculateNetAdvantage(allAdvantageSources, allDisadvantageSources);
 
-  // Roll-over: the modifiers add to the die and the total has to reach the
-  // difficulty. Roll-under: the modifiers ARE the target (ability score +
-  // skill + situational), and the raw die has to come in under it. Adding
-  // them to the die instead would make a better character less likely to
-  // succeed.
-  const rollUnder = isRollUnder(rules);
-
-  // Roll with advantage/disadvantage (dice type from rules). Advantage keeps
-  // the better die: the higher one in roll-over, the lower one in roll-under.
-  const dice = getTestDice(rules);
-  const rolled = rollWithAdvantage(
-    dice,
-    rng,
+  const { roll, target, total, margin, outcome, isCritSuccess, isCritFail } = rollCheck({
+    totalMod,
+    difficulty,
     advantageState,
-    undefined,
-    rollUnder ? "lower" : "higher"
-  );
-  const roll = usesZeroBasedTestDice(rules) ? toZeroBased(rolled) : rolled;
-
-  const target = rollUnder ? totalMod : difficulty;
-  const total = rollUnder ? roll.natural : roll.natural + totalMod;
-
-  // Check for criticals using rules context
-  const isCritSuccess = checkCriticalSuccess(rules, roll.natural);
-  const isCritFail = checkCriticalFailure(rules, roll.natural);
-
-  // Margin ≥ 0 is a success in both modes, so determineOutcomeFromConfig
-  // works unchanged. In roll-under that means die ≤ target; a world that
-  // needs die < target sets outcomeThresholds.success and .partial to 1.
-  const margin = rollUnder ? target - total : total - target;
-
-  // Determine three-tier outcome
-  const { criticals, outcomeThresholds } = rules.rules.mechanics;
-  const outcome = determineOutcomeFromConfig(margin, roll.natural, outcomeThresholds, criticals);
+    rng,
+    rules,
+  });
 
   // Derive success boolean for backwards compatibility
   const success = isSuccessful(outcome);
@@ -268,7 +317,10 @@ export function resolveTest(options: TestOptions): TestResult {
     success,
     margin,
     // Unconditional, or a conditional critical (doubles) of either kind
-    critical: isCritSuccess || isCritFail || isConditionalCritical(roll.natural, criticals),
+    critical:
+      isCritSuccess ||
+      isCritFail ||
+      isConditionalCritical(roll.natural, rules.rules.mechanics.criticals),
     advantageState,
     // Five-tier outcome fields; position and effect only in worlds that use them
     outcome,
