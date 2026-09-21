@@ -12,6 +12,7 @@ import type { WorldContentPack } from "@mythxengine/worlds";
 import { sessionManager } from "../../state/manager.js";
 import { worldPackManager } from "../../state/worldpacks.js";
 import { EXPORT_DIR } from "../../config/paths.js";
+import { assertSafePackId } from "../../state/pack-id.js";
 
 const ExportWorldPackInput = z.object({
   sessionId: z.string().optional().describe("Session ID (if exporting from session)"),
@@ -69,6 +70,11 @@ export const exportWorldPackTool: MCPToolEntry = {
     } else {
       throw new Error("Could not determine pack ID");
     }
+
+    // The id names the files written below. A pack stored before the
+    // guard existed can still carry an unsafe one, so it's checked here
+    // rather than trusted because it came from the store (#840).
+    assertSafePackId(packId);
 
     await mkdir(EXPORT_DIR, { recursive: true });
 
