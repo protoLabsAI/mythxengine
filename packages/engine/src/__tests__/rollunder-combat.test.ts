@@ -17,6 +17,11 @@ import { createRulesContext, getDefaultRulesContext } from "../rules/context.js"
 import { createRNG } from "../rng/index.js";
 
 /** A d100 roll-under world whose attacks are checks. */
+const ABILITIES = [
+  { id: "COMBAT", name: "Combat", description: "", minValue: 0, maxValue: 99, defaultValue: 35 },
+  { id: "SPEED", name: "Speed", description: "", minValue: 0, maxValue: 99, defaultValue: 30 },
+];
+
 const horror = (defense: "none" | "opposed" = "none") =>
   createRulesContext({
     abilities: {
@@ -136,6 +141,80 @@ describe("an attack as a check", () => {
       });
     if (seed === undefined) throw new Error("no doubles seed in range");
     expect(attack(seed, doubles).critical).toBeDefined();
+  });
+});
+
+describe("what counts as a critical", () => {
+  // The fixture above pins criticalSuccess at 100 so margins never reach
+  // it. At the DEFAULT thresholds a roll-under margin passes 10 on most
+  // comfortable hits, and paying double damage for them is not what a d20
+  // attack ever did — a critical is a fact about the roll (#788).
+  const defaults = createRulesContext({
+    abilities: { replace: ABILITIES },
+    mechanics: {
+      rollUnder: { enabled: true, dice: "d100" },
+      combat: { attack: "check", defense: "none", initiative: "d20" },
+      // A d100 ability score has no business being added to damage, and
+      // leaving it on would drown the multiplier this test is watching
+      damage: { addAbility: false },
+      // No critical numbers at all, so any critical_success here can only
+      // have come from the margin — which is the thing under test
+      criticals: { successOn: [], failureOn: [] },
+    },
+  });
+
+  it("doesn't multiply damage for a big margin at default thresholds", () => {
+    const wide = pc("hero", 90);
+    let checked = 0;
+    for (let seed = 1; seed <= 120; seed++) {
+      const result = resolveAttack({
+        attacker: wide,
+        defender: enemy("thing"),
+        weapon: pistol,
+        rng: createRNG(seed),
+        rules: defaults,
+      });
+      if (!result.hit || (result.margin ?? 0) < 10) continue;
+      // A comfortable hit, well past the criticalSuccess threshold
+      expect(result.outcome).toBe("critical_success");
+      expect(result.critical).toBeUndefined();
+      // d10 damage, undoubled, whatever the margin
+      expect(result.damage).toBeLessThanOrEqual(10);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it("still multiplies for the world's own critical numbers", () => {
+    const onOne = createRulesContext({
+      abilities: { replace: ABILITIES },
+      mechanics: {
+        rollUnder: { enabled: true, dice: "d100" },
+        combat: { attack: "check", defense: "none", initiative: "d20" },
+        criticals: { successOn: [1, 2, 3, 4, 5] },
+      },
+    });
+    const seed = [...Array(400).keys()]
+      .map((n) => n + 1)
+      .find((n) => {
+        const r = resolveAttack({
+          attacker: pc("hero"),
+          defender: enemy("thing"),
+          weapon: pistol,
+          rng: createRNG(n),
+          rules: onOne,
+        });
+        return r.roll.natural >= 1 && r.roll.natural <= 5;
+      });
+    if (seed === undefined) throw new Error("no critical-natural seed in range");
+    const result = resolveAttack({
+      attacker: pc("hero"),
+      defender: enemy("thing"),
+      weapon: pistol,
+      rng: createRNG(seed),
+      rules: onOne,
+    });
+    expect(result.critical).toBe("hit");
   });
 });
 

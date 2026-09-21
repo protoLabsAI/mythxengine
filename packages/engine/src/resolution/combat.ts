@@ -30,7 +30,12 @@ import {
   getResistanceMultiplier,
   getVulnerabilityMultiplier,
 } from "../rules/context.js";
-import { determineOutcomeFromConfig, isSuccessful, unconditionalCriticals } from "./outcome.js";
+import {
+  determineOutcomeFromConfig,
+  isConditionalCritical,
+  isSuccessful,
+  unconditionalCriticals,
+} from "./outcome.js";
 import { rollCheck } from "./test.js";
 
 export interface AttackOptions {
@@ -360,12 +365,19 @@ export function resolveAttack(options: AttackOptions): AttackResult {
     checkTarget = check.target;
     attackMargin = check.margin;
     outcome = check.outcome;
-    // The outcome already applied the world's full critical rules —
-    // doubles and conditional criticals included (#782) — so the label
-    // and the damage multiplier follow it rather than the explicit
-    // successOn/failureOn lists alone.
-    criticalHit = outcome === "critical_success";
-    criticalMiss = outcome === "critical_failure";
+    // A critical is a fact about the roll, never about the size of the
+    // margin: `determineOutcomeFromConfig` also returns critical_success
+    // for `margin >= outcomeThresholds.criticalSuccess`, and paying double
+    // damage for a comfortable hit is not what the d20 path ever did. So
+    // the multiplier follows the roll — the world's explicit critical
+    // numbers, or a conditional critical such as doubles (#782) on a roll
+    // that actually succeeded.
+    criticalHit =
+      check.isCritSuccess ||
+      (isConditionalCritical(check.roll.natural, criticals) && isSuccessful(outcome));
+    criticalMiss =
+      check.isCritFail ||
+      (isConditionalCritical(check.roll.natural, criticals) && !isSuccessful(outcome));
 
     if (combat.defense === "opposed") {
       // The defender tests too, and the attacker only lands by succeeding
