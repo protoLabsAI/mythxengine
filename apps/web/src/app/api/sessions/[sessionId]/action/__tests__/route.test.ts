@@ -37,6 +37,9 @@ vi.mock("@mythxengine/tools", () => ({
       handler: mocks.handler,
     },
   ],
+  // The route runs the handler through this boundary (#828); these tests
+  // are about who may call the route, so it just runs what it is given
+  runToolHandler: <T>(run: () => Promise<T>) => run(),
 }));
 
 import { POST } from "../route";
