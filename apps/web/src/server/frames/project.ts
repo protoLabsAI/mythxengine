@@ -19,13 +19,16 @@ import { resolveWorldImage, type WorldImageCandidate } from "@mythxengine/worlds
 import { randomUUID } from "node:crypto";
 import { getDb, getSessionState, getWorldCompiled } from "@mythxengine/storage";
 import {
+  BASE_FITD,
   GameFrameSchema,
   type FrameCombat,
   type FrameEnemyTier,
   type GameFrame,
+  type SessionState,
 } from "@mythxengine/types";
 import { buildGameSnapshot } from "../game-loop/sync";
-import { getWorldMediaManager } from "../../lib/sqlite-tool-context";
+import { getFitd, type RulesContext } from "@mythxengine/engine";
+import { createSqliteToolContext, getWorldMediaManager } from "../../lib/sqlite-tool-context";
 import { DB_PATH } from "../../lib/data-paths";
 
 interface RawEnemy {
@@ -157,6 +160,19 @@ export async function projectGameFrame(
     };
   }
 
+  // The world's stress-spend switch rides on the frame, because standing
+  // affordances are the client's to offer: a penalty-stress world gives
+  // every character a tracker it can't spend (see GameFrame.stressSpends).
+  let stressSpends = BASE_FITD.stressSpends;
+  try {
+    const rules = (await createSqliteToolContext().getRules(
+      state as unknown as SessionState
+    )) as RulesContext;
+    stressSpends = getFitd(rules).stressSpends;
+  } catch (err) {
+    console.warn("[Frames] rules load failed, assuming the default layer", sessionId, err);
+  }
+
   const turn = opts?.turn ?? 0;
   const frame: GameFrame = {
     id: `frame-${turn}-${randomUUID().slice(0, 8)}`,
@@ -179,6 +195,7 @@ export async function projectGameFrame(
     clocks: snapshot.clocks.filter((c) => c.playerVisible),
     time: snapshot.time,
     actions: [],
+    stressSpends,
     allowFreeText: true,
     hints: [],
     ...(combat ? { combat } : {}),

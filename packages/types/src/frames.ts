@@ -309,6 +309,14 @@ export const GameFrameSchema = z.object({
   clocks: z.array(ClockSnapshotSchema).default([]),
   time: TimeSnapshotSchema.optional(),
   actions: z.array(SuggestedActionSchema).default([]),
+  /**
+   * Whether this world spends stress (`mechanics.fitd.stressSpends`). The
+   * frame carries it because standing affordances are the client's to
+   * offer — a world where every character has a stress tracker but can't
+   * spend it (a penalty-stress world) must not show a push or flashback.
+   * Absent on frames stored before this field: treated as on.
+   */
+  stressSpends: z.boolean().optional(),
   allowFreeText: z.boolean().default(true),
   /** Discoverable threads surfaced in exploration frames. */
   hints: z.array(z.string()).default([]),

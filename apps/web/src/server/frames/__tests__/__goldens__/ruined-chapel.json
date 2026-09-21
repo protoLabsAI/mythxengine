@@ -31,6 +31,7 @@
         "formatted": "Day 1, 06:00"
       },
       "actions": [],
+      "stressSpends": true,
       "allowFreeText": true,
       "hints": [],
       "playerInput": "Look around the ruined chapel",
@@ -208,6 +209,7 @@
         "formatted": "Day 1, 06:00"
       },
       "actions": [],
+      "stressSpends": true,
       "allowFreeText": true,
       "hints": [],
       "playerInput": "Attack the thing behind the altar",
@@ -410,6 +412,7 @@
         "formatted": "Day 1, 06:00"
       },
       "actions": [],
+      "stressSpends": true,
       "allowFreeText": true,
       "hints": [],
       "playerInput": "Search the altar",
@@ -603,6 +606,7 @@
         "formatted": "Day 1, 06:00"
       },
       "actions": [],
+      "stressSpends": true,
       "allowFreeText": true,
       "hints": [],
       "playerInput": "Pocket another handful",

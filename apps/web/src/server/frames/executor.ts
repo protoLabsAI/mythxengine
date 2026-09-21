@@ -32,7 +32,7 @@ import type {
   GameFrame,
 } from "@mythxengine/types";
 import { BASE_FITD, GM_MOVE_DESCRIPTIONS, type FitdConfig, type GMMove } from "@mythxengine/types";
-import { getFitd, type RulesContext } from "@mythxengine/engine";
+import { getFitd, isRollUnder, type RulesContext } from "@mythxengine/engine";
 import { getEventBus, createEvent } from "../eventBus";
 import { getModel } from "../../lib/ai-provider";
 import {
@@ -254,7 +254,8 @@ function resistableFor(
 export function resolutionOf(
   results: ToolResultLike[],
   party?: Array<{ id: string; name: string }>,
-  fitd: FitdConfig = BASE_FITD
+  fitd: FitdConfig = BASE_FITD,
+  rollUnder = false
 ): FrameResolution | undefined {
   for (let i = results.length - 1; i >= 0; i--) {
     const { toolName } = results[i];
@@ -270,7 +271,13 @@ export function resolutionOf(
       toolName === "roll_test"
         ? [
             (env.result?.skill ?? env.result?.ability ?? "").toUpperCase(),
-            typeof env.result?.difficulty === "number" ? `DC ${env.result.difficulty}` : null,
+            // In a roll-under world `difficulty` is the target the roll has
+            // to come in under, not a difficulty class (#781)
+            typeof env.result?.difficulty === "number"
+              ? rollUnder
+                ? `under ${env.result.difficulty}`
+                : `DC ${env.result.difficulty}`
+              : null,
           ]
             .filter(Boolean)
             .join(" · ") || undefined
@@ -405,7 +412,8 @@ export async function runFrameTurn(
   const worldPackId = session.worldPackId ?? undefined;
   // Which parts of the FitD layer this world uses: the prompt, the
   // resolution card and the fallback actions follow it
-  const fitd = getFitd((await ctx.getRules(session)) as RulesContext);
+  const rules = (await ctx.getRules(session)) as RulesContext;
+  const fitd = getFitd(rules);
 
   // Deterministic `onSessionStart` lifecycle hook — the same hook the
   // chat route runs on turn 1. It is the ONLY thing that ever sets
@@ -783,7 +791,7 @@ export async function runFrameTurn(
       }
     }
 
-    const resolution = resolutionOf(results, frame.party, fitd);
+    const resolution = resolutionOf(results, frame.party, fitd, isRollUnder(rules));
     if (resolution) {
       frame.resolution = resolution;
     }
