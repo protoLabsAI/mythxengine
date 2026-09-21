@@ -26,7 +26,9 @@ const horror = (stress: "currency" | "penalty" = "penalty") =>
     mechanics: {
       rollUnder: { enabled: true, dice: "d100" },
       combat: { attack: "check", defense: "none", initiative: "check", initiativeAbility: "SPEED" },
-      outcomeThresholds: { criticalSuccess: 100, success: 0, partial: -100 },
+      // A band closes by *equalling* the one above it — see the note in
+      // the engine's rollunder-combat fixture (#790)
+      outcomeThresholds: { criticalSuccess: 100, success: 0, partial: 0 },
       stressConfig: { model: stress, startingStress: 2, startingMinimum: 2, maxStress: 20 },
       fitd: { stressSpends: false },
     },

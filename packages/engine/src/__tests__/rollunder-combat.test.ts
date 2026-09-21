@@ -47,7 +47,10 @@ const horror = (defense: "none" | "opposed" = "none") =>
     mechanics: {
       rollUnder: { enabled: true, dice: "d100" },
       combat: { attack: "check", defense, initiative: "check", defenseAbility: "SPEED" },
-      outcomeThresholds: { criticalSuccess: 100, success: 0, partial: -100 },
+      // A band closes by *equalling* the one above it: `partial: -100`
+      // would open a band that swallows every ordinary miss, and these
+      // tests would stop seeing one (#790)
+      outcomeThresholds: { criticalSuccess: 100, success: 0, partial: 0 },
     },
   });
 
@@ -237,12 +240,19 @@ describe("opposed defense", () => {
 
   it("can't save the defender when the attack already missed", () => {
     const rules = horror("opposed");
+    // Counted, because the body only asserts inside the branch. With the
+    // partial band open this saw one critical failure across 80 seeds and
+    // would have passed just as happily on none; it now sees 60 ordinary
+    // misses, which is what it claims to cover (#790)
+    let missed = 0;
     for (let seed = 1; seed <= 80; seed++) {
       const result = attack(seed, rules);
       if (result.outcome === "failure" || result.outcome === "critical_failure") {
         expect(result.hit).toBe(false);
+        missed++;
       }
     }
+    expect(missed).toBeGreaterThan(0);
   });
 });
 

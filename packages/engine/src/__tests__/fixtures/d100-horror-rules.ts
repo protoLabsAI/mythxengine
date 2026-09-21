@@ -15,6 +15,14 @@
  *   end-to-end tests play. `@mythxengine/engine/test-fixtures` exports it
  *   so the tools and MCP tests play the same world rather than a copy of
  *   it that drifts.
+ *
+ * **This file is a published entry point, not just a test.** The export
+ * above resolves to `dist/__tests__/fixtures/`, which exists only because
+ * this package's `tsc` build emits tests. Adding a tsconfig `exclude` for
+ * the test directories to slim the build — an ordinary-looking change —
+ * would take the MCP end-to-end tests with it. They fail loudly if it
+ * happens; move this to `src/fixtures/` if that trade stops being worth
+ * it.
  */
 
 import type { AbilityDefinition, WorldRulesConfig } from "@mythxengine/types";
