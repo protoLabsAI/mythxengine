@@ -226,11 +226,11 @@ export const testsChapter: Chapter = {
           audience: "both",
           tags: ["dice", "combat"],
           summary:
-            "5e-style best-of-two on the configured advantage dice (default `d20`). Sources cancel — net advantage decides; conditions can grant ad/dis automatically through scope-matched effects.",
+            "Best-of-two on the test die (`d20` by default; the roll-under die when a world enables it). Sources cancel — net advantage decides; conditions can grant ad/dis automatically through scope-matched effects.",
           body: [
             {
               kind: "prose",
-              text: "Advantage and disadvantage are tallied as **sources** rather than stacked bonuses. Multiple sources of advantage do not stack; one source of disadvantage cancels one of advantage. Net positive = roll twice, take higher; net negative = roll twice, take lower; net zero = single die.",
+              text: "Advantage and disadvantage are tallied as **sources** rather than stacked bonuses. Multiple sources of advantage do not stack; one source of disadvantage cancels one of advantage. Net positive = roll twice, keep the better die; net negative = roll twice, keep the worse die; net zero = single die. The better die is the higher one in roll-over and the lower one in [roll-under](1.3-roll-under).",
             },
             {
               kind: "formula",
@@ -246,7 +246,7 @@ export const testsChapter: Chapter = {
               kind: "callout",
               tone: "info",
               title: "Single-die only",
-              text: "Best-of-two only applies to a single-die test (e.g. `d20`). Multi-die expressions (`2d6+3`) and non-d20 dice are rolled normally regardless of advantage state — the dice expression already absorbs the variance.",
+              text: "Best-of-two applies to any single-die test (`d20`, `d100`, …). Multi-die expressions (`2d6+3`) are rolled normally regardless of advantage state — the dice expression already absorbs the variance.",
             },
             {
               kind: "prose",
@@ -285,9 +285,9 @@ export const testsChapter: Chapter = {
             { file: "packages/engine/src/resolution/test.ts" },
           ],
           extensibility: {
-            kind: "world-overridable",
-            configPath: "mechanics.advantage.dice",
-            fullySupported: true,
+            kind: "fixed",
+            reason:
+              "Advantage always rolls the test die, so it follows `mechanics.rollUnder.dice`; there is no separate advantage knob.",
           },
           xref: ["4.1-standard-test", "6.2-attack-resolution", "7.1-condition-shape"],
         },

@@ -78,20 +78,6 @@ export interface RollUnderConfig {
   zeroBased?: boolean;
 }
 
-/**
- * Advantage/disadvantage configuration.
- *
- * The engine implements the standard 5e-style "best of two" / "worst of
- * two" mechanic on the configured dice. Other methods (reroll failures,
- * flat bonus, …) were declared in earlier drafts but never implemented;
- * if a world needs them they can be added back as a discriminated
- * union with real engine support.
- */
-export interface AdvantageConfig {
-  /** Dice to roll for advantage/disadvantage (default: "d20") */
-  dice: string;
-}
-
 // OutcomeThresholdsConfig is imported from game/outcome.ts and re-exported above
 
 /**
@@ -290,8 +276,6 @@ export interface MechanicsConfig {
   criticals?: Partial<CriticalsConfig>;
   /** Roll-under system (for d100 games) */
   rollUnder?: RollUnderConfig;
-  /** Advantage/disadvantage mechanics */
-  advantage?: Partial<AdvantageConfig>;
   /** Default resistance multiplier (default: 0.5) */
   resistanceMultiplier?: number;
   /** Default vulnerability multiplier (default: 2.0) */
@@ -339,13 +323,6 @@ export const BASE_CRITICALS: CriticalsConfig = {
 };
 
 /**
- * Base advantage configuration
- */
-export const BASE_ADVANTAGE: AdvantageConfig = {
-  dice: "d20",
-};
-
-/**
  * Base equipment-parsing configuration (fantasy-leaning English defaults).
  */
 export const BASE_EQUIPMENT_PARSING: EquipmentParsingConfig = {
@@ -373,7 +350,6 @@ export interface ResolvedMechanics {
   damage: DamageConfig;
   criticals: CriticalsConfig;
   rollUnder?: RollUnderConfig;
-  advantage: AdvantageConfig;
   resistanceMultiplier: number;
   vulnerabilityMultiplier: number;
   outcomeThresholds: OutcomeThresholdsConfig;
@@ -392,7 +368,6 @@ export function resolveMechanics(config?: MechanicsConfig): ResolvedMechanics {
     damage: { ...BASE_DAMAGE, ...config?.damage },
     criticals: { ...BASE_CRITICALS, ...config?.criticals },
     rollUnder: config?.rollUnder,
-    advantage: { ...BASE_ADVANTAGE, ...config?.advantage },
     resistanceMultiplier: config?.resistanceMultiplier ?? 0.5,
     vulnerabilityMultiplier: config?.vulnerabilityMultiplier ?? 2.0,
     outcomeThresholds: { ...DEFAULT_OUTCOME_THRESHOLDS, ...config?.outcomeThresholds },

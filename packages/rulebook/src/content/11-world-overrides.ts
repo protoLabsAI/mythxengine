@@ -69,11 +69,6 @@ export const worldOverridesChapter: Chapter = {
                   "[1.3 roll-under](1.3-roll-under)",
                 ],
                 [
-                  "`mechanics.advantage.dice`",
-                  "Dice for best-of-two",
-                  "[4.3 advantage](4.3-advantage)",
-                ],
-                [
                   "`mechanics.fitd`",
                   "Turn parts of the Forged-in-the-Dark layer off: position/effect, GM moves, stress spends, clock auto-tick",
                   "[3.1 position](3.1-position)",

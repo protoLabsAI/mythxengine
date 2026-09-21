@@ -174,15 +174,6 @@ export const RollUnderConfigSchema = z.object({
 export type RollUnderConfig = z.infer<typeof RollUnderConfigSchema>;
 
 /**
- * Advantage/disadvantage configuration
- */
-export const AdvantageConfigSchema = z.object({
-  dice: z.string(),
-});
-
-export type AdvantageConfig = z.infer<typeof AdvantageConfigSchema>;
-
-/**
  * Outcome thresholds — base shape (without ordering refinement).
  *
  * Kept as a plain `ZodObject` so callers can still apply `.partial()` to
@@ -302,7 +293,6 @@ export const MechanicsConfigSchema = z.object({
   damage: DamageConfigSchema.partial().optional(),
   criticals: CriticalsConfigSchema.partial().optional(),
   rollUnder: RollUnderConfigSchema.optional(),
-  advantage: AdvantageConfigSchema.partial().optional(),
   resistanceMultiplier: z.number().positive().optional(),
   vulnerabilityMultiplier: z.number().positive().optional(),
   // Partial thresholds skip the ordering refinement (a partial override

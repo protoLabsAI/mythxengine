@@ -1,9 +1,11 @@
 /**
  * Advantage/disadvantage rolling mechanics
  *
- * Implements D&D 5e-style advantage/disadvantage:
- * - Advantage: Roll 2d20, take the higher
- * - Disadvantage: Roll 2d20, take the lower
+ * Implements "best of two / worst of two" on the test die:
+ * - Advantage: roll the die twice, keep the better result
+ * - Disadvantage: roll the die twice, keep the worse result
+ * - "Better" is the higher die for roll-over tests and the lower die for
+ *   roll-under tests
  * - Any advantage + any disadvantage = normal roll (they cancel)
  * - Multiple advantages don't stack (still just 1 advantage)
  */
@@ -45,6 +47,42 @@ export function calculateNetAdvantage(
 }
 
 /**
+ * Which of two dice is the better result: "higher" for roll-over tests,
+ * "lower" for roll-under tests.
+ */
+export type BetterRoll = "higher" | "lower";
+
+/**
+ * Roll one die with advantage or disadvantage: roll it twice and keep the
+ * better result (advantage) or the worse one (disadvantage).
+ */
+function rollDieWithAdvantage(
+  sides: number,
+  rng: RNG,
+  advantageState: RollAdvantageState,
+  better: BetterRoll
+): { natural: number; advantageInfo?: AdvantageInfo } {
+  if (advantageState === "normal") {
+    return { natural: rng.nextInt(1, sides) };
+  }
+
+  const roll1 = rng.nextInt(1, sides);
+  const roll2 = rng.nextInt(1, sides);
+
+  const keepHigher = (advantageState === "advantage") === (better === "higher");
+  const selected = keepHigher ? Math.max(roll1, roll2) : Math.min(roll1, roll2);
+
+  return {
+    natural: selected,
+    advantageInfo: {
+      type: advantageState,
+      bothRolls: [roll1, roll2],
+      selected: keepHigher ? "higher" : "lower",
+    },
+  };
+}
+
+/**
  * Roll a d20 with advantage or disadvantage
  *
  * @param rng - Random number generator
@@ -55,57 +93,42 @@ export function rollD20WithAdvantage(
   rng: RNG,
   advantageState: RollAdvantageState
 ): { natural: number; advantageInfo?: AdvantageInfo } {
-  if (advantageState === "normal") {
-    return { natural: rng.nextInt(1, 20) };
-  }
-
-  // Roll two d20s
-  const roll1 = rng.nextInt(1, 20);
-  const roll2 = rng.nextInt(1, 20);
-
-  const isAdvantage = advantageState === "advantage";
-  const selected = isAdvantage ? Math.max(roll1, roll2) : Math.min(roll1, roll2);
-
-  return {
-    natural: selected,
-    advantageInfo: {
-      type: advantageState,
-      bothRolls: [roll1, roll2],
-      selected: isAdvantage ? "higher" : "lower",
-    },
-  };
+  return rollDieWithAdvantage(20, rng, advantageState, "higher");
 }
 
 /**
  * Roll a dice expression with advantage/disadvantage support
  *
- * Note: Advantage/disadvantage only applies to d20 rolls.
- * For non-d20 rolls, the advantageState is ignored.
+ * Advantage/disadvantage applies to single-die expressions of any size
+ * (d20, d100, …): roll the die twice and keep the better or worse result.
+ * For multi-die expressions (e.g. "2d6"), the advantageState is ignored.
  *
- * @param expression - Dice expression (e.g., "d20", "2d6+3")
+ * @param expression - Dice expression (e.g., "d20", "d100", "2d6+3")
  * @param rng - Random number generator
  * @param advantageState - Whether to roll with advantage, disadvantage, or normal
  * @param abilities - Optional abilities for ability modifiers
+ * @param better - Which die is the better result: "higher" (roll-over, the default) or "lower" (roll-under)
  * @returns Dice result with advantage info if applicable
  */
 export function rollWithAdvantage(
   expression: string,
   rng: RNG,
   advantageState: RollAdvantageState,
-  abilities?: Abilities
+  abilities?: Abilities,
+  better: BetterRoll = "higher"
 ): DiceResult {
   const parsed = parseDice(expression);
 
-  // Advantage/disadvantage only applies to single d20 rolls
-  const isD20Roll = parsed.count === 1 && parsed.sides === 20;
+  // Advantage/disadvantage only applies to single-die rolls
+  const isSingleDie = parsed.count === 1;
 
   let rolls: number[];
   let natural: number;
   let advantageInfo: AdvantageInfo | undefined;
 
-  if (isD20Roll && advantageState !== "normal") {
+  if (isSingleDie && advantageState !== "normal") {
     // Roll with advantage/disadvantage
-    const result = rollD20WithAdvantage(rng, advantageState);
+    const result = rollDieWithAdvantage(parsed.sides, rng, advantageState, better);
     natural = result.natural;
     advantageInfo = result.advantageInfo;
     rolls = [natural];
