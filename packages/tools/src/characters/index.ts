@@ -20,6 +20,7 @@ export {
 
 export {
   createCharacterTool,
+  CreateCharacterInputSchema,
   type CreateCharacterInput,
   type CreateCharacterOutput,
 } from "./create-character.js";
@@ -32,6 +33,7 @@ export {
 
 export {
   damageCharacterTool,
+  DamageCharacterInputSchema,
   type DamageCharacterInput,
   type DamageCharacterOutput,
 } from "./damage-character.js";
