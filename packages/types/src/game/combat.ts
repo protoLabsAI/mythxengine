@@ -54,6 +54,21 @@ export interface AttackResult {
   damageModification?: DamageModification;
   /** The hit destroyed the defender's armor (worlds with `damage.armorBreaks`) */
   armorDestroyed?: boolean;
+  /**
+   * What the attack was measured against, in a world where attacks are
+   * checks (#788): the roll-under target, or the difficulty in roll-over.
+   */
+  target?: number;
+  /** How far the attack came in under (or over) its target. */
+  margin?: number;
+  /** The defender's own roll, in a world whose defense is opposed. */
+  defense?: {
+    ability: string;
+    roll: DiceResult;
+    target: number;
+    margin: number;
+    success: boolean;
+  };
 
   // Three-tier outcome fields (FitD/PbtA style)
   /** Primary outcome - use this instead of hit boolean */

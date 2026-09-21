@@ -319,6 +319,19 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
   }
 
   // Validate mechanics
+  // Combat: an attack check in a roll-under world is measured against the
+  // attacker's own target, so a defense target has nothing to say
+  const combat = config.mechanics?.combat;
+  if (
+    combat?.attack === "check" &&
+    combat.defense === "target" &&
+    config.mechanics?.rollUnder?.enabled
+  ) {
+    errors.push(
+      'combat.defense "target" has no meaning when attacks are checks in a roll-under world: the target comes from the attacker (use "none" or "opposed")'
+    );
+  }
+
   if (config.mechanics?.criticals) {
     const { successOn, failureOn, alwaysFail, alwaysSucceed } = config.mechanics.criticals;
     if (successOn && failureOn) {
