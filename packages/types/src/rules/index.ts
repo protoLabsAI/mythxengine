@@ -320,11 +320,60 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
 
   // Validate mechanics
   if (config.mechanics?.criticals) {
-    const { successOn, failureOn } = config.mechanics.criticals;
+    const { successOn, failureOn, alwaysFail, alwaysSucceed } = config.mechanics.criticals;
     if (successOn && failureOn) {
       const overlap = successOn.filter((n) => failureOn.includes(n));
       if (overlap.length > 0) {
         errors.push(`Critical success and failure ranges overlap: ${overlap.join(", ")}`);
+      }
+    }
+    for (const [name, ranges] of [
+      ["alwaysFail", alwaysFail],
+      ["alwaysSucceed", alwaysSucceed],
+    ] as const) {
+      for (const [min, max] of ranges ?? []) {
+        if (min > max) errors.push(`criticals.${name} range [${min}, ${max}] is inverted`);
+      }
+    }
+    const both = (alwaysFail ?? []).flatMap(([aMin, aMax]) =>
+      (alwaysSucceed ?? []).filter(([bMin, bMax]) => aMin <= bMax && bMin <= aMax)
+    );
+    if (both.length > 0) {
+      errors.push("criticals.alwaysFail and alwaysSucceed ranges overlap");
+    }
+    // An unconditional critical can't sit in the opposite band
+    const within = (n: number, ranges: [number, number][] | undefined) =>
+      (ranges ?? []).some(([min, max]) => n >= min && n <= max);
+    const contradicted = [
+      ...(successOn ?? []).filter((n) => within(n, alwaysFail)),
+      ...(failureOn ?? []).filter((n) => within(n, alwaysSucceed)),
+    ];
+    if (contradicted.length > 0) {
+      errors.push(
+        `criticals: ${contradicted.join(", ")} can't be a critical of one kind inside a band that forces the other`
+      );
+    }
+    // The test die: a band that misses it entirely, or doubles on a die
+    // without two digits, is a mistake
+    const rollUnder = config.mechanics.rollUnder;
+    const dieSides = rollUnder?.enabled ? Number(/d(\d+)\s*$/i.exec(rollUnder.dice)?.[1]) : 20;
+    if (Number.isFinite(dieSides)) {
+      const low = rollUnder?.enabled && rollUnder.zeroBased ? 0 : 1;
+      const high = low + dieSides - 1;
+      for (const [name, ranges] of [
+        ["alwaysFail", alwaysFail],
+        ["alwaysSucceed", alwaysSucceed],
+      ] as const) {
+        for (const [min, max] of ranges ?? []) {
+          if (max < low || min > high) {
+            errors.push(
+              `criticals.${name} range [${min}, ${max}] misses the test die (${low}–${high})`
+            );
+          }
+        }
+      }
+      if (config.mechanics.criticals.doubles && dieSides !== 100) {
+        errors.push("criticals.doubles needs a d100 test die (mechanics.rollUnder.dice)");
       }
     }
   }

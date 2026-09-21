@@ -93,6 +93,9 @@ export async function runFramePush(
     characterId: resolution.actorId,
     originalRoll: resolution.roll.total,
     originalMargin: resolution.roll.margin,
+    // The natural roll classifies the push under the world's crit rules,
+    // and keeps a roll inside the always-fail band from being offered one
+    originalNatural: resolution.roll.natural,
   });
   const pushCtx: ToolContext = { ...ctx, getRules: async () => rules };
   const envelope = (await runToolHandler(

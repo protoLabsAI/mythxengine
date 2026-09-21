@@ -175,6 +175,21 @@ function buildMechanicsSection(rules: WorldRulesConfig): string {
   const critMult = criticals.damageMultiplier ?? 2;
   lines.push(`- Critical Success: Natural ${critSuccessOn} (${autoSuccess}, ${critMult}x damage)`);
   lines.push(`- Critical Failure: Natural ${critFailOn} (${autoFail})`);
+  if (criticals.doubles || criticals.conditionalOn?.length) {
+    const which = [
+      ...(criticals.doubles ? ["doubles (00, 11 … 99)"] : []),
+      ...(criticals.conditionalOn?.length ? [criticals.conditionalOn.join(", ")] : []),
+    ].join(" and ");
+    lines.push(
+      `- Also critical: ${which}, a critical success if the test succeeds and a critical failure if it fails`
+    );
+  }
+  const band = (ranges: [number, number][] | undefined) =>
+    (ranges ?? []).map(([min, max]) => (min === max ? `${min}` : `${min}–${max}`)).join(", ");
+  if (criticals.alwaysFail?.length) lines.push(`- Always fails: ${band(criticals.alwaysFail)}`);
+  if (criticals.alwaysSucceed?.length) {
+    lines.push(`- Always succeeds: ${band(criticals.alwaysSucceed)}`);
+  }
 
   // Roll-under (if enabled). Critical ranges live on `criticals.successOn`
   // / `failureOn` (uniform across roll-over and roll-under) — already

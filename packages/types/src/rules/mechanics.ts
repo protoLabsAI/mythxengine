@@ -56,6 +56,21 @@ export interface CriticalsConfig {
   autoSuccess: boolean;
   /** Critical failure always fails regardless of total (default: true) */
   autoFailure: boolean;
+  /**
+   * Doubles are criticals whose kind follows the check: a natural whose
+   * last two digits match (00, 11 … 99) is a critical success if the roll
+   * succeeded and a critical failure if it failed (default: off)
+   */
+  doubles?: boolean;
+  /** More naturals that are criticals whose kind follows the check */
+  conditionalOn?: number[];
+  /**
+   * Naturals that always fail, as inclusive [min, max] ranges (e.g.
+   * [[90, 99]]). They aren't criticals by themselves.
+   */
+  alwaysFail?: [number, number][];
+  /** Naturals that always succeed, as inclusive [min, max] ranges */
+  alwaysSucceed?: [number, number][];
 }
 
 /**

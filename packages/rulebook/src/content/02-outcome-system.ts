@@ -137,6 +137,12 @@ export const outcomeSystemChapter: Chapter = {
               text: "Setting `autoSuccess: false` is how you build a world where nat 20 is just *cool* — the margin still has to clear `criticalSuccess` for the outcome to be a critical. Most worlds want auto-flags true; that's the default.",
             },
             {
+              kind: "callout",
+              tone: "info",
+              title: "Percentile criticals",
+              text: "Tests can also use criticals whose kind follows the check. With `doubles: true`, a natural whose last two digits match (00, 11 … 99) is a critical success if the test succeeded and a critical failure if it didn't (a partial, a roll-under near miss, counts as not succeeding); doubles need a d100 test die, and a 1-based d100's 100 reads as 00; `conditionalOn` lists more such naturals. `alwaysFail` and `alwaysSucceed` are inclusive `[min, max]` ranges: always-fail caps the result at failure, and always-succeed floors it at success (a margin that earned a critical success keeps it); neither makes a critical by itself. Precedence: `successOn` / `failureOn` first (when `autoSuccess` / `autoFailure` are on), then the always ranges, then the margin, and a conditional critical upgrades the result to a critical of its kind. A roll the always-fail band failed can't be pushed: `roll_test` offers no push, and `push_roll` refuses one when given the original die (`originalNatural`). `validateRulesConfig` rejects bands that are inverted, overlap, sit off the test die, or contradict `successOn` / `failureOn`. On a zero-based d100: `successOn: [0]`, `failureOn: [99]`, `alwaysFail: [[90, 99]]`, `doubles: true`. These rules describe the test die: attacks, which roll a d20 until they become checks on the test die, and custom tests, which roll their own dice, keep only `successOn` / `failureOn`.",
+            },
+            {
               kind: "prose",
               text: "Critical-hit damage applies **before** resistance and vulnerability multipliers, not after. A critical hit on a fire-resistant target still gets multiplied first, then halved.",
             },
@@ -151,6 +157,7 @@ export const outcomeSystemChapter: Chapter = {
           canonicalSource: [
             { file: "packages/types/src/rules/mechanics.ts" },
             { file: "packages/engine/src/rules/context.ts" },
+            { file: "packages/engine/src/resolution/outcome.ts" },
           ],
           extensibility: {
             kind: "world-overridable",

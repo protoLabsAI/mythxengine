@@ -18,6 +18,8 @@ import {
   ensureStressTracker,
   requireStressSpends,
   type RulesContext,
+  determineOutcomeFromConfig,
+  inRanges,
 } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
 import { emitStressChanged, emitTraumaGained } from "../events/emitters.js";
@@ -30,6 +32,12 @@ export const PushRollInputSchema = z.object({
   characterId: z.string().describe("Character spending stress to push"),
   originalRoll: z.number().describe("The original roll total to add bonus to"),
   originalMargin: z.number().describe("The original margin (roll - difficulty)"),
+  originalNatural: z
+    .number()
+    .optional()
+    .describe(
+      "The original die, before modifiers. With it, a roll the world's always-fail band failed is refused (a push can't rescue it), and the outcomes use the world's critical rules."
+    ),
 });
 
 export type PushRollInput = z.infer<typeof PushRollInputSchema>;
@@ -141,6 +149,17 @@ export const pushRollTool = defineSharedTool({
     const rules = (await ctx.getRules(await readSession())) as RulesContext;
     requireStressSpends(rules, "Pushing a roll");
     const stressConfig = rules.rules.mechanics.stressConfig;
+    const { criticals, outcomeThresholds } = rules.rules.mechanics;
+    // A roll the always-fail band failed can't be pushed into a success;
+    // refused before any stress is spent
+    if (
+      input.originalNatural !== undefined &&
+      inRanges(input.originalNatural, criticals.alwaysFail)
+    ) {
+      throw new Error(
+        `A natural ${input.originalNatural} always fails in this world, so pushing can't change the outcome.`
+      );
+    }
 
     const session = await readSession();
     const character = session.characters[input.characterId];
@@ -184,14 +203,17 @@ export const pushRollTool = defineSharedTool({
     await ctx.sessions.save(session);
 
     // Re-derive the outcome tier so the player gets "failure upgraded
-    // to partial", not a bare margin to map themselves. Margin-only:
-    // criticals were decided on the original natural die, so no crit
-    // lists are passed.
-    const { outcomeThresholds } = rules.rules.mechanics;
+    // to partial", not a bare margin to map themselves. With the original
+    // die the world's critical rules apply (the die itself doesn't change);
+    // without it, margin only.
     const noCrits = { success: [], failure: [] };
     const newMargin = input.originalMargin + result.bonus;
-    const previousOutcome = determineOutcome(input.originalMargin, 0, outcomeThresholds, noCrits);
-    const newOutcome = determineOutcome(newMargin, 0, outcomeThresholds, noCrits);
+    const tierOf = (margin: number) =>
+      input.originalNatural === undefined
+        ? determineOutcome(margin, 0, outcomeThresholds, noCrits)
+        : determineOutcomeFromConfig(margin, input.originalNatural, outcomeThresholds, criticals);
+    const previousOutcome = tierOf(input.originalMargin);
+    const newOutcome = tierOf(newMargin);
 
     emitStressChanged(
       ctx.eventBus,

@@ -26,7 +26,7 @@ import {
   isRollUnder,
   usesZeroBasedTestDice,
 } from "../rules/context.js";
-import { determineOutcomeFromConfig, isSuccessful } from "./outcome.js";
+import { determineOutcomeFromConfig, isConditionalCritical, isSuccessful } from "./outcome.js";
 
 export interface TestOptions {
   character: Character;
@@ -267,7 +267,8 @@ export function resolveTest(options: TestOptions): TestResult {
     },
     success,
     margin,
-    critical: isCritSuccess || isCritFail,
+    // Unconditional, or a conditional critical (doubles) of either kind
+    critical: isCritSuccess || isCritFail || isConditionalCritical(roll.natural, criticals),
     advantageState,
     // Five-tier outcome fields; position and effect only in worlds that use them
     outcome,

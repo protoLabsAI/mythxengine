@@ -27,6 +27,7 @@ import {
 import {
   createRNG,
   getFitd,
+  inRanges,
   isRollUnder,
   resolveTest,
   type RulesContext,
@@ -438,9 +439,13 @@ export const rollTestTool = defineSharedTool({
       ? buildConsequenceGuidance(result.outcome, position, outcomeLabel)
       : undefined;
 
-    // Push is available for failure and partial outcomes, in worlds that spend stress
+    // Push is available for failure and partial outcomes, in worlds that
+    // spend stress; a roll the world's always-fail band forced to fail
+    // can't be pushed into a success
     const pushAvailable =
-      fitd.stressSpends && (result.outcome === "failure" || result.outcome === "partial");
+      fitd.stressSpends &&
+      (result.outcome === "failure" || result.outcome === "partial") &&
+      !inRanges(result.roll.natural, rules.rules.mechanics.criticals.alwaysFail);
 
     // Auto-tick clocks on partial/failure if specified, in worlds that auto-tick
     const clocksTicked = fitd.clockAutoTick
