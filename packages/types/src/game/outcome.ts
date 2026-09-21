@@ -118,13 +118,22 @@ export function effectLevelToMultiplier(level: EffectLevel | undefined): number 
 
 /**
  * Thresholds for determining outcomes based on margin
+ *
+ * The ladder is read top-down — `criticalSuccess`, then `success`, then
+ * `partial` — so a tier is closed by setting it **equal to the tier above
+ * it**, never by pushing it further down. `partial: -100` reads like "no
+ * partial band" and does the opposite: it opens one wide enough to swallow
+ * every failure the dice can produce. In a d100 roll-under world that means
+ * no roll ever comes back `failure`, and since stress accrues only on a
+ * failed outcome, a character can fail all day and never gain any.
+ * `partial: 0` alongside `success: 0` is what actually closes it.
  */
 export interface OutcomeThresholds {
   /** Margin >= this is critical success (default: 10) */
   criticalSuccess: number;
   /** Margin >= this is success (default: 0) */
   success: number;
-  /** Margin >= this is partial success (default: -4) */
+  /** Margin >= this is partial success (default: -4); equal to `success` closes the band */
   partial: number;
   // Below partial is failure
   // Critical rolls override margin-based calculation
