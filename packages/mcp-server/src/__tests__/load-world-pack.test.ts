@@ -89,7 +89,10 @@ describe("load_world_pack", () => {
     for (const packId of packIds) {
       const { text, json } = await call({ packId });
 
-      expect(json).toMatchObject({ packId, meta: { id: packId }, hasRules: false });
+      // `hasRules` reports whether the pack carries its own rules block,
+      // not a constant: cold-salvage does, the rest run engine defaults
+      expect(json).toMatchObject({ packId, meta: { id: packId } });
+      expect(json.hasRules).toBe(packId === "world:bundled-cold-salvage");
       expect(Object.keys(json.sections as object)).toEqual(ENTITY_SECTIONS);
       expect(json).not.toHaveProperty("pack");
       expect(text.length).toBeLessThan(5_000);

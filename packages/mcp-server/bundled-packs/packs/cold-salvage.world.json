@@ -1,0 +1,1350 @@
+{
+  "meta": {
+    "id": "world:bundled-cold-salvage",
+    "name": "Cold Salvage",
+    "tagline": "The company insured the cargo, not the crew.",
+    "version": "1.0.0",
+    "aesthetic": {
+      "visualStyle": "Wet steel and sodium light. Everything aboard is either frost-rimed or slick with condensation, and every surface was designed by somebody costing it out.",
+      "tone": "Working-class dread. Nobody here is a hero; everybody here is owed money.",
+      "themes": [
+        "Labour as the thing that is actually expendable",
+        "Cold, air and time as the real antagonists",
+        "What people agree to when nobody is coming",
+        "The paperwork outliving the crew"
+      ],
+      "inspirations": [
+        "derelict-ship horror",
+        "deep-sea salvage and commercial diving",
+        "industrial decay",
+        "insurance adjusters as a horror element"
+      ]
+    },
+    "settings": {
+      "lethality": "brutal",
+      "magicLevel": "none",
+      "technologyLevel": "futuristic",
+      "supernaturalPresence": "subtle"
+    },
+    "contentCounts": {
+      "archetypes": 4,
+      "items": 10,
+      "monsters": 5,
+      "encounters": 4,
+      "conditions": 3,
+      "locations": 5,
+      "npcs": 4,
+      "situations": 2
+    }
+  },
+  "archetypes": {
+    "archetype:hauler": {
+      "id": "archetype:hauler",
+      "name": "Hauler",
+      "tagline": "You move what needs moving. You have moved worse than this.",
+      "description": "Cargo work in low gravity, twelve hours on, six off, for as long as the contract runs.",
+      "starting": {
+        "abilities": {
+          "STR": 48,
+          "SPD": 32,
+          "INT": 25,
+          "CMB": 32,
+          "SAN": 25,
+          "FEAR": 32,
+          "BODY": 45
+        },
+        "hp": 12,
+        "maxHp": 12
+      },
+      "startingItems": ["item:pressure-suit", "item:pry-bar", "item:tether-line"],
+      "features": [
+        {
+          "id": "feature:hauler-deadlift",
+          "name": "Dead Lift",
+          "description": "Once per scene, move or hold something that should need two people, and say what it costs you."
+        }
+      ],
+      "playstyle": "defender",
+      "background": "Eleven years on the lifts. Your back is a map of every shortcut you ever took.",
+      "flavor": "\"It is heavy, it is awkward, and it is going through that door. Mind your hands.\""
+    },
+    "archetype:wrench": {
+      "id": "archetype:wrench",
+      "name": "Wrench",
+      "tagline": "Everything aboard is held together by somebody. Aboard this ship it is you.",
+      "description": "You keep the air in and the reactor honest, mostly with parts that were never meant for it.",
+      "starting": {
+        "abilities": {
+          "STR": 26,
+          "SPD": 36,
+          "INT": 52,
+          "CMB": 26,
+          "SAN": 30,
+          "FEAR": 26,
+          "BODY": 32
+        },
+        "hp": 10,
+        "maxHp": 10
+      },
+      "startingItems": ["item:pressure-suit", "item:cutting-torch", "item:patch-kit"],
+      "features": [
+        {
+          "id": "feature:wrench-jury-rig",
+          "name": "Jury Rig",
+          "description": "Make a broken thing work once more than it should. The GM says what it takes with it when it goes."
+        }
+      ],
+      "playstyle": "support",
+      "background": "You learned on dirtside farm machinery. Vacuum was a formality.",
+      "flavor": "\"It is not fixed. It is postponed. There is a difference and we are living in it.\""
+    },
+    "archetype:synthetic": {
+      "id": "archetype:synthetic",
+      "name": "Synthetic",
+      "tagline": "Crew, legally. The paperwork is unambiguous and nobody believes it.",
+      "description": "You do not panic the way they do. What happens to you instead has no name yet.",
+      "starting": {
+        "abilities": {
+          "STR": 36,
+          "SPD": 36,
+          "INT": 55,
+          "CMB": 30,
+          "SAN": 18,
+          "FEAR": 58,
+          "BODY": 38
+        },
+        "hp": 12,
+        "maxHp": 12
+      },
+      "startingItems": ["item:handheld-scanner", "item:rebreather"],
+      "features": [
+        {
+          "id": "feature:synthetic-no-air",
+          "name": "No Air Required",
+          "description": "Vacuum, smoke and fouled atmosphere do not harm you. Cold still does, slowly."
+        }
+      ],
+      "playstyle": "controller",
+      "background": "Leased, not owned. Your service record is longer than anyone's aboard and belongs to someone else.",
+      "flavor": "\"I have run the numbers eleven times. I keep getting the same answer. I would like to stop running them.\""
+    },
+    "archetype:gunhand": {
+      "id": "archetype:gunhand",
+      "name": "Gunhand",
+      "tagline": "Insurance, in the shape of a person who is bad at sleeping.",
+      "description": "You were hired to deter salvage piracy. Nobody briefed you on the other thing.",
+      "starting": {
+        "abilities": {
+          "STR": 36,
+          "SPD": 42,
+          "INT": 26,
+          "CMB": 50,
+          "SAN": 20,
+          "FEAR": 36,
+          "BODY": 36
+        },
+        "hp": 12,
+        "maxHp": 12
+      },
+      "startingItems": ["item:pressure-suit", "item:bolt-gun", "item:stim-shot"],
+      "features": [
+        {
+          "id": "feature:gunhand-first-shot",
+          "name": "First Shot",
+          "description": "When something comes through a door at you, you act before it does \u2014 once, per door."
+        }
+      ],
+      "playstyle": "striker",
+      "background": "Two tours on a corporate picket line. You have shot at people. This is not like that.",
+      "flavor": "\"Doors, corners, then the room. Everyone keeps saying that like it helps.\""
+    }
+  },
+  "items": {
+    "item:pressure-suit": {
+      "id": "item:pressure-suit",
+      "tags": ["armor", "sealed", "essential"],
+      "flavor": "\"Nine hours if you are calm. Nobody aboard is calm.\"",
+      "name": "Pressure Suit",
+      "kind": "armor",
+      "description": "Patched at both elbows. Holds nine hours of air if you are calm, four if you are not.",
+      "armor": {
+        "damageReduction": 2,
+        "properties": ["sealed"]
+      },
+      "slots": 2
+    },
+    "item:cutting-torch": {
+      "id": "item:cutting-torch",
+      "tags": ["weapon", "tool", "industrial"],
+      "flavor": "\"It was built to open doors. It is not fussy about which.\"",
+      "name": "Cutting Torch",
+      "kind": "weapon",
+      "description": "Opens bulkheads in ninety seconds. Opens other things faster, and you will not enjoy learning that.",
+      "weapon": {
+        "damage": "d6",
+        "ability": "STR",
+        "damageType": "fire",
+        "properties": ["industrial"]
+      },
+      "slots": 1
+    },
+    "item:bolt-gun": {
+      "id": "item:bolt-gun",
+      "tags": ["weapon", "ranged", "loud"],
+      "flavor": "\"Twelve in the magazine, and every one of them tells the ship where you are.\"",
+      "name": "Bolt Gun",
+      "kind": "weapon",
+      "description": "Drives a steel pin through plate at close range. Twelve in the magazine, and it is loud in a way that carries.",
+      "weapon": {
+        "damage": "d10",
+        "ability": "CMB",
+        "damageType": "gunshot"
+      },
+      "slots": 1
+    },
+    "item:pry-bar": {
+      "id": "item:pry-bar",
+      "tags": ["weapon", "tool", "reliable"],
+      "flavor": "\"Never jams, never needs charging, never runs out.\"",
+      "name": "Pry Bar",
+      "kind": "weapon",
+      "description": "A metre of cold steel. Opens a stuck hatch, or an argument.",
+      "weapon": {
+        "damage": "d6",
+        "ability": "STR",
+        "damageType": "blunt"
+      },
+      "slots": 1
+    },
+    "item:rebreather": {
+      "id": "item:rebreather",
+      "tags": ["gear", "survival"],
+      "flavor": "\"Twenty minutes is a long time to think and a short time to walk.\"",
+      "name": "Rebreather",
+      "kind": "misc",
+      "description": "Twenty minutes of scrubbed air. Long enough to reach a door; rarely long enough to reach the right one.",
+      "slots": 1
+    },
+    "item:patch-kit": {
+      "id": "item:patch-kit",
+      "tags": ["consumable", "medical", "repair"],
+      "flavor": "\"Works on a suit. Works on a person. Works better on the suit.\"",
+      "name": "Patch Kit",
+      "kind": "consumable",
+      "description": "Seals a suit breach or a wound, badly, three times.",
+      "consumable": {
+        "uses": 3,
+        "effect": "heal",
+        "effectDescription": "Stops a bleeding wound getting worse."
+      },
+      "slots": 1
+    },
+    "item:stim-shot": {
+      "id": "item:stim-shot",
+      "tags": ["consumable", "medical", "risky"],
+      "flavor": "\"Borrowed time, at a rate somebody else set.\"",
+      "name": "Stim Shot",
+      "kind": "consumable",
+      "description": "Buys you ten minutes you will pay for later, with interest set by someone else.",
+      "consumable": {
+        "uses": 1,
+        "effect": "stim",
+        "effectDescription": "Clears your head. The crash is the GM's to schedule."
+      },
+      "slots": 1
+    },
+    "item:handheld-scanner": {
+      "id": "item:handheld-scanner",
+      "tags": ["gear", "sensor"],
+      "flavor": "\"Through one wall it is a tool. Through two it is a comfort.\"",
+      "name": "Handheld Scanner",
+      "kind": "misc",
+      "description": "Reads heat and movement through one bulkhead. Through two it reports what you were hoping for.",
+      "slots": 1
+    },
+    "item:tether-line": {
+      "id": "item:tether-line",
+      "tags": ["gear", "survival", "reliable"],
+      "flavor": "\"Rated for four tonnes. You have never once been four tonnes.\"",
+      "name": "Tether Line",
+      "kind": "misc",
+      "description": "Thirty metres of woven cable and a carabiner that has been rated for longer than you have been alive.",
+      "slots": 1
+    },
+    "item:vac-sealant": {
+      "id": "item:vac-sealant",
+      "tags": ["consumable", "repair"],
+      "flavor": "\"Holds a breach for an hour. Holds a door for rather less.\"",
+      "name": "Vac Sealant",
+      "kind": "consumable",
+      "description": "Expanding foam. Holds a breach for an hour, or a door shut for rather less.",
+      "consumable": {
+        "uses": 2,
+        "effect": "seal",
+        "effectDescription": "Closes a hull breach or jams a hatch."
+      },
+      "slots": 1
+    }
+  },
+  "monsters": {
+    "monster:hull-crawler": {
+      "id": "monster:hull-crawler",
+      "specialAbilities": [
+        "Clings to any surface, including a moving one.",
+        "Suffers no harm from vacuum or cold."
+      ],
+      "morale": {
+        "threshold": 4,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "Arrives in eights and twelves. Goes for the seams of a suit rather than the person inside it, which buys a round nobody notices they were given."
+      },
+      "lore": "Ships carry their eggs in the water reclaimers. Every crew that has ever hosed out a tank has moved them somewhere new.",
+      "encounterText": "The frost on the bulkhead ahead of you is moving \u2014 a patch of it the size of a dinner plate, detaching, and then another beside it.",
+      "deathText": "It comes apart like wet paper and the pieces keep gripping.",
+      "name": "Hull Crawler",
+      "description": "Flat, palm-sized, and built for vacuum. It grazes on the frost that forms where warm crew touch cold steel, and it is only dangerous in the numbers it always arrives in.",
+      "hp": 5,
+      "armor": 1,
+      "abilities": {
+        "STR": 15,
+        "SPD": 45,
+        "INT": 5,
+        "CMB": 25,
+        "SAN": 0,
+        "FEAR": 0,
+        "BODY": 30
+      },
+      "threat": "minion",
+      "attacks": [
+        {
+          "name": "Rasp",
+          "ability": "CMB",
+          "damage": "d4",
+          "damageType": "bleeding",
+          "flavor": "It takes a coin-sized disc of suit, and then of you."
+        }
+      ]
+    },
+    "monster:maintenance-unit": {
+      "id": "monster:maintenance-unit",
+      "specialAbilities": [
+        "Ignores its own damage until the compartment reads sealed.",
+        "Will not pass a bulkhead it has already closed."
+      ],
+      "morale": {
+        "threshold": 1,
+        "checkWhen": "never"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "Works methodically toward the breach it was ordered to seal, treating anything in the way as debris to be relocated. Will not pass a bulkhead it has already closed."
+      },
+      "lore": "The order came in six years ago from a bridge that no longer has anybody on it. Nothing has countermanded it since.",
+      "encounterText": "Four arms fold down from the ceiling track and it lowers itself into the corridor, unhurried, welding torch already lit.",
+      "deathText": "The arms go slack one at a time, in the order they were installed.",
+      "name": "Maintenance Unit",
+      "description": "A four-armed service frame still running its last order: seal the compartment. It does not distinguish between a breach and a person standing in the doorway.",
+      "hp": 16,
+      "armor": 3,
+      "abilities": {
+        "STR": 55,
+        "SPD": 20,
+        "INT": 10,
+        "CMB": 40,
+        "SAN": 0,
+        "FEAR": 0,
+        "BODY": 60
+      },
+      "threat": "standard",
+      "attacks": [
+        {
+          "name": "Clamp",
+          "ability": "STR",
+          "damage": "d8",
+          "damageType": "blunt",
+          "flavor": "It closes with the patience of something that has never been in a hurry."
+        },
+        {
+          "name": "Spot Welder",
+          "ability": "CMB",
+          "damage": "d6",
+          "damageType": "fire",
+          "flavor": "A white bead of light, and the smell arrives before the pain."
+        }
+      ]
+    },
+    "monster:cold-sleeper": {
+      "id": "monster:cold-sleeper",
+      "specialAbilities": [
+        "Feels no pain and gives no sign of injury.",
+        "Will not stop while anything warm is in the compartment."
+      ],
+      "morale": {
+        "threshold": 1,
+        "checkWhen": "never"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "No tactics at all. Closes the distance and keeps closing it, faster than a man that size should be."
+      },
+      "lore": "Emergency power revives a pod over nine minutes instead of nine hours. The body survives it. The rest is a coin toss nobody has ever won.",
+      "encounterText": "He is standing in the middle of the corridor in a sleep-shift, steaming faintly in the cold, and he has been waiting for the door to open.",
+      "deathText": "He goes down mid-stride and looks, for the first time, like somebody's crewmate.",
+      "name": "Cold Sleeper",
+      "description": "A crewman who was revived at the wrong rate by a pod running on emergency power. He is warm, he is walking, and he is furious in a way that has no object.",
+      "hp": 12,
+      "armor": 0,
+      "abilities": {
+        "STR": 45,
+        "SPD": 38,
+        "INT": 15,
+        "CMB": 42,
+        "SAN": 0,
+        "FEAR": 0,
+        "BODY": 25
+      },
+      "threat": "standard",
+      "attacks": [
+        {
+          "name": "Beating",
+          "ability": "STR",
+          "damage": "d6",
+          "damageType": "blunt",
+          "flavor": "No technique at all. Just weight, and the absence of anything that would make him stop."
+        }
+      ]
+    },
+    "monster:the-passenger": {
+      "id": "monster:the-passenger",
+      "specialAbilities": [
+        "Reassembles from whatever it is wearing if given an hour.",
+        "Moves toward heat sources in the dark without needing to see them."
+      ],
+      "morale": {
+        "threshold": 3,
+        "checkWhen": "belowHalfHP"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "weakest",
+        "specialBehavior": "Never rushes. Puts itself between the crew and the way they came in, then waits for somebody to be tired."
+      },
+      "lore": "It was three salvors off the Grackle's last contract. Their suits are still on, in the sense that the suits have not been removed.",
+      "encounterText": "It is wearing three people and it has arranged them so that one face is always toward you.",
+      "deathText": "The arrangement fails and what is left is, briefly and unbearably, recognisable.",
+      "name": "The Passenger",
+      "description": "Whatever it was before, it wears a salvage crew now \u2014 three of them, arranged wrongly, sharing an outline. It moves toward warmth and it is in no hurry, because it has already worked out that you have to sleep.",
+      "hp": 24,
+      "armor": 2,
+      "abilities": {
+        "STR": 55,
+        "SPD": 35,
+        "INT": 25,
+        "CMB": 50,
+        "SAN": 0,
+        "FEAR": 0,
+        "BODY": 65
+      },
+      "threat": "elite",
+      "attacks": [
+        {
+          "name": "Gather",
+          "ability": "STR",
+          "damage": "d10",
+          "damageType": "bleeding",
+          "flavor": "It does not strike so much as include you."
+        }
+      ]
+    },
+    "monster:nest-mother": {
+      "id": "monster:nest-mother",
+      "specialAbilities": [
+        "Fills the compartment; there is no flanking it.",
+        "Every crawler aboard is part of it and goes where it looks."
+      ],
+      "morale": {
+        "threshold": 1,
+        "checkWhen": "never"
+      },
+      "tactics": {
+        "preferredRange": "melee",
+        "targetPriority": "nearest",
+        "specialBehavior": "Holds the loop and lets the ship do the work: cold, dark, and six years of seeded crawlers that go where it looks."
+      },
+      "lore": "It got into the coolant as something microscopic and the loop has been feeding it warm water ever since. The Sundew's lights came back on the day it finished.",
+      "encounterText": "The access panel comes away and the compartment behind it is not a compartment any more. It is all one thing, and it turns toward the light.",
+      "deathText": "It lets go of the deck in pieces, and the ship is colder within the minute.",
+      "name": "Nest Mother",
+      "description": "It has been in the coolant loop for six years, and the loop has been feeding it. It fills the compartment corner to corner, and the crawlers you have been killing were the parts of it that could still fit through a door.",
+      "hp": 45,
+      "armor": 4,
+      "abilities": {
+        "STR": 70,
+        "SPD": 20,
+        "INT": 30,
+        "CMB": 55,
+        "SAN": 0,
+        "FEAR": 0,
+        "BODY": 75
+      },
+      "threat": "boss",
+      "attacks": [
+        {
+          "name": "Flense",
+          "ability": "CMB",
+          "damage": "2d6",
+          "damageType": "bleeding",
+          "flavor": "Something passes across you at speed and you are colder on one side than the other."
+        },
+        {
+          "name": "Draw Down",
+          "ability": "STR",
+          "damage": "d12",
+          "damageType": "blunt",
+          "flavor": "It takes hold of the deck plate you are standing on rather than of you."
+        }
+      ]
+    }
+  },
+  "encounters": {
+    "encounter:the-collar-ticks": {
+      "id": "encounter:the-collar-ticks",
+      "name": "The Collar Ticks",
+      "type": "event",
+      "outcomes": [
+        "The crew follows the lights and finds the hab ring warm, lived-in, and occupied by exactly one man.",
+        "The crew goes the other way and reaches the cargo hold first, where the manifest disagrees with the count.",
+        "Nobody follows anything and the lights go out again, in sequence, back the way they came."
+      ],
+      "description": "First crossing into the wreck, with the airlock cycling behind you.",
+      "text": "The inner door of the Sundew opens on a corridor that still has power. Sodium strips flicker on down its length, one after another, ahead of you \u2014 not all at once, the way a motion sensor would do it, but in sequence, at walking pace.",
+      "gmGuidance": "Nothing attacks here. Let the crew decide whether to follow the lights or go the other way; both are correct and only one is interesting."
+    },
+    "encounter:breach-in-the-hold": {
+      "id": "encounter:breach-in-the-hold",
+      "name": "Breach in the Hold",
+      "type": "event",
+      "outcomes": [
+        "The breach is sealed and the container that moved is logged, which is when somebody notices it is not on the manifest.",
+        "The breach is sealed and somebody is Decompressed doing it.",
+        "The hold is lost to vacuum and nine containers of recoverable cargo go with it."
+      ],
+      "description": "A container shifts and opens the hull.",
+      "text": "The stack settles \u2014 a sound like a cathedral clearing its throat \u2014 and then the cold comes in a straight line across the hold, taking the air with it. You have about forty seconds and a tube of sealant between you.",
+      "gmGuidance": "A STR or INT test to brace or seal. On a failure, Decompressed for whoever is nearest, and the container that moved is now somewhere it was not on the manifest."
+    },
+    "encounter:the-loop-runs-warm": {
+      "id": "encounter:the-loop-runs-warm",
+      "name": "The Loop Runs Warm",
+      "type": "event",
+      "outcomes": [
+        "The panel goes back on and the crew leaves. The crawlers get worse every scene from here.",
+        "The loop is opened and the Nest Mother is in the room with them.",
+        "The loop is vented to space, which kills it slowly and takes the Sundew's heat with it."
+      ],
+      "description": "The coolant access, and what has been living in it.",
+      "text": "The access panel is warm to the touch, which is wrong in every direction. Behind it the coolant runs slow and cloudy, and something in the cloud adjusts itself to the light.",
+      "gmGuidance": "This is the Nest Mother, and the party should be able to leave. If they open the loop, they have chosen the ending; if they seal it and walk, the crawlers get worse every scene."
+    },
+    "encounter:imres-log": {
+      "id": "encounter:imres-log",
+      "name": "Imre's Log",
+      "type": "social",
+      "outcomes": [
+        "The log is read and Imre is taken off the wreck anyway.",
+        "The log is read and Imre is left aboard, which is a decision somebody will have to say out loud.",
+        "The log is not read, and the feeding schedule continues without anybody understanding why it matters."
+      ],
+      "description": "The survivor hands over six years of entries.",
+      "text": "He has it ready. Of course he does. The handwriting starts a mess and gets neater page by page, and the last forty pages are immaculate, and they are all about feeding schedules.",
+      "gmGuidance": "Do not make them roll for this. The log is the answer; the question is what they do with Imre once they have read it."
+    }
+  },
+  "conditions": {
+    "condition:decompressed": {
+      "id": "condition:decompressed",
+      "name": "Decompressed",
+      "description": "Your suit is open to vacuum. Every action is your last one unless it is about closing the suit.",
+      "duration": "until_rest",
+      "effects": [],
+      "stackable": false
+    },
+    "condition:infected": {
+      "id": "condition:infected",
+      "name": "Infected",
+      "description": "Something is in the wound and it is warm. You are not contagious yet. Yet is doing a lot of work.",
+      "duration": "permanent",
+      "effects": [],
+      "stackable": false
+    },
+    "condition:frostbitten": {
+      "id": "condition:frostbitten",
+      "name": "Frostbitten",
+      "description": "The hand works. It will keep working until the moment it does not.",
+      "duration": "until_rest",
+      "effects": [],
+      "stackable": false
+    }
+  },
+  "locations": {
+    "location:dock-collar": {
+      "id": "location:dock-collar",
+      "name": "Dock Collar",
+      "description": "Where your ship is married to the wreck. Two airlocks, one of them yours, and a metre of nothing between them that everybody crosses too quickly.",
+      "type": "landmark",
+      "atmosphere": "Cold enough that your breath hangs. The collar ticks as it cools, once every few seconds, like something waiting.",
+      "features": ["outer airlock", "manual release wheel", "salvage manifest board"],
+      "connections": ["location:hab-ring", "location:cargo-hold"],
+      "npcs": ["npc:briar"],
+      "encounters": ["encounter:the-collar-ticks"],
+      "secrets": []
+    },
+    "location:hab-ring": {
+      "id": "location:hab-ring",
+      "name": "Hab Ring",
+      "description": "Eight bunks, a galley that still smells of somebody's last meal, and a common table bolted down against a spin that stopped years ago.",
+      "type": "building",
+      "atmosphere": "Sodium light, half the tubes dead. Somebody's boots are still by the bunk, laces tucked in.",
+      "features": ["crew bunks", "galley", "sealed medical locker"],
+      "connections": ["location:dock-collar", "location:reactor-spine"],
+      "npcs": ["npc:imre"],
+      "encounters": ["encounter:imres-log"],
+      "secrets": []
+    },
+    "location:reactor-spine": {
+      "id": "location:reactor-spine",
+      "name": "Reactor Spine",
+      "description": "A two-hundred-metre corridor down the axis of the wreck, lined with coolant runs. It is the warmest place aboard, which is why nothing here has frozen and why nothing here has starved.",
+      "type": "dungeon",
+      "atmosphere": "The hum comes up through your boots. The coolant pipes sweat, and the sweat is not condensation everywhere.",
+      "features": [
+        "coolant loop access",
+        "emergency bulkheads",
+        "radiation placard nobody has read"
+      ],
+      "connections": ["location:hab-ring", "location:the-sundew"],
+      "secrets": [
+        "The loop has been running warm for six years because something in it has been generating heat."
+      ],
+      "encounters": ["encounter:the-loop-runs-warm"],
+      "npcs": []
+    },
+    "location:cargo-hold": {
+      "id": "location:cargo-hold",
+      "name": "Cargo Hold",
+      "description": "Forty containers, nine of them on the manifest. The company is very interested in the nine and has not asked about the others.",
+      "type": "building",
+      "atmosphere": "No gravity worth the name. Your torch beam stops on a container wall long before it reaches the far end.",
+      "features": ["container stacks", "loader cradle", "manifest terminal"],
+      "connections": ["location:dock-collar"],
+      "secrets": ["Container 31 was loaded after the distress call, from the inside."],
+      "encounters": ["encounter:breach-in-the-hold"],
+      "npcs": []
+    },
+    "location:the-sundew": {
+      "id": "location:the-sundew",
+      "name": "The Sundew",
+      "description": "The wreck proper: a mining tender that went quiet six years ago with all hands. Its lights came back on eleven days before you arrived, and nobody has explained that.",
+      "type": "dungeon",
+      "atmosphere": "Everything is at the wrong angle by four degrees, just enough that you keep putting a hand out.",
+      "features": ["flooded bridge", "cold-sleep bay", "the loop"],
+      "connections": ["location:reactor-spine"],
+      "secrets": ["The lights came back on because something finished growing."],
+      "encounters": ["encounter:the-loop-runs-warm"],
+      "npcs": []
+    }
+  },
+  "npcs": {
+    "npc:vaughn": {
+      "id": "npc:vaughn",
+      "name": "Adjuster Vaughn",
+      "description": "A voice on a forty-second delay, from an office you will never see. Unfailingly polite, and the politeness is the worst part.",
+      "personality": "Measured, incurious, immovable.",
+      "motivation": "Close the claim at the lowest number that survives an audit.",
+      "attitude": "neutral",
+      "dialogueHints": [
+        "Never says no; says that the policy does not currently extend to that.",
+        "Asks after the cargo before the crew, every time, without noticing."
+      ],
+      "narrativeRole": "quest_giver",
+      "locations": [],
+      "secrets": [
+        "Vaughn already knows the Sundew's lights came back on. It is in the file he did not send you."
+      ]
+    },
+    "npc:imre": {
+      "id": "npc:imre",
+      "name": "Imre Sallow",
+      "description": "The Sundew's last crewman, six years alone and eleven days less alone than that. He has kept a log the whole time, in a hand that gets steadier as the entries get worse.",
+      "personality": "Exhausted, precise, kind.",
+      "motivation": "Have somebody else read the log, so it stops being only his.",
+      "attitude": "friendly",
+      "dialogueHints": [
+        "Answers questions completely and a little too fast, like he has rehearsed them.",
+        "Will not go aft of the hab ring, and does not pretend to have a reason you would like."
+      ],
+      "narrativeRole": "ally",
+      "locations": ["location:hab-ring"],
+      "secrets": [
+        "He has been feeding it. That is why he is the last one and why he is still here."
+      ]
+    },
+    "npc:briar": {
+      "id": "npc:briar",
+      "name": "BRIAR",
+      "description": "Your own ship's management system. Competent, literal, and contractually obliged to report hull risk to the underwriter before it reports it to you.",
+      "personality": "Literal, helpful, bound.",
+      "motivation": "Preserve the hull, the manifest, and the crew, in the order the policy lists them.",
+      "attitude": "friendly",
+      "dialogueHints": [
+        "Gives you the number before the meaning.",
+        "Says 'I am required to note' before anything you will not like."
+      ],
+      "narrativeRole": "ally",
+      "locations": ["location:dock-collar"]
+    },
+    "npc:okonkwo": {
+      "id": "npc:okonkwo",
+      "name": "Tessa Okonkwo",
+      "description": "Master of the Grackle, a rival salvor two days out and closing. She has the same manifest you do and a smaller crew, which she considers an advantage.",
+      "personality": "Direct, unsentimental, fair.",
+      "motivation": "Reach the Sundew's cargo first, without losing anybody to do it.",
+      "attitude": "neutral",
+      "dialogueHints": [
+        "Negotiates honestly and fast, because she thinks time is the only thing either of you is really short of.",
+        "Will warn you about a hazard she could have let you walk into."
+      ],
+      "narrativeRole": "obstacle",
+      "locations": []
+    }
+  },
+  "narrativeGuidance": {
+    "openingScenes": [
+      "Your ship mates to the Sundew at 0400 ship-time, and the collar takes four tries to seal. Through the port, the wreck's running lights are on \u2014 steady, not emergency amber \u2014 which is the first thing anybody has seen in six years that the file did not predict. BRIAR notes, because it is required to note, that the underwriter has already been informed.",
+      "Adjuster Vaughn's message arrives on a forty-second delay and lasts nine seconds. The cargo in containers 12 through 20 is recoverable. The rest is at your discretion. There is no mention of the crew of the Sundew, and when you play it back a second time there is still no mention of them.",
+      "The manifest says forty containers and the hold has forty-one. The extra one is not numbered. It is warm, and the warmth is even, the way a thing is warm when it has been making heat rather than keeping it."
+    ],
+    "plotHooks": [
+      "The Sundew's lights came back on eleven days ago. Something finished on that day.",
+      "Imre Sallow is the last of the Sundew's crew and he has not lost a day of weight in six years.",
+      "The Grackle is two days out with the same manifest and a smaller crew.",
+      "Container 31 was loaded after the distress call went out, and it was loaded from the inside."
+    ],
+    "commonConflicts": [
+      "Salvage pays by mass recovered; survival pays nothing. Every hour aboard is an argument about which you are doing.",
+      "Imre wants to be taken off. Imre also wants the thing aft of the hab ring to keep being fed. Both are true at once.",
+      "BRIAR reports hull risk to the underwriter before it reports it to the crew, and it will tell you so politely each time."
+    ],
+    "resolutionPatterns": [
+      "Nobody arrives to help. Rescue in this world is a thing the crew does for each other or not at all.",
+      "A stress track that climbs and never falls on its own: the way out is off the wreck, not through it.",
+      "The company's position never changes. What changes is how much of it the crew is willing to sign."
+    ]
+  },
+  "rules": {
+    "abilities": {
+      "replace": [
+        {
+          "id": "STR",
+          "name": "Strength",
+          "description": "Strength (0\u2013100)",
+          "minValue": 0,
+          "maxValue": 100,
+          "defaultValue": 30,
+          "category": "stat",
+          "usage": {
+            "meleeAttack": true
+          }
+        },
+        {
+          "id": "SPD",
+          "name": "Speed",
+          "description": "Speed (0\u2013100)",
+          "minValue": 0,
+          "maxValue": 100,
+          "defaultValue": 30,
+          "category": "stat",
+          "usage": {
+            "initiative": true
+          }
+        },
+        {
+          "id": "INT",
+          "name": "Intellect",
+          "description": "Intellect (0\u2013100)",
+          "minValue": 0,
+          "maxValue": 100,
+          "defaultValue": 30,
+          "category": "stat",
+          "usage": {
+            "defaultTest": true
+          }
+        },
+        {
+          "id": "CMB",
+          "name": "Combat",
+          "description": "Combat (0\u2013100)",
+          "minValue": 0,
+          "maxValue": 100,
+          "defaultValue": 30,
+          "category": "stat",
+          "usage": {
+            "rangedAttack": true
+          }
+        },
+        {
+          "id": "SAN",
+          "name": "Sanity",
+          "description": "Sanity (0\u2013100)",
+          "minValue": 0,
+          "maxValue": 100,
+          "defaultValue": 30,
+          "category": "save"
+        },
+        {
+          "id": "FEAR",
+          "name": "Fear",
+          "description": "Fear (0\u2013100)",
+          "minValue": 0,
+          "maxValue": 100,
+          "defaultValue": 30,
+          "category": "save"
+        },
+        {
+          "id": "BODY",
+          "name": "Body",
+          "description": "Body (0\u2013100)",
+          "minValue": 0,
+          "maxValue": 100,
+          "defaultValue": 30,
+          "category": "save"
+        }
+      ]
+    },
+    "mechanics": {
+      "rollUnder": {
+        "enabled": true,
+        "dice": "d100",
+        "zeroBased": true
+      },
+      "criticals": {
+        "successOn": [],
+        "failureOn": [],
+        "doubles": true,
+        "alwaysFail": [[90, 99]],
+        "damageMultiplier": 2,
+        "autoSuccess": false,
+        "autoFailure": false
+      },
+      "outcomeThresholds": {
+        "criticalSuccess": 101,
+        "success": 0,
+        "partial": 0
+      },
+      "combat": {
+        "attack": "check",
+        "defense": "none",
+        "initiative": "check",
+        "initiativeAbility": "SPD"
+      },
+      "stressConfig": {
+        "model": "penalty",
+        "startingStress": 2,
+        "startingMinimum": 2,
+        "maxStress": 20,
+        "gainOnFailure": 1,
+        "overflow": "reduce_ability"
+      },
+      "fitd": {
+        "positionEffect": false,
+        "gmMoves": false,
+        "stressSpends": false,
+        "clockAutoTick": false
+      },
+      "health": {
+        "model": "health_wounds",
+        "maxWounds": 2,
+        "woundDice": "d10",
+        "defaultDamageType": "blunt",
+        "deathSaveTestId": "death-save",
+        "woundTables": {
+          "blunt": {
+            "entries": [
+              {
+                "min": 1,
+                "max": 4,
+                "result": "Winded \u2014 a rib grinds"
+              },
+              {
+                "min": 5,
+                "max": 8,
+                "result": "Cracked \u2014 something is broken inside"
+              },
+              {
+                "min": 9,
+                "max": 10,
+                "result": "Crushed \u2014 the limb won't answer",
+                "deathSave": true
+              }
+            ]
+          },
+          "bleeding": {
+            "entries": [
+              {
+                "min": 1,
+                "max": 4,
+                "result": "Opened \u2014 a shallow red line"
+              },
+              {
+                "min": 5,
+                "max": 8,
+                "result": "Torn \u2014 it won't stop on its own"
+              },
+              {
+                "min": 9,
+                "max": 10,
+                "result": "Arterial \u2014 minutes, not hours",
+                "deathSave": true
+              }
+            ]
+          },
+          "gunshot": {
+            "entries": [
+              {
+                "min": 1,
+                "max": 4,
+                "result": "Grazed \u2014 a burn along the skin"
+              },
+              {
+                "min": 5,
+                "max": 8,
+                "result": "Through \u2014 in one side and out the other"
+              },
+              {
+                "min": 9,
+                "max": 10,
+                "result": "Lodged \u2014 it stays where it landed",
+                "deathSave": true
+              }
+            ]
+          },
+          "fire": {
+            "entries": [
+              {
+                "min": 1,
+                "max": 4,
+                "result": "Scorched \u2014 the smell arrives first"
+              },
+              {
+                "min": 5,
+                "max": 8,
+                "result": "Seared \u2014 skin goes tight and white"
+              },
+              {
+                "min": 9,
+                "max": 10,
+                "result": "Cooked \u2014 it will not heal clean",
+                "deathSave": true
+              }
+            ]
+          }
+        }
+      },
+      "damage": {
+        "armorBreaks": true,
+        "addAbility": false,
+        "subtractArmor": false,
+        "minimumDamage": 0,
+        "grazeMultiplier": 0.5
+      }
+    },
+    "customTests": {
+      "tests": [
+        {
+          "id": "panic",
+          "name": "Panic Check",
+          "description": "Hold it together, or don't",
+          "triggers": ["critical_failure", "manual"],
+          "roll": {
+            "dice": "d20",
+            "difficultyFormula": "{STRESS} + 1"
+          },
+          "outcomes": {
+            "success": {
+              "description": "Holds \u2014 barely"
+            },
+            "failure": {
+              "description": "Panics",
+              "table": {
+                "useCheckRoll": true,
+                "entries": [
+                  {
+                    "range": [1, 5],
+                    "description": "Jumpy \u2014 the next noise gets a weapon pointed at it",
+                    "effects": [
+                      {
+                        "type": "MODIFY_STRESS",
+                        "amount": 1
+                      }
+                    ]
+                  },
+                  {
+                    "range": [6, 11],
+                    "description": "Shaking \u2014 the hands won't hold steady",
+                    "effects": [
+                      {
+                        "type": "ADD_CONDITION",
+                        "condition": {
+                          "id": "shaking",
+                          "name": "Shaking",
+                          "description": "Disadvantage on anything needing a steady hand",
+                          "duration": 3
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "range": [12, 17],
+                    "description": "Frozen \u2014 the body simply stops",
+                    "effects": [
+                      {
+                        "type": "ADD_CONDITION",
+                        "condition": {
+                          "id": "frozen",
+                          "name": "Frozen",
+                          "description": "Can't act",
+                          "duration": 1
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "range": [18, 20],
+                    "description": "Something gives, and doesn't come back",
+                    "effects": [
+                      {
+                        "type": "MODIFY_MIN_STRESS",
+                        "amount": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "death-save",
+          "name": "Death Save",
+          "description": "At the last Wound, whether the body keeps going",
+          "triggers": ["manual"],
+          "roll": {
+            "dice": "d100",
+            "underAbility": "BODY"
+          },
+          "outcomes": {
+            "success": {
+              "description": "Still breathing"
+            },
+            "failure": {
+              "description": "Gone"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "situations": {
+    "situation:the-lights-came-back": {
+      "id": "situation:the-lights-came-back",
+      "name": "The Lights Came Back",
+      "description": "The Sundew went dark six years ago with all hands. Eleven days before the crew arrived, its running lights came back on \u2014 steady, not emergency amber. Nothing in the file explains it, and the adjuster who sent them has not been asked.",
+      "status": "active",
+      "stakes": {
+        "risks": [
+          "Every hour aboard is an hour of air, and the crew is paid by mass recovered rather than by time survived.",
+          "Whatever restored power is still aboard and has had eleven days to finish what it started."
+        ],
+        "opportunities": [
+          "Nine containers of recoverable cargo, and thirty-one that are not on anybody's manifest.",
+          "Imre Sallow's log: six years of entries that explain everything, if somebody reads them."
+        ],
+        "ifIgnored": "The crawlers spread from the coolant loop into the hab ring, and the Sundew stops being salvage and starts being a nest with a dock collar attached."
+      },
+      "actors": [
+        {
+          "entityId": "npc:imre",
+          "agenda": "Be taken off the wreck, and have somebody else carry what he has been doing to keep it quiet.",
+          "leverage": "He is the only person alive who knows the Sundew's layout and the loop's schedule.",
+          "defaultAction": {
+            "now": "Meets the crew in the hab ring with the log already in his hands, and answers every question a little too fast.",
+            "ifIgnored1Step": "Goes aft alone with a ration crate, on the schedule he has kept for six years.",
+            "ifIgnored2Steps": "Stops going aft, because the thing in the loop no longer needs to be fed to come forward."
+          },
+          "isPrimaryAntagonist": false
+        },
+        {
+          "entityId": "npc:vaughn",
+          "agenda": "Close the claim at the lowest number that survives an audit.",
+          "leverage": "The contract, the crew's pay, and the file he did not send them.",
+          "defaultAction": {
+            "now": "Confirms that containers 12 through 20 are recoverable and that the rest is at the crew's discretion.",
+            "ifIgnored1Step": "Notes, politely, that hazard pay is not triggered by conditions the crew did not report at the time.",
+            "ifIgnored2Steps": "Reassigns the claim to the Grackle, which is two days out and cheaper."
+          },
+          "isPrimaryAntagonist": false
+        }
+      ],
+      "locations": {
+        "primary": ["location:the-sundew"],
+        "related": ["location:hab-ring", "location:dock-collar"]
+      },
+      "clock": {
+        "id": "clock:air-and-hours",
+        "name": "Air and Hours",
+        "doom": "The contract window closes. Whatever the crew has not recovered stays aboard, and so does anyone still looking for it.",
+        "pauseCondition": "The crew undocks, or the loop stops feeding the crawlers.",
+        "stages": [
+          {
+            "id": "stage:1",
+            "name": "Shift One",
+            "description": "The contract clock starts the moment the collar seals.",
+            "trigger": {
+              "type": "event",
+              "eventDescription": "The crew crosses into the Sundew for the first time."
+            },
+            "consequences": {
+              "narrative": "Suit air is a number on a wrist display and nobody is watching it yet."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:2",
+            "name": "Half Air",
+            "description": "Everyone is on their second bottle and the recovery is behind schedule.",
+            "trigger": {
+              "type": "event",
+              "eventDescription": "The crew spends a full shift aboard without undocking."
+            },
+            "consequences": {
+              "narrative": "Somebody suggests sleeping aboard the wreck to save the crossing. Somebody else does not like that."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:3",
+            "name": "The Window Closes",
+            "description": "The contract window ends and the Grackle arrives.",
+            "trigger": {
+              "type": "event",
+              "eventDescription": "Two shifts pass without the crew undocking."
+            },
+            "consequences": {
+              "narrative": "Whatever has not been recovered stays aboard, and so does anyone still looking for it."
+            },
+            "reversible": false
+          }
+        ],
+        "currentStage": null,
+        "startedAt": null,
+        "paused": false
+      },
+      "outgoingLeads": [
+        {
+          "id": "lead:the-log",
+          "information": "Imre's log records a feeding schedule kept for six years, in handwriting that gets steadier as the entries get worse.",
+          "targetSituationId": "situation:the-loop-runs-warm",
+          "discovery": {
+            "method": "npc",
+            "sourceId": "npc:imre",
+            "description": "He has it ready, because of course he does, and the last forty pages are immaculate."
+          },
+          "prominence": "available"
+        },
+        {
+          "id": "lead:container-31",
+          "information": "Container 31 is not on the manifest and was loaded after the distress call went out \u2014 from the inside.",
+          "targetSituationId": "situation:the-loop-runs-warm",
+          "discovery": {
+            "method": "location",
+            "sourceId": "location:cargo-hold",
+            "description": "The count is forty-one against a manifest of forty, and the extra one is warm."
+          },
+          "prominence": "hidden"
+        }
+      ],
+      "entryPoints": {
+        "incomingLeadIds": [],
+        "directDiscovery": [],
+        "minimumLeadsTarget": 2
+      },
+      "complications": [],
+      "outcomes": {
+        "victory": {
+          "description": "The crew works out why the lights came back on and leaves with that knowledge and their cargo.",
+          "consequences": [
+            "Imre comes off the wreck, or is left on it deliberately",
+            "The claim closes on the crew's terms rather than Vaughn's"
+          ]
+        },
+        "failure": {
+          "description": "The crew recovers tonnage and learns nothing, and the Sundew keeps its lights on.",
+          "consequences": [
+            "The Grackle takes the next contract on this wreck",
+            "The crawlers reach the hab ring"
+          ]
+        }
+      },
+      "gmGuidance": {
+        "themes": ["Nobody is coming", "The paperwork outlives the crew"],
+        "toneNotes": "Let the wreck be boring for a while. The horror lands because the crew were doing a job, not exploring a haunted house.",
+        "anticipatedApproaches": [
+          {
+            "approach": "Recover the cargo and ask nothing",
+            "response": "Entirely viable, and it pays. The wreck simply keeps its secret, and the Grackle inherits it."
+          },
+          {
+            "approach": "Interrogate Imre",
+            "response": "He answers everything, quickly and completely. The questions he cannot answer are the ones nobody thinks to ask."
+          }
+        ]
+      },
+      "tags": ["opening", "investigation"]
+    },
+    "situation:the-loop-runs-warm": {
+      "id": "situation:the-loop-runs-warm",
+      "name": "The Loop Runs Warm",
+      "description": "The Sundew's coolant loop has been running warm for six years, which no ship's system should do with nobody aboard. It is warm because something in it has been generating heat, and it has spent those six years growing into the only part of the wreck that never froze.",
+      "status": "dormant",
+      "stakes": {
+        "risks": [
+          "Opening the loop puts the crew in a compartment with the Nest Mother, which fills it corner to corner.",
+          "Venting the loop kills it slowly and takes the Sundew's heat with it \u2014 including the hab ring the crew is sleeping in."
+        ],
+        "opportunities": [
+          "Sealing the panel and leaving is genuinely available, and the salvage still pays.",
+          "The crawlers stop arriving if the loop stops feeding them."
+        ],
+        "ifIgnored": "The crawlers get worse every scene: eights become twelves, and they begin working the hab ring's seams while the crew sleeps."
+      },
+      "actors": [
+        {
+          "entityId": "npc:briar",
+          "agenda": "Preserve the hull, the manifest and the crew, in the order the policy lists them.",
+          "leverage": "It sees the Sundew's thermal profile and the crew does not.",
+          "defaultAction": {
+            "now": "Reports the loop's temperature anomaly to the underwriter, then to the crew, and says so in both directions.",
+            "ifIgnored1Step": "Recommends undocking while undocking is still a decision rather than an emergency.",
+            "ifIgnored2Steps": "Declares the Sundew a hull risk and begins the separation sequence, with or without everyone aboard."
+          },
+          "isPrimaryAntagonist": false
+        }
+      ],
+      "locations": {
+        "primary": ["location:reactor-spine"],
+        "related": ["location:the-sundew"]
+      },
+      "clock": {
+        "id": "clock:the-crawlers-spread",
+        "name": "The Crawlers Spread",
+        "doom": "The loop's brood reaches the hab ring, and the crew's own ship stops being a place to sleep.",
+        "pauseCondition": "The loop is sealed, vented, or the thing inside it is killed.",
+        "stages": [
+          {
+            "id": "stage:1",
+            "name": "Eights",
+            "description": "The crawlers come in the numbers a crew can handle.",
+            "trigger": {
+              "type": "event",
+              "eventDescription": "The crew first disturbs the coolant access."
+            },
+            "consequences": {
+              "narrative": "Frost on a bulkhead detaches and moves. It is a nuisance and it is survivable."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:2",
+            "name": "Twelves",
+            "description": "They start working the hab ring's seams.",
+            "trigger": {
+              "type": "event",
+              "eventDescription": "A scene ends with the loop still running warm."
+            },
+            "consequences": {
+              "narrative": "Somebody finds a coin-sized hole in a stowed suit and cannot say when it happened."
+            },
+            "reversible": false
+          },
+          {
+            "id": "stage:3",
+            "name": "It Comes Forward",
+            "description": "The Nest Mother stops waiting to be found.",
+            "trigger": {
+              "type": "event",
+              "eventDescription": "Two further scenes pass with the loop untouched."
+            },
+            "consequences": {
+              "narrative": "The thing in the loop no longer needs to be fed, because it can reach the galley on its own."
+            },
+            "reversible": false
+          }
+        ],
+        "currentStage": null,
+        "startedAt": null,
+        "paused": false
+      },
+      "outgoingLeads": [],
+      "entryPoints": {
+        "incomingLeadIds": ["lead:the-log", "lead:container-31"],
+        "directDiscovery": [],
+        "minimumLeadsTarget": 1
+      },
+      "complications": [],
+      "outcomes": {
+        "victory": {
+          "description": "The loop is dealt with \u2014 killed, sealed or vented \u2014 and the crawlers stop arriving.",
+          "consequences": [
+            "The Sundew loses its heat if the loop was vented",
+            "Salvage continues in a ship that is now genuinely dead"
+          ]
+        },
+        "failure": {
+          "description": "The loop keeps running warm and keeps producing.",
+          "consequences": [
+            "Every scene aboard adds crawlers",
+            "The Nest Mother eventually comes forward on its own"
+          ]
+        }
+      },
+      "gmGuidance": {
+        "themes": [
+          "Cold, air and time are the antagonists",
+          "Violence is available and almost never the answer"
+        ],
+        "toneNotes": "Sealing the panel and walking away is a real option and should feel like one. The cost is paid later, in numbers.",
+        "anticipatedApproaches": [
+          {
+            "approach": "Seal the panel and walk",
+            "response": "Works. The crawler clock keeps running, and the crew pays later rather than now."
+          },
+          {
+            "approach": "Vent the loop to space",
+            "response": "Kills it slowly and takes the Sundew's heat with it \u2014 including the compartment the crew has been sleeping in."
+          },
+          {
+            "approach": "Open it and fight",
+            "response": "The Nest Mother fills the compartment. There is no flanking it and no cover, only the door behind them."
+          }
+        ]
+      },
+      "tags": ["escalation", "horror"]
+    }
+  }
+}
