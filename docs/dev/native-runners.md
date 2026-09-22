@@ -89,7 +89,8 @@ provider completion checks both succeed.
 
 - Do not port Protoagent's raw OAuth headers, identity spoofing, token storage,
   or refresh logic. The unmodified provider runtime must own login and refresh.
-- Never use the existing generic `/api/tools/execute` endpoint for native tools:
+- The generic `/api/tools/execute` endpoint that used to sit here was deleted
+  in #855 (unauthenticated, uncalled). It was never the route for native tools:
   it bypasses the shared gate/hooks. SQLite and the host's tool middleware remain
   authoritative, including the host-supplied session ID.
 - Read-only filesystem access is not a no-tools boundary. Codex's empty
