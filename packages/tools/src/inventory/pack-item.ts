@@ -7,7 +7,7 @@
  * arrived with no `type` — it couldn't be equipped, and pack armor never
  * reached combat at all (#824).
  *
- * A pack armor's `armor.damageReduction` is its **armor value**: what a
+ * A pack armor's `armor.armorValue` is what a
  * hit must meet to get through, and to break it in worlds where armor
  * breaks (#787). It is not the defender's damage reduction from #819,
  * which comes off every hit — feeding it there would count it twice. The
@@ -27,7 +27,7 @@ interface PackItem {
   tags?: string[];
   slots?: number;
   weapon?: { damage?: string; ability?: string; properties?: string[]; damageType?: string };
-  armor?: { damageReduction?: number; properties?: string[] };
+  armor?: { armorValue?: number; properties?: string[] };
   consumable?: { uses?: number; effect?: string; effectDescription?: string };
   [key: string]: unknown;
 }
@@ -61,9 +61,9 @@ export function packItemToInventoryItem(template: unknown, overrides: Partial<It
     if (weapon.damageType !== undefined) converted.damageType = weapon.damageType;
   }
 
-  // The pack's `damageReduction` is the armor value (see the header)
+  // Straight through since #834: the pack field is the armor value
   if (armor) {
-    converted.armorValue = armor.damageReduction ?? 0;
+    converted.armorValue = armor.armorValue ?? 0;
     if (armor.properties !== undefined) converted.properties = armor.properties;
   }
 

@@ -219,7 +219,7 @@ export const combatChapter: Chapter = {
                 "weapon.damage": "the weapon's damage expression (e.g. `1d8`)",
                 abilityMod: "the attacker's relevant ability score",
                 damageReduction:
-                  "the defender's `damageReduction` (default 0), taken off every hit first and never below 0. Nothing sets it yet: pack and tool inputs come with the ability-set work (#780). An armor item's `damageReduction` in a world pack is its armor value, not this.",
+                  "the defender's `damageReduction` (default 0), taken off every hit first and never below 0. Nothing sets it yet: pack and tool inputs come with the ability-set work (#780). An armor item's `armorValue` in a world pack is that armor's threshold, not this.",
                 armor: "the defender's armor value (see precedence below)",
                 addAbility: "default true",
                 subtractArmor: "default true",

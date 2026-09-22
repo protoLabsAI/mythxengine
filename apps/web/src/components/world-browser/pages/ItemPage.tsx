@@ -12,7 +12,7 @@ interface WeaponProps {
 }
 
 interface ArmorProps {
-  damageReduction?: number;
+  armorValue?: number;
   properties?: string[];
 }
 
@@ -95,8 +95,7 @@ export function ItemPage({ entity }: ItemPageProps) {
   }
 
   if (armor) {
-    if (armor.damageReduction != null)
-      statEntries.push({ label: "DR", value: armor.damageReduction });
+    if (armor.armorValue != null) statEntries.push({ label: "AV", value: armor.armorValue });
     if (armor.properties?.length)
       statEntries.push({ label: "Properties", value: armor.properties.join(", ") });
   }

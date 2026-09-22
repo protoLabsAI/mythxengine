@@ -167,8 +167,8 @@
       "kind": "armor",
       "description": "Patched at both elbows. Holds nine hours of air if you are calm, four if you are not.",
       "armor": {
-        "damageReduction": 2,
-        "properties": ["sealed"]
+        "properties": ["sealed"],
+        "armorValue": 2
       },
       "slots": 2
     },

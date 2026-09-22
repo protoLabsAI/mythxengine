@@ -67,7 +67,7 @@ const mockWorldPack: WorldContentPack = {
       flavor: "Worn but sturdy",
       tags: ["light"],
       slots: 2,
-      armor: { damageReduction: 1, properties: [] },
+      armor: { armorValue: 1, properties: [] },
     },
   },
   monsters: {

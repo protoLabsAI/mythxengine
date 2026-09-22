@@ -588,7 +588,7 @@ export const generateAppendiciesTool: MCPToolEntry = {
           const items = Object.values(pack.items);
           const formatItemStats = (i: (typeof items)[0]) => {
             if (i.weapon) return `Damage: ${i.weapon.damage}, ${i.weapon.ability}`;
-            if (i.armor) return `DR: ${i.armor.damageReduction}`;
+            if (i.armor) return `AV: ${i.armor.armorValue}`;
             if (i.consumable) return `Uses: ${i.consumable.uses}, Effect: ${i.consumable.effect}`;
             return "";
           };
