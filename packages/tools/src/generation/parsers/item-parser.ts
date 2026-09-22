@@ -83,7 +83,12 @@ export function parseItemsXML(output: string): WorldItem[] {
     const armorBlock = extractTag(block, "armor");
     const armor = armorBlock
       ? {
-          damageReduction: extractOptionalInt(armorBlock, "damage_reduction") ?? 1,
+          // `damage_reduction` is the pre-#834 tag; older generated
+          // markdown still carries it, so it stays as a fallback
+          armorValue:
+            extractOptionalInt(armorBlock, "armor_value") ??
+            extractOptionalInt(armorBlock, "damage_reduction") ??
+            1,
           properties: (() => {
             const propsBlock = extractTag(armorBlock, "properties");
             return propsBlock ? extractAllTags(propsBlock, "property") : undefined;
@@ -91,7 +96,7 @@ export function parseItemsXML(output: string): WorldItem[] {
         }
       : kind === "armor"
         ? {
-            damageReduction: 1,
+            armorValue: 1,
             properties: undefined,
           }
         : undefined;

@@ -270,7 +270,13 @@ export type WeaponProps = z.infer<typeof WeaponPropsSchema>;
  * Armor properties
  */
 export const ArmorPropsSchema = z.object({
-  damageReduction: z.number(),
+  /**
+   * What a hit must meet to get through, and to break the armor in worlds
+   * where armor breaks. NOT the defender's `damageReduction` (#819), which
+   * comes off every hit before armor is consulted — this was called
+   * `damageReduction` until #834 and named the wrong mechanic.
+   */
+  armorValue: z.number(),
   properties: z.array(z.string()).optional(),
 });
 

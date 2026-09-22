@@ -651,13 +651,13 @@ function formatItem(
 
   // Armor properties
   const armor = entity.armor as {
-    damageReduction: number;
+    armorValue: number;
     properties: string[];
   };
   if (armor) {
     lines.push("");
     lines.push(`${h}# Armor`);
-    lines.push(`**Damage Reduction:** ${armor.damageReduction}`);
+    lines.push(`**Armor Value:** ${armor.armorValue}`);
     if (armor.properties?.length) {
       lines.push(`**Properties:** ${armor.properties.join(", ")}`);
     }

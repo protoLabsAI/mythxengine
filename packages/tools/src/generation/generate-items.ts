@@ -158,7 +158,7 @@ Output a JSON object:
         "properties": ["optional", "tags"]
       },
       "armor": {
-        "damageReduction": 1,
+        "armorValue": 1,
         "properties": ["optional", "tags"]
       },
       "consumable": {

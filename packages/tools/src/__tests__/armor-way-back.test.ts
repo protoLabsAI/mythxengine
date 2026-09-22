@@ -183,15 +183,16 @@ describe("armor a character wears", () => {
 });
 
 describe("a world pack's item becomes an inventory item", () => {
-  it("maps kind to type and an armor's damageReduction to its armor value", () => {
-    // The pack field is the armor value, not #819's damage reduction:
+  it("maps kind to type and carries an armor's value straight through", () => {
+    // The pack field is the armor value, not #819's damage reduction —
+    // which is why #834 renamed it to say so:
     // feeding it there would count it twice
     const item = packItemToInventoryItem({
       id: "item:vest",
       name: "Hard suit",
       kind: "armor",
       description: "Sealed",
-      armor: { damageReduction: 2, properties: ["sealed"] },
+      armor: { armorValue: 2, properties: ["sealed"] },
     });
 
     expect(item).toMatchObject({
@@ -201,6 +202,7 @@ describe("a world pack's item becomes an inventory item", () => {
       name: "Hard suit",
     });
     expect((item as { kind?: string }).kind).toBeUndefined();
+    // the old name is gone from the pack shape entirely (#834)
     expect((item as { damageReduction?: number }).damageReduction).toBeUndefined();
   });
 
