@@ -2,128 +2,18 @@
  * TDD Baseline: Tool Adapter Conversion Tests
  *
  * These tests capture the current behavior of:
- * 1. The tool execute route request schema (POST /api/tools/execute)
- * 2. The allSharedTools registry (which tools are available)
- * 3. The createSqliteToolContext interface contract
+ * 1. The allSharedTools registry (which tools are available)
+ * 2. The createSqliteToolContext interface contract
  *
  * Any migration must preserve these contracts.
+ *
+ * They used to pin the POST/GET `/api/tools/execute` contracts too. That
+ * route went in #855 — it ran any shared tool, against any session, with no
+ * authentication, and nothing called it.
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { z } from "zod";
 import { allSharedTools } from "@mythxengine/tools";
-
-// ─── Execute Route Request Schema ────────────────────────────────────────────
-// Mirrors the inline schema in apps/web/src/app/api/tools/execute/route.ts
-
-const ExecuteRequestSchema = z.object({
-  sessionId: z.string().optional(),
-  toolName: z.string().min(1, "toolName is required"),
-  params: z.record(z.unknown()).optional().default({}),
-});
-
-describe("Tool Execute API: request schema contract", () => {
-  it("requires toolName field", () => {
-    const missingTool = ExecuteRequestSchema.safeParse({});
-    expect(missingTool.success).toBe(false);
-  });
-
-  it("rejects empty string for toolName", () => {
-    const emptyName = ExecuteRequestSchema.safeParse({ toolName: "" });
-    expect(emptyName.success).toBe(false);
-  });
-
-  it("accepts a valid toolName", () => {
-    const valid = ExecuteRequestSchema.safeParse({ toolName: "roll_dice" });
-    expect(valid.success).toBe(true);
-  });
-
-  it("sessionId is optional", () => {
-    const withoutSession = ExecuteRequestSchema.safeParse({ toolName: "roll_dice" });
-    expect(withoutSession.success).toBe(true);
-    expect(withoutSession.data?.sessionId).toBeUndefined();
-
-    const withSession = ExecuteRequestSchema.safeParse({
-      toolName: "roll_dice",
-      sessionId: "session-abc-123",
-    });
-    expect(withSession.success).toBe(true);
-    expect(withSession.data?.sessionId).toBe("session-abc-123");
-  });
-
-  it("params defaults to empty object when not provided", () => {
-    const result = ExecuteRequestSchema.safeParse({ toolName: "roll_dice" });
-    expect(result.success).toBe(true);
-    expect(result.data?.params).toEqual({});
-  });
-
-  it("params accepts arbitrary key-value pairs", () => {
-    const result = ExecuteRequestSchema.safeParse({
-      toolName: "roll_dice",
-      params: { expression: "2d6+3", label: "attack roll" },
-    });
-    expect(result.success).toBe(true);
-    expect(result.data?.params).toEqual({ expression: "2d6+3", label: "attack roll" });
-  });
-
-  it("params with nested objects is accepted", () => {
-    const result = ExecuteRequestSchema.safeParse({
-      toolName: "create_character",
-      params: { name: "Aldric", attributes: { strength: 14 } },
-    });
-    expect(result.success).toBe(true);
-  });
-});
-
-// ─── Execute Route Response Contract ─────────────────────────────────────────
-
-describe("Tool Execute API: response contract", () => {
-  it("success response shape includes required fields", () => {
-    // Documents the shape of a successful 200 response
-    const successResponse = {
-      success: true,
-      toolName: "roll_dice",
-      sessionId: "session-123",
-      result: { total: 7, rolls: [3, 4], expression: "2d6" },
-      persisted: true,
-    };
-
-    expect(successResponse.success).toBe(true);
-    expect(successResponse.toolName).toBeDefined();
-    expect(successResponse.result).toBeDefined();
-    expect(typeof successResponse.persisted).toBe("boolean");
-  });
-
-  it("404 response shape when tool not found", () => {
-    const notFoundResponse = {
-      error: "Tool not found: nonexistent_tool",
-      availableTools: ["roll_dice", "create_character"],
-    };
-
-    expect(notFoundResponse.error).toMatch(/Tool not found/);
-    expect(Array.isArray(notFoundResponse.availableTools)).toBe(true);
-  });
-
-  it("400 response shape for invalid request body", () => {
-    const badRequestResponse = {
-      error: "Invalid request body",
-      details: { toolName: { _errors: ["toolName is required"] } },
-    };
-
-    expect(badRequestResponse.error).toBeTruthy();
-    expect(badRequestResponse.details).toBeDefined();
-  });
-
-  it("400 response shape for invalid tool params", () => {
-    const badParamsResponse = {
-      error: "Invalid input parameters",
-      details: { expression: { _errors: ["Required"] } },
-    };
-
-    expect(badParamsResponse.error).toBe("Invalid input parameters");
-    expect(badParamsResponse.details).toBeDefined();
-  });
-});
 
 // ─── Tool Registry Contract ───────────────────────────────────────────────────
 
@@ -171,30 +61,6 @@ describe("allSharedTools: tool registry contract", () => {
         `tool ${tool.name} inputSchema is not a Zod schema`
       ).toBe("function");
     }
-  });
-});
-
-// ─── GET /api/tools/execute Response Contract ─────────────────────────────────
-
-describe("Tool Execute API: GET endpoint contract", () => {
-  it("GET response lists available tools with name, description, emits", () => {
-    // Documents the shape returned by GET /api/tools/execute
-    const toolListItem = {
-      name: "roll_dice",
-      description: "Roll dice using standard notation",
-      emits: ["dice:rolled"],
-    };
-
-    expect(toolListItem.name).toBeTruthy();
-    expect(toolListItem.description).toBeTruthy();
-    // emits can be undefined or an array
-    expect(toolListItem.emits === undefined || Array.isArray(toolListItem.emits)).toBe(true);
-  });
-
-  it("GET response count matches allSharedTools length", () => {
-    // The count field in the GET response equals allSharedTools.length
-    const expectedCount = allSharedTools.length;
-    expect(expectedCount).toBeGreaterThan(0);
   });
 });
 

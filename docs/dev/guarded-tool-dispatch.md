@@ -39,7 +39,7 @@ passes only that handler's result to its post-hook.
 The caller must select a definition from a **host-owned allowlist** and provide
 the trusted request context. This function does not authorize callers, expose
 tools by name, start provider processes, or add a native tool bridge. The generic
-`/api/tools/execute` endpoint is unchanged and must not be used as the native
+`/api/tools/execute` endpoint was deleted in #855 and was never the native
 bridge: it does not provide this guarded lifecycle.
 
 The existing diagnostic behavior is retained, not upgraded to secret redaction:

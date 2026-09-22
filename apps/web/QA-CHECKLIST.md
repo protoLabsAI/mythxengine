@@ -48,37 +48,12 @@ Navigate to: `http://localhost:3000/admin`
 
 ---
 
-## 3. Tool Execution API Test
+## 3. Tool Execution API Test — removed
 
-### List Available Tools:
-```bash
-curl http://localhost:3000/api/tools/execute
-```
-
-- [ ] Returns JSON with `count` and `tools` array
-- [ ] Tools list includes: `roll_dice`, `create_session`, `get_session`, etc.
-
-### Execute roll_dice Tool:
-```bash
-curl -X POST http://localhost:3000/api/tools/execute \
-  -H "Content-Type: application/json" \
-  -d '{"toolName":"roll_dice","params":{"expression":"2d6"}}'
-```
-
-- [ ] Returns `{"success": true, "toolName": "roll_dice", "result": {...}}`
-- [ ] Result contains `total`, `rolls`, `expression`
-
-### Execute Tool with Session (Persistence):
-```bash
-curl -X POST "http://localhost:3000/api/tools/execute?persist=true" \
-  -H "Content-Type: application/json" \
-  -d '{"sessionId":"qa-api-session","toolName":"create_session","params":{"sessionId":"qa-api-session","name":"QA API Test"}}'
-```
-
-- [ ] Returns success
-- [ ] Session appears in Admin UI under Sessions collection
-
----
+`POST /api/tools/execute` was deleted in #855: it ran any shared tool,
+against any session, with no authentication, and nothing called it. Tool
+execution is exercised through the MCP server and the gameplay routes,
+which are covered by the sections below.
 
 ## 4. WebSocket Connection Test
 
@@ -86,12 +61,12 @@ Open browser console on any page:
 
 ```javascript
 // Connect to WebSocket
-const ws = new WebSocket('ws://localhost:3000/ws/game/qa-test-session')
+const ws = new WebSocket("ws://localhost:3000/ws/game/qa-test-session");
 
-ws.onopen = () => console.log('Connected!')
-ws.onmessage = (e) => console.log('Event:', JSON.parse(e.data))
-ws.onerror = (e) => console.error('Error:', e)
-ws.onclose = () => console.log('Disconnected')
+ws.onopen = () => console.log("Connected!");
+ws.onmessage = (e) => console.log("Event:", JSON.parse(e.data));
+ws.onerror = (e) => console.error("Error:", e);
+ws.onclose = () => console.log("Disconnected");
 ```
 
 - [ ] `Connected!` appears in console
@@ -124,8 +99,8 @@ curl -X PATCH "http://localhost:3000/api/worlds/[WORLD_ID]" \
 With WebSocket connected to the world's packId:
 
 ```javascript
-const ws = new WebSocket('ws://localhost:3000/ws/game/qa-test-world')
-ws.onmessage = (e) => console.log('WorldGen Event:', JSON.parse(e.data))
+const ws = new WebSocket("ws://localhost:3000/ws/game/qa-test-world");
+ws.onmessage = (e) => console.log("WorldGen Event:", JSON.parse(e.data));
 ```
 
 - [ ] WebSocket receives `WORLDGEN_PROGRESS` event
@@ -136,18 +111,21 @@ ws.onmessage = (e) => console.log('WorldGen Event:', JSON.parse(e.data))
 ## 6. Frontend Integration Test
 
 ### Home Page:
+
 Navigate to: `http://localhost:3000/`
 
 - [ ] Page loads with dark theme styling
 - [ ] No hydration errors in console
 
 ### Generate Page:
+
 Navigate to: `http://localhost:3000/generate`
 
 - [ ] Page loads correctly
 - [ ] No console errors
 
 ### Game Session Page:
+
 Navigate to: `http://localhost:3000/world/quick-start/session/[any-uuid]`
 
 - [ ] Page loads with CopilotKit chat interface
@@ -176,6 +154,7 @@ Verify migrated data in Admin:
 ## 7b. World Pack Import API Test
 
 ### Get Usage Instructions:
+
 ```bash
 curl http://localhost:3000/api/worlds/import
 ```
@@ -183,6 +162,7 @@ curl http://localhost:3000/api/worlds/import
 - [ ] Returns JSON with usage instructions and examples
 
 ### Import World Pack (Raw JSON):
+
 ```bash
 curl -X POST http://localhost:3000/api/worlds/import \
   -H "Content-Type: application/json" \
@@ -193,6 +173,7 @@ curl -X POST http://localhost:3000/api/worlds/import \
 - [ ] World appears in Admin UI under Worlds collection
 
 ### Import World Pack (File Upload):
+
 ```bash
 curl -X POST http://localhost:3000/api/worlds/import \
   -F "file=@path/to/world.json"
@@ -201,6 +182,7 @@ curl -X POST http://localhost:3000/api/worlds/import \
 - [ ] Returns success with packId from file
 
 ### Import with Upsert:
+
 ```bash
 curl -X POST "http://localhost:3000/api/worlds/import?upsert=true" \
   -H "Content-Type: application/json" \
@@ -211,6 +193,7 @@ curl -X POST "http://localhost:3000/api/worlds/import?upsert=true" \
 - [ ] World name updated in Admin UI
 
 ### Error Handling:
+
 ```bash
 curl -X POST http://localhost:3000/api/worlds/import \
   -H "Content-Type: application/json" \
@@ -243,25 +226,8 @@ curl -X POST http://localhost:3000/api/worlds/import \
 
 ## 9. Error Handling
 
-### Invalid Tool Name:
-```bash
-curl -X POST http://localhost:3000/api/tools/execute \
-  -H "Content-Type: application/json" \
-  -d '{"toolName":"nonexistent_tool","params":{}}'
-```
-
-- [ ] Returns 404 with `error: "Tool not found: nonexistent_tool"`
-- [ ] Response includes `availableTools` array
-
-### Invalid Tool Parameters:
-```bash
-curl -X POST http://localhost:3000/api/tools/execute \
-  -H "Content-Type: application/json" \
-  -d '{"toolName":"roll_dice","params":{}}'
-```
-
-- [ ] Returns 400 with validation error details
-- [ ] Error message indicates missing `expression` field
+Tool-level error shapes are covered by the MCP server's own tests; the
+endpoint these probes used went in #855.
 
 ---
 
@@ -282,18 +248,18 @@ pnpm build
 
 ## Summary Checklist
 
-| Component | Status |
-|-----------|--------|
-| MongoDB Connection | [ ] |
-| Admin UI + Styles | [ ] |
-| Collections (6) | [ ] |
-| Tool Execution API | [ ] |
-| WebSocket Server | [ ] |
-| Event Bus (Memory) | [ ] |
-| Collection Hooks | [ ] |
-| Frontend Routes | [ ] |
-| Migration Script | [ ] |
-| TypeScript Build | [ ] |
+| Component          | Status |
+| ------------------ | ------ |
+| MongoDB Connection | [ ]    |
+| Admin UI + Styles  | [ ]    |
+| Collections (6)    | [ ]    |
+| Tool Execution API | [ ]    |
+| WebSocket Server   | [ ]    |
+| Event Bus (Memory) | [ ]    |
+| Collection Hooks   | [ ]    |
+| Frontend Routes    | [ ]    |
+| Migration Script   | [ ]    |
+| TypeScript Build   | [ ]    |
 
 ---
 
