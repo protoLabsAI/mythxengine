@@ -332,6 +332,14 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
     );
   }
 
+  // A roll-under test is the raw face against the target, so a modifier or a
+  // dice pool in the test die would be silently ignored (#801)
+  const testDie = config.mechanics?.rollUnder;
+  if (testDie?.enabled && !/^1?d\d+$/i.test(testDie.dice)) {
+    errors.push(
+      `mechanics.rollUnder.dice "${testDie.dice}" must be a single die with no modifier, like "d100"`
+    );
+  }
   if (config.mechanics?.criticals) {
     const { successOn, failureOn, alwaysFail, alwaysSucceed } = config.mechanics.criticals;
     if (successOn && failureOn) {

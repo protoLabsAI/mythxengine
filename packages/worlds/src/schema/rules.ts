@@ -187,9 +187,21 @@ export type CriticalsConfig = z.infer<typeof CriticalsConfigSchema>;
 /**
  * Roll-under system configuration
  */
+/**
+ * A roll-under test die is one plain die ("d100", "1d20"). The roll is the
+ * raw face against the target, so a flat modifier ("d100-1") or a dice pool
+ * ("2d10") has nowhere to go and would be silently ignored (#801).
+ */
+const TEST_DIE_PATTERN = /^1?d\d+$/i;
+
 export const RollUnderConfigSchema = z.object({
   enabled: z.boolean(),
-  dice: z.string(),
+  dice: z
+    .string()
+    .regex(
+      TEST_DIE_PATTERN,
+      'rollUnder.dice must be a single die with no modifier, like "d100" or "d20"'
+    ),
   zeroBased: z.boolean().optional(),
 });
 
