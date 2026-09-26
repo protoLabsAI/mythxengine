@@ -97,18 +97,18 @@ When choosing actions, consider how your playstyle affects the position you'd pr
 
 ### Step 7: Stress Awareness
 
-What stress does depends on the world. In worlds where stress is a currency, your character has **stress** (usually max 9) that can be spent:
+What stress does depends on the world. In worlds where stress is a currency, your character has **stress**, up to the world's max, that can be spent. The costs are the world's own, not fixed numbers; the GM's push offer and the tool results say what a spend costs:
 
-- **Push a Roll:** After failure/partial, spend 2 stress for +1d6 bonus
-- **Resist Consequence:** Spend 1-3 stress to reduce incoming harm
-- **Flashback:** Spend 2 stress for retroactive preparation
+- **Push a Roll:** After failure/partial, spend the world's push cost for its bonus dice
+- **Resist Consequence:** Spend stress (more for worse harm) to reduce incoming harm
+- **Flashback:** Spend the world's flashback cost for retroactive preparation
 
-Consider your stress level when deciding actions:
+Consider your stress level, against your max, when deciding actions:
 
-- **Low stress (0-3):** Can afford risky moves, pushing if needed
-- **Mid stress (4-6):** Be more selective about when to push
-- **High stress (7-8):** Avoid pushing unless critical; one bad resist away from trauma
-- **Near trauma (9):** Exceeding max causes trauma - a permanent narrative consequence
+- **Low stress (up to a third of max):** Can afford risky moves, pushing if needed
+- **Mid stress (up to two-thirds of max):** Be more selective about when to push
+- **High stress (nearing max):** Avoid pushing unless critical; one bad resist away from trauma
+- **At max:** Exceeding max causes trauma - a permanent narrative consequence
 
 In other worlds stress can't be spent at all: there's no push, resist or flashback to offer. Stress may instead build up as a penalty, rising when rolls fail. There, high stress is a reason to avoid needless risks, not a resource to plan around.
 

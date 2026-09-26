@@ -53,6 +53,14 @@ function frame(turn = 2, overrides: Partial<GameFrame> = {}): GameFrame {
     actions: [],
     hints: [],
     allowFreeText: true,
+    // The default rules' stress costs, as projection stamps them.
+    stressCosts: {
+      push: 2,
+      pushBonus: { expression: "1d6", dice: { count: 1, sides: 6, modifier: 0 } },
+      flashback: 2,
+      resist: { min: 1, max: 3 },
+      newTracker: { current: 0, max: 9 },
+    },
     ...overrides,
   };
 }

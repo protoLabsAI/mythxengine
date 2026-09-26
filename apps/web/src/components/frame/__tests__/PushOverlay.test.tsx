@@ -9,7 +9,7 @@ import React from "react";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import type { CharacterSnapshot, FrameResolution } from "@mythxengine/types";
+import type { CharacterSnapshot, FrameResolution, FrameStressCosts } from "@mythxengine/types";
 import { PushOverlay } from "../PushOverlay";
 
 const resolution: FrameResolution = {
@@ -22,6 +22,15 @@ const resolution: FrameResolution = {
   clocksTicked: [],
   pushAvailable: true,
   actorId: "char-1",
+};
+
+/** The default rules' costs: 2 stress for +1d6. */
+const costs: FrameStressCosts = {
+  push: 2,
+  pushBonus: { expression: "1d6", dice: { count: 1, sides: 6, modifier: 0 } },
+  flashback: 2,
+  resist: { min: 1, max: 3 },
+  newTracker: { current: 0, max: 9 },
 };
 
 function actor(stress: number): CharacterSnapshot {
@@ -43,7 +52,13 @@ describe("PushOverlay", () => {
     render(
       <>
         <button>Behind the decision</button>
-        <PushOverlay resolution={resolution} actor={actor(0)} onPush={vi.fn()} onAccept={vi.fn()} />
+        <PushOverlay
+          resolution={resolution}
+          actor={actor(0)}
+          costs={costs}
+          onPush={vi.fn()}
+          onAccept={vi.fn()}
+        />
       </>
     );
     const dialog = screen.getByRole("dialog", { name: "Push yourself?" });
@@ -59,7 +74,13 @@ describe("PushOverlay", () => {
   });
   it("shows the margin math with the best reachable tier and its odds", () => {
     render(
-      <PushOverlay resolution={resolution} actor={actor(0)} onPush={vi.fn()} onAccept={vi.fn()} />
+      <PushOverlay
+        resolution={resolution}
+        actor={actor(0)}
+        costs={costs}
+        onPush={vi.fn()}
+        onAccept={vi.fn()}
+      />
     );
 
     // Margin -2: bonus 2..6 reach ≥ 0 → 5 in 6 chance of SUCCESS.
@@ -70,7 +91,13 @@ describe("PushOverlay", () => {
 
   it("warns plainly when the push guarantees trauma", () => {
     render(
-      <PushOverlay resolution={resolution} actor={actor(8)} onPush={vi.fn()} onAccept={vi.fn()} />
+      <PushOverlay
+        resolution={resolution}
+        actor={actor(8)}
+        costs={costs}
+        onPush={vi.fn()}
+        onAccept={vi.fn()}
+      />
     );
 
     expect(screen.getByText(/WILL break Marlowe/i)).toBeDefined();
@@ -82,6 +109,7 @@ describe("PushOverlay", () => {
       <PushOverlay
         resolution={{ ...resolution, roll: { natural: 3, total: 3, margin: -11 } }}
         actor={actor(0)}
+        costs={costs}
         onPush={vi.fn()}
         onAccept={vi.fn()}
       />
@@ -90,11 +118,103 @@ describe("PushOverlay", () => {
     expect(screen.getByText(/BEST CASE: STILL FAILURE/)).toBeDefined();
   });
 
+  it("prices the push from the world's cost and bonus dice, not the defaults (#804)", () => {
+    // A world where a push costs 3 stress for +1d4.
+    const world: FrameStressCosts = {
+      ...costs,
+      push: 3,
+      pushBonus: { expression: "1d4", dice: { count: 1, sides: 4, modifier: 0 } },
+    };
+    render(
+      <PushOverlay
+        resolution={resolution}
+        actor={actor(6)}
+        costs={world}
+        onPush={vi.fn()}
+        onAccept={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole("button", { name: /PUSH \(3 STRESS\)/ })).toBeDefined();
+    expect(screen.getByText(/PUSH ADDS \+1d4/)).toBeDefined();
+    expect(screen.queryByText(/1d6/)).toBeNull();
+    // Margin -2: bonus 2..4 reach ≥ 0 → 3 in 4.
+    expect(screen.getByText(/3 IN 4 → SUCCESS/)).toBeDefined();
+    // 6 + 3 = 9 stays within max 9: no trauma. At the default cost of 2 it
+    // would be the same, so check the boundary one higher too.
+    expect(screen.queryByText(/trauma is certain/i)).toBeNull();
+    cleanup();
+    render(
+      <PushOverlay
+        resolution={resolution}
+        actor={actor(7)}
+        costs={world}
+        onPush={vi.fn()}
+        onAccept={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/trauma is certain/i)).toBeDefined();
+  });
+
+  it("gives odds as a percentage over several bonus dice", () => {
+    const world: FrameStressCosts = {
+      ...costs,
+      pushBonus: { expression: "2d4", dice: { count: 2, sides: 4, modifier: 0 } },
+    };
+    render(
+      <PushOverlay
+        resolution={{ ...resolution, roll: { natural: 4, total: 5, margin: -5 } }}
+        actor={actor(0)}
+        costs={world}
+        onPush={vi.fn()}
+        onAccept={vi.fn()}
+      />
+    );
+    // Margin -5 needs 5+ on 2d4 for SUCCESS: 10 of 16 outcomes → 63%.
+    expect(screen.getByText(/63% → SUCCESS/)).toBeDefined();
+  });
+
+  it("shows a bonus that isn't plain dice without odds", () => {
+    const world: FrameStressCosts = { ...costs, pushBonus: { expression: "1d6+WIT" } };
+    render(
+      <PushOverlay
+        resolution={resolution}
+        actor={actor(0)}
+        costs={world}
+        onPush={vi.fn()}
+        onAccept={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/PUSH ADDS \+1d6\+WIT/)).toBeDefined();
+    expect(screen.queryByText(/ IN /)).toBeNull();
+    expect(screen.queryByText(/BEST CASE/)).toBeNull();
+  });
+
+  it("previews against the world's fresh tracker when the actor has none yet", () => {
+    const untracked: CharacterSnapshot = { ...actor(0), stress: undefined };
+    render(
+      <PushOverlay
+        resolution={resolution}
+        actor={untracked}
+        costs={{ ...costs, newTracker: { current: 0, max: 4 } }}
+        onPush={vi.fn()}
+        onAccept={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/ST 0\/4/)).toBeDefined();
+  });
+
   it("routes the two buttons and disables them while busy", () => {
     const onPush = vi.fn();
     const onAccept = vi.fn();
     const { rerender } = render(
-      <PushOverlay resolution={resolution} actor={actor(0)} onPush={onPush} onAccept={onAccept} />
+      <PushOverlay
+        resolution={resolution}
+        actor={actor(0)}
+        costs={costs}
+        onPush={onPush}
+        onAccept={onAccept}
+      />
     );
 
     fireEvent.click(screen.getByText(/PUSH \(2 STRESS\)/));
@@ -106,6 +226,7 @@ describe("PushOverlay", () => {
       <PushOverlay
         resolution={resolution}
         actor={actor(0)}
+        costs={costs}
         onPush={onPush}
         onAccept={onAccept}
         busy

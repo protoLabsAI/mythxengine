@@ -947,6 +947,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     !recoveryHold &&
     recovery?.kind !== "unknown" &&
     pushActor &&
+    // A push is priced from the world's costs; a frame without them can't offer one.
+    frame.stressCosts &&
     frame.resolution &&
     !frame.resolution.pushed &&
     typeof frame.resolution.roll.margin === "number" &&
@@ -1313,15 +1315,20 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
               ◆ LOADING FRAME ◆
             </div>
           )}
-          {showPushOverlay && !viewingPast && frame?.resolution && pushActor && (
-            <PushOverlay
-              resolution={frame.resolution}
-              actor={pushActor}
-              onPush={() => void onPush()}
-              onAccept={onAcceptOutcome}
-              busy={pushBusy}
-            />
-          )}
+          {showPushOverlay &&
+            !viewingPast &&
+            frame?.resolution &&
+            frame.stressCosts &&
+            pushActor && (
+              <PushOverlay
+                resolution={frame.resolution}
+                actor={pushActor}
+                costs={frame.stressCosts}
+                onPush={() => void onPush()}
+                onAccept={onAcceptOutcome}
+                busy={pushBusy}
+              />
+            )}
         </div>
       </div>
     </main>

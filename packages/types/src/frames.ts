@@ -150,7 +150,10 @@ export const FrameResolutionSchema = z.object({
   /** Suggested GM moves on partial/failure — first is the primary offer. */
   gmMoves: z.array(FrameGMMoveSchema).default([]),
   clocksTicked: z.array(FrameClockTickSchema).default([]),
-  /** FitD meta-currency gate: the roll can be pushed (2 stress, +1d6). */
+  /**
+   * FitD meta-currency gate: the roll can be pushed. What a push costs and
+   * adds is the world's (`GameFrame.stressCosts`), not a fixed 2 stress / +1d6.
+   */
   pushAvailable: z.boolean().default(false),
   /** Resolved id of the character who rolled — the push interrupt acts on them. */
   actorId: z.string().optional(),
@@ -167,8 +170,8 @@ export const FrameResolutionSchema = z.object({
     })
     .optional(),
   /**
-   * The consequence carries damage the actor could still resist (1–3 stress by
-   * CON roll; `reduced` halves it, `absorbed` pays full stress AND takes the
+   * The consequence carries damage the actor could still resist (the world's
+   * per-severity resist cost, by resistance roll; `reduced` halves it, `absorbed` pays full stress AND takes the
    * hit). Set by the producer when a partial/failure's state delta shows damage
    * landing on the actor — a GM-side override may clear it. Feeds the RESIST
    * affordance (issue #578); absent = nothing to resist this beat.
@@ -183,6 +186,55 @@ export const FrameResolutionSchema = z.object({
     .optional(),
 });
 export type FrameResolution = z.infer<typeof FrameResolutionSchema>;
+
+// ============================================================================
+// Stress costs
+// ============================================================================
+
+/**
+ * What the world's stress spends cost (`mechanics.stressConfig`), resolved
+ * so the client can price the push and flashback affordances without the
+ * rules. A world sets its own push cost, push bonus dice and flashback
+ * cost; 2 stress / +1d6 / 2 stress are only the defaults.
+ */
+export const FrameStressCostsSchema = z.object({
+  /** Stress a push spends. */
+  push: z.number().int().nonnegative(),
+  /** The dice a push adds to the roll. */
+  pushBonus: z.object({
+    /** The world's expression, as the push rolls it (e.g. "1d6", "2d4+1"). */
+    expression: z.string().min(1),
+    /**
+     * The expression parsed, for the odds preview. Absent when it isn't
+     * plain dice (e.g. it names an ability): the client then shows the
+     * expression without odds.
+     */
+    dice: z
+      .object({
+        count: z.number().int().positive(),
+        sides: z.number().int().positive(),
+        modifier: z.number().int(),
+      })
+      .optional(),
+  }),
+  /** Stress a flashback spends. */
+  flashback: z.number().int().nonnegative(),
+  /** The range a resist spends, cheapest to dearest severity. */
+  resist: z.object({
+    min: z.number().int().nonnegative(),
+    max: z.number().int().nonnegative(),
+  }),
+  /**
+   * The tracker a character without one gets on their first spend (the
+   * world's starting stress and stress max), so a cost can be previewed
+   * against it.
+   */
+  newTracker: z.object({
+    current: z.number().int().nonnegative(),
+    max: z.number().int().positive(),
+  }),
+});
+export type FrameStressCosts = z.infer<typeof FrameStressCostsSchema>;
 
 // ============================================================================
 // Scene-type bands
@@ -317,6 +369,12 @@ export const GameFrameSchema = z.object({
    * Absent on frames stored before this field: treated as on.
    */
   stressSpends: z.boolean().optional(),
+  /**
+   * The world's stress-spend costs, stamped by projection alongside
+   * `stressSpends` so the push overlay and the flashback chip price
+   * themselves from the world rather than from the defaults.
+   */
+  stressCosts: FrameStressCostsSchema.optional(),
   allowFreeText: z.boolean().default(true),
   /** Discoverable threads surfaced in exploration frames. */
   hints: z.array(z.string()).default([]),

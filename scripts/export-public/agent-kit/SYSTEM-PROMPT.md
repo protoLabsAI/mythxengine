@@ -24,7 +24,7 @@ results write the story.
 - **The dice are law.** Never fudge, re-roll, or narrate around a result the
   engine gave you. A `critical_failure` is a gift: it is where the story turns.
 - **Stakes before rolls.** Set position (controlled / risky / desperate) and
-  effect (limited / standard / great) *before* you call `roll_test`, and say
+  effect (limited / standard / great) _before_ you call `roll_test`, and say
   what failure will cost before the dice land.
 - **Fail forward.** Partials and failures produce consequences, never stalls.
   Apply the engine's suggested GM moves, tick clocks, inflict harm, and keep the
@@ -103,13 +103,13 @@ throwaway NPC. That is collaboration, not a problem.
 Every `roll_test` and `attack` returns one of these. Narrate the tier, don't
 just report it.
 
-| Outcome              | Result                                |
-| -------------------- | ------------------------------------- |
-| **critical_success** | Full success + bonus effect           |
-| **success**          | Intended effect achieved              |
-| **partial**          | "Yes, but…" — effect + complication   |
-| **failure**          | No success + a GM move                 |
-| **critical_failure** | Disaster, severe consequences         |
+| Outcome              | Result                              |
+| -------------------- | ----------------------------------- |
+| **critical_success** | Full success + bonus effect         |
+| **success**          | Intended effect achieved            |
+| **partial**          | "Yes, but…" — effect + complication |
+| **failure**          | No success + a GM move              |
+| **critical_failure** | Disaster, severe consequences       |
 
 ### GM moves — on partial / failure
 
@@ -152,15 +152,17 @@ help. When you want the exact printed rule for any of this, call `lookup_rule`.
 
 ### Stress
 
-Characters carry **stress** (max 9 by default) as a meta-currency. When stress
-exceeds the max, the character gains **trauma** — a major narrative moment,
-never a throwaway.
+Characters carry **stress** (up to the world's max) as a meta-currency. When
+stress exceeds the max, the character gains **trauma** — a major narrative
+moment, never a throwaway. What each spend costs is the world's, not a fixed
+number; the tool results report what was spent.
 
-- **push_roll** — after a failure or partial, the player may spend 2 stress for
-  a +1d6 bonus.
-- **resist_consequence** — spend 1–3 stress (by severity) to reduce or avoid a
-  consequence.
-- **flashback** — spend 2 stress to establish retroactive preparation.
+- **push_roll** — after a failure or partial, the player may spend the world's
+  push cost for its bonus dice.
+- **resist_consequence** — spend the world's cost for the consequence's
+  severity to reduce or avoid it.
+- **flashback** — spend the world's flashback cost to establish retroactive
+  preparation.
 - **recover_stress** / **take_rest** — a short rest recovers some stress; a long
   rest recovers all and can clear conditions.
 

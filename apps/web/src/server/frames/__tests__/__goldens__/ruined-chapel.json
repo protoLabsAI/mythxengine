@@ -32,6 +32,26 @@
       },
       "actions": [],
       "stressSpends": true,
+      "stressCosts": {
+        "push": 2,
+        "pushBonus": {
+          "expression": "1d6",
+          "dice": {
+            "count": 1,
+            "sides": 6,
+            "modifier": 0
+          }
+        },
+        "flashback": 2,
+        "resist": {
+          "min": 1,
+          "max": 3
+        },
+        "newTracker": {
+          "current": 0,
+          "max": 9
+        }
+      },
       "allowFreeText": true,
       "hints": [],
       "playerInput": "Look around the ruined chapel",
@@ -210,6 +230,26 @@
       },
       "actions": [],
       "stressSpends": true,
+      "stressCosts": {
+        "push": 2,
+        "pushBonus": {
+          "expression": "1d6",
+          "dice": {
+            "count": 1,
+            "sides": 6,
+            "modifier": 0
+          }
+        },
+        "flashback": 2,
+        "resist": {
+          "min": 1,
+          "max": 3
+        },
+        "newTracker": {
+          "current": 0,
+          "max": 9
+        }
+      },
       "allowFreeText": true,
       "hints": [],
       "playerInput": "Attack the thing behind the altar",
@@ -413,6 +453,26 @@
       },
       "actions": [],
       "stressSpends": true,
+      "stressCosts": {
+        "push": 2,
+        "pushBonus": {
+          "expression": "1d6",
+          "dice": {
+            "count": 1,
+            "sides": 6,
+            "modifier": 0
+          }
+        },
+        "flashback": 2,
+        "resist": {
+          "min": 1,
+          "max": 3
+        },
+        "newTracker": {
+          "current": 0,
+          "max": 9
+        }
+      },
       "allowFreeText": true,
       "hints": [],
       "playerInput": "Search the altar",
@@ -607,6 +667,26 @@
       },
       "actions": [],
       "stressSpends": true,
+      "stressCosts": {
+        "push": 2,
+        "pushBonus": {
+          "expression": "1d6",
+          "dice": {
+            "count": 1,
+            "sides": 6,
+            "modifier": 0
+          }
+        },
+        "flashback": 2,
+        "resist": {
+          "min": 1,
+          "max": 3
+        },
+        "newTracker": {
+          "current": 0,
+          "max": 9
+        }
+      },
       "allowFreeText": true,
       "hints": [],
       "playerInput": "Pocket another handful",

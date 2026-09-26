@@ -20,14 +20,18 @@ import { randomUUID } from "node:crypto";
 import { getDb, getSessionState, getWorldCompiled } from "@mythxengine/storage";
 import {
   BASE_FITD,
+  BASE_STRESS,
+  createStressTracker,
   GameFrameSchema,
   type FrameCombat,
   type FrameEnemyTier,
+  type FrameStressCosts,
   type GameFrame,
   type SessionState,
+  type StressConfig,
 } from "@mythxengine/types";
 import { buildGameSnapshot } from "../game-loop/sync";
-import { getFitd, type RulesContext } from "@mythxengine/engine";
+import { getFitd, parseDice, type RulesContext } from "@mythxengine/engine";
 import { createSqliteToolContext, getWorldMediaManager } from "../../lib/sqlite-tool-context";
 import { DB_PATH } from "../../lib/data-paths";
 
@@ -106,6 +110,32 @@ async function resolveLocation(
 }
 
 /**
+ * The world's stress-spend costs as the frame carries them. The push bonus
+ * is parsed for the client's odds preview only when it is plain dice; an
+ * expression that names an ability (or doesn't parse) ships without odds.
+ */
+export function stressCostsFor(config: StressConfig): FrameStressCosts {
+  let dice: NonNullable<FrameStressCosts["pushBonus"]["dice"]> | undefined;
+  try {
+    const parsed = parseDice(config.pushBonus);
+    if (!parsed.ability) {
+      dice = { count: parsed.count, sides: parsed.sides, modifier: parsed.modifier };
+    }
+  } catch {
+    dice = undefined;
+  }
+  const tracker = createStressTracker(config);
+  const resistCosts = Object.values(config.resistSeverityCosts);
+  return {
+    push: config.pushCost,
+    pushBonus: { expression: config.pushBonus, ...(dice ? { dice } : {}) },
+    flashback: config.flashbackCost,
+    resist: { min: Math.min(...resistCosts), max: Math.max(...resistCosts) },
+    newTracker: { current: tracker.current, max: tracker.max },
+  };
+}
+
+/**
  * Project the current persisted state of a session into a GameFrame.
  * Returns null if the session does not exist.
  *
@@ -163,12 +193,16 @@ export async function projectGameFrame(
   // The world's stress-spend switch rides on the frame, because standing
   // affordances are the client's to offer: a penalty-stress world gives
   // every character a tracker it can't spend (see GameFrame.stressSpends).
+  // Its stress costs ride with it, so the push overlay and the flashback
+  // chip price themselves from the world, not from the defaults.
   let stressSpends = BASE_FITD.stressSpends;
+  let stressCosts = stressCostsFor(BASE_STRESS);
   try {
     const rules = (await createSqliteToolContext().getRules(
       state as unknown as SessionState
     )) as RulesContext;
     stressSpends = getFitd(rules).stressSpends;
+    stressCosts = stressCostsFor(rules.rules.mechanics.stressConfig);
   } catch (err) {
     console.warn("[Frames] rules load failed, assuming the default layer", sessionId, err);
   }
@@ -196,6 +230,7 @@ export async function projectGameFrame(
     time: snapshot.time,
     actions: [],
     stressSpends,
+    stressCosts,
     allowFreeText: true,
     hints: [],
     ...(combat ? { combat } : {}),
