@@ -79,6 +79,8 @@ The plugin launches the RPG MCP server automatically via `npx -y @mythxengine/mc
 | validate-world-save    | PostToolUse  | Schema validation on save_generation_result      |
 | evaluate-session       | SessionEnd   | Pattern detection (bugs, retries, schema errors) |
 
+`pre-compact-save-state` and `session-context` read the most recently updated session straight from `mythx.db` (read-only, through `hooks/latest-session.mjs`) with Node's builtin `node:sqlite`, the same Node >= 22.13 the server needs, so they need no `sqlite3` CLI or extra packages. With no database or no sessions they stay silent.
+
 ## Features
 
 - **Auto-mode**: Say "auto" during gameplay and the GM plays all characters autonomously
