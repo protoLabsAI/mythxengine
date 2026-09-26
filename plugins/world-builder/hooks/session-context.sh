@@ -5,8 +5,10 @@
 # prompt so Claude can resume the RPG session with full context after compaction
 # or a fresh session start.
 #
-# SessionEnd: reads the most recent session file and appends a summary line to
-# .claude/data/session-history.jsonl for long-term session tracking.
+# SessionEnd: reads the most recently updated session from the MCP server's
+# SQLite database ($RPG_MCP_DATA_DIR/mythx.db, via latest-session.mjs) and
+# appends a summary line to ${CLAUDE_PLUGIN_DATA}/session-history.jsonl for
+# long-term session tracking.
 #
 # Completes in well under 500ms (file reads + node transform).
 
@@ -16,6 +18,7 @@ PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 DATA_DIR="${CLAUDE_PLUGIN_DATA:-${PLUGIN_ROOT}/data}"
 CHECKPOINT="${DATA_DIR}/session-state.json"
 HISTORY="${DATA_DIR}/session-history.jsonl"
+READER="${PLUGIN_ROOT}/hooks/latest-session.mjs"
 
 # RPG data directory (RPG_MCP_DATA_DIR override, or the server's default)
 RPG_DATA="${RPG_MCP_DATA_DIR:-${HOME}/.mythxengine/data}"
@@ -71,7 +74,7 @@ lines.push('### Characters');
 if (s.characters && s.characters.length > 0) {
   for (const c of s.characters) {
     let line = `  - ${c.name}: HP ${c.hp ?? '?'}/${c.maxHp ?? '?'}`;
-    if (c.stress != null) line += ` | Stress ${c.stress}`;
+    if (c.stress != null) line += ` | Stress ${c.stress}/${c.maxStress ?? '?'}`;
     if (c.conditions && c.conditions.length > 0) line += ` | Conditions: ${c.conditions.join(', ')}`;
     lines.push(line);
   }
@@ -96,7 +99,7 @@ if (s.activeClocks && s.activeClocks.length > 0) {
   lines.push('');
   lines.push('### Active Clocks');
   for (const c of s.activeClocks) {
-    lines.push(`  - ${c.name}: stage ${c.currentStage}/${c.totalStages} → ${c.doom}`);
+    lines.push(`  - ${c.name}: stage ${c.stage}/${c.totalStages} → ${c.doom}`);
   }
 }
 
@@ -105,7 +108,8 @@ if (s.deadlines && s.deadlines.length > 0) {
   lines.push('');
   lines.push('### Active Deadlines');
   for (const d of s.deadlines) {
-    lines.push(`  - ${d.description}`);
+    const due = d.expiresAt ? ` (expires Day ${d.expiresAt.day}, ${d.expiresAt.hour}:${String(d.expiresAt.minute ?? 0).padStart(2, '0')})` : '';
+    lines.push(`  - ${d.name}: ${d.description}${due}`);
   }
 }
 
@@ -137,37 +141,26 @@ if [ "$EVENT" = "SessionEnd" ]; then
     exit 0
   fi
 
-  # Find most recent session file
-  SESSION_FILE=""
-  if [ -d "${RPG_DATA}" ]; then
-    SESSION_FILE=$(find "${RPG_DATA}" -maxdepth 1 -name "*.session.json" -type f 2>/dev/null \
-      | xargs -r ls -t 2>/dev/null | head -1 || true)
-  fi
-
-  if [ -z "${SESSION_FILE}" ]; then
-    exit 0
-  fi
-
   ENDED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-  # Append a summary line to session-history.jsonl
-  "${NODE_BIN}" - "${SESSION_FILE}" "${ENDED_AT}" "${HISTORY}" << 'NODE_EOF'
-const fs = require('fs');
-const [, , sessionFile, endedAt, historyPath] = process.argv;
+  # Append a summary line for the latest session to session-history.jsonl
+  # (nothing with no database or no sessions)
+  "${NODE_BIN}" --no-warnings --input-type=module - "${READER}" "${RPG_DATA}" "${ENDED_AT}" "${HISTORY}" << 'NODE_EOF'
+import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
-let s;
-try {
-  s = JSON.parse(fs.readFileSync(sessionFile, 'utf8'));
-} catch {
-  process.exit(0);
-}
+const [, , readerPath, rpgData, endedAt, historyPath] = process.argv;
+const { readLatestSession } = await import(pathToFileURL(readerPath).href);
+
+const s = await readLatestSession(rpgData);
+if (!s) process.exit(0);
 
 const gt = s.gameTime || {};
 const min = String(gt.minute ?? 0).padStart(2, '0');
 const summary = {
   endedAt,
-  sessionId: s.metadata?.id ?? 'unknown',
-  name: s.metadata?.name ?? 'Unknown Session',
+  sessionId: s.metadata.id,
+  name: s.metadata.name,
   characterCount: Object.keys(s.characters || {}).length,
   noteCount: (s.notes || []).length,
   gameTime: `Day ${gt.day ?? '?'} ${gt.hour ?? '?'}:${min}`,
