@@ -427,4 +427,103 @@ describe("chat harness offline command outcomes", () => {
     await expect(harness.runEval(["fixture", path, ...flags])).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it.each([["NaN"], ["-1"], ["1.5"], ["Infinity"], [""], ["4294967296"]])(
+    "rejects a malformed --seed %j before requests",
+    async (seed) => {
+      const path = scenario(["Act."]);
+      await expect(harness.runEval(["fixture", path, "--seed", seed])).rejects.toThrow("--seed");
+      expect(fetch).not.toHaveBeenCalled();
+    }
+  );
+});
+
+// ─── Seeded isolation (#709) ─────────────────────────────────────────
+// Exercises the harness CLI runners against an offline fetch fake: the
+// chat route is simulated, not executed.
+
+describe("chat harness seeded runs", () => {
+  const RESPONSES = Array.from({ length: 16 }, (_, i) => `Reply ${i}`);
+
+  /** Every job's dialogue picks, keyed by the job label. */
+  async function evalPicks(extra: string[]): Promise<Record<string, string[]>> {
+    const labels = new Map<string, string>();
+    const picks: Record<string, string[]> = {};
+    override = (url, init) => {
+      const method = init?.method ?? "GET";
+      if (url.pathname === "/api/sessions" && method === "POST") {
+        const body = JSON.parse(String(init!.body)) as { sessionId: string; name: string };
+        labels.set(body.sessionId, body.name);
+        return undefined;
+      }
+      if (url.pathname !== "/api/chat") return undefined;
+      const body = JSON.parse(String(init!.body)) as {
+        sessionId: string;
+        messages: Array<{ role: string; parts: Array<Record<string, unknown>> }>;
+      };
+      const label = labels.get(body.sessionId)!;
+      const last = body.messages[body.messages.length - 1];
+      const answered = last.parts.find((p) => p.state === "output-available");
+      const chunks: Chunk[] = answered
+        ? prose
+        : [
+            {
+              type: "tool-input-available",
+              toolCallId: `call-${body.messages.length}`,
+              toolName: "showDialogue",
+              input: { responses: RESPONSES },
+            },
+          ];
+      if (answered) {
+        (picks[label] ??= []).push(
+          (answered.output as { selectedResponse: string }).selectedResponse
+        );
+      }
+      return new Response(
+        chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join("") + "data: [DONE]\n\n",
+        { headers: { "content-type": "text/event-stream" } }
+      );
+    };
+    const path = scenario(["Act.", "Again.", "Once more."]);
+    await complete(
+      harness.runEval([
+        "fixture",
+        path,
+        "--models",
+        "m1,m2",
+        "--repeat",
+        "3",
+        "--auto-tool",
+        "random",
+        "--seed",
+        "7",
+        ...extra,
+      ])
+    );
+    expect(process.exitCode).toBeUndefined();
+    return picks;
+  }
+
+  it("gives every job its own draws, unchanged by concurrency or a prior run", async () => {
+    const serial = await evalPicks(["--concurrency", "1"]);
+    const parallel = await evalPicks(["--concurrency", "6"]);
+    expect(Object.keys(serial).sort()).toEqual(["m1#1", "m1#2", "m1#3", "m2#1", "m2#2", "m2#3"]);
+    for (const picks of Object.values(serial)) expect(picks).toHaveLength(3);
+    // Same seed, same job → same picks, however the jobs were scheduled
+    // and even though another seeded run already happened in-process.
+    expect(parallel).toEqual(serial);
+    // Jobs are independent streams, not one shared generator.
+    expect(new Set(Object.values(serial).map((p) => p.join("|"))).size).toBe(6);
+  });
+
+  it("derives job seeds from identity, not from scheduling position", () => {
+    expect(harness.deriveSeed(7, "m1#1")).toBe(harness.deriveSeed(7, "m1#1"));
+    expect(harness.deriveSeed(7, "m1#1")).not.toBe(harness.deriveSeed(7, "m1#2"));
+    expect(harness.deriveSeed(7, "m1#1")).not.toBe(harness.deriveSeed(8, "m1#1"));
+    const a = harness.createRng(3);
+    const b = harness.createRng(3);
+    a();
+    // A second generator for the same seed is not advanced by the first.
+    expect(b()).toBe(harness.createRng(3)());
+  });
 });

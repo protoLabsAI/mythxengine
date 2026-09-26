@@ -76,6 +76,7 @@
         "vitest.config.*",
         "tsconfig.json",
         "$TURBO_ROOT$/scripts/chat-harness.ts",
+        "$TURBO_ROOT$/scripts/engine-stress.ts",
         "$TURBO_ROOT$/scripts/bake-pack.ts",
         "$TURBO_ROOT$/scripts/generate-bundled-packs.ts",
         "$TURBO_ROOT$/scripts/lib/offline-imagegen.ts"
@@ -90,6 +91,7 @@
         "tsconfig.json",
         "tsconfig.*.json",
         "$TURBO_ROOT$/scripts/chat-harness.ts",
+        "$TURBO_ROOT$/scripts/engine-stress.ts",
         "$TURBO_ROOT$/scripts/bake-pack.ts",
         "$TURBO_ROOT$/scripts/generate-bundled-packs.ts",
         "$TURBO_ROOT$/scripts/lib/offline-imagegen.ts"
