@@ -58,6 +58,7 @@ import {
 } from "@mythxengine/agents/system-prompt";
 import { startChatTurnSpan, endChatTurnSpan } from "@mythxengine/agents";
 import { getEventBus } from "@/server/eventBus";
+import { createChatTurnTerminal, type ChatTurnTerminal } from "@/server/chat/turn-terminal";
 import { getWorldSummary } from "@/server/world-summary";
 import { getTelemetryConfig } from "@/lib/langfuse";
 
@@ -107,24 +108,11 @@ function resolveWorldPackId(
 // 2026-06-10).
 
 export async function POST(req: Request) {
-  // Outer-scope refs for the synthetic CHAT_TURN_FINISHED safety net.
-  // Set inside the try block once we know the training-turn id and
-  // channel. Read in the outer catch so a synchronous throw between
-  // CHAT_TURN_STARTED and the streamText callbacks still emits a
-  // paired close (cc-2.18 finding from CodeRabbit on #514).
-  let pendingFinish: {
-    turnId: string;
-    sessionId: string;
-    stateChannel: string;
-    emitted: boolean;
-    /**
-     * The OTel chat-turn span. Hoisted so the outer catch can close
-     * it on the synchronous-throw path. Without this the trace stays
-     * open ("stuck open" in Langfuse) for exactly the failure mode
-     * this safety net is meant to harden.
-     */
-    span: Parameters<typeof endChatTurnSpan>[0] | null;
-  } | null = null;
+  // The turn's single terminal close (span + CHAT_TURN_FINISHED). Set
+  // once CHAT_TURN_STARTED is emitted; every exit — streamText's
+  // onFinish / onError / onAbort, the response stream ending, and the
+  // outer catch below — closes through it, and only the first counts.
+  let terminal: ChatTurnTerminal | null = null;
   try {
     const body = await req.json();
     const {
@@ -738,19 +726,31 @@ export async function POST(req: Request) {
     // "tool-calls" AND steps.length === STEP_CAP, the agent ran out
     // of budget rather than wrapping up cleanly.
     const STEP_CAP = 50;
-    // Pairing context for CHAT_TURN_STARTED → CHAT_TURN_FINISHED.
-    // The success path in onFinish / error path in onError flips
-    // `emitted = true`; if neither fires (streamText() construction
-    // or response creation threw synchronously), the outer catch
-    // reads `pendingFinish` and emits a synthetic finish, so
-    // subscribers always see a paired close.
-    pendingFinish = {
+    // Pairing context for CHAT_TURN_STARTED → CHAT_TURN_FINISHED and the
+    // chat:turn span. See server/chat/turn-terminal.ts.
+    terminal = createChatTurnTerminal({
       turnId: trainingTurnId,
-      sessionId,
-      stateChannel,
-      emitted: false,
-      span: turnSpan.span,
-    };
+      stepCap: STEP_CAP,
+      endSpan: (attributes, status) => {
+        turnSpan.span.setAttributes(attributes);
+        if (status === "ok") endChatTurnSpan(turnSpan.span, "ok");
+        else if (status === "unset") turnSpan.span.end();
+        else endChatTurnSpan(turnSpan.span, status.error);
+      },
+      publishFinished: (payload) => {
+        getEventBus().publish(stateChannel, {
+          id: `chat-turn-finished-${trainingTurnId}`,
+          type: EventTypes.CHAT_TURN_FINISHED,
+          channel: stateChannel,
+          timestamp: Date.now(),
+          source: { type: "server" },
+          sessionId,
+          meta: { causedBy: trainingTurnId },
+          payload,
+        });
+      },
+    });
+    const turnTerminal = terminal;
     // Wrap streamText in createUIMessageStream so we can hand the
     // writer to subagent tools (dispatch_subagent in particular). The
     // writer's `merge()` method splices a subagent's own
@@ -980,38 +980,10 @@ export async function POST(req: Request) {
               }
             },
             onFinish: ({ steps, finishReason }) => {
-              const toolNames = steps.flatMap(
-                (s) => s.toolCalls?.map((t: { toolName: string }) => t.toolName) ?? []
-              );
-              // Detect step-cap exhaustion: AI SDK reports finishReason
-              // "tool-calls" when stopWhen halts mid-flow. If we also hit
-              // the cap, the model wanted to keep going but ran out of
-              // budget — distinct from a clean "stop". Subscribers care.
-              const hitStepCap = finishReason === "tool-calls" && steps.length >= STEP_CAP;
-              const turnOutcome: "success" | "step_cap" = hitStepCap ? "step_cap" : "success";
-              console.log(
-                `[Chat:done] session=${sessionId} steps=${steps.length} finish=${finishReason} outcome=${turnOutcome} tools=[${toolNames.join(",")}]`
-              );
-              // Close the chat-turn parent OTel span. Children (AI SDK spans)
-              // have already ended by this point — closing the parent now lets
-              // the Langfuse processor flush the complete trace tree.
-              turnSpan.span.setAttributes({
-                "chat.steps": steps.length,
-                "chat.finish_reason": String(finishReason ?? "unknown"),
-                "chat.tools_used": toolNames.join(",") || "(none)",
-                "chat.turn_outcome": turnOutcome,
-              });
-              endChatTurnSpan(turnSpan.span, "ok");
-              // Publish CHAT_STREAM_COMPLETE and CHAT_TURN_FINISHED in
-              // SEPARATE try blocks. If the stream-complete publish ever
-              // throws (transport error, malformed event, etc.), the
-              // turn-finished pair-closure must still fire — otherwise
-              // subscribers see an unpaired started event and the
-              // synthetic-finish safety net can't tell whether to
-              // emit on the throw path. CodeRabbit on #516.
-              const eventBus = getEventBus();
+              // CHAT_STREAM_COMPLETE first, in its own try: a failure here
+              // must not keep the turn from closing below.
               try {
-                eventBus.publish(chatChannel, {
+                getEventBus().publish(chatChannel, {
                   id: `stream-complete-${Date.now()}`,
                   type: "CHAT_STREAM_COMPLETE",
                   channel: chatChannel,
@@ -1023,45 +995,13 @@ export async function POST(req: Request) {
               } catch {
                 // non-fatal — clients re-render on the next chat-turn-started
               }
-              try {
-                // Typed termination envelope (cc-2.18 pattern #4). Pair-
-                // closure for CHAT_TURN_STARTED with structured outcome
-                // so subscribers (story-page generator, training sink,
-                // future automation) can react instead of polling.
-                eventBus.publish(stateChannel, {
-                  id: `chat-turn-finished-${trainingTurnId}-${Date.now()}`,
-                  type: EventTypes.CHAT_TURN_FINISHED,
-                  channel: stateChannel,
-                  timestamp: Date.now(),
-                  source: { type: "server" },
-                  sessionId,
-                  meta: { causedBy: trainingTurnId },
-                  payload: {
-                    turnId: trainingTurnId,
-                    outcome: turnOutcome,
-                    finishReason: String(finishReason ?? "unknown"),
-                    stepCount: steps.length,
-                    stepCap: STEP_CAP,
-                    toolsUsed: toolNames,
-                  },
-                });
-                if (pendingFinish) pendingFinish.emitted = true;
-              } catch (publishErr) {
-                // Local-only handler: this catch lives inside the
-                // onFinish callback, which streamText() invokes
-                // asynchronously after the route's outer try/catch has
-                // already returned. The outer catch will NOT see throws
-                // raised in here — that's why we swallow + log instead
-                // of re-throwing. Practical impact: if the bus is
-                // unreachable, this turn ends with an orphan
-                // CHAT_TURN_STARTED on the bus and no synthetic finish.
-                // Log so the failure is visible in server output even
-                // though we can't surface it to the HTTP response.
-                console.warn(
-                  `[/api/chat] CHAT_TURN_FINISHED publish failed; turn may appear orphaned to subscribers. session=${sessionId} turn=${trainingTurnId}`,
-                  publishErr
-                );
-              }
+              // Close the span and publish CHAT_TURN_FINISHED with a typed
+              // outcome: success, step_cap (budget ran out mid tool-use) or
+              // token_cap (finishReason "length").
+              turnTerminal.finish({ steps, finishReason });
+              console.log(
+                `[Chat:done] session=${sessionId} steps=${steps.length} finish=${finishReason} outcome=${turnTerminal.outcome}`
+              );
 
               // Training-corpus emit — concatenate the assistant-text from
               // every step to capture the full narrator output for the turn.
@@ -1104,51 +1044,24 @@ export async function POST(req: Request) {
               // reads the up-to-date count.
             },
             onError: ({ error: streamError }) => {
-              // streamText errors (e.g. provider 500s) — close the span as
+              // streamText errors (e.g. provider 500s) — the span closes as
               // failed so the trace shows red in Langfuse instead of stuck-open.
               console.error("[/api/chat] streamText error:", streamError);
-              endChatTurnSpan(turnSpan.span, streamError);
-              // Typed termination envelope (cc-2.18 pattern #4) — emit
-              // the same paired-closure event on the error path so
-              // subscribers always see a CHAT_TURN_FINISHED for every
-              // CHAT_TURN_STARTED. errorKind discriminator lets consumers
-              // distinguish credential failures from provider errors
-              // without parsing the message.
-              try {
-                const errorMessage =
-                  streamError instanceof Error ? streamError.message : String(streamError);
-                const errorKind = isCredentialResolutionError(errorMessage)
+              turnTerminal.error(streamError, {
+                errorKind: isCredentialResolutionError(
+                  streamError instanceof Error ? streamError.message : String(streamError)
+                )
                   ? "credential"
-                  : "provider";
-                const eventBus = getEventBus();
-                eventBus.publish(stateChannel, {
-                  id: `chat-turn-finished-${trainingTurnId}-${Date.now()}`,
-                  type: EventTypes.CHAT_TURN_FINISHED,
-                  channel: stateChannel,
-                  timestamp: Date.now(),
-                  source: { type: "server" },
-                  sessionId,
-                  meta: { causedBy: trainingTurnId },
-                  payload: {
-                    turnId: trainingTurnId,
-                    outcome: "error",
-                    errorKind,
-                    errorMessage,
-                  },
-                });
-                if (pendingFinish) pendingFinish.emitted = true;
-              } catch (publishErr) {
-                // Local-only handler — same async-callback caveat as
-                // the onFinish path: the route's outer catch has
-                // already returned by the time onError fires, so this
-                // is the last line of defense for publish failures.
-                // Log so the failure is observable; the user-facing
-                // 5xx is already in flight.
-                console.warn(
-                  `[/api/chat] CHAT_TURN_FINISHED (error path) publish failed; turn may appear orphaned. session=${sessionId} turn=${trainingTurnId}`,
-                  publishErr
-                );
-              }
+                  : "provider",
+              });
+            },
+            onAbort: ({ steps }) => {
+              // Stop button / client disconnect. Without this the turn
+              // never closed: streamText calls only onAbort on an abort.
+              // Completed steps' tool evidence is kept; nothing is rolled
+              // back, and what the client persists is unchanged.
+              console.log(`[Chat:abort] session=${sessionId} completedSteps=${steps.length}`);
+              turnTerminal.abort({ steps }, req.signal.reason);
             },
           })
         );
@@ -1159,6 +1072,12 @@ export async function POST(req: Request) {
         // same response — interleaved with the orchestrator's tool
         // events in arrival order.
         writer.merge(result.toUIMessageStream());
+      },
+      // Backstop: the response stream ended (or was cancelled) and no
+      // streamText callback closed the turn — e.g. execute threw before
+      // streamText started. Closes it as incomplete / aborted.
+      onFinish: ({ isAborted, finishReason }) => {
+        turnTerminal.streamEnded({ isAborted, finishReason });
       },
     });
 
@@ -1192,48 +1111,13 @@ export async function POST(req: Request) {
     // prompt the user to add a Connection. See credential-error.ts.
     const status = isCredentialResolutionError(message) ? 503 : 500;
 
-    // Synthetic CHAT_TURN_FINISHED for the synchronous-throw path
-    // (streamText() construction or response creation threw before
-    // any callback fired). Without this, CHAT_TURN_STARTED would
-    // never be paired and subscribers would see an orphan event;
-    // the OTel span would stay open in Langfuse for the same path.
-    if (pendingFinish && !pendingFinish.emitted) {
-      try {
-        const errorKind = isCredentialResolutionError(message) ? "credential" : "provider";
-        const eventBus = getEventBus();
-        eventBus.publish(pendingFinish.stateChannel, {
-          id: `chat-turn-finished-${pendingFinish.turnId}-${Date.now()}`,
-          type: EventTypes.CHAT_TURN_FINISHED,
-          channel: pendingFinish.stateChannel,
-          timestamp: Date.now(),
-          source: { type: "server" },
-          sessionId: pendingFinish.sessionId,
-          meta: { causedBy: pendingFinish.turnId },
-          payload: {
-            turnId: pendingFinish.turnId,
-            outcome: "error",
-            errorKind,
-            errorMessage: message,
-            phase: "setup",
-          },
-        });
-        pendingFinish.emitted = true;
-      } catch {
-        // non-fatal — the user-facing 5xx response below carries
-        // the failure regardless of bus emit success.
-      }
-      // Close the OTel span on the synchronous-throw path so the
-      // trace doesn't stay open in Langfuse. Same try/catch posture
-      // as the bus emit — failing to close is non-fatal at the
-      // request level, and we already have the user-facing 5xx.
-      if (pendingFinish.span) {
-        try {
-          endChatTurnSpan(pendingFinish.span, error instanceof Error ? error : new Error(message));
-        } catch {
-          // non-fatal
-        }
-      }
-    }
+    // Synchronous-throw path (streamText() construction or response
+    // creation threw before any callback fired): close the turn so
+    // CHAT_TURN_STARTED is paired and the span does not stay open.
+    terminal?.error(error instanceof Error ? error : new Error(message), {
+      phase: "setup",
+      errorKind: isCredentialResolutionError(message) ? "credential" : "provider",
+    });
 
     return new Response(JSON.stringify({ error: message }), {
       status,
