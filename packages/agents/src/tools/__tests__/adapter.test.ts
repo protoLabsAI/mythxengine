@@ -20,24 +20,24 @@ const throwingTool = {
   },
 };
 
-function context(invalidate: (id?: string) => void): ToolContext {
-  return { sessions: { invalidate } } as unknown as ToolContext;
+function context(discard: (id: string) => void): ToolContext {
+  return { sessions: { discard } } as unknown as ToolContext;
 }
 
 describe("LangChain tool adapters", () => {
   it("toStructuredTool drops the session snapshot and rethrows", async () => {
-    const invalidate = vi.fn();
-    const tool = toStructuredTool(throwingTool as never, () => context(invalidate));
+    const discard = vi.fn();
+    const tool = toStructuredTool(throwingTool as never, () => context(discard));
 
     await expect(tool.invoke({ sessionId: "s1" })).rejects.toBe(failure);
-    expect(invalidate).toHaveBeenCalledWith("s1");
+    expect(discard).toHaveBeenCalledWith("s1");
   });
 
   it("toStructuredTools drops the session snapshot and rethrows", async () => {
-    const invalidate = vi.fn();
-    const [tool] = toStructuredTools([throwingTool], () => context(invalidate));
+    const discard = vi.fn();
+    const [tool] = toStructuredTools([throwingTool], () => context(discard));
 
     await expect(tool.invoke({ sessionId: "s1" })).rejects.toBe(failure);
-    expect(invalidate).toHaveBeenCalledWith("s1");
+    expect(discard).toHaveBeenCalledWith("s1");
   });
 });

@@ -16,6 +16,7 @@ function context(sessionId?: string): ToolContext {
       delete: vi.fn().mockResolvedValue(undefined),
       list: vi.fn().mockResolvedValue([]),
       invalidate: vi.fn(),
+      discard: vi.fn(),
     },
     worldPacks: {
       get: vi.fn().mockResolvedValue(null),
@@ -289,7 +290,7 @@ describe.each<[string, Execute]>([
     await expect(execute({ ...definition, handler }, {}, ctx)).resolves.toMatchObject({
       status: "denied",
     });
-    expect(ctx.sessions.invalidate).toHaveBeenCalledWith("host-session");
+    expect(ctx.sessions.discard).toHaveBeenCalledWith("host-session");
     warn.mockRestore();
   });
 
@@ -297,8 +298,8 @@ describe.each<[string, Execute]>([
     const { definition } = fixture();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const ctx = context("host-session");
-    vi.mocked(ctx.sessions.invalidate).mockImplementation(() => {
-      throw new Error("invalidate unavailable");
+    vi.mocked(ctx.sessions.discard).mockImplementation(() => {
+      throw new Error("discard unavailable");
     });
     const handler = vi.fn(async () => {
       throw new Error("the real failure");

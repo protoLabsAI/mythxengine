@@ -166,6 +166,68 @@ export function sessionManagerContractTests(factory: SessionManagerFactory): voi
     });
   });
 
+  // A tool that half-mutated the shared snapshot and failed (#832): no
+  // holder of that snapshot may save it afterwards.
+  describe("discard()", () => {
+    it("refuses a save of the shared snapshot by a holder that read it earlier", async () => {
+      await manager.create(createTestSession({ metadata: { id: "phantom" }, flags: [] }));
+      const heldByA = (await manager.get("phantom"))!;
+      const heldByB = (await manager.get("phantom"))!;
+      expect(heldByB).toBe(heldByA);
+
+      heldByA.flags.push("half-applied");
+      manager.discard("phantom");
+
+      heldByB.currentLocationId = "harbor";
+      await expect(manager.save(heldByB)).rejects.toBeInstanceOf(StaleSessionError);
+      const stored = (await manager.get("phantom"))!;
+      expect(stored.flags).toEqual([]);
+      expect(stored.currentLocationId).not.toBe("harbor");
+    });
+
+    it("also revokes spreads taken from the snapshot before the discard", async () => {
+      await manager.create(createTestSession({ metadata: { id: "spread" }, flags: [] }));
+      const held = (await manager.get("spread"))!;
+      const spread = { ...held, currentLocationId: "harbor" };
+      held.flags.push("half-applied");
+      manager.discard("spread");
+
+      await expect(manager.save(spread)).rejects.toBeInstanceOf(StaleSessionError);
+      expect((await manager.get("spread"))!.flags).toEqual([]);
+    });
+
+    it("leaves a fresh read after the discard saveable", async () => {
+      await manager.create(createTestSession({ metadata: { id: "fresh" }, flags: [] }));
+      (await manager.get("fresh"))!.flags.push("half-applied");
+      manager.discard("fresh");
+
+      const fresh = (await manager.get("fresh"))!;
+      expect(fresh.flags).toEqual([]);
+      fresh.flags.push("retried");
+      await manager.save(fresh);
+      expect((await manager.get("fresh"))!.flags).toEqual(["retried"]);
+    });
+
+    it("lets a mutate() already in flight commit, since it works on a detached draft", async () => {
+      await manager.create(createTestSession({ metadata: { id: "in-flight" }, flags: [] }));
+      const committed = await manager.mutate("in-flight", async (state) => {
+        manager.discard("in-flight");
+        state.flags.push("clean");
+      });
+      expect(committed!.flags).toEqual(["clean"]);
+      expect((await manager.get("in-flight"))!.flags).toEqual(["clean"]);
+    });
+
+    it("is not what invalidate() does: an invalidated snapshot is still saveable", async () => {
+      await manager.create(createTestSession({ metadata: { id: "kept" }, flags: [] }));
+      const held = (await manager.get("kept"))!;
+      manager.invalidate("kept");
+      held.flags.push("mine");
+      await manager.save(held);
+      expect((await manager.get("kept"))!.flags).toEqual(["mine"]);
+    });
+  });
+
   describe("mutate()", () => {
     it("applies the change and returns the committed state", async () => {
       await manager.create(createTestSession({ metadata: { id: "mutate-me" }, flags: [] }));

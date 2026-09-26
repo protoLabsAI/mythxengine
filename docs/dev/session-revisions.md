@@ -19,6 +19,7 @@ write. Reads check it. Writes are conditional on it.
 | `mutate(id, change)`          | Compare-and-set. Re-reads, applies `change`, writes conditionally, and retries if a concurrent write intervenes. Returns the committed state, or `null` if the session does not exist.                              |
 | `saveFenced` / `mutateFenced` | SQLite-only frame-operation variants. The revision and current operation ID/owner/status must all match in the same write statement, so an expired worker cannot commit after its lease is rotated.                 |
 | `invalidate(id?)`             | Drops a cached snapshot. Needed after a write that bypassed this manager.                                                                                                                                           |
+| `discard(id)`                 | Drops the cached snapshot **and** revokes the read token of every snapshot of it served so far, so no holder can save it. For a tool that failed after mutating the shared object; see below.                       |
 
 ## Choosing between `save` and `mutate`
 
@@ -72,6 +73,35 @@ So the cache stays and revalidates instead. One primary-key read of a
 single integer decides whether the snapshot is still current; identity is
 preserved when it is, and the snapshot is replaced when it is not.
 
+## When a tool fails after mutating
+
+Sharing the object has one failure mode. A tool that mutates the live
+session and then throws before saving leaves its half-applied change in
+the object every other caller holds. Dropping the cache entry
+(`invalidate`) only protects the _next_ reader: a tool running
+concurrently that already holds the object still carries a valid read
+token, so its revision-checked save would succeed and write the failed
+tool's change (#832).
+
+So every tool boundary (`runToolHandler`, `dropSessionSnapshot`, the
+legacy MCP `withSnapshotDrop`) calls `discard(id)` on a throw instead. It
+drops the cache entry and advances the session's discard epoch, which every
+read token carries. Every token issued for that session before the discard
+— the shared object, spreads of it, a caller's pre-save object — stops
+naming a revision, so `save()` of any of them throws a retryable
+`StaleSessionError`. A fresh `get()` after the discard reads from storage
+and is saveable as usual.
+
+`discard` is deliberately not `invalidate`: `mutate()` invalidates on every
+attempt, and revoking there would stale every in-flight writer. It also
+leaves an in-flight `mutate()` alone — that works on a detached draft with
+its revision captured up front, so it cannot carry the phantom.
+
+This is a backstop. A concurrent sibling still loses its write and must
+retry, so a handler should finish everything that can fail before it
+mutates the session. Revocation is per manager: another process never
+shared the object, and its snapshot is guarded by the stored revision.
+
 ## Writes that bypass a manager
 
 Raw SQL against `sessions` leaves every cached manager holding a snapshot
@@ -102,6 +132,10 @@ the intent is visible at the call site. The world-pack cascade delete
   two managers over one temp database: overlapping writes, stale saves,
   same-manager copied snapshots, detached draft isolation, raw deletion,
   resurrection, and `mutate()` convergence.
+- `packages/mcp-server/src/__tests__/tool-throw-session.test.ts` — a tool
+  that mutates and throws leaves nothing for the next reader, and a tool
+  running concurrently on the same object gets `StaleSessionError` rather
+  than saving the phantom change.
 - `apps/web/src/server/frames/__tests__/push.test.ts` — real SQLite interleavings
   during tool completion and frame commit preserve art and spend stress/RNG once.
 - `apps/web/src/app/api/worlds/__tests__/pack-routes.test.ts` — a

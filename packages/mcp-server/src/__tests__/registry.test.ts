@@ -49,7 +49,7 @@ const BRIDGED_DOMAINS: Record<string, string[]> = {
 
 let allTools: MCPToolEntry[];
 let registry: MCPToolRegistry;
-let sessions: { invalidate(sessionId?: string): void };
+let sessions: { discard(sessionId: string): void };
 
 beforeAll(async () => {
   // Dynamic import so the env var above is set before module evaluation.
@@ -66,14 +66,14 @@ describe("tool registry", () => {
   // boundary and missed the callers, which is the seam this guards (#828).
   it("wraps a legacy tool so a throw drops the session's snapshot", async () => {
     // expand_monster reaches sessionManager directly rather than through
-    // the shared adapter, so it records no invalidate of its own
+    // the shared adapter, so it records no discard of its own
     const entry = registry.get("expand_monster")!;
-    const invalidate = vi.spyOn(sessions, "invalidate");
+    const discard = vi.spyOn(sessions, "discard");
 
     await expect(entry.handler({ sessionId: "nope", monsterId: "x" })).rejects.toThrow();
 
-    expect(invalidate).toHaveBeenCalledWith("nope");
-    invalidate.mockRestore();
+    expect(discard).toHaveBeenCalledWith("nope");
+    discard.mockRestore();
   });
 
   it("has no duplicate tool names", () => {

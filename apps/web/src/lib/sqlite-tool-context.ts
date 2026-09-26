@@ -205,6 +205,7 @@ function fencedSessions(fence: SessionWriteFence): ToolContext["sessions"] {
     delete: (sessionId) => manager.deleteFenced(sessionId, fence),
     list: () => manager.list(),
     invalidate: (sessionId) => manager.invalidate(sessionId),
+    discard: (sessionId) => manager.discard(sessionId),
   };
 }
 

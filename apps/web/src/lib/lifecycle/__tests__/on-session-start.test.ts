@@ -93,6 +93,7 @@ function createCtx(opts: { session?: SessionState | null; worldPack?: unknown | 
     }),
     list: vi.fn(async () => Array.from(sessions.keys())),
     invalidate: vi.fn(),
+    discard: vi.fn(),
   };
 
   const worldPackManager: IWorldPackManager = {
