@@ -214,6 +214,8 @@ export function makeStore(session: SessionState): SnapshotStore {
     delete: async () => {},
     list: async () => Array.from(sessions.keys()),
     invalidate: () => {},
+    // Every get hands out a copy, so there is no shared snapshot to revoke
+    discard: () => {},
   };
   // No stressor touches world packs; a write here is a harness bug, so it throws.
   const noPackWrites = (): never => {
