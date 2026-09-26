@@ -23,4 +23,6 @@ echo "Using base ref: $BASE_REF"
 # returns one canonical ancestor even when --all would return several.
 BASE_SHA=$(git merge-base --octopus "$BASE_REF" HEAD 2>/dev/null || git rev-parse "$BASE_REF")
 echo "Resolved base SHA: $BASE_SHA"
-pnpm turbo typecheck test --filter="...[$BASE_SHA...HEAD]"
+# --force: the gate must judge the tree being pushed, not a cached verdict
+# about an earlier one (#861). --filter already scopes it to what changed.
+pnpm turbo typecheck test --force --filter="...[$BASE_SHA...HEAD]"
