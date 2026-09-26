@@ -7,33 +7,58 @@ allowed-tools:
   - AskUserQuestion
   # Session tools
   - mcp__rpg__create_session
+  - mcp__plugin_rpg_rpg__create_session
   - mcp__rpg__load_session
+  - mcp__plugin_rpg_rpg__load_session
   - mcp__rpg__list_sessions
+  - mcp__plugin_rpg_rpg__list_sessions
   - mcp__rpg__add_note
+  - mcp__plugin_rpg_rpg__add_note
   - mcp__rpg__search_notes
+  - mcp__plugin_rpg_rpg__search_notes
   - mcp__rpg__delete_session
+  - mcp__plugin_rpg_rpg__delete_session
   # Player tools
   - mcp__rpg__create_player
+  - mcp__plugin_rpg_rpg__create_player
   - mcp__rpg__get_player
+  - mcp__plugin_rpg_rpg__get_player
   - mcp__rpg__list_players
+  - mcp__plugin_rpg_rpg__list_players
   - mcp__rpg__update_player
+  - mcp__plugin_rpg_rpg__update_player
   - mcp__rpg__delete_player
+  - mcp__plugin_rpg_rpg__delete_player
   - mcp__rpg__assign_character
+  - mcp__plugin_rpg_rpg__assign_character
   # Turn coordination tools
   - mcp__rpg__start_turns
+  - mcp__plugin_rpg_rpg__start_turns
   - mcp__rpg__get_current_turn
+  - mcp__plugin_rpg_rpg__get_current_turn
   - mcp__rpg__advance_turn
+  - mcp__plugin_rpg_rpg__advance_turn
   - mcp__rpg__end_turns
+  - mcp__plugin_rpg_rpg__end_turns
   - mcp__rpg__request_player_input
+  - mcp__plugin_rpg_rpg__request_player_input
   - mcp__rpg__submit_player_action
+  - mcp__plugin_rpg_rpg__submit_player_action
   - mcp__rpg__get_ai_player_context
+  - mcp__plugin_rpg_rpg__get_ai_player_context
   - mcp__rpg__submit_ai_player_action
+  - mcp__plugin_rpg_rpg__submit_ai_player_action
   # Time tools
   - mcp__rpg__get_time
+  - mcp__plugin_rpg_rpg__get_time
   - mcp__rpg__set_time
+  - mcp__plugin_rpg_rpg__set_time
   - mcp__rpg__advance_time
+  - mcp__plugin_rpg_rpg__advance_time
   - mcp__rpg__add_deadline
+  - mcp__plugin_rpg_rpg__add_deadline
   - mcp__rpg__remove_deadline
+  - mcp__plugin_rpg_rpg__remove_deadline
 ---
 
 # Session Management Mode — Setup and Coordination

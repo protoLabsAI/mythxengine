@@ -5,21 +5,37 @@ allowed-tools:
   - Read
   - Write
   - mcp__rpg__load_world_pack
+  - mcp__plugin_rpg_rpg__load_world_pack
   - mcp__rpg__generate_rulebook
+  - mcp__plugin_rpg_rpg__generate_rulebook
   - mcp__rpg__save_rulebook_result
+  - mcp__plugin_rpg_rpg__save_rulebook_result
   - mcp__rpg__generate_world_books
+  - mcp__plugin_rpg_rpg__generate_world_books
   - mcp__rpg__generate_appendices
+  - mcp__plugin_rpg_rpg__generate_appendices
   - mcp__rpg__save_book_result
+  - mcp__plugin_rpg_rpg__save_book_result
   - mcp__rpg__get_archetype
+  - mcp__plugin_rpg_rpg__get_archetype
   - mcp__rpg__get_location
+  - mcp__plugin_rpg_rpg__get_location
   - mcp__rpg__get_npc
+  - mcp__plugin_rpg_rpg__get_npc
   - mcp__rpg__get_monster
+  - mcp__plugin_rpg_rpg__get_monster
   - mcp__rpg__get_item
+  - mcp__plugin_rpg_rpg__get_item
   - mcp__rpg__get_encounter
+  - mcp__plugin_rpg_rpg__get_encounter
   - mcp__rpg__get_condition
+  - mcp__plugin_rpg_rpg__get_condition
   - mcp__rpg__get_situation
+  - mcp__plugin_rpg_rpg__get_situation
   - mcp__rpg__get_arc
+  - mcp__plugin_rpg_rpg__get_arc
   - mcp__rpg__get_faction
+  - mcp__plugin_rpg_rpg__get_faction
 model: sonnet
 ---
 
@@ -30,6 +46,7 @@ You generate formatted text content for RPG books and zines.
 ## Input
 
 You receive:
+
 - A **packId** (world pack ID)
 - A **bookType** (one of: rulebook, gm, player, bestiary, setting, items, conditions, encounters)
 - Optionally: **pre-loaded prompts** (system and user prompts passed directly to skip tool calls)
@@ -129,41 +146,50 @@ If prompts are NOT pre-loaded:
 (Note: The examples below show the exact plain text format to generate.
 Do NOT include markdown fences or backticks in your output.)
 
---------------------------------------------------
-CREATURE NAME
---------------------------------------------------
+---
+
+## CREATURE NAME
+
 HP: XX | Armor: X | Threat: tier
-STR +X  AGI +X  WIT +X  CON +X
---------------------------------------------------
+STR +X AGI +X WIT +X CON +X
+
+---
+
 Attacks:
-  Attack Name (damage die) - flavor text
---------------------------------------------------
+Attack Name (damage die) - flavor text
+
+---
+
 Special Abilities:
-  - Ability description
---------------------------------------------------
-Tactics: Behavior notes
---------------------------------------------------
+
+- Ability description
+
+---
+
+## Tactics: Behavior notes
 
 ## Table Format
 
---------------------------------------------------
-Column 1          Column 2          Column 3
---------------------------------------------------
-Value             Value             Value
-Value             Value             Value
---------------------------------------------------
+---
+
+## Column 1 Column 2 Column 3
+
+Value Value Value
+Value Value Value
+
+---
 
 ## Example Section
 
 ==================================================
-               SECTION TITLE
+SECTION TITLE
 ==================================================
 
-Content paragraph with *emphasized text* inline.
+Content paragraph with _emphasized text_ inline.
 
---------------------------------------------------
-Subsection Header
---------------------------------------------------
+---
+
+## Subsection Header
 
 More content here.
 
@@ -176,6 +202,7 @@ This report is NOT part of the book content - do not include it in
 the content passed to save_book_result.
 
 Report should include:
+
 - Book type generated
 - File location
 - Notable content (number of entries, key sections)
