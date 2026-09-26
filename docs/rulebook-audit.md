@@ -568,8 +568,9 @@ Far"` (`packages/tools/src/stress/push-roll.ts:91`) — there's
     pushed roll's total.
   - Triggers trauma if `current + cost > max`.
 - **Tool surface:** `push_roll` — input `originalRoll`,
-  `originalMargin`; output `newTotal = original + bonus`,
-  `newMargin = original + bonus`.
+  `originalMargin`; output `newTotal = original + bonus`
+  (`original - bonus` in a roll-under world, where the total is the
+  die), `newMargin = original + bonus`.
 - **Drift:** Both `pushCost` and `pushBonus` live in `BASE_STRESS`
   (per-world overridable) but `DEFAULT_STRESS_CONFIG` has
   `pushCost: 2` only and no `pushBonus`. Engine reads from
