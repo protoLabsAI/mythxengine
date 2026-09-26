@@ -18,8 +18,8 @@
  *   pnpm tsx scripts/engine-stress.ts [--iterations N] [--seed S]
  *                                     [--tool attack|roll_test|push_roll|resist_consequence|advance_time|tick_clock]
  *
- *   --iterations N    Iterations per stressor. Default 1000.
- *   --seed S          Mulberry32 seed for the input generator. Same
+ *   --iterations N    Iterations per stressor, 1..1000000. Default 1000.
+ *   --seed S          Integer Mulberry32 seed for the input generator. Same
  *                     seed → same fuzz sequence. Default: 42.
  *   --tool <name>     Run only the named stressor. Default: all.
  *   --verbose         Print every failure detail. Default: print first
@@ -27,8 +27,17 @@
  *
  * ─── Exit codes ────────────────────────────────────────────────────
  *
- *   0  all stressors passed
+ *   0  every selected stressor ran all N iterations and passed
  *   1  one or more stressors had failures (CI gate)
+ *   2  invalid or unknown options, a crash, or executed work that does
+ *      not match the request (zero work is never a pass)
+ *
+ * ─── What this exercises ───────────────────────────────────────────
+ *
+ * Tool HANDLERS only, called directly against a snapshot-cloning
+ * in-memory store (`makeStore`): no MCP adapter, input guard, frame
+ * executor, HTTP route, or browser. Invariants read the persisted
+ * snapshot, so a mutation a handler forgot to save is a failure.
  */
 
 import {
@@ -51,6 +60,8 @@ import {
   TickClockInputSchema,
   type TickClockOutput,
 } from "@mythxengine/tools";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { getDefaultRulesContext } from "@mythxengine/engine";
 import type {
   ToolContext,
@@ -154,20 +165,65 @@ function makeSession(seed: number): SessionState {
   };
 }
 
-function makeContext(session: SessionState): ToolContext {
-  const sessions = new Map<string, SessionState>([[session.metadata.id, session]]);
+/**
+ * A snapshot-cloning session store. Handlers only ever see a copy of
+ * the stored state and only a `save` changes it, so an invariant that
+ * reads `store.read()` after the call checks what was persisted, not
+ * what the handler happened to mutate in memory.
+ *
+ * The fixture object stays live until the first `get`, so a stressor
+ * can adjust it (stress, clocks, deadlines) after building the store.
+ */
+interface SnapshotStore {
+  ctx: ToolContext;
+  /** A fresh copy of the currently persisted session. */
+  read: () => SessionState;
+}
+
+export function makeStore(session: SessionState): SnapshotStore {
+  const id = session.metadata.id;
+  const sessions = new Map<string, SessionState>([[id, session]]);
+  const copy = (state: SessionState): SessionState => structuredClone(state);
   const sessionManager: ISessionManager = {
-    get: async (id) => sessions.get(id) ?? null,
-    getOrCreate: async (id) => sessions.get(id)!,
+    get: async (key) => {
+      const state = sessions.get(key);
+      return state ? copy(state) : null;
+    },
+    getOrCreate: async (key) => {
+      const state = sessions.get(key);
+      if (!state) throw new Error(`stress store has no session ${key}`);
+      return copy(state);
+    },
+    create: async (state) => {
+      if (sessions.has(state.metadata.id)) {
+        throw new Error(`stress store already has session ${state.metadata.id}`);
+      }
+      sessions.set(state.metadata.id, copy(state));
+    },
     save: async (state) => {
-      sessions.set(state.metadata.id, state);
+      sessions.set(state.metadata.id, copy(state));
+    },
+    mutate: async (key, change) => {
+      const current = sessions.get(key);
+      if (!current) return null;
+      const draft = copy(current);
+      const next = (await change(draft)) ?? draft;
+      sessions.set(key, copy(next));
+      return copy(next);
     },
     delete: async () => {},
     list: async () => Array.from(sessions.keys()),
+    invalidate: () => {},
+  };
+  // No stressor touches world packs; a write here is a harness bug, so it throws.
+  const noPackWrites = (): never => {
+    throw new Error("engine stress store holds no world packs");
   };
   const worldPackManager: IWorldPackManager = {
     get: async () => null,
-    save: async () => {},
+    save: async () => noPackWrites(),
+    create: async () => noPackWrites(),
+    replaceIfUnchanged: async () => noPackWrites(),
     delete: async () => {},
     list: async () => [],
   };
@@ -177,16 +233,19 @@ function makeContext(session: SessionState): ToolContext {
     psubscribe: () => () => {},
   };
   return {
-    sessions: sessionManager,
-    worldPacks: worldPackManager,
-    getRules: async () => getDefaultRulesContext(),
-    eventBus,
+    ctx: {
+      sessions: sessionManager,
+      worldPacks: worldPackManager,
+      getRules: async () => getDefaultRulesContext(),
+      eventBus,
+    },
+    read: () => copy(sessions.get(id)!),
   };
 }
 
 // ─── Failure record ────────────────────────────────────────────────
 
-interface Failure {
+export interface Failure {
   stressor: string;
   iteration: number;
   seed: number;
@@ -209,16 +268,19 @@ async function stressAttack(
   iterations: number,
   rootSeed: number,
   recordFailure: (f: Failure) => void
-): Promise<void> {
+): Promise<number> {
+  let executed = 0;
   const positions = ["controlled", "risky", "desperate"] as const;
   const effects = ["limited", "standard", "great"] as const;
   const enemyIds = ["goblin", "ogre", "drake"] as const;
 
   for (let i = 0; i < iterations; i++) {
+    executed++;
     const iterSeed = rootSeed + i;
     const rng = mulberry32(iterSeed);
     const session = makeSession(iterSeed);
-    const ctx = makeContext(session);
+    const store = makeStore(session);
+    const ctx = store.ctx;
 
     const defenderId = pick(rng, enemyIds);
     const defenderHpBefore = session.enemies[defenderId].hp.current;
@@ -246,6 +308,8 @@ async function stressAttack(
       });
       continue;
     }
+
+    const saved = store.read();
 
     // Envelope shape
     if (env.status !== "ok") {
@@ -283,7 +347,7 @@ async function stressAttack(
     }
 
     // hp_delta matches actual HP drop (this is the bug class fixed in #470)
-    const defenderHpAfter = session.enemies[defenderId].hp.current;
+    const defenderHpAfter = saved.enemies[defenderId].hp.current;
     const expectedDelta = -(defenderHpBefore - defenderHpAfter);
     if (env.state_delta.hp_delta !== expectedDelta) {
       recordFailure({
@@ -325,7 +389,7 @@ async function stressAttack(
     }
 
     // RNG must advance
-    if (session.rng.cursor === rngCursorBefore) {
+    if (saved.rng.cursor === rngCursorBefore) {
       recordFailure({
         stressor: "attack",
         iteration: i,
@@ -376,6 +440,7 @@ async function stressAttack(
       continue;
     }
   }
+  return executed;
 }
 
 // ─── Stressor: rollTestTool ────────────────────────────────────────
@@ -384,7 +449,8 @@ async function stressRollTest(
   iterations: number,
   rootSeed: number,
   recordFailure: (f: Failure) => void
-): Promise<void> {
+): Promise<number> {
+  let executed = 0;
   const positions = ["controlled", "risky", "desperate"] as const;
   const effects = ["limited", "standard", "great"] as const;
   const difficulties = ["easy", "standard", "hard", "extreme"] as const;
@@ -392,10 +458,12 @@ async function stressRollTest(
   const abilities = ["STR", "AGI", "WIT", "CON"] as const;
 
   for (let i = 0; i < iterations; i++) {
+    executed++;
     const iterSeed = rootSeed + i;
     const rng = mulberry32(iterSeed);
     const session = makeSession(iterSeed);
-    const ctx = makeContext(session);
+    const store = makeStore(session);
+    const ctx = store.ctx;
 
     const useSkill = rng() < 0.5;
     const baseInput: Record<string, unknown> = {
@@ -427,6 +495,8 @@ async function stressRollTest(
       });
       continue;
     }
+
+    const saved = store.read();
 
     if (env.status !== "ok") {
       recordFailure({
@@ -477,7 +547,7 @@ async function stressRollTest(
     }
 
     // RNG must advance
-    if (session.rng.cursor === rngCursorBefore) {
+    if (saved.rng.cursor === rngCursorBefore) {
       recordFailure({
         stressor: "roll_test",
         iteration: i,
@@ -542,6 +612,7 @@ async function stressRollTest(
       continue;
     }
   }
+  return executed;
 }
 
 // ─── Stressor: pushRollTool ────────────────────────────────────────
@@ -550,12 +621,15 @@ async function stressPushRoll(
   iterations: number,
   rootSeed: number,
   recordFailure: (f: Failure) => void
-): Promise<void> {
+): Promise<number> {
+  let executed = 0;
   for (let i = 0; i < iterations; i++) {
+    executed++;
     const iterSeed = rootSeed + i;
     const rng = mulberry32(iterSeed);
     const session = makeSession(iterSeed);
-    const ctx = makeContext(session);
+    const store = makeStore(session);
+    const ctx = store.ctx;
 
     // Seed stress randomly so we hit both the "pushed" branch (current+2 ≤ max)
     // and the "trauma_gained" branch (current+2 > max). Hero starts at 0/9
@@ -591,6 +665,8 @@ async function stressPushRoll(
       });
       continue;
     }
+
+    const saved = store.read();
 
     // Envelope shape
     if (env.status !== "ok") {
@@ -663,7 +739,7 @@ async function stressPushRoll(
     }
 
     // Trauma branch coherence: outcome and trauma_gained agree, character.trauma grew.
-    const traumaCountAfter = session.characters.hero.trauma?.length ?? 0;
+    const traumaCountAfter = saved.characters.hero.trauma?.length ?? 0;
     if (env.outcome === "trauma_gained") {
       if (!env.state_delta.trauma_gained) {
         recordFailure({
@@ -774,7 +850,7 @@ async function stressPushRoll(
     }
 
     // RNG must advance — push always rolls a d6.
-    if (session.rng.cursor === rngCursorBefore) {
+    if (saved.rng.cursor === rngCursorBefore) {
       recordFailure({
         stressor: "push_roll",
         iteration: i,
@@ -786,6 +862,7 @@ async function stressPushRoll(
       continue;
     }
   }
+  return executed;
 }
 
 // ─── Stressor: resistConsequenceTool ───────────────────────────────
@@ -794,15 +871,18 @@ async function stressResistConsequence(
   iterations: number,
   rootSeed: number,
   recordFailure: (f: Failure) => void
-): Promise<void> {
+): Promise<number> {
+  let executed = 0;
   const severities = ["minor", "moderate", "severe"] as const;
   const abilities = ["STR", "AGI", "WIT", "CON"] as const;
 
   for (let i = 0; i < iterations; i++) {
+    executed++;
     const iterSeed = rootSeed + i;
     const rng = mulberry32(iterSeed);
     const session = makeSession(iterSeed);
-    const ctx = makeContext(session);
+    const store = makeStore(session);
+    const ctx = store.ctx;
 
     // Random pre-roll stress so trauma branch fires occasionally.
     session.characters.hero.stress = { current: Math.floor(rng() * 10), max: 9 };
@@ -830,6 +910,8 @@ async function stressResistConsequence(
       });
       continue;
     }
+
+    const saved = store.read();
 
     if (env.status !== "ok") {
       recordFailure({
@@ -898,7 +980,7 @@ async function stressResistConsequence(
     }
 
     // Trauma branch coherence.
-    const traumaCountAfter = session.characters.hero.trauma?.length ?? 0;
+    const traumaCountAfter = saved.characters.hero.trauma?.length ?? 0;
     if (env.outcome === "trauma_gained") {
       if (!env.state_delta.trauma_gained) {
         recordFailure({
@@ -935,7 +1017,7 @@ async function stressResistConsequence(
     }
 
     // RNG must advance — resist rolls the ability die.
-    if (session.rng.cursor === rngCursorBefore) {
+    if (saved.rng.cursor === rngCursorBefore) {
       recordFailure({
         stressor: "resist_consequence",
         iteration: i,
@@ -947,6 +1029,7 @@ async function stressResistConsequence(
       continue;
     }
   }
+  return executed;
 }
 
 // ─── Stressor: advanceTimeTool ─────────────────────────────────────
@@ -959,8 +1042,10 @@ async function stressAdvanceTime(
   iterations: number,
   rootSeed: number,
   recordFailure: (f: Failure) => void
-): Promise<void> {
+): Promise<number> {
+  let executed = 0;
   for (let i = 0; i < iterations; i++) {
+    executed++;
     const iterSeed = rootSeed + i;
     const rng = mulberry32(iterSeed);
     const session = makeSession(iterSeed);
@@ -986,7 +1071,8 @@ async function stressAdvanceTime(
         flagOnExpire: undefined,
       } as unknown as (typeof session.deadlines)[number]);
     }
-    const ctx = makeContext(session);
+    const store = makeStore(session);
+    const ctx = store.ctx;
 
     const minutes = 1 + Math.floor(rng() * 720);
     const input = AdvanceTimeInputSchema.parse({
@@ -1013,6 +1099,8 @@ async function stressAdvanceTime(
       });
       continue;
     }
+
+    const saved = store.read();
 
     // Time math
     if (out.advanced !== minutes) {
@@ -1065,7 +1153,7 @@ async function stressAdvanceTime(
     // Deadline pruning — the post-call session should have exactly
     // `expectedRemaining` deadlines left, and out.expiredDeadlines should
     // name `expectedExpired` of them.
-    const remaining = session.deadlines.length;
+    const remaining = saved.deadlines.length;
     if (remaining !== expectedRemaining) {
       recordFailure({
         stressor: "advance_time",
@@ -1090,6 +1178,7 @@ async function stressAdvanceTime(
       continue;
     }
   }
+  return executed;
 }
 
 // ─── Stressor: tickClockTool ───────────────────────────────────────
@@ -1131,8 +1220,10 @@ async function stressTickClock(
   iterations: number,
   rootSeed: number,
   recordFailure: (f: Failure) => void
-): Promise<void> {
+): Promise<number> {
+  let executed = 0;
   for (let i = 0; i < iterations; i++) {
+    executed++;
     const iterSeed = rootSeed + i;
     const rng = mulberry32(iterSeed);
     const session = makeSession(iterSeed);
@@ -1151,7 +1242,8 @@ async function stressTickClock(
       paused: scenario === "paused",
       setFlagsAtCurrent: [flagToSet],
     });
-    const ctx = makeContext(session);
+    const store = makeStore(session);
+    const ctx = store.ctx;
 
     const flagsBefore = [...session.flags];
     const activeClocksBefore = session.activeClocks!.length;
@@ -1168,6 +1260,8 @@ async function stressTickClock(
     } catch {
       threw = true;
     }
+
+    const saved = store.read();
 
     if (scenario === "paused") {
       if (!threw) {
@@ -1218,12 +1312,12 @@ async function stressTickClock(
         });
         continue;
       }
-      if (session.activeClocks!.length !== activeClocksBefore - 1) {
+      if (saved.activeClocks!.length !== activeClocksBefore - 1) {
         recordFailure({
           stressor: "tick_clock",
           iteration: i,
           seed: iterSeed,
-          reason: `at-doom: active clock count ${activeClocksBefore} → ${session.activeClocks!.length}`,
+          reason: `at-doom: active clock count ${activeClocksBefore} → ${saved.activeClocks!.length}`,
           input,
           output: out,
         });
@@ -1256,13 +1350,13 @@ async function stressTickClock(
       if (
         !out.previousStage ||
         !out.currentStage ||
-        out.currentStage.index !== out.previousStage.index + 1
+        out.currentStage.stage !== out.previousStage.stage + 1
       ) {
         recordFailure({
           stressor: "tick_clock",
           iteration: i,
           seed: iterSeed,
-          reason: `stage advance off: previous=${out.previousStage?.index} current=${out.currentStage?.index}`,
+          reason: `stage advance off: previous=${out.previousStage?.stage} current=${out.currentStage?.stage}`,
           input,
           output: out,
         });
@@ -1281,23 +1375,23 @@ async function stressTickClock(
       }
       // Flag we attached to the new stage (index currentStage+1 in seed,
       // i.e. the stage we just advanced into) should now be set.
-      if (out.flagsSet.includes(flagToSet) && !session.flags.includes(flagToSet)) {
+      if (out.flagsSet.includes(flagToSet) && !saved.flags.includes(flagToSet)) {
         recordFailure({
           stressor: "tick_clock",
           iteration: i,
           seed: iterSeed,
-          reason: `flagsSet reported ${flagToSet} but session.flags missing it`,
+          reason: `flagsSet reported ${flagToSet} but saved.flags missing it`,
           input,
           output: out,
         });
         continue;
       }
-      if (session.flags.length < flagsBefore.length) {
+      if (saved.flags.length < flagsBefore.length) {
         recordFailure({
           stressor: "tick_clock",
           iteration: i,
           seed: iterSeed,
-          reason: "session.flags shrank on a non-removeFlags tick",
+          reason: "saved.flags shrank on a non-removeFlags tick",
           input,
           output: out,
         });
@@ -1305,92 +1399,146 @@ async function stressTickClock(
       }
     }
   }
+  return executed;
 }
 
 // ─── CLI ────────────────────────────────────────────────────────────
 
-interface CliArgs {
+export const STRESSORS = [
+  "attack",
+  "roll_test",
+  "push_roll",
+  "resist_consequence",
+  "advance_time",
+  "tick_clock",
+] as const;
+export type StressorName = (typeof STRESSORS)[number];
+
+/** Upper bound on `--iterations` — a typo should not become a multi-hour run. */
+export const MAX_ITERATIONS = 1_000_000;
+
+export interface CliArgs {
   iterations: number;
   seed: number;
-  tool?: string;
+  tool?: StressorName;
   verbose: boolean;
+  help: boolean;
 }
 
-function parseCli(argv: string[]): CliArgs {
-  const args: CliArgs = { iterations: 1000, seed: 42, verbose: false };
+export const USAGE =
+  "Usage: tsx scripts/engine-stress.ts [--iterations N] [--seed S]" +
+  ` [--tool ${STRESSORS.join("|")}] [--verbose]`;
+
+/** Strict decimal integer — rejects "", "1e3", "0x10", "1.5", "12abc". */
+function integerOption(option: string, value: string | undefined, min: number, max: number) {
+  if (value === undefined || value.startsWith("--")) {
+    throw new Error(`${option} requires a value`);
+  }
+  const n = /^-?\d+$/.test(value) ? Number(value) : NaN;
+  if (!Number.isSafeInteger(n) || n < min || n > max) {
+    throw new Error(`${option} must be an integer from ${min} to ${max} (got ${value})`);
+  }
+  return n;
+}
+
+/**
+ * Parse argv. Throws on anything that would run zero or unintended
+ * work: a missing value, a non-integer or out-of-range count or seed,
+ * an unknown stressor, or an unknown flag.
+ */
+export function parseCli(argv: string[]): CliArgs {
+  const args: CliArgs = { iterations: 1000, seed: 42, verbose: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--iterations") {
-      args.iterations = parseInt(argv[++i], 10);
+      args.iterations = integerOption(a, argv[++i], 1, MAX_ITERATIONS);
     } else if (a === "--seed") {
-      args.seed = parseInt(argv[++i], 10);
+      // Iteration seeds are `seed + i`; keep them in Mulberry32's 32-bit range.
+      args.seed = integerOption(a, argv[++i], 0, 0xffffffff - MAX_ITERATIONS);
     } else if (a === "--tool") {
-      args.tool = argv[++i];
+      const tool = argv[++i];
+      if (!STRESSORS.includes(tool as StressorName)) {
+        throw new Error(`--tool must be one of ${STRESSORS.join(", ")} (got ${tool ?? "nothing"})`);
+      }
+      args.tool = tool as StressorName;
     } else if (a === "--verbose") {
       args.verbose = true;
     } else if (a === "--help" || a === "-h") {
-      console.log(
-        "Usage: tsx scripts/engine-stress.ts [--iterations N] [--seed S]" +
-          " [--tool attack|roll_test|push_roll|resist_consequence|advance_time|tick_clock] [--verbose]"
-      );
-      process.exit(0);
+      args.help = true;
+    } else {
+      throw new Error(`Unknown option: ${a}`);
     }
   }
   return args;
 }
 
-async function main(): Promise<void> {
-  const cli = parseCli(process.argv.slice(2));
+export interface StressorResult {
+  name: StressorName;
+  /** Iterations the stressor actually evaluated. */
+  executed: number;
+  /** Distinct iterations with at least one failure. */
+  failedIterations: number;
+  elapsedMs: number;
+}
+
+export interface StressRun {
+  results: StressorResult[];
+  failures: Failure[];
+}
+
+type Stressor = (
+  iterations: number,
+  rootSeed: number,
+  recordFailure: (f: Failure) => void
+) => Promise<number>;
+
+const STRESSOR_FNS: Record<StressorName, Stressor> = {
+  attack: stressAttack,
+  roll_test: stressRollTest,
+  push_roll: stressPushRoll,
+  resist_consequence: stressResistConsequence,
+  advance_time: stressAdvanceTime,
+  tick_clock: stressTickClock,
+};
+
+/** Run the selected stressors and report exactly what was executed. */
+export async function runStress(cli: CliArgs): Promise<StressRun> {
   const failures: Failure[] = [];
-  const record = (f: Failure) => failures.push(f);
-
-  const stressors: Array<[string, () => Promise<void>]> = [];
-  if (!cli.tool || cli.tool === "attack") {
-    stressors.push(["attack", () => stressAttack(cli.iterations, cli.seed, record)]);
-  }
-  if (!cli.tool || cli.tool === "roll_test") {
-    stressors.push(["roll_test", () => stressRollTest(cli.iterations, cli.seed, record)]);
-  }
-  if (!cli.tool || cli.tool === "push_roll") {
-    stressors.push(["push_roll", () => stressPushRoll(cli.iterations, cli.seed, record)]);
-  }
-  if (!cli.tool || cli.tool === "resist_consequence") {
-    stressors.push([
-      "resist_consequence",
-      () => stressResistConsequence(cli.iterations, cli.seed, record),
-    ]);
-  }
-  if (!cli.tool || cli.tool === "advance_time") {
-    stressors.push(["advance_time", () => stressAdvanceTime(cli.iterations, cli.seed, record)]);
-  }
-  if (!cli.tool || cli.tool === "tick_clock") {
-    stressors.push(["tick_clock", () => stressTickClock(cli.iterations, cli.seed, record)]);
-  }
-  if (stressors.length === 0) {
-    console.error(
-      `Unknown --tool ${cli.tool}. Known: attack, roll_test, push_roll, resist_consequence, advance_time, tick_clock.`
-    );
-    process.exit(2);
-  }
-
-  console.log(
-    `\nEngine stress harness — ${cli.iterations} iterations × ${stressors.length} stressor(s), seed=${cli.seed}\n`
-  );
-
-  const t0 = Date.now();
-  for (const [name, run] of stressors) {
+  const results: StressorResult[] = [];
+  const names = cli.tool ? [cli.tool] : [...STRESSORS];
+  for (const name of names) {
     const before = failures.length;
-    const sT0 = Date.now();
-    await run();
-    const elapsed = Date.now() - sT0;
-    const failed = failures.length - before;
-    const passed = cli.iterations - failed;
-    const status = failed === 0 ? "✓" : "✗";
+    const t0 = Date.now();
+    const executed = await STRESSOR_FNS[name](cli.iterations, cli.seed, (f) => failures.push(f));
+    const failedIterations = new Set(failures.slice(before).map((f) => f.iteration)).size;
+    results.push({ name, executed, failedIterations, elapsedMs: Date.now() - t0 });
+  }
+  return { results, failures };
+}
+
+/**
+ * The CLI outcome: 0 only when every selected stressor ran its full
+ * iteration count and nothing failed. Zero executed work is a failure,
+ * never a pass.
+ */
+export function exitCodeFor(cli: CliArgs, run: StressRun): number {
+  const executed = run.results.reduce((sum, r) => sum + r.executed, 0);
+  if (run.results.length === 0 || executed === 0) return 2;
+  if (run.results.some((r) => r.executed !== cli.iterations)) return 2;
+  return run.failures.length === 0 ? 0 : 1;
+}
+
+function report(cli: CliArgs, run: StressRun, totalMs: number): void {
+  for (const r of run.results) {
+    const passed = r.executed - r.failedIterations;
+    const status = r.failedIterations === 0 && r.executed === cli.iterations ? "✓" : "✗";
+    const perIter = r.executed > 0 ? (r.elapsedMs / r.executed).toFixed(2) : "n/a";
     console.log(
-      `${status} ${name.padEnd(12)}  ${passed}/${cli.iterations} pass  (${elapsed}ms, ${(elapsed / cli.iterations).toFixed(2)}ms/iter)`
+      `${status} ${r.name.padEnd(12)}  ${passed}/${r.executed} pass of ${cli.iterations} requested  (${r.elapsedMs}ms, ${perIter}ms/iter)`
     );
   }
 
+  const { failures } = run;
   if (failures.length > 0) {
     console.log(`\n${failures.length} failure(s):\n`);
     const byStressor = new Map<string, Failure[]>();
@@ -1415,14 +1563,48 @@ async function main(): Promise<void> {
     }
   }
 
-  const totalMs = Date.now() - t0;
+  const executed = run.results.reduce((sum, r) => sum + r.executed, 0);
   console.log(
-    `\nTotal: ${cli.iterations * stressors.length} iterations in ${totalMs}ms — ${failures.length} failure(s)\n`
+    `\nTotal: ${executed} iterations executed in ${totalMs}ms — ${failures.length} failure(s)\n`
   );
-  process.exit(failures.length === 0 ? 0 : 1);
 }
 
-main().catch((err) => {
-  console.error("[engine-stress] crashed:", err);
-  process.exit(2);
-});
+/** CLI entry. Returns the exit code instead of exiting, so tests can drive it. */
+export async function main(argv: string[]): Promise<number> {
+  let cli: CliArgs;
+  try {
+    cli = parseCli(argv);
+  } catch (err) {
+    console.error(`[engine-stress] ${err instanceof Error ? err.message : String(err)}`);
+    console.error(USAGE);
+    return 2;
+  }
+  if (cli.help) {
+    console.log(USAGE);
+    return 0;
+  }
+  const count = cli.tool ? 1 : STRESSORS.length;
+  console.log(
+    `\nEngine stress harness — ${cli.iterations} iterations × ${count} stressor(s), seed=${cli.seed}\n`
+  );
+  const t0 = Date.now();
+  const run = await runStress(cli);
+  report(cli, run, Date.now() - t0);
+  const code = exitCodeFor(cli, run);
+  if (code === 2) console.error("[engine-stress] executed work did not match the request");
+  return code;
+}
+
+// Importing this module (tests) must not run the CLI.
+const isMain = Boolean(
+  process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+);
+if (isMain) {
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (err) => {
+      console.error("[engine-stress] crashed:", err);
+      process.exit(2);
+    }
+  );
+}
