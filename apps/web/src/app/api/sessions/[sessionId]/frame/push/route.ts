@@ -1,8 +1,8 @@
 /**
  * POST /api/sessions/:sessionId/frame/push
  *
- * The push interrupt — spends 2 stress for +1d6 on the current frame's
- * resolution and returns the upgraded GameFrame. Deterministic (no
+ * The push interrupt — spends the world's push cost for its bonus dice
+ * on the current frame's resolution and returns the upgraded GameFrame. Deterministic (no
  * LLM): runs the push_roll shared tool against the persisted roll.
  * Body: { frameId: string }, identifying the displayed frame.
  * 404 unknown session; 409 when the resolution can't be pushed

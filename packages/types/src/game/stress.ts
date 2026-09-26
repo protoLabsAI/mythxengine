@@ -8,7 +8,9 @@ import { BASE_STRESS, type StressConfig } from "../rules/mechanics.js";
  * Stress tracker for FitD-style meta-currency mechanics.
  *
  * @remarks
- * Characters track stress (default max: 9) and can spend it for mechanical benefits:
+ * Characters track stress and can spend it for mechanical benefits. The numbers
+ * are the world's `stressConfig`; the defaults ({@link BASE_STRESS}) are:
+ * - **Max**: 9
  * - **Push roll**: Spend 2 stress for +1d6 bonus after failure/partial
  * - **Resist consequence**: Spend 1-3 stress (by severity) to reduce/avoid consequence
  * - **Flashback**: Spend 2 stress for retroactive preparation
@@ -16,7 +18,7 @@ import { BASE_STRESS, type StressConfig } from "../rules/mechanics.js";
  * When stress exceeds max, the character gains a {@link Trauma} - a permanent
  * narrative consequence that shapes their personality and creates roleplay hooks.
  *
- * Stress recovers through rest:
+ * Stress recovers through rest (defaults):
  * - Short rest: Recover 2 stress
  * - Long rest: Recover all stress
  *

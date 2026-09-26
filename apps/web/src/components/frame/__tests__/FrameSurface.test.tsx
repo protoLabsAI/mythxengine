@@ -13,8 +13,17 @@
 import React from "react";
 import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GameFrame } from "@mythxengine/types";
+import type { FrameStressCosts, GameFrame } from "@mythxengine/types";
 import { FrameSurface, type FrameTurnNav } from "../FrameSurface";
+
+/** The default rules' stress costs, as projection stamps them. */
+const defaultCosts: FrameStressCosts = {
+  push: 2,
+  pushBonus: { expression: "1d6", dice: { count: 1, sides: 6, modifier: 0 } },
+  flashback: 2,
+  resist: { min: 1, max: 3 },
+  newTracker: { current: 0, max: 9 },
+};
 
 const baseFrame: GameFrame = {
   id: "frame-2-test",
@@ -27,6 +36,7 @@ const baseFrame: GameFrame = {
   party: [],
   clocks: [],
   actions: [],
+  stressCosts: defaultCosts,
   allowFreeText: true,
   hints: [],
 };
@@ -65,6 +75,27 @@ describe("FrameSurface's standing Flashback chip", () => {
     render(
       <FrameSurface frame={{ ...withStress(baseFrame), stressSpends: false }} instantNarration />
     );
+    expect(screen.queryByText("Flashback")).toBeNull();
+  });
+
+  it("is priced at the world's flashback cost, not a fixed 2 stress (#804)", () => {
+    const frame = withStress(baseFrame);
+    const costs = { ...defaultCosts, flashback: 4 };
+    // 5 + 4 = 9 is affordable at max 9, and the hint names the world's cost.
+    frame.party[0].stress = { current: 5, max: 9 };
+    render(<FrameSurface frame={{ ...frame, stressCosts: costs }} instantNarration />);
+    expect(screen.getByTitle("4 stress — you prepared for this")).toBeTruthy();
+    cleanup();
+
+    // 6 + 4 overshoots, though the default cost of 2 would have fit.
+    frame.party[0].stress = { current: 6, max: 9 };
+    render(<FrameSurface frame={{ ...frame, stressCosts: costs }} instantNarration />);
+    expect(screen.queryByText("Flashback")).toBeNull();
+  });
+
+  it("is not offered on a frame that doesn't carry the world's costs", () => {
+    const unpriced: GameFrame = { ...withStress(baseFrame), stressCosts: undefined };
+    render(<FrameSurface frame={unpriced} instantNarration />);
     expect(screen.queryByText("Flashback")).toBeNull();
   });
 });
@@ -408,6 +439,25 @@ describe("FrameSurface — the RESIST window (#578)", () => {
     // The figure and its source are what make this a decision.
     expect(screen.getByText("2 harm — Dock Ganger")).toBeDefined();
     expect(screen.getByText(/spend 1–3 stress/)).toBeDefined();
+  });
+
+  it("names the world's resist cost, not the default 1–3 (#804)", () => {
+    const frame: GameFrame = {
+      ...baseFrame,
+      stressCosts: { ...defaultCosts, resist: { min: 2, max: 2 } },
+      resolution: {
+        tier: "failure",
+        summary: "The hook finds a gap",
+        roll: { natural: 6, total: 9, margin: -5 },
+        gmMoves: [],
+        clocksTicked: [],
+        pushAvailable: false,
+        resistable: { severity: "2 harm — Dock Ganger", damage: 2 },
+      },
+    };
+    render(<FrameSurface frame={frame} instantNarration />);
+    expect(screen.getByText(/spend 2 stress to reduce it/)).toBeDefined();
+    expect(screen.queryByText(/1–3/)).toBeNull();
   });
 
   it("shows no resist affordance when the beat landed nothing to resist", () => {
