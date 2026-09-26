@@ -107,6 +107,10 @@ export class SessionManager implements ISessionManager {
     this.delegate.invalidate(sessionId);
   }
 
+  discard(sessionId: string): void {
+    this.delegate.discard(sessionId);
+  }
+
   clearCache(): void {
     this.delegate.clearCache();
   }

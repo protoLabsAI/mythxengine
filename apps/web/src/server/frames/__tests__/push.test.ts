@@ -118,6 +118,7 @@ function makeCtx(session: SessionState) {
     }),
     list: vi.fn(async () => Array.from(sessions.keys())),
     invalidate: vi.fn(),
+    discard: vi.fn(),
   };
 
   const worldPackManager: IWorldPackManager = {
@@ -283,7 +284,7 @@ describe("runFramePush", () => {
     ).rejects.toThrow("connection lost after commit");
     expect(executionBegan).toBe(true);
     // The failed push drops the session's cached snapshot (#828)
-    expect(ctx.sessions.invalidate).toHaveBeenCalledWith("s1");
+    expect(ctx.sessions.discard).toHaveBeenCalledWith("s1");
     expect(sessions.get("s1")!.characters["char-1"].stress?.current).toBe(2);
     expect(
       ((sessions.get("s1")!.worldState as Record<string, unknown>).lastFrame as GameFrame)
