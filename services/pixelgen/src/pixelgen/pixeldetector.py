@@ -131,8 +131,10 @@ def cleanup_pixel_art(
     if reduce_palette:
         best_k = determine_best_k(downscaled, max_colors)
         palette_colors = best_k
+        # Median cut, not max coverage: max coverage blotched skin tones and
+        # smeared detail out of dark scenes at the same palette size.
         output = downscaled.quantize(
-            colors=best_k, method=1, kmeans=best_k, dither=0
+            colors=best_k, method=Image.Quantize.MEDIANCUT, kmeans=best_k, dither=0
         ).convert("RGB")
 
     if upscale_factor and upscale_factor > 1:

@@ -16,11 +16,15 @@ export const STYLE_PRESETS: Record<string, string> = {
 /** Default style when none specified */
 export const DEFAULT_STYLE = "16-bit RPG";
 
-/** Resolution presets by image role */
+/**
+ * Resolution presets by image role. Icons are 1024² — SDXL's native size:
+ * below it (768², 512²) item prompts collapse into sprite-sheet grids of
+ * repeated objects.
+ */
 export const RESOLUTION_PRESETS = {
   scene: { width: 1024, height: 768 },
   portrait: { width: 768, height: 768 },
-  icon: { width: 768, height: 768 },
+  icon: { width: 1024, height: 1024 },
   wide: { width: 1024, height: 576 },
   square: { width: 1024, height: 1024 },
   banner: { width: 1024, height: 576 }, // same as wide — semantic alias for faction banners

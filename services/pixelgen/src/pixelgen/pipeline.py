@@ -8,6 +8,7 @@ No attention_slicing (slow on modern GPUs with SDPA).
 import logging
 import os
 import random
+import threading
 import time
 from pathlib import Path
 
@@ -35,6 +36,9 @@ DTYPE = torch.float16
 # ---------------------------------------------------------------------------
 _pipe: StableDiffusionXLPipeline | None = None
 _img2img_pipe: StableDiffusionXLImg2ImgPipeline | None = None
+# Startup preload runs in a thread; a request arriving mid-load waits here
+# instead of loading a second copy onto the GPU.
+_load_lock = threading.Lock()
 
 
 def _ensure_lightning_lora() -> Path | None:
@@ -58,6 +62,13 @@ def _ensure_lightning_lora() -> Path | None:
 
 def load_pipeline() -> StableDiffusionXLPipeline:
     """Load or return cached SDXL pipeline with all optimizations."""
+    if _pipe is not None:
+        return _pipe
+    with _load_lock:
+        return _load_pipeline_locked()
+
+
+def _load_pipeline_locked() -> StableDiffusionXLPipeline:
     global _pipe
     if _pipe is not None:
         return _pipe

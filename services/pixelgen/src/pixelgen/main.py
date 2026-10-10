@@ -8,7 +8,9 @@ import base64
 import io
 import logging
 import os
+import threading
 import time
+from contextlib import asynccontextmanager
 
 os.environ.setdefault("HF_HOME", "/mnt/models/huggingface")
 
@@ -28,7 +30,23 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # App
 # ---------------------------------------------------------------------------
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Load the model at boot so the first scene of a session doesn't pay for
+    # it. Set PIXELGEN_PRELOAD=0 to load lazily on the first request instead.
+    if os.environ.get("PIXELGEN_PRELOAD", "1") != "0":
+        def preload():
+            try:
+                pipeline.load_pipeline()
+            except Exception:
+                logger.exception("Preload failed; will retry on first request")
+
+        threading.Thread(target=preload, name="pixelgen-preload", daemon=True).start()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="PixelGen",
     description="Pixel art generation — SDXL + Lightning LoRA + Tiny VAE + pixel cleanup",
     version="0.1.0",
