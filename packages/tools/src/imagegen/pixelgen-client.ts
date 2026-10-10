@@ -65,6 +65,12 @@ export interface PixelgenParams {
   reducePalette?: boolean;
   maxColors?: number;
   pixelUpscale?: number;
+  /**
+   * Pixel-art cell size the cleanup downscales by. Defaults to the upscale
+   * factor, so the output comes back at exactly the requested size with the
+   * same chunkiness on every image.
+   */
+  pixelScale?: number;
 }
 
 export interface PixelgenResult {
@@ -155,6 +161,8 @@ export async function callPixelgen(
     }
 
     // Direct pixelgen path
+    const pixelUpscale = params.pixelUpscale ?? config.upscaleFactor;
+    const pixelScale = params.pixelScale ?? pixelUpscale;
     const response = await fetch(`${config.pixelgenUrl}/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -169,7 +177,8 @@ export async function callPixelgen(
         pixel_cleanup: params.pixelCleanup ?? config.pixelCleanup,
         reduce_palette: params.reducePalette ?? true,
         max_colors: params.maxColors ?? 64,
-        upscale_factor: params.pixelUpscale ?? config.upscaleFactor,
+        upscale_factor: pixelUpscale,
+        pixel_scale: pixelScale,
         seed: params.seed,
       }),
       signal: controller.signal,
@@ -208,7 +217,8 @@ export async function callPixelgen(
           ? {
               reducePalette: params.reducePalette ?? true,
               maxColors: params.maxColors ?? 64,
-              pixelUpscale: params.pixelUpscale ?? config.upscaleFactor,
+              pixelUpscale,
+              pixelScale,
             }
           : {}),
       },

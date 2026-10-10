@@ -17,7 +17,7 @@ from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from PIL import Image
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from pixelgen import pipeline
 from pixelgen.pixeldetector import cleanup_pixel_art
@@ -58,6 +58,9 @@ class GenerateRequest(BaseModel):
     reduce_palette: bool = True
     max_colors: int = 64
     upscale_factor: int = 4
+    # Fixed pixel-art cell size; None auto-detects. Equal to upscale_factor
+    # returns exactly the requested size.
+    pixel_scale: int | None = Field(default=None, ge=1, le=16)
 
 
 # ---------------------------------------------------------------------------
@@ -92,6 +95,7 @@ def _build_image_response(
             reduce_palette=req.reduce_palette,
             max_colors=req.max_colors,
             upscale_factor=req.upscale_factor,
+            pixel_scale=req.pixel_scale,
         )
         cleanup_time_ms = (time.time() - t0) * 1000.0
         native_size = f"{info['native_size'][0]}x{info['native_size'][1]}"
@@ -155,6 +159,7 @@ async def generate_img2img(
     reduce_palette: bool = Form(True),
     max_colors: int = Form(64),
     upscale_factor: int = Form(4),
+    pixel_scale: int | None = Form(None, ge=1, le=16),
 ):
     """Generate pixel art guided by an input image (img2img)."""
     img_bytes = await image.read()
@@ -182,7 +187,7 @@ async def generate_img2img(
         prompt=prompt, negative_prompt=negative_prompt or None,
         width=width, height=height, steps=steps, cfg_scale=cfg_scale, seed=seed,
         pixel_cleanup=pixel_cleanup, reduce_palette=reduce_palette,
-        max_colors=max_colors, upscale_factor=upscale_factor,
+        max_colors=max_colors, upscale_factor=upscale_factor, pixel_scale=pixel_scale,
     )
     return _build_image_response(result_image, result_seed, gen_time_ms, req_proxy)
 
@@ -235,6 +240,7 @@ async def cleanup(
     reduce_palette: bool = Form(True),
     max_colors: int = Form(64),
     upscale_factor: int = Form(4),
+    pixel_scale: int | None = Form(None, ge=1, le=16),
 ):
     """Run pixel cleanup on an uploaded image (no generation)."""
     img_bytes = await image.read()
@@ -248,6 +254,7 @@ async def cleanup(
         reduce_palette=reduce_palette,
         max_colors=max_colors,
         upscale_factor=upscale_factor,
+        pixel_scale=pixel_scale,
     )
     cleanup_time_ms = (time.time() - t0) * 1000.0
 

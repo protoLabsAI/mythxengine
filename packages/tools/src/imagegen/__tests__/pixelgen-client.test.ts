@@ -114,6 +114,19 @@ describe("callPixelgen", () => {
     expect(calls[0].body).toMatchObject({ steps: 10, upscale_factor: 8, cfg_scale: 2 });
   });
 
+  it("matches the pixel scale to the upscale factor so output keeps the requested size", async () => {
+    const result = await callPixelgen({ ...params, pixelCleanup: true, pixelUpscale: 4 }, config());
+
+    expect(calls[0].body).toMatchObject({ upscale_factor: 4, pixel_scale: 4 });
+    expect(result.provenance.controls).toMatchObject({ pixelUpscale: 4, pixelScale: 4 });
+  });
+
+  it("lets a per-call pixel scale override the default", async () => {
+    await callPixelgen({ ...params, pixelCleanup: true, pixelUpscale: 4, pixelScale: 3 }, config());
+
+    expect(calls[0].body).toMatchObject({ upscale_factor: 4, pixel_scale: 3 });
+  });
+
   it("drops negative provider metrics before they can enter persisted provenance", async () => {
     vi.stubGlobal(
       "fetch",

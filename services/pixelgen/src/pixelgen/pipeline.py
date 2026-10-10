@@ -65,7 +65,10 @@ def load_pipeline() -> StableDiffusionXLPipeline:
     logger.info(f"Loading SDXL: {MODEL_ID}")
     t0 = time.time()
 
-    _pipe = StableDiffusionXLPipeline.from_pretrained(
+    # Built in a local and published only when fully configured: a failure
+    # part-way used to leave a cached pipeline without the Lightning LoRA,
+    # which then served degraded 4-step plain-SDXL output for the life of the process.
+    pipe = StableDiffusionXLPipeline.from_pretrained(
         MODEL_ID,
         torch_dtype=DTYPE,
         use_safetensors=True,
@@ -75,35 +78,38 @@ def load_pipeline() -> StableDiffusionXLPipeline:
     # --- Tiny VAE: ~10x faster decode, quality loss invisible for pixel art ---
     try:
         tiny_vae = AutoencoderTiny.from_pretrained(TINY_VAE_ID, torch_dtype=DTYPE)
-        _pipe.vae = tiny_vae.to(DEVICE)
+        pipe.vae = tiny_vae.to(DEVICE)
         logger.info(f"Tiny VAE loaded: {TINY_VAE_ID}")
     except Exception as e:
         logger.warning(f"Tiny VAE failed, using full VAE: {e}")
 
     # --- VAE slicing for batch decode efficiency ---
-    _pipe.enable_vae_slicing()
+    # (on the VAE itself — diffusers 0.41 removed the pipeline-level shim)
+    pipe.vae.enable_slicing()
 
     # --- channels_last memory format: faster convolutions on NVIDIA ---
-    _pipe.unet = _pipe.unet.to(memory_format=torch.channels_last)
-    _pipe.vae = _pipe.vae.to(memory_format=torch.channels_last)
+    pipe.unet = pipe.unet.to(memory_format=torch.channels_last)
+    pipe.vae = pipe.vae.to(memory_format=torch.channels_last)
 
-    _pipe.scheduler = EulerDiscreteScheduler.from_config(
-        _pipe.scheduler.config, timestep_spacing="trailing"
+    pipe.scheduler = EulerDiscreteScheduler.from_config(
+        pipe.scheduler.config, timestep_spacing="trailing"
     )
 
     # --- Load + fuse Lightning LoRA ---
     lightning_path = _ensure_lightning_lora()
-    if lightning_path:
-        _pipe.load_lora_weights(
-            str(lightning_path.parent),
-            weight_name=lightning_path.name,
-            adapter_name="lightning",
-        )
-        _pipe.set_adapters(["lightning"], [1.0])
-        _pipe.fuse_lora()
-        _pipe.unload_lora_weights()  # Free adapter memory, weights are fused
-        logger.info("Lightning LoRA loaded, fused, and freed")
+    if not lightning_path:
+        raise RuntimeError("Lightning LoRA unavailable; refusing to serve 4-step plain SDXL")
+    pipe.load_lora_weights(
+        str(lightning_path.parent),
+        weight_name=lightning_path.name,
+        adapter_name="lightning",
+    )
+    pipe.set_adapters(["lightning"], [1.0])
+    pipe.fuse_lora()
+    pipe.unload_lora_weights()  # Free adapter memory, weights are fused
+    logger.info("Lightning LoRA loaded, fused, and freed")
 
+    _pipe = pipe
     logger.info(f"SDXL loaded in {time.time() - t0:.1f}s")
     return _pipe
 

@@ -23,6 +23,7 @@ export const ImageGenerationProvenanceSchema = z.object({
     reducePalette: z.boolean().optional(),
     maxColors: z.number().int().positive().optional(),
     pixelUpscale: z.number().int().positive().optional(),
+    pixelScale: z.number().int().positive().optional(),
     strength: z.number().min(0).max(1).optional(),
   }),
   /** Optional facts reported by the provider after processing. */

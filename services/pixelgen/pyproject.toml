@@ -10,9 +10,11 @@ requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.34.0",
-    "diffusers>=0.31.0",
-    "peft>=0.14.0",
-    "transformers>=4.46.0",
+    # Pinned: an unpinned rebuild pulled diffusers 0.41, which removed
+    # pipeline.enable_vae_slicing(). Bump deliberately and re-run a generation.
+    "diffusers==0.38.0",
+    "peft==0.19.1",
+    "transformers==5.7.0",
     "accelerate>=1.1.0",
     "pillow>=10.0.0",
     "scipy>=1.14.0",
