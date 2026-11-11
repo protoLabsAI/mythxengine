@@ -10,3 +10,8 @@ pnpm-lock.yaml
 # Recorded test transcripts — written by vitest, compared byte for byte.
 # Reformatting them would fail the comparison they exist to make.
 __goldens__/
+
+# Agent prompt whose body carries plain-text print templates (50-dash rules,
+# aligned columns, a centred title). The layout is the content: a markdown
+# reformat turns the templates into headings the agent then copies.
+plugins/world-builder/agents/book-generator.md
