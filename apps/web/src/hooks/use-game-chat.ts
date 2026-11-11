@@ -81,8 +81,8 @@ export interface UseGameChatOptions {
   phase?: string;
   /** Narrative tone override */
   tone?: string;
-  /** API endpoint (defaults to '/api/chat') */
-  api?: string;
+  /** API endpoint. The only caller is the Forge (`/api/chat/world-gen`). */
+  api: string;
 }
 
 /**
@@ -128,7 +128,7 @@ export function useGameChat({
   worldPackId,
   phase,
   tone,
-  api = "/api/chat",
+  api,
 }: UseGameChatOptions): UseGameChatReturn {
   // Create transport with body params - memoized to avoid re-creating on every render
   const transport = useMemo(

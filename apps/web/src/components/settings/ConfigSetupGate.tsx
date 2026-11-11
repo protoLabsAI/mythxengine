@@ -8,7 +8,7 @@
  * so half-broken state doesn't slip through.
  *
  * Required gates currently:
- *   - `/solo/new`, `/solo/[sessionId]`, `/generate` → llm
+ *   - `/new-game`, `/frame/[sessionId]`, `/generate` → llm
  *   - `/image-gen` → imagegen
  *
  * Image gen failures inside play (frame_scene's auto-image, etc.)

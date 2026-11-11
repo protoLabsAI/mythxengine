@@ -83,7 +83,7 @@ export default function WorldClient() {
   }, [worldId]);
 
   const handleNewSession = () => {
-    router.push(`/solo/new?worldId=${worldId}`);
+    router.push(`/new-game?worldId=${worldId}`);
   };
 
   const exists = world?.exists !== false;

@@ -49,7 +49,6 @@ export interface ArtifactPanelProps {
   /**
    * When true, portrait and scene image are read from GameStateContext
    * (state.currentPortrait / state.currentSceneImage) instead of parsing messages.
-   * Used by GameLoopView.
    */
   gameStateMode?: boolean;
   /** Additional CSS classes */

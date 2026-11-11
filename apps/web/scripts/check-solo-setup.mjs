@@ -31,7 +31,6 @@ const server = spawn(
       PATH: process.env.PATH,
       NODE_ENV: "development",
       NEXT_TELEMETRY_DISABLED: "1",
-      NEXT_PUBLIC_FEATURE_FRAME_LOOP: "true",
       RPG_MCP_DATA_DIR: directory,
       MYTHX_DB_PATH: join(directory, "setup.db"),
     },

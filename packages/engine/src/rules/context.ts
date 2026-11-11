@@ -278,7 +278,7 @@ export function getVulnerabilityMultiplier(ctx: RulesContext): number {
  * Check if this is a roll-under system.
  * Defensive: a malformed RulesContext (missing `mechanics`) returns
  * the default-system answer (false) instead of crashing — see
- * docs/audits/chat-flow-audit.md and the chat-harness battle-test
+ * docs/audits/chat-flow-audit.md and the battle-test
  * that surfaced this with a "Cannot read properties of undefined
  * (reading 'rollUnder')" stack from the chat agent.
  */

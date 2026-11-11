@@ -30,7 +30,7 @@ const nav = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push, replace: vi.fn(), back: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => "/solo/new",
+  usePathname: () => "/new-game",
 }));
 
 vi.mock("@/components/solo-wizard", async () => {
@@ -158,7 +158,7 @@ async function reachPartyStep({
   companions = [] as Array<{ add: "Warden" | "Scout"; name?: string }>,
 } = {}) {
   const { default: NewSoloClient } = await import("../NewSoloClient");
-  const { SettingsProviders } = await import("../../../SettingsProviders");
+  const { SettingsProviders } = await import("../../SettingsProviders");
   const view = render(
     <SettingsProviders>
       <NewSoloClient />

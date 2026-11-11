@@ -236,7 +236,7 @@ export function PlayClient() {
           </PixelWindow>
 
           <Link
-            href="/solo/new"
+            href="/new-game"
             className="flex-shrink-0 border-pixel border-[var(--primary)] bg-[var(--surface)] p-3 text-center font-pixel text-[10px] uppercase tracking-widest text-[var(--primary)]"
           >
             New Game

@@ -1,6 +1,6 @@
 /* global document, window, getComputedStyle */
 // Synthetic browser regression. Run a local frame-enabled dev server first:
-// NEXT_PUBLIC_FEATURE_FRAME_LOOP=true pnpm --filter @mythxengine/web dev:next --hostname 127.0.0.1 --port 3013
+// pnpm --filter @mythxengine/web dev:next --hostname 127.0.0.1 --port 3013
 // FRAME_TEST_URL=http://127.0.0.1:3013 pnpm --filter @mythxengine/web frame:regression
 import assert from "node:assert/strict";
 import { chromium } from "playwright";

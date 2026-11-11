@@ -89,7 +89,7 @@ export default function NewSoloClient() {
     };
   }, []);
 
-  // Pre-select world from query param (e.g., /solo/new?worldId=abc)
+  // Pre-select world from query param (e.g., /new-game?worldId=abc)
   const preselectedRef = useRef(false);
   useEffect(() => {
     if (preselectedRef.current) return;

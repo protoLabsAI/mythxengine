@@ -279,7 +279,7 @@ export function DashboardClient() {
                   />
                 )}
                 <QuickActionButton
-                  href="/solo/new"
+                  href="/new-game"
                   icon="ui-user"
                   label="New Solo"
                   description="Start a new adventure"
@@ -318,7 +318,7 @@ export function DashboardClient() {
                     ))}
                   </div>
                 ) : (
-                  <EmptyState message="No adventures yet" href="/solo/new" />
+                  <EmptyState message="No adventures yet" href="/new-game" />
                 )}
               </ScrollArea>
             </PixelWindow>
