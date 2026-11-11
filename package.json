@@ -93,6 +93,11 @@
       "@ag-ui/encoder": "0.0.42",
       "@types/node": "22.20.1"
     },
+    "auditConfig": {
+      "ignoreGhsas": [
+        "GHSA-mrhx-c7xc-m3w5"
+      ]
+    },
     "patchedDependencies": {}
   }
 }
