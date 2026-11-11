@@ -70,12 +70,8 @@
  *                           (seed via --seed) | `skip` (don't auto-
  *                           respond — let the conversation deadlock,
  *                           useful when the deadlock IS the data point).
- *   --seed <N>              Mulberry32 seed for `--auto-tool random`
- *                           (integer 0..2^32-1). Same seed → same picks
- *                           across runs. Eval/regression derive one seed
- *                           per job from its label (`model#rep`, scenario
- *                           name), so `--concurrency` and scheduling order
- *                           never change a job's draws.
+ *   --seed <N>              Mulberry32 seed for `--auto-tool random`.
+ *                           Same seed → same picks across runs.
  *   --out-dir <dir>         Write per-turn `<sid>.turn-NNN.json` and
  *                           per-session `<sid>.session.json`. In eval
  *                           mode, also writes `eval-<ts>.json` with
@@ -276,36 +272,21 @@ interface PartyActionsInput {
 
 type AutoToolStrategy = "first" | "random" | "skip";
 
-/**
- * Mulberry32 — matches the engine's RNG. Each call returns an
- * independent generator: a seeded run never shares draw state with
- * another session, a repeat, or a later command in the same process.
- */
-export function createRng(seed: number): () => number {
+let _seededRng: (() => number) | null = null;
+function getRng(seed: number | null): () => number {
+  if (seed === null) return Math.random;
+  if (_seededRng) return _seededRng;
+  // mulberry32 — matches the engine's RNG; deterministic seeds for
+  // reproducible eval runs.
   let s = seed >>> 0;
-  return () => {
+  _seededRng = () => {
     s = (s + 0x6d2b79f5) >>> 0;
     let t = s;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-/**
- * Derive a job's seed from the run seed and the job's stable key
- * (eval label `model#rep`, regression scenario name). Keyed by identity,
- * not by scheduling position, so neither `--concurrency` nor the order
- * in which workers pick jobs up changes any job's draws.
- */
-export function deriveSeed(seed: number, key: string): number {
-  // FNV-1a over the key, folded with the run seed.
-  let h = (0x811c9dc5 ^ (seed >>> 0)) >>> 0;
-  for (let i = 0; i < key.length; i++) {
-    h ^= key.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h;
+  return _seededRng;
 }
 
 function pickIndex<T>(arr: T[], rng: () => number, strategy: AutoToolStrategy): T | undefined {
@@ -320,7 +301,7 @@ function pickIndex<T>(arr: T[], rng: () => number, strategy: AutoToolStrategy): 
  *
  * Strategy:
  *   `first`  — always pick the first option (default; deterministic)
- *   `random` — pick a random option (seed via --seed for
+ *   `random` — pick a random option (seed via HARNESS_RANDOM_SEED for
  *              reproducible runs)
  *   `skip`   — caller signals don't auto-respond at all (handled
  *              upstream; this fn never sees `skip`)
@@ -491,8 +472,6 @@ class ChatSession {
    * and the eval scenario can't assert the hook fired.
    */
   private firstPostSent = false;
-  /** Owned by this session alone — see `createRng`. */
-  private readonly rng: () => number;
 
   constructor(
     public readonly sessionId: string,
@@ -511,10 +490,7 @@ class ChatSession {
        *  `onSessionStart` lifecycle hook. */
       worldPackId?: string;
     } = {}
-  ) {
-    const seed = opts.randomSeed ?? null;
-    this.rng = seed === null ? Math.random : createRng(seed);
-  }
+  ) {}
 
   get messageCount(): number {
     return this.messages.length;
@@ -618,7 +594,7 @@ class ChatSession {
     const turnNumber = this.turnCounter;
     const before = this.messages.length;
     const strategy: AutoToolStrategy = this.opts.autoTool ?? "first";
-    const rng = this.rng;
+    const rng = getRng(this.opts.randomSeed ?? null);
 
     this.messages.push({
       id: `harness_user_${Math.random().toString(36).slice(2, 10)}`,
@@ -1155,14 +1131,6 @@ function positiveInteger(value: string, option: string): number {
   return n;
 }
 
-function seedValue(value: string): number {
-  const n = Number(value);
-  if (value.trim() === "" || !Number.isSafeInteger(n) || n < 0 || n > 0xffffffff) {
-    throw new Error(`--seed must be an integer from 0 to 4294967295 (got ${value})`);
-  }
-  return n;
-}
-
 function parseArgs(args: string[]): ParsedArgs {
   const out: ParsedArgs = { positional: [] };
   for (let i = 0; i < args.length; i++) {
@@ -1182,7 +1150,7 @@ function parseArgs(args: string[]): ParsedArgs {
       }
       out.autoTool = v;
     } else if (a === "--seed" && i + 1 < args.length) {
-      out.randomSeed = seedValue(args[++i]);
+      out.randomSeed = Number(args[++i]);
     } else if (a === "--out-dir" && i + 1 < args.length) {
       out.outDir = args[++i];
     } else if (a === "--repeat" && i + 1 < args.length) {
@@ -1871,14 +1839,8 @@ async function runOneEvalSession(
 ): Promise<SessionSummary> {
   const { sessionId, playerId } = await createEvalSession(worldPackId, label);
   console.log(`[eval ${label}] session=${sessionId} model=${modelOverride ?? "(default)"}`);
-  const shared = sessionOptsFrom(parsed);
   const session = new ChatSession(sessionId, playerId, {
-    ...shared,
-    // One generator per job, derived from its label — see `deriveSeed`.
-    randomSeed:
-      shared.randomSeed === null || shared.randomSeed === undefined
-        ? null
-        : deriveSeed(shared.randomSeed, label),
+    ...sessionOptsFrom(parsed),
     worldPackId,
   });
   const records: TurnRecord[] = [];
