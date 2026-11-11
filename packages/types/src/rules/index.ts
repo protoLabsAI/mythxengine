@@ -221,6 +221,14 @@ export function getDefaultRules(): ResolvedRules {
  * @param config - The configuration to validate
  * @returns Array of validation errors (empty if valid)
  */
+/**
+ * A roll-under test die is one plain die ("d100", "1d20"). The roll is the
+ * raw face against the target, so a flat modifier ("d100-1") or a dice pool
+ * ("2d10") has nowhere to go and would be silently ignored (#801). The world
+ * schema and {@link validateRulesConfig} both refuse anything else.
+ */
+export const TEST_DIE_PATTERN = /^1?d\d+$/i;
+
 export function validateRulesConfig(config: WorldRulesConfig): string[] {
   const errors: string[] = [];
 
@@ -335,7 +343,7 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
   // A roll-under test is the raw face against the target, so a modifier or a
   // dice pool in the test die would be silently ignored (#801)
   const testDie = config.mechanics?.rollUnder;
-  if (testDie?.enabled && !/^1?d\d+$/i.test(testDie.dice)) {
+  if (testDie?.enabled && !TEST_DIE_PATTERN.test(testDie.dice)) {
     errors.push(
       `mechanics.rollUnder.dice "${testDie.dice}" must be a single die with no modifier, like "d100"`
     );

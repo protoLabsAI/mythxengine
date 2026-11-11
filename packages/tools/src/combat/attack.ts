@@ -376,12 +376,17 @@ export const attackTool = defineSharedTool({
       inventory?.mode === "itemized"
         ? getEquippedItems(inventory).flatMap((item) => {
             if (item.type !== "weapon") return [];
-            // The parser picks the ability the world gives a melee or ranged weapon
+            // The parser picks the ability the world gives a melee or ranged
+            // weapon. It only sees a placeholder: an item's name is not a
+            // weapon string, and "Dagger (silver)" would be read as a name
+            // plus a property list.
             const [parsed] = parseWeapons(
-              [item.range === "ranged" ? `${item.name} (ranged)` : item.name],
+              [item.range === "ranged" ? "weapon (ranged)" : "weapon"],
               parseOpts
             );
-            return [{ ...parsed, damage: item.damage, damageType: item.damageType }];
+            return [
+              { ...parsed, name: item.name, damage: item.damage, damageType: item.damageType },
+            ];
           })
         : [];
 

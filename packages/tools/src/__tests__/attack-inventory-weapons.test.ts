@@ -134,4 +134,32 @@ describe("attack with an inventory weapon", () => {
     const envelope = await attackTool.handler(swing, ctx);
     expect(envelope.result.weapon).toBe("Flare gun");
   });
+
+  it("keeps an item's whole name, parentheses and all", async () => {
+    const ctx = setup();
+    await upgradeInventoryTool.handler(
+      UpgradeInventoryInputSchema.parse({ sessionId: "s1", characterId: "pc" }),
+      ctx
+    );
+    const added = await addItemTool.handler(
+      AddItemInputSchema.parse({
+        sessionId: "s1",
+        characterId: "pc",
+        customItem: { type: "weapon", name: "Dagger (silver)", damage: "d4" },
+      }),
+      ctx
+    );
+    await equipItemTool.handler(
+      EquipItemInputSchema.parse({
+        sessionId: "s1",
+        characterId: "pc",
+        itemId: added.item.id,
+        slot: "mainHand",
+      }),
+      ctx
+    );
+
+    const envelope = await attackTool.handler(swing, ctx);
+    expect(envelope.result.weapon).toBe("Dagger (silver)");
+  });
 });
