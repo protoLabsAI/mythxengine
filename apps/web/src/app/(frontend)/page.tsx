@@ -32,15 +32,16 @@ export default function HomePage() {
       <div className="flex-1 flex flex-col items-center justify-center p-8 relative">
         {/* Title Section */}
         <div className="text-center mb-12">
-          <h1 className="font-pixel text-5xl text-[var(--primary)] mb-2 tracking-wider">
+          {/* Shrinks to fit a phone, capped at the desktop's text-5xl (#695) */}
+          <h1 className="font-pixel text-[length:clamp(1.5rem,7vw,3rem)] leading-none text-[var(--primary)] mb-2 tracking-wider">
             MythxEngine
           </h1>
           <div className="flex items-center justify-center gap-2">
-            <span className="block h-[2px] w-16 bg-[var(--accent)]" />
-            <span className="font-pixel text-[length:var(--typo-body)] text-[var(--accent)]">
+            <span className="block h-[2px] w-8 sm:w-16 bg-[var(--accent)]" />
+            <span className="font-pixel text-[length:var(--typo-body)] text-[var(--accent)] whitespace-nowrap">
               AI Powered RPG
             </span>
-            <span className="block h-[2px] w-16 bg-[var(--accent)]" />
+            <span className="block h-[2px] w-8 sm:w-16 bg-[var(--accent)]" />
           </div>
         </div>
 
