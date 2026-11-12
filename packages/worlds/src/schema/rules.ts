@@ -448,7 +448,9 @@ export const OutcomeEffectSchema = z.discriminatedUnion("type", [
  * A single entry in an outcome table
  */
 export const TableEntrySchema = z.object({
-  range: z.tuple([z.number().int(), z.number().int()]),
+  range: z
+    .tuple([z.number().int(), z.number().int()])
+    .refine(([min, max]) => min <= max, { message: "min must not exceed max" }),
   description: z.string(),
   effects: z.array(OutcomeEffectSchema).optional(),
 });
