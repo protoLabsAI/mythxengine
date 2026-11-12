@@ -14,6 +14,7 @@ import {
   defineSharedTool,
   type Character,
   type Enemy,
+  type Weapon,
   type OutcomeType,
   type GMMove,
   type Position,
@@ -369,14 +370,34 @@ export const attackTool = defineSharedTool({
     const weaponFromEquipment =
       "equipment" in attacker ? parseWeapons(attacker.equipment.weapons, parseOpts) : [];
 
-    const allWeapons = [...weapons, ...weaponFromEquipment];
+    // Weapons equipped through the inventory tools count too (#812)
+    const inventory = "inventory" in attacker ? attacker.inventory : undefined;
+    const weaponFromInventory: Weapon[] =
+      inventory?.mode === "itemized"
+        ? getEquippedItems(inventory).flatMap((item) => {
+            if (item.type !== "weapon") return [];
+            // The parser picks the ability the world gives a melee or ranged
+            // weapon. It only sees a placeholder: an item's name is not a
+            // weapon string, and "Dagger (silver)" would be read as a name
+            // plus a property list.
+            const [parsed] = parseWeapons(
+              [item.range === "ranged" ? "weapon (ranged)" : "weapon"],
+              parseOpts
+            );
+            return [
+              { ...parsed, name: item.name, damage: item.damage, damageType: item.damageType },
+            ];
+          })
+        : [];
+
+    const allWeapons = [...weapons, ...weaponFromEquipment, ...weaponFromInventory];
     const weapon = allWeapons[input.weaponIndex];
 
     if (!weapon) {
       if (allWeapons.length === 0) {
         throw new Error(
           `${attacker.name} has no weapons. Pass weapons at character creation, ` +
-            `or use the inventory tools (add_item / equip_item) to arm them.`
+            `or equip a weapon item (upgrade_inventory, add_item, equip_item).`
         );
       }
       const available = allWeapons.map((w, i) => `[${i}] ${w.name}`).join(", ");

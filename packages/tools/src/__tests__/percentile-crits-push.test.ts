@@ -139,4 +139,21 @@ describe("push_roll with the original die", () => {
     );
     expect(envelope.result.previousOutcome).toBe("failure");
   });
+
+  it("moves a roll-under total toward the target, like the margin (#802)", async () => {
+    const envelope = await pushRollTool.handler(
+      PushRollInputSchema.parse({
+        sessionId: "s1",
+        characterId: "pc",
+        originalRoll: 42,
+        originalMargin: -2,
+        originalNatural: 42,
+      }),
+      setup(1)
+    );
+    const { bonus, newTotal, newMargin } = envelope.result;
+    expect(bonus).toBeGreaterThan(0);
+    expect(newTotal).toBe(42 - bonus);
+    expect(newMargin).toBe(-2 + bonus);
+  });
 });

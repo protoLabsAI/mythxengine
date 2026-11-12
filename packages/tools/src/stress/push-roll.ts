@@ -17,6 +17,7 @@ import {
   pushRoll as enginePushRoll,
   ensureStressTracker,
   requireStressSpends,
+  isRollUnder,
   type RulesContext,
   determineOutcomeFromConfig,
   inRanges,
@@ -30,8 +31,14 @@ import { emitStressChanged, emitTraumaGained } from "../events/emitters.js";
 export const PushRollInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   characterId: z.string().describe("Character spending stress to push"),
-  originalRoll: z.number().describe("The original roll total to add bonus to"),
-  originalMargin: z.number().describe("The original margin (roll - difficulty)"),
+  originalRoll: z
+    .number()
+    .describe(
+      "The original roll's total from roll_test (in a roll-under world, the die it rolled)"
+    ),
+  originalMargin: z
+    .number()
+    .describe("The original roll's margin from roll_test; positive = succeeded by that much"),
   originalNatural: z
     .number()
     .optional()
@@ -57,6 +64,10 @@ export interface PushRollResult {
     total: number;
     rolls: number[];
   };
+  /**
+   * The pushed total: the bonus adds to a roll-over total, and comes off a
+   * roll-under die (it moves toward the target either way, like the margin).
+   */
   newTotal: number;
   newMargin: number;
   /**
@@ -280,7 +291,9 @@ export const pushRollTool = defineSharedTool({
         characterName: character.name,
         bonus: result.bonus,
         bonusRoll: result.bonusRoll,
-        newTotal: input.originalRoll + result.bonus,
+        newTotal: isRollUnder(rules)
+          ? input.originalRoll - result.bonus
+          : input.originalRoll + result.bonus,
         newMargin,
         previousOutcome,
         newOutcome,

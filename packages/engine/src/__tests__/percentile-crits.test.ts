@@ -130,6 +130,17 @@ describe("percentile criticals", () => {
     );
   });
 
+  it("rejects a roll-under test die with a modifier or a pool (#801)", () => {
+    for (const dice of ["d100-1", "d20+1", "2d10"]) {
+      expect(validateRulesConfig({ mechanics: { rollUnder: { enabled: true, dice } } })).toContain(
+        `mechanics.rollUnder.dice "${dice}" must be a single die with no modifier, like "d100"`
+      );
+    }
+    expect(
+      validateRulesConfig({ mechanics: { rollUnder: { enabled: true, dice: "1d100" } } })
+    ).toEqual([]);
+  });
+
   it("finds doubles by the last two digits", () => {
     expect([0, 11, 55, 99, 100].map(isDoubles)).toEqual([true, true, true, true, true]);
     expect([1, 10, 12, 98, 101].map(isDoubles)).toEqual([false, false, false, false, false]);

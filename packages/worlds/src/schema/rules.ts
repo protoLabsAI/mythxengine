@@ -8,6 +8,7 @@
 import { z } from "zod";
 import {
   isRollableStressAmount,
+  TEST_DIE_PATTERN,
   type AbilityDefinition as TypesAbilityDefinition,
 } from "@mythxengine/types";
 
@@ -189,7 +190,12 @@ export type CriticalsConfig = z.infer<typeof CriticalsConfigSchema>;
  */
 export const RollUnderConfigSchema = z.object({
   enabled: z.boolean(),
-  dice: z.string(),
+  dice: z
+    .string()
+    .regex(
+      TEST_DIE_PATTERN,
+      'rollUnder.dice must be a single die with no modifier, like "d100" or "d20"'
+    ),
   zeroBased: z.boolean().optional(),
 });
 

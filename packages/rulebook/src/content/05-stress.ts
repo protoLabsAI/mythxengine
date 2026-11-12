@@ -94,7 +94,8 @@ export const stressChapter: Chapter = {
             {
               kind: "formula",
               name: "New total after push",
-              expression: "newTotal = originalTotal + rollDice(pushBonus)",
+              expression:
+                "newTotal = originalTotal + rollDice(pushBonus) (roll-under: originalDie - rollDice(pushBonus))",
             },
             {
               kind: "formula",
