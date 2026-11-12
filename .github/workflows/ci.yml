@@ -44,6 +44,16 @@ jobs:
       - name: Workspace unit tests
         run: pnpm turbo test --concurrency=2
 
+      # The production web image runs under Bun (Dockerfile, oven/bun:1), and
+      # bun:sqlite's transactions differ from node:sqlite's: only this smoke
+      # test catches a return of the DEFERRED-transaction race (#818, #823).
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1"
+
+      - name: Storage Bun smoke test
+        run: pnpm --filter @mythxengine/storage test:bun
+
       - name: Lint
         run: pnpm lint
 
