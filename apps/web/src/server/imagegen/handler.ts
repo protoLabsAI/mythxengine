@@ -120,6 +120,40 @@ const ImageGenPayloadSchema = z
 
 type ImageGenPayload = z.infer<typeof ImageGenPayloadSchema>;
 
+/**
+ * An error this handler raised itself (configuration, authorization,
+ * storage, internal state), carrying the honest code for it. Anything
+ * else that escapes processRequest came out of the provider call and
+ * reports GPU_ERROR — #873's latency spans read these codes, so a
+ * refused request or a server-side fault must never masquerade as a
+ * provider failure.
+ */
+class ClassifiedImageGenError extends Error {
+  constructor(
+    message: string,
+    readonly code: ImageGenErrorCode
+  ) {
+    super(message);
+    this.name = "ClassifiedImageGenError";
+  }
+}
+
+/**
+ * Run a storage-side step (media write, session lookup) and classify its
+ * failure as STORAGE_ERROR where it happens. Without this, a disk or
+ * database fault — including one after the provider already answered —
+ * would fall through the catch-all and be blamed on the provider.
+ */
+async function storageStep<T>(work: () => Promise<T>, failure: string): Promise<T> {
+  try {
+    return await work();
+  } catch (err) {
+    if (err instanceof ClassifiedImageGenError) throw err;
+    console.error(`[ImageGen] ${failure}:`, err);
+    throw new ClassifiedImageGenError(failure, "STORAGE_ERROR");
+  }
+}
+
 function imageMimeType(filename: string): string {
   const extension = filename.slice(filename.lastIndexOf(".")).toLowerCase();
   if (extension === ".jpg" || extension === ".jpeg") return "image/jpeg";
@@ -138,7 +172,10 @@ async function loadOwnedInitImage(
     initImageUrl.includes("?") ||
     initImageUrl.includes("#")
   ) {
-    throw new Error("Reference image must be owned by the active session");
+    throw new ClassifiedImageGenError(
+      "Reference image must be owned by the active session",
+      "INVALID_PARAMS"
+    );
   }
 
   const segments = initImageUrl.split("/");
@@ -166,17 +203,47 @@ async function loadOwnedInitImage(
   ) {
     const packId = segments[4]!;
     const ownedPackId =
-      packId === ownerSessionId ? ownerSessionId : await runtime.resolveWorldPackId(ownerSessionId);
+      packId === ownerSessionId
+        ? ownerSessionId
+        : await storageStep(
+            () => runtime.resolveWorldPackId(ownerSessionId),
+            "Session's world pack could not be resolved from storage"
+          );
     if (packId !== ownedPackId) {
-      throw new Error("Reference image must belong to the active session's world pack");
+      throw new ClassifiedImageGenError(
+        "Reference image must belong to the active session's world pack",
+        "INVALID_PARAMS"
+      );
     }
     filename = segments[5]!;
     path = join(DATA_DIR, "worlds", packId, "media", filename);
   } else {
-    throw new Error("Reference image must use an app-owned media URL");
+    throw new ClassifiedImageGenError(
+      "Reference image must use an app-owned media URL",
+      "INVALID_PARAMS"
+    );
   }
 
-  return { bytes: await runtime.readFile(path), filename, mimeType: imageMimeType(filename) };
+  let bytes: Buffer;
+  try {
+    bytes = await runtime.readFile(path);
+  } catch (err) {
+    const fsCode = err instanceof Error ? (err as NodeJS.ErrnoException).code : undefined;
+    if (fsCode === "ENOENT" || fsCode === "ENOTDIR") {
+      throw new ClassifiedImageGenError(
+        "Reference image was not found in the session's media",
+        "INVALID_PARAMS"
+      );
+    }
+    // EACCES, EIO, ...: the file may well exist — the server failed to read
+    // it, so this is a storage fault, not a bad request.
+    console.error(`[ImageGen] Failed to read reference image ${path}:`, err);
+    throw new ClassifiedImageGenError(
+      "Reference image could not be read from media storage",
+      "STORAGE_ERROR"
+    );
+  }
+  return { bytes, filename, mimeType: imageMimeType(filename) };
 }
 
 function publishProgress(
@@ -297,7 +364,10 @@ async function processRequest(
     // pixelgen URL and is refused here rather than sent to a guessed host.
     const igCfg = runtime.getConfig();
     if (!igCfg.pixelgenUrl) {
-      throw new Error("No pixelgen server is configured (Settings → Image Gen, or PIXELGEN_URL)");
+      throw new ClassifiedImageGenError(
+        "No pixelgen server is configured (Settings → Image Gen, or PIXELGEN_URL)",
+        "INVALID_PARAMS"
+      );
     }
     const pixelgenUrl = igCfg.pixelgenUrl;
     let response: globalThis.Response;
@@ -463,16 +533,25 @@ async function processRequest(
       payload.entityId && payload.worldPackId
         ? payload.worldPackId === ownerSessionId
           ? ownerSessionId
-          : await runtime.resolveWorldPackId(ownerSessionId)
+          : await storageStep(
+              () => runtime.resolveWorldPackId(ownerSessionId),
+              "Session's world pack could not be resolved from storage"
+            )
         : undefined;
     const isWorldEntity =
       payload.entityId && payload.worldPackId && payload.worldPackId === ownedWorldPackId;
 
     if (isWorldEntity) {
-      await runtime.worldMediaManager.save(payload.worldPackId!, entry, imageBuffer);
+      await storageStep(
+        () => runtime.worldMediaManager.save(payload.worldPackId!, entry, imageBuffer),
+        "Generated image could not be saved to world media storage"
+      );
       imageUrl = `/api/media/world/${payload.worldPackId}/${filename}`;
     } else {
-      await runtime.mediaManager.save(sessionId, entry, imageBuffer);
+      await storageStep(
+        () => runtime.mediaManager.save(sessionId, entry, imageBuffer),
+        "Generated image could not be saved to session media storage"
+      );
       imageUrl = `/api/media/${sessionId}/${filename}`;
     }
 
@@ -489,7 +568,12 @@ async function processRequest(
       provenance,
     };
     if (!runtime.jobStore.complete(result, ownerSessionId, runtime.now())) {
-      throw new Error("Image generation completion could not be committed");
+      // A terminal transition (cancel/timeout/interruption) won the commit
+      // race and already published its own code — not a provider failure.
+      throw new ClassifiedImageGenError(
+        "Image generation completion could not be committed",
+        "CANCELLED"
+      );
     }
     publishComplete(eventBus, ownerSessionId, result);
 
@@ -498,7 +582,8 @@ async function processRequest(
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    const error: ImageGenJobError = { requestId, error: message, code: "GPU_ERROR" };
+    const code = err instanceof ClassifiedImageGenError ? err.code : "GPU_ERROR";
+    const error: ImageGenJobError = { requestId, error: message, code };
     if (runtime.jobStore.fail(error, ownerSessionId, runtime.now())) {
       console.error(`[ImageGen] Failed ${requestId}:`, message);
       publishError(eventBus, ownerSessionId, requestId, message, error.code);

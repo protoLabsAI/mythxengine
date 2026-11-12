@@ -225,6 +225,26 @@ export class EntityImageGenError extends Error {
 }
 
 /**
+ * Parse and shape-check a world's compiled JSON. A compiled blob that is
+ * not valid JSON at all gets the same WORLD_MALFORMED answer as one that
+ * parses but fails the schema — a raw SyntaxError would escape as a 500
+ * with no stable code for routes to branch on.
+ */
+function parseCompiledPack(compiledJson: string): z.infer<typeof CompiledPackShapeSchema> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(compiledJson);
+  } catch {
+    throw new EntityImageGenError("World pack data is malformed", 500, "WORLD_MALFORMED");
+  }
+  const parsed = CompiledPackShapeSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new EntityImageGenError("World pack data is malformed", 500, "WORLD_MALFORMED");
+  }
+  return parsed.data;
+}
+
+/**
  * Generate an image for a single entity. Throws EntityImageGenError on
  * any expected failure (404 entity not found, 502 image service down,
  * 503 none configured, 400 unsupported type) so the route handler can
@@ -262,11 +282,7 @@ export async function generateEntityImage(
   // to hit string ops in buildPrompt and surface as a 500. Now invalid
   // shape → 404 ENTITY_NOT_FOUND with a precise message, which is the
   // closest semantic match (we can't render the entity for image-gen).
-  const compiledParsed = CompiledPackShapeSchema.safeParse(JSON.parse(compiledJson));
-  if (!compiledParsed.success) {
-    throw new EntityImageGenError("World pack data is malformed", 500, "WORLD_MALFORMED");
-  }
-  const compiled = compiledParsed.data;
+  const compiled = parseCompiledPack(compiledJson);
 
   const rawBucket = compiled[entityType];
   const rawEntity =
@@ -549,11 +565,7 @@ export async function uploadEntityImage(
     throw new EntityImageGenError("World not found", 404, "WORLD_NOT_FOUND");
   }
 
-  const compiledParsed = CompiledPackShapeSchema.safeParse(JSON.parse(compiledJson));
-  if (!compiledParsed.success) {
-    throw new EntityImageGenError("World pack data is malformed", 500, "WORLD_MALFORMED");
-  }
-  const compiled = compiledParsed.data;
+  const compiled = parseCompiledPack(compiledJson);
 
   const rawBucket = compiled[entityType];
   const rawEntity =

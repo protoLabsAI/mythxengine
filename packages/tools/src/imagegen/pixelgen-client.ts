@@ -79,7 +79,12 @@ export interface PixelgenResult {
   height: number;
   seed: number | null;
   requestedSeed: number | null;
-  generationTimeMs: number;
+  /**
+   * Provider-reported generation time. Omitted when the provider gives no
+   * timing metadata (the OpenAI-compatible images path) — absent means
+   * "not measured", never 0.
+   */
+  generationTimeMs?: number;
   provenance: ImageGenerationProvenance;
 }
 
@@ -155,7 +160,6 @@ export async function callPixelgen(
         ...outputDimensions,
         seed: null,
         requestedSeed,
-        generationTimeMs: 0,
         provenance,
       };
     }
@@ -279,7 +283,7 @@ export async function generateAndSave(
   height: number;
   seed: number | null;
   requestedSeed: number | null;
-  generationTimeMs: number;
+  generationTimeMs?: number;
   provenance: ImageGenerationProvenance;
 }> {
   if (!ctx.imageGen) throw new ImageGenUnavailableError();
@@ -334,7 +338,9 @@ function resultMetadata(result: PixelgenResult) {
     height: result.height,
     seed: result.seed,
     requestedSeed: result.requestedSeed,
-    generationTimeMs: result.generationTimeMs,
+    ...(result.generationTimeMs !== undefined
+      ? { generationTimeMs: result.generationTimeMs }
+      : {}),
     provenance: result.provenance,
   };
 }

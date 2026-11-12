@@ -154,6 +154,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
         }
       } catch (err) {
         closeStepSpan(err);
+        request.stream.flush();
         throw err;
       }
       closeStepSpan(streamError !== undefined ? streamError : "ok");

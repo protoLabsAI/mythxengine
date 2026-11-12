@@ -4,11 +4,11 @@ import { createDatabase, type Database } from "@mythxengine/storage";
 import type { ImageGenerationProvenance } from "@mythxengine/types";
 
 export type ImageGenErrorCode =
-  | "QUEUE_FULL"
   | "INVALID_PARAMS"
   | "GPU_ERROR"
   | "TIMEOUT"
-  | "CANCELLED";
+  | "CANCELLED"
+  | "STORAGE_ERROR";
 
 export interface ImageGenJobResult {
   requestId: string;

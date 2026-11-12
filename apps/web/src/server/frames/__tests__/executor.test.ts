@@ -36,7 +36,10 @@ vi.mock("@mythxengine/agents/system-prompt", () => ({
   buildSystemPromptParts: async () => ({ staticPart: "Fixture GM", dynamicPart: "" }),
 }));
 vi.mock("@mythxengine/agents", () => ({
-  startChatTurnSpan: () => ({ span: { setAttributes: fixture.attributes } }),
+  startChatTurnSpan: () => ({
+    span: { setAttributes: fixture.attributes },
+    runInContext: <T>(fn: () => T): T => fn(),
+  }),
   endChatTurnSpan: fixture.endSpan,
   startChildSpan: () => ({ setAttribute: vi.fn() }),
   endChildSpan: vi.fn(),

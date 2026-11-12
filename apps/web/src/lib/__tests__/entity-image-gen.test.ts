@@ -13,9 +13,15 @@
  */
 
 import { describe, it, expect } from "vitest";
+import {
+  createDatabase,
+  initializeSchema,
+  type WorldMediaManager,
+} from "@mythxengine/storage";
 import { ENTITY_TYPES, defaultImageRoleFor, type EntityType } from "../world-entities";
 import {
   buildPrompt,
+  generateEntityImage,
   isImageGeneratableType,
   SUPPORTED_ENTITY_IMAGE_TYPES,
 } from "../entity-image-gen";
@@ -166,5 +172,35 @@ describe("buildPrompt", () => {
     const prompt = buildPrompt(undefined, { name: "X" }, ARCHETYPE_CONFIG);
     // First sentence is empty (no description) — should NOT show as ", ,"
     expect(prompt).not.toMatch(/,\s*,/);
+  });
+});
+
+describe("generateEntityImage", () => {
+  it("reports malformed compiled world JSON as WORLD_MALFORMED, not a SyntaxError", async () => {
+    const db = createDatabase(":memory:");
+    initializeSchema(db);
+    const now = new Date().toISOString();
+    db.prepare(
+      "INSERT INTO world_packs (id, name, compiled, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
+    ).run("bad-world", "Bad World", "{not valid json", now, now);
+
+    try {
+      await expect(
+        generateEntityImage({
+          worldId: "bad-world",
+          entityType: "npcs",
+          entityId: "captain",
+          db,
+          // The parse fails before any media write can happen.
+          worldMedia: {} as unknown as WorldMediaManager,
+        })
+      ).rejects.toMatchObject({
+        name: "EntityImageGenError",
+        status: 500,
+        code: "WORLD_MALFORMED",
+      });
+    } finally {
+      db.close();
+    }
   });
 });

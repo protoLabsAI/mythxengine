@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MockLanguageModelV3 } from "ai/test";
 import { SpanStatusCode } from "@opentelemetry/api";
-import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
 import { z } from "zod";
 import { endChatTurnSpan, startChatTurnSpan } from "@mythxengine/agents";
@@ -18,7 +18,7 @@ import { createApiSdkGMTurnPort } from "../api-sdk-turn";
 // same way they do under the real instrumentation setup.
 const spanExporter = new InMemorySpanExporter();
 new NodeTracerProvider({
-  spanProcessors: [new SimpleSpanProcessor(spanExporter)],
+  spanProcessors: [new SimpleSpanProcessor({ exporter: spanExporter })],
 }).register();
 
 beforeEach(() => {

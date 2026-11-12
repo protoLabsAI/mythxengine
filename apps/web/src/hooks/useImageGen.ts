@@ -47,7 +47,7 @@ export interface ImageGenResult {
 export interface ImageGenError {
   requestId: string;
   error: string;
-  code: "QUEUE_FULL" | "INVALID_PARAMS" | "GPU_ERROR" | "TIMEOUT" | "CANCELLED";
+  code: "INVALID_PARAMS" | "GPU_ERROR" | "TIMEOUT" | "CANCELLED" | "STORAGE_ERROR";
 }
 
 /**
@@ -189,7 +189,7 @@ const ImageGenCompletePayloadSchema = z.object({
 const ImageGenErrorPayloadSchema = z.object({
   requestId: z.string(),
   error: z.string(),
-  code: z.enum(["QUEUE_FULL", "INVALID_PARAMS", "GPU_ERROR", "TIMEOUT", "CANCELLED"]),
+  code: z.enum(["INVALID_PARAMS", "GPU_ERROR", "TIMEOUT", "CANCELLED", "STORAGE_ERROR"]),
 });
 
 const ImageGenMessageSchema = z.object({

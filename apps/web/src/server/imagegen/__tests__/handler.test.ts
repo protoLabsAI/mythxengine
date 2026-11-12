@@ -7,6 +7,7 @@ import type { BusEvent } from "../../eventBus";
 import { startImageGenHandler } from "../handler";
 import { ImageGenJobStore } from "../job-store";
 import type { MediaEntry } from "@mythxengine/storage";
+import type { ImageGenConfig } from "@mythxengine/types";
 
 const SESSION_ID = "image-session";
 
@@ -95,11 +96,21 @@ afterEach(async () => {
   while (cleanups.length) cleanups.pop()?.();
 });
 
+const CONFIGURED_PIXELGEN: ImageGenConfig = {
+  imagesApi: null,
+  pixelgenUrl: "http://pixelgen.test",
+  steps: 4,
+  cfgScale: 1.5,
+  pixelCleanup: true,
+  upscaleFactor: 4,
+};
+
 function harness(
   fetchImpl: typeof fetch,
   deadlineMs = 1_000,
   resolveWorldPackId: (sessionId: string) => Promise<string | null | undefined> = async () =>
-    undefined
+    undefined,
+  getConfig: () => ImageGenConfig = () => CONFIGURED_PIXELGEN
 ) {
   const directory = mkdtempSync(join(tmpdir(), "mythx-image-jobs-"));
   const store = new ImageGenJobStore(join(directory, "jobs.sqlite"));
@@ -120,15 +131,7 @@ function harness(
     deadlineMs,
     randomUUID: () => "00000000-0000-4000-8000-000000000042",
     resolveWorldPackId,
-    getConfig: () => ({
-      imagesApi: null,
-      pixelgenUrl: "http://pixelgen.test",
-      steps: 4,
-      cfgScale: 1.5,
-      quality: "lightning",
-      pixelCleanup: true,
-      upscaleFactor: 4,
-    }),
+    getConfig,
   });
   cleanups.push(() => {
     stop();
@@ -181,6 +184,63 @@ describe("standalone image job lifecycle", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("reports a missing provider configuration honestly, not as a GPU failure", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, store } = harness(fetchImpl, 1_000, async () => undefined, () => ({
+      ...CONFIGURED_PIXELGEN,
+      pixelgenUrl: null,
+    }));
+    const terminal = waitForTerminal(bus, "unconfigured");
+
+    bus.publish("imagegen:requests", requestEvent("unconfigured"));
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "unconfigured",
+      error: "No pixelgen server is configured (Settings → Image Gen, or PIXELGEN_URL)",
+      code: "INVALID_PARAMS",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(store.get("unconfigured", SESSION_ID)?.error?.code).toBe("INVALID_PARAMS");
+  });
+
+  it("keeps GPU_ERROR for a provider that answers non-OK", async () => {
+    const fetchImpl = vi.fn(
+      async () => new Response("model not loaded", { status: 500 })
+    ) as typeof fetch;
+    const { bus, store } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "provider-down");
+
+    bus.publish("imagegen:requests", requestEvent("provider-down"));
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "provider-down",
+      code: "GPU_ERROR",
+    });
+    expect(store.get("provider-down", SESSION_ID)?.error?.code).toBe("GPU_ERROR");
+  });
+
+  it("reports an unauthorized img2img reference as INVALID_PARAMS without provider work", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "foreign-pack");
+    const request = requestEvent("foreign-pack");
+    request.payload = {
+      ...(request.payload as object),
+      mode: "img2img",
+      initImageUrl: "/api/media/world/foreign-pack/reference.png",
+      strength: 0.5,
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "foreign-pack",
+      error: "Reference image must belong to the active session's world pack",
+      code: "INVALID_PARAMS",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("loads an owned img2img reference from local media storage", async () => {
     const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
     const { bus, readFile } = harness(fetchImpl);
@@ -201,6 +261,180 @@ describe("standalone image job lifecycle", () => {
     );
     expect(fetchImpl).toHaveBeenCalledOnce();
     expect(vi.mocked(fetchImpl).mock.calls[0]?.[0]).toBe("http://pixelgen.test/generate/img2img");
+  });
+
+  it("reports a missing img2img reference file as INVALID_PARAMS", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, readFile } = harness(fetchImpl);
+    readFile.mockRejectedValue(
+      Object.assign(new Error("ENOENT: no such file or directory"), { code: "ENOENT" })
+    );
+    const terminal = waitForTerminal(bus, "missing-reference");
+    const request = requestEvent("missing-reference");
+    request.payload = {
+      ...(request.payload as object),
+      mode: "img2img",
+      initImageUrl: `/api/media/${SESSION_ID}/reference.png`,
+      strength: 0.5,
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "missing-reference",
+      error: "Reference image was not found in the session's media",
+      code: "INVALID_PARAMS",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("reports a non-ENOENT reference read failure as STORAGE_ERROR and logs the cause", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, store, readFile } = harness(fetchImpl);
+    const readError = Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+    readFile.mockRejectedValue(readError);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    cleanups.push(() => consoleError.mockRestore());
+    const terminal = waitForTerminal(bus, "unreadable-reference");
+    const request = requestEvent("unreadable-reference");
+    request.payload = {
+      ...(request.payload as object),
+      mode: "img2img",
+      initImageUrl: `/api/media/${SESSION_ID}/reference.png`,
+      strength: 0.5,
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "unreadable-reference",
+      error: "Reference image could not be read from media storage",
+      code: "STORAGE_ERROR",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(store.get("unreadable-reference", SESSION_ID)?.error?.code).toBe("STORAGE_ERROR");
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining("Failed to read reference image"),
+      readError
+    );
+  });
+
+  it("reports a session media save failure after a successful generation as STORAGE_ERROR", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, store, mediaManager } = harness(fetchImpl);
+    const saveError = Object.assign(new Error("ENOSPC: no space left on device"), {
+      code: "ENOSPC",
+    });
+    mediaManager.save.mockRejectedValue(saveError);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    cleanups.push(() => consoleError.mockRestore());
+    const terminal = waitForTerminal(bus, "save-fails");
+
+    bus.publish("imagegen:requests", requestEvent("save-fails"));
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "save-fails",
+      error: "Generated image could not be saved to session media storage",
+      code: "STORAGE_ERROR",
+    });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(store.get("save-fails", SESSION_ID)?.error?.code).toBe("STORAGE_ERROR");
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining("could not be saved to session media storage"),
+      saveError
+    );
+  });
+
+  it("reports a world media save failure after a successful generation as STORAGE_ERROR", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, store, worldMediaManager } = harness(fetchImpl, 1_000, async () => "world-b");
+    worldMediaManager.save.mockRejectedValue(
+      Object.assign(new Error("EIO: i/o error"), { code: "EIO" })
+    );
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    cleanups.push(() => consoleError.mockRestore());
+    const terminal = waitForTerminal(bus, "world-save-fails", "session-a");
+    const request = requestEvent("world-save-fails", "session-a");
+    request.payload = {
+      ...(request.payload as Record<string, unknown>),
+      worldPackId: "world-b",
+      entityId: "npc-b",
+      entityType: "npc",
+      imageRole: "portrait",
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "world-save-fails",
+      error: "Generated image could not be saved to world media storage",
+      code: "STORAGE_ERROR",
+    });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(store.get("world-save-fails", "session-a")?.error?.code).toBe("STORAGE_ERROR");
+  });
+
+  it("reports a world-pack ownership lookup failure after generation as STORAGE_ERROR", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const resolveWorldPackId = vi.fn(async (): Promise<string | null | undefined> => {
+      throw new Error("database is locked");
+    });
+    const { bus, store, mediaManager, worldMediaManager } = harness(
+      fetchImpl,
+      1_000,
+      resolveWorldPackId
+    );
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    cleanups.push(() => consoleError.mockRestore());
+    const terminal = waitForTerminal(bus, "resolve-fails", "session-a");
+    const request = requestEvent("resolve-fails", "session-a");
+    request.payload = {
+      ...(request.payload as Record<string, unknown>),
+      worldPackId: "world-b",
+      entityId: "npc-b",
+      entityType: "npc",
+      imageRole: "portrait",
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "resolve-fails",
+      error: "Session's world pack could not be resolved from storage",
+      code: "STORAGE_ERROR",
+    });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(mediaManager.save).not.toHaveBeenCalled();
+    expect(worldMediaManager.save).not.toHaveBeenCalled();
+    expect(store.get("resolve-fails", "session-a")?.error?.code).toBe("STORAGE_ERROR");
+  });
+
+  it("reports an img2img ownership lookup failure as STORAGE_ERROR without provider work", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const resolveWorldPackId = vi.fn(async (): Promise<string | null | undefined> => {
+      throw new Error("database is locked");
+    });
+    const { bus, store } = harness(fetchImpl, 1_000, resolveWorldPackId);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    cleanups.push(() => consoleError.mockRestore());
+    const terminal = waitForTerminal(bus, "reference-resolve-fails", "session-a");
+    const request = requestEvent("reference-resolve-fails", "session-a");
+    request.payload = {
+      ...(request.payload as object),
+      mode: "img2img",
+      initImageUrl: "/api/media/world/world-b/reference.png",
+      strength: 0.5,
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "reference-resolve-fails",
+      error: "Session's world pack could not be resolved from storage",
+      code: "STORAGE_ERROR",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(store.get("reference-resolve-fails", "session-a")?.error?.code).toBe("STORAGE_ERROR");
   });
 
   it("isolates active cancellation when two sessions reuse a request ID", async () => {
