@@ -198,6 +198,36 @@ describe("stress tools honour the world's stressConfig", () => {
     expect(output.stress.max).toBe(20);
   });
 
+  it("every tool that creates a tracker keeps the world's startingMinimum", async () => {
+    const config = { maxStress: 20, startingMinimum: 2 };
+
+    const flash = makeCtx(makeSession(), config);
+    await flashbackTool.handler(
+      { sessionId: "s1", characterId: "char-1", description: "a first-session flashback" },
+      flash.ctx
+    );
+    expect(flash.stressOf()?.minimum).toBe(2);
+
+    const push = makeCtx(makeSession(), config);
+    await pushRollTool.handler(
+      PushRollInputSchema.parse({
+        sessionId: "s1",
+        characterId: "char-1",
+        originalRoll: 8,
+        originalMargin: -6,
+      }),
+      push.ctx
+    );
+    expect(push.stressOf()?.minimum).toBe(2);
+
+    const resist = makeCtx(makeSession(), config);
+    await resistConsequenceTool.handler(
+      { sessionId: "s1", characterId: "char-1", severity: "minor", resistAbility: "CON" },
+      resist.ctx
+    );
+    expect(resist.stressOf()?.minimum).toBe(2);
+  });
+
   it("get_stress scales its hint bands to the tracker's max", async () => {
     const { ctx } = makeCtx(makeSession({ current: 8, max: 20 }), {});
 
