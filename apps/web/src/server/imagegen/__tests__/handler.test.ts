@@ -521,6 +521,49 @@ describe("standalone image job lifecycle", () => {
     });
   });
 
+  it("keeps txt2img pixel cleanup working at upscale 1 with the fixed cell size", async () => {
+    // pixel_scale 1 would mean "downscale by 1" — cleanup would do nothing,
+    // so the 1× ("none") setting would silently return unclean art.
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, mediaManager } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "upscale-one");
+    const request = requestEvent("upscale-one");
+    request.payload = { ...(request.payload as object), pixelUpscale: 1 };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).type).toBe("IMAGEGEN_COMPLETE");
+    const body = JSON.parse(String(vi.mocked(fetchImpl).mock.calls[0]?.[1]?.body));
+    expect(body).toMatchObject({ upscale_factor: 1, pixel_scale: 4 });
+    expect(mediaManager.save.mock.calls[0][1]).toMatchObject({
+      generation: { controls: { pixelUpscale: 1, pixelScale: 4 } },
+    });
+  });
+
+  it("keeps img2img pixel cleanup working at upscale 1 with the fixed cell size", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, mediaManager } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "img2img-upscale-one");
+    const request = requestEvent("img2img-upscale-one");
+    request.payload = {
+      ...(request.payload as object),
+      mode: "img2img",
+      initImageUrl: `/api/media/${SESSION_ID}/reference.png`,
+      strength: 0.5,
+      pixelUpscale: 1,
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).type).toBe("IMAGEGEN_COMPLETE");
+    const form = vi.mocked(fetchImpl).mock.calls[0]?.[1]?.body as FormData;
+    expect(form.get("upscale_factor")).toBe("1");
+    expect(form.get("pixel_scale")).toBe("4");
+    expect(mediaManager.save.mock.calls[0][1]).toMatchObject({
+      generation: { controls: { pixelUpscale: 1, pixelScale: 4 } },
+    });
+  });
+
   it("keeps an unavailable actual seed explicitly unknown", async () => {
     const response = pngResponse();
     response.headers.delete("X-Seed");

@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { FileMediaManager, WorldMediaManager } from "@mythxengine/storage";
 import type { MediaEntry } from "@mythxengine/storage";
 import {
+  effectivePixelScale,
   optionalDimensions,
   optionalInteger,
   optionalNonNegativeInteger,
@@ -370,6 +371,11 @@ async function processRequest(
       );
     }
     const pixelgenUrl = igCfg.pixelgenUrl;
+    // Cell size follows the upscale factor above 1 (output keeps the
+    // requested size); at 1× it falls back to a fixed cell size so cleanup
+    // still runs. Computed once so provenance matches what was sent.
+    const pixelUpscale = payload.pixelUpscale ?? 4;
+    const pixelScale = effectivePixelScale(pixelUpscale);
     let response: globalThis.Response;
 
     if (payload.mode === "img2img" && payload.initImageUrl) {
@@ -392,8 +398,8 @@ async function processRequest(
       form.append("pixel_cleanup", String(payload.pixelCleanup ?? true));
       form.append("reduce_palette", String(payload.reducePalette ?? true));
       form.append("max_colors", String(payload.maxColors ?? 64));
-      form.append("upscale_factor", String(payload.pixelUpscale ?? 4));
-      form.append("pixel_scale", String(payload.pixelUpscale ?? 4));
+      form.append("upscale_factor", String(pixelUpscale));
+      form.append("pixel_scale", String(pixelScale));
 
       response = await runtime.fetch(`${pixelgenUrl}/generate/img2img`, {
         method: "POST",
@@ -411,9 +417,8 @@ async function processRequest(
         cfg_scale: payload.cfgScale,
         seed: payload.seed,
         pixel_cleanup: payload.pixelCleanup ?? true,
-        upscale_factor: payload.pixelUpscale ?? 4,
-        // Cell size = upscale factor: output comes back at the requested size.
-        pixel_scale: payload.pixelUpscale ?? 4,
+        upscale_factor: pixelUpscale,
+        pixel_scale: pixelScale,
       };
 
       if (payload.reducePalette !== undefined) {
@@ -467,8 +472,8 @@ async function processRequest(
           ? {
               reducePalette: payload.reducePalette ?? true,
               maxColors: payload.maxColors ?? 64,
-              pixelUpscale: payload.pixelUpscale ?? 4,
-              pixelScale: payload.pixelUpscale ?? 4,
+              pixelUpscale,
+              pixelScale,
             }
           : {}),
         ...(payload.mode === "img2img" ? { strength: payload.strength ?? 0.5 } : {}),

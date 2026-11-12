@@ -6,7 +6,13 @@
 
 // The client itself, for image paths outside the tools (the web app's
 // entity images) — one provider answer everywhere (#735).
-export { callPixelgen, ImageGenHttpError, ImageGenUnavailableError } from "./pixelgen-client.js";
+export {
+  callPixelgen,
+  DEFAULT_PIXEL_SCALE,
+  effectivePixelScale,
+  ImageGenHttpError,
+  ImageGenUnavailableError,
+} from "./pixelgen-client.js";
 export type { PixelgenParams, PixelgenResult } from "./pixelgen-client.js";
 export { readImageDimensions } from "./image-dimensions.js";
 export {

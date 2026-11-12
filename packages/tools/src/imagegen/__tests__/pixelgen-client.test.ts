@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ImageGenConfig } from "@mythxengine/types";
 import {
   callPixelgen,
+  DEFAULT_PIXEL_SCALE,
   generateAndSave,
   ImageGenHttpError,
   ImageGenUnavailableError,
@@ -125,6 +126,27 @@ describe("callPixelgen", () => {
     await callPixelgen({ ...params, pixelCleanup: true, pixelUpscale: 4, pixelScale: 3 }, config());
 
     expect(calls[0].body).toMatchObject({ upscale_factor: 4, pixel_scale: 3 });
+  });
+
+  it("keeps cleanup working at upscale 1 by falling back to the fixed cell size", async () => {
+    // A cell size of 1 would mean "downscale by 1" — cleanup would do nothing.
+    const result = await callPixelgen({ ...params, pixelCleanup: true, pixelUpscale: 1 }, config());
+
+    expect(DEFAULT_PIXEL_SCALE).toBe(4);
+    expect(calls[0].body).toMatchObject({ upscale_factor: 1, pixel_scale: 4 });
+    expect(result.provenance.controls).toMatchObject({ pixelUpscale: 1, pixelScale: 4 });
+  });
+
+  it("applies the fixed cell size when the configured upscale factor is 1", async () => {
+    await callPixelgen(params, config({ upscaleFactor: 1 }));
+
+    expect(calls[0].body).toMatchObject({ upscale_factor: 1, pixel_scale: 4 });
+  });
+
+  it("lets an explicit pixel scale win even at upscale 1", async () => {
+    await callPixelgen({ ...params, pixelCleanup: true, pixelUpscale: 1, pixelScale: 2 }, config());
+
+    expect(calls[0].body).toMatchObject({ upscale_factor: 1, pixel_scale: 2 });
   });
 
   it("drops negative provider metrics before they can enter persisted provenance", async () => {
