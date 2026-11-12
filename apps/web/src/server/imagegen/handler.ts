@@ -122,10 +122,11 @@ type ImageGenPayload = z.infer<typeof ImageGenPayloadSchema>;
 
 /**
  * An error this handler raised itself (configuration, authorization,
- * internal state), carrying the honest code for it. Anything else that
- * escapes processRequest came out of the provider call and reports
- * GPU_ERROR — #873's latency spans read these codes, so a refused
- * request must never masquerade as a provider failure.
+ * storage, internal state), carrying the honest code for it. Anything
+ * else that escapes processRequest came out of the provider call and
+ * reports GPU_ERROR — #873's latency spans read these codes, so a
+ * refused request or a server-side fault must never masquerade as a
+ * provider failure.
  */
 class ClassifiedImageGenError extends Error {
   constructor(
@@ -134,6 +135,22 @@ class ClassifiedImageGenError extends Error {
   ) {
     super(message);
     this.name = "ClassifiedImageGenError";
+  }
+}
+
+/**
+ * Run a storage-side step (media write, session lookup) and classify its
+ * failure as STORAGE_ERROR where it happens. Without this, a disk or
+ * database fault — including one after the provider already answered —
+ * would fall through the catch-all and be blamed on the provider.
+ */
+async function storageStep<T>(work: () => Promise<T>, failure: string): Promise<T> {
+  try {
+    return await work();
+  } catch (err) {
+    if (err instanceof ClassifiedImageGenError) throw err;
+    console.error(`[ImageGen] ${failure}:`, err);
+    throw new ClassifiedImageGenError(failure, "STORAGE_ERROR");
   }
 }
 
@@ -186,7 +203,12 @@ async function loadOwnedInitImage(
   ) {
     const packId = segments[4]!;
     const ownedPackId =
-      packId === ownerSessionId ? ownerSessionId : await runtime.resolveWorldPackId(ownerSessionId);
+      packId === ownerSessionId
+        ? ownerSessionId
+        : await storageStep(
+            () => runtime.resolveWorldPackId(ownerSessionId),
+            "Session's world pack could not be resolved from storage"
+          );
     if (packId !== ownedPackId) {
       throw new ClassifiedImageGenError(
         "Reference image must belong to the active session's world pack",
@@ -511,16 +533,25 @@ async function processRequest(
       payload.entityId && payload.worldPackId
         ? payload.worldPackId === ownerSessionId
           ? ownerSessionId
-          : await runtime.resolveWorldPackId(ownerSessionId)
+          : await storageStep(
+              () => runtime.resolveWorldPackId(ownerSessionId),
+              "Session's world pack could not be resolved from storage"
+            )
         : undefined;
     const isWorldEntity =
       payload.entityId && payload.worldPackId && payload.worldPackId === ownedWorldPackId;
 
     if (isWorldEntity) {
-      await runtime.worldMediaManager.save(payload.worldPackId!, entry, imageBuffer);
+      await storageStep(
+        () => runtime.worldMediaManager.save(payload.worldPackId!, entry, imageBuffer),
+        "Generated image could not be saved to world media storage"
+      );
       imageUrl = `/api/media/world/${payload.worldPackId}/${filename}`;
     } else {
-      await runtime.mediaManager.save(sessionId, entry, imageBuffer);
+      await storageStep(
+        () => runtime.mediaManager.save(sessionId, entry, imageBuffer),
+        "Generated image could not be saved to session media storage"
+      );
       imageUrl = `/api/media/${sessionId}/${filename}`;
     }
 

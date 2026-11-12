@@ -7,7 +7,11 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
-import { WorldContentPackSchema, WorldRulesConfigSchema } from "@mythxengine/worlds";
+import {
+  TableEntrySchema,
+  WorldContentPackSchema,
+  WorldRulesConfigSchema,
+} from "@mythxengine/worlds";
 import { resolveRules } from "@mythxengine/types";
 
 const PACKS_DIR = join(__dirname, "..", "..", "bundled-packs", "packs");
@@ -66,6 +70,12 @@ describe("rules through the pack schema", () => {
     });
     expect(rules.abilities?.replace?.[0].category).toBe("save");
     expect(resolveRules(rules).defaultTestAbility).toBe("INT");
+  });
+
+  it("rejects a table entry whose range is inverted", () => {
+    const entry = { range: [5, 2], description: "You black out" };
+    expect(TableEntrySchema.safeParse(entry).success).toBe(false);
+    expect(TableEntrySchema.safeParse({ ...entry, range: [2, 5] }).success).toBe(true);
   });
 });
 

@@ -197,7 +197,13 @@ export const resistConsequenceTool = defineSharedTool({
       );
     }
 
+    // Assign the ensured tracker before the engine runs: engineResist reads
+    // character.stress, so a character without one must start from the
+    // world's configured minimum, not 0.
     const stress = ensureStressTracker(character, stressConfig);
+    if (!character.stress) {
+      character.stress = stress;
+    }
     const previousStress = stress.current;
 
     const rng = createRNG(session.rng);
@@ -210,9 +216,6 @@ export const resistConsequenceTool = defineSharedTool({
       config: stressConfig,
     });
 
-    if (!character.stress) {
-      character.stress = { current: 0, max: stress.max };
-    }
     character.stress.current = result.newStress;
 
     let traumaName: string | undefined;
