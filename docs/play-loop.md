@@ -167,4 +167,4 @@ Every model output reaches the player via one of three channels:
 
 `apps/web/src/components/views/GameLoopView.tsx` and the supporting subtree (`apps/web/src/hooks/use-game-loop.ts`, `apps/web/src/server/game-loop/`) implement page-based scenes driven by EventBus state instead of streamed tool parts. They're real, tested, and not wired into any production flow today. **Long-term vision** is page-based; for now the chat-first SoloView is the priority. Each entry-point file has a banner comment.
 
-`GMView` and `PlayerView` / `SharedView` exist for multiplayer roles. Multiplayer is deferred — `GMView` was deleted (PR #254), `PlayerView` / `SharedView` are still in the tree but unrouted.
+Multiplayer is deferred. Its role views are gone: `GMView` was deleted in PR #254, and `PlayerView` and `SharedView` were removed after the chat surface retired (#874).

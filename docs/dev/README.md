@@ -21,7 +21,6 @@ Claude CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance
 - **[Frame Request Admission](./frame-admission.md)** - Reject overlapping and obsolete frame mutations; recovery boundaries
 - **[Frame Request Ledger](./frame-request-ledger.md)** - Durable request identity, session queue, cancellation, and uncertain-mutation recovery
 - **[Session Revisions](./session-revisions.md)** - Optimistic concurrency for shared session storage; stale saves and resurrection
-- **[Harness Stream Integrity](./harness-stream-integrity.md)** - Complete-stream validation, all-round evidence, and telemetry isolation
 - **[Runtime Dependency Refresh](./runtime-refresh.md)** - AI stack, generated types, and dependency policy
 - **[Safe Provider Failures](./provider-failures.md)** - Evidence-based classification and fixed, non-sensitive diagnostics
 - **[Native Runner Plan](./native-runners.md)** - Claude/Codex transport foundation and integration security gates
