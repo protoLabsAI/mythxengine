@@ -1,5 +1,5 @@
 /**
- * Smoke tests for /solo/new after the AppShell + AppBar migration.
+ * Smoke tests for /new-game after the AppShell + AppBar migration.
  *
  * Verifies the new chrome wires correctly:
  *   - Breadcrumb chain Home → Play → New Solo Adventure with right
@@ -17,7 +17,7 @@ import "@testing-library/jest-dom/vitest";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => "/solo/new",
+  usePathname: () => "/new-game",
 }));
 
 // The wizard's step bodies fetch worlds, schemas, etc. — stub them
@@ -87,7 +87,7 @@ afterEach(() => {
 describe("NewSoloClient — AppShell + AppBar migration", () => {
   it("renders the Home → Play → New Solo Adventure breadcrumb chain", async () => {
     const { default: NewSoloClient } = await import("../NewSoloClient");
-    const { SettingsProviders } = await import("../../../SettingsProviders");
+    const { SettingsProviders } = await import("../../SettingsProviders");
     render(
       <SettingsProviders>
         <NewSoloClient />
@@ -109,7 +109,7 @@ describe("NewSoloClient — AppShell + AppBar migration", () => {
 
   it("renders wizard progress and step-1 body in the workspace", async () => {
     const { default: NewSoloClient } = await import("../NewSoloClient");
-    const { SettingsProviders } = await import("../../../SettingsProviders");
+    const { SettingsProviders } = await import("../../SettingsProviders");
     render(
       <SettingsProviders>
         <NewSoloClient />

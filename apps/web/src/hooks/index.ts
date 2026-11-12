@@ -1,5 +1,4 @@
 export { useGameChat, type UseGameChatOptions, type UseGameChatReturn } from "./use-game-chat";
-export { useRpgAgent, type UseRpgAgentReturn } from "./use-rpg-agent";
 export { useWorldGenAgent, type WorldGenState } from "./use-world-gen-agent";
 export {
   useEventBus,
@@ -10,9 +9,6 @@ export {
   type EventBusEvent,
   type ConnectionState,
 } from "./useEventBus";
-export { useParticipantContext, type ParticipantContext } from "./use-participant-context";
-export { useAISuggestions, useActionConfirmation } from "./use-ai-suggestions";
-export { useGameStateSync } from "./use-game-state-sync";
 export {
   useGameEventFeed,
   deriveOutcome,
@@ -47,7 +43,6 @@ export {
   type InventoryChange,
 } from "./use-inventory-events";
 export { useAgentState, CharacterSummary, type AgentStatePayload } from "./use-agent-state";
-export { useMultiplayerChat, type UseMultiplayerChatReturn } from "./useMultiplayerChat";
 export {
   useSessionIdentity,
   type SessionIdentity,

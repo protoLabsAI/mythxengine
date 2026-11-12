@@ -25,7 +25,7 @@
  * callback (same pattern as ScenePanel navigation).
  *
  * Returns to scene view automatically when combat ends (combat prop becomes null
- * or combat.active becomes false — handled by the parent GameLoopView).
+ * or combat.active becomes false — handled by the parent).
  */
 
 import { useState } from "react";

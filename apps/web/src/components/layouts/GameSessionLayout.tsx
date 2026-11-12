@@ -71,7 +71,7 @@ function GameSessionLayoutWithSettings({
  * GameSessionLayout - Wrapper for active game sessions
  *
  * Combines GameViewport + ScreenFrame for the complete game session
- * experience. Used for /solo/[sessionId] and multiplayer session pages.
+ * experience. Used by multiplayer session pages.
  *
  * Layout hierarchy:
  * ```

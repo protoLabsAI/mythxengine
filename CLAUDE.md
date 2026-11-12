@@ -85,9 +85,9 @@ harnesses; 404 on unknown id) and the frame-loop routes below.
 
 The play surface pivoted (2026-06-10) from the chat-stream SoloView to a
 **frame loop**: one composed retro screen per turn instead of a scrolling
-transcript. Chat SoloView (`/solo/[sessionId]`) is legacy-pending-parity;
-new solo sessions route to `/frame/[sessionId]` when
-`NEXT_PUBLIC_FEATURE_FRAME_LOOP=true`.
+transcript. It is the only play surface: the chat SoloView and the
+`/api/chat` GM route were retired (#872, decided in #863), and every
+session routes to `/frame/[sessionId]`. New games start at `/new-game`.
 
 Pipeline:
 
@@ -127,12 +127,9 @@ Pipeline:
    across the bottom) with ◀▶
    navigation through `GET .../frame/history` (last 100 frames).
 
-The executor currently duplicates much of `/api/chat`'s context
-assembly; extracting a shared `runGMTurn` so both paths converge is the
-planned merge direction — see
-[docs/frame-loop-audit.md](./docs/frame-loop-audit.md) for the gap
-analysis and [docs/frame-loop-design.md](./docs/frame-loop-design.md)
-for the presentation model.
+The forward plan for the turn itself (a phased, beat-based turn) is
+#863; see [docs/frame-loop-design.md](./docs/frame-loop-design.md) for the
+presentation model.
 
 > **Direction (2026-09-01):** MythxEngine itself is the product — the
 > protoAgent fork is archived. The target is February's vision: a 16-bit

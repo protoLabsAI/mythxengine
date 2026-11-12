@@ -5,7 +5,7 @@ import "@testing-library/jest-dom/vitest";
 import { HomeClient } from "../HomeClient";
 
 const { featureFlags, navigate } = vi.hoisted(() => ({
-  featureFlags: { worldGen: true, dev: false, chat: false, frameLoop: false },
+  featureFlags: { worldGen: true, dev: false, chat: false },
   navigate: vi.fn(),
 }));
 // Keep the module's real exports and swap only the flag values. A bare

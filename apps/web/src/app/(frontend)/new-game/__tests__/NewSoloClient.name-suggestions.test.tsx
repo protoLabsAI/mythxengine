@@ -37,7 +37,7 @@ const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => "/solo/new",
+  usePathname: () => "/new-game",
 }));
 vi.mock("@/components/layouts", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => <>{children}</>,

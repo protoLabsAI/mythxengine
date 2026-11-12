@@ -16,7 +16,6 @@ const bus = vi.hoisted(() => ({
   reconnect: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useParams: () => route }));
-vi.mock("@/lib/flags", () => ({ flags: { frameLoop: true } }));
 vi.mock("@/contexts/EventBusContext", () => ({
   EventBusProvider: ({ children }: { children: React.ReactNode }) => children,
   useEventListener: (channel: string, handler: (event: BusEvent) => void) => {

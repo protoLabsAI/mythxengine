@@ -56,7 +56,7 @@ export function HomeClient() {
     {
       id: "new",
       label: "NEW GAME",
-      href: "/solo/new",
+      href: "/new-game",
       transitionStyle: "scanline",
     },
     {

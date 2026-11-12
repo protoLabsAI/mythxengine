@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Frame-loop play page (flagged: NEXT_PUBLIC_FEATURE_FRAME_LOOP).
+ * Frame-loop play page: the game's only play surface.
  *
  * GET /api/sessions/:id/frame on load (HUD frame), then each player
  * action POSTs /frame/turn and swaps in the returned frame whole.
@@ -48,18 +48,10 @@ import {
   isFrameTurnQueuedPayload,
   isFrameTurnFinishedPayload,
 } from "@/server/frames/stream-events";
-import { flags } from "@/lib/flags";
 
 export default function FramePlayPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
 
-  if (!flags.frameLoop) {
-    return (
-      <main className="flex h-screen items-center justify-center bg-[var(--background)] font-pixel text-[11px] text-[var(--foreground-muted)]">
-        FRAME LOOP IS NOT ENABLED — set NEXT_PUBLIC_FEATURE_FRAME_LOOP=true
-      </main>
-    );
-  }
   if (!sessionId) return null;
 
   return (
