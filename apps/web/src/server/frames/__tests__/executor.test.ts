@@ -38,6 +38,9 @@ vi.mock("@mythxengine/agents/system-prompt", () => ({
 vi.mock("@mythxengine/agents", () => ({
   startChatTurnSpan: () => ({ span: { setAttributes: fixture.attributes } }),
   endChatTurnSpan: fixture.endSpan,
+  startChildSpan: () => ({ setAttribute: vi.fn() }),
+  endChildSpan: vi.fn(),
+  setActiveSpanAttributes: vi.fn(),
 }));
 vi.mock("../../gm-turn/prompt-inputs", () => ({ buildGMTurnPromptInputs: async () => ({}) }));
 vi.mock("../scene-art", () => ({ requestSceneArt: vi.fn() }));

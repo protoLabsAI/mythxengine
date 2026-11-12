@@ -53,6 +53,9 @@ vi.mock("../../../lib/ai-provider", () => ({
 vi.mock("@mythxengine/agents", () => ({
   startChatTurnSpan: () => ({ span: { setAttributes: vi.fn() } }),
   endChatTurnSpan: vi.fn(),
+  startChildSpan: () => ({ setAttribute: vi.fn() }),
+  endChildSpan: vi.fn(),
+  setActiveSpanAttributes: vi.fn(),
   withSessionSpan: (_name: string, _sessionId: string, _attrs: unknown, run: () => unknown) =>
     run(),
 }));

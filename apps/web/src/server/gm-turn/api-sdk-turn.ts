@@ -7,6 +7,7 @@ import {
   type ModelMessage,
   type ToolCallPart,
 } from "ai";
+import { endChildSpan, setActiveSpanAttributes, startChildSpan } from "@mythxengine/agents";
 import { channelMarkerTransform } from "../../lib/chat/channel-marker-filter";
 import { toAISDKTools } from "../../lib/tool-adapter";
 import type {
@@ -104,22 +105,58 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
         request.stream.delta(text);
       };
 
+      // Child telemetry around each model step (#863 phase 0). Instrumentation
+      // only — behaviour is identical with a no-op tracer. Spans open lazily on
+      // the first part of a step and every open span ends on every path:
+      // finish-step, a provider stream error, a throw, and an abort.
+      let stepIndex = 0;
+      let stepSpan: ReturnType<typeof startChildSpan> | null = null;
+      let stepToolNames: string[] = [];
+      const openStepSpan = (): void => {
+        stepSpan ??= startChildSpan("frame:model_step", {
+          "step.index": stepIndex,
+          "frame.phase": "RESOLVE",
+        });
+      };
+      const closeStepSpan = (spanResult: "ok" | unknown): void => {
+        if (!stepSpan) return;
+        stepSpan.setAttribute(
+          "step.tool_names",
+          stepToolNames.length > 0 ? stepToolNames.join(",") : "(none)"
+        );
+        endChildSpan(stepSpan, spanResult);
+        stepSpan = null;
+        stepToolNames = [];
+        stepIndex += 1;
+      };
+
       let streamError: unknown;
-      for await (const part of result.fullStream) {
-        if (part.type === "text-delta") {
-          stepBuffer += part.text;
-        } else if (part.type === "tool-call") {
-          stepUsedTools = true;
-        } else if (part.type === "finish-step") {
-          if (!stepUsedTools && stepBuffer.trim()) emitNarration(stepBuffer);
-          stepBuffer = "";
-          stepUsedTools = false;
-        } else if (part.type === "start-step") {
-          if (visibleStreamed) stepBreakPending = true;
-        } else if (part.type === "error") {
-          streamError = part.error;
+      try {
+        for await (const part of result.fullStream) {
+          if (part.type === "text-delta") {
+            openStepSpan();
+            stepBuffer += part.text;
+          } else if (part.type === "tool-call") {
+            openStepSpan();
+            stepUsedTools = true;
+            stepToolNames.push(part.toolName);
+          } else if (part.type === "finish-step") {
+            closeStepSpan("ok");
+            if (!stepUsedTools && stepBuffer.trim()) emitNarration(stepBuffer);
+            stepBuffer = "";
+            stepUsedTools = false;
+          } else if (part.type === "start-step") {
+            openStepSpan();
+            if (visibleStreamed) stepBreakPending = true;
+          } else if (part.type === "error") {
+            streamError = part.error;
+          }
         }
+      } catch (err) {
+        closeStepSpan(err);
+        throw err;
       }
+      closeStepSpan(streamError !== undefined ? streamError : "ok");
       request.stream.flush();
 
       if (streamError !== undefined) {
@@ -143,6 +180,10 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
       // provider-specific response transcript stays inside this adapter; the
       // host only sees canonical messages, normalized steps and final prose.
       if (!narration) {
+        setActiveSpanAttributes({ "frame.recovery_pass": true });
+        const recoverySpan = startChildSpan("frame:narration_recovery", {
+          "frame.phase": "NARRATE",
+        });
         try {
           const response = await result.response;
           const followupMessages: ModelMessage[] = [
@@ -171,10 +212,14 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
           }
           request.stream.flush();
           narration = (await followup.text).trim();
+          endChildSpan(recoverySpan, "ok");
         } catch (err) {
+          endChildSpan(recoverySpan, err);
           if (request.signal?.aborted) throw err;
           console.warn("[api-sdk-turn] narration recovery pass failed:", err);
         }
+      } else {
+        setActiveSpanAttributes({ "frame.recovery_pass": false });
       }
 
       return { steps, narration, finishReason, outcome, toolsUsed };

@@ -1,11 +1,29 @@
 /** Characterization golden for the active API implementation of HostGMTurnPort. */
 
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MockLanguageModelV3 } from "ai/test";
+import { SpanStatusCode } from "@opentelemetry/api";
+import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
 import { z } from "zod";
+import { endChatTurnSpan, startChatTurnSpan } from "@mythxengine/agents";
 import type { ToolContext } from "@mythxengine/types";
 import type { DispatchableSharedTool } from "../../../lib/guarded-tool-dispatch";
+import { toAISDKTools } from "../../../lib/tool-adapter";
 import { createApiSdkGMTurnPort } from "../api-sdk-turn";
+
+// Child-span telemetry (#863 phase 0) is asserted against an in-memory
+// exporter. NodeTracerProvider.register() also installs the async-hooks
+// context manager, so spans parent through the active OTel context the
+// same way they do under the real instrumentation setup.
+const spanExporter = new InMemorySpanExporter();
+new NodeTracerProvider({
+  spanProcessors: [new SimpleSpanProcessor(spanExporter)],
+}).register();
+
+beforeEach(() => {
+  spanExporter.reset();
+});
 
 type StreamPart =
   Awaited<ReturnType<MockLanguageModelV3["doStream"]>>["stream"] extends ReadableStream<infer Part>
@@ -213,5 +231,122 @@ describe("API SDK host GM-turn port", () => {
     await expect(turn).rejects.toBe(failure);
     expect(streamed).toEqual([]);
     expect(flushes).toBe(1);
+  });
+});
+
+describe("GM-turn child telemetry", () => {
+  it("emits frame:model_step and frame:tool spans under the active turn span", async () => {
+    const model = scriptedModel([
+      {
+        text: "I will inspect the hidden ledger before answering.",
+        call: { id: "call-1", name: "host_echo", input: { sessionId: "model-made", value: 4 } },
+      },
+      { text: "The ledger snaps shut beneath your hand." },
+    ]);
+    const turn = startChatTurnSpan("session-owned", {});
+    const result = await turn.runInContext(() =>
+      createApiSdkGMTurnPort(model).run({
+        system: "Fixture system prompt",
+        messages: [{ role: "user", content: "Open the ledger" }],
+        tools: [echoTool],
+        resolveActiveToolNames: () => ["host_echo"],
+        toolContext: { sessionId: "session-owned" } as ToolContext,
+        stepCap: 4,
+        stream: { delta: () => {}, flush: () => {} },
+      })
+    );
+    endChatTurnSpan(turn.span, "ok");
+
+    expect(result.narration).toBe("The ledger snaps shut beneath your hand.");
+
+    const spans = spanExporter.getFinishedSpans();
+    const modelSteps = spans.filter((span) => span.name === "frame:model_step");
+    expect(
+      modelSteps.map((span) => ({
+        index: span.attributes["step.index"],
+        toolNames: span.attributes["step.tool_names"],
+        phase: span.attributes["frame.phase"],
+      }))
+    ).toEqual([
+      { index: 0, toolNames: "host_echo", phase: "RESOLVE" },
+      { index: 1, toolNames: "(none)", phase: "RESOLVE" },
+    ]);
+
+    const toolSpans = spans.filter((span) => span.name === "frame:tool");
+    expect(toolSpans).toHaveLength(1);
+    expect(toolSpans[0].attributes["tool.name"]).toBe("host_echo");
+    expect(toolSpans[0].attributes["frame.phase"]).toBe("RESOLVE");
+    expect(toolSpans[0].status.code).toBe(SpanStatusCode.OK);
+
+    // Children parent to the active chat:turn context, which also records
+    // that no recovery pass ran.
+    const parent = spans.find((span) => span.name === "chat:turn");
+    expect(parent).toBeDefined();
+    for (const child of [...modelSteps, ...toolSpans]) {
+      expect(child.parentSpanContext?.spanId).toBe(parent?.spanContext().spanId);
+    }
+    expect(parent?.attributes["frame.recovery_pass"]).toBe(false);
+  });
+
+  it("wraps the tool-only recovery pass in frame:narration_recovery", async () => {
+    const model = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
+      { call: { id: "call-2", name: "host_echo", input: { sessionId: "wrong", value: 2 } } },
+      { text: "Two brass counters settle on the table." },
+    ]);
+    const turn = startChatTurnSpan("session-owned", {});
+    const result = await turn.runInContext(() =>
+      createApiSdkGMTurnPort(model).run({
+        system: "Fixture system prompt",
+        messages: [{ role: "user", content: "Count them" }],
+        tools: [echoTool],
+        resolveActiveToolNames: () => ["host_echo"],
+        toolContext: { sessionId: "session-owned" } as ToolContext,
+        stepCap: 2,
+        stream: { delta: () => {}, flush: () => {} },
+      })
+    );
+    endChatTurnSpan(turn.span, "ok");
+
+    expect(result.narration).toBe("Two brass counters settle on the table.");
+
+    const spans = spanExporter.getFinishedSpans();
+    const recovery = spans.filter((span) => span.name === "frame:narration_recovery");
+    expect(recovery).toHaveLength(1);
+    expect(recovery[0].attributes["frame.phase"]).toBe("NARRATE");
+    expect(recovery[0].status.code).toBe(SpanStatusCode.OK);
+    // The tool-disabled continuation is not a model step: only the two
+    // tool steps of the main loop are counted.
+    expect(spans.filter((span) => span.name === "frame:model_step")).toHaveLength(2);
+
+    const parent = spans.find((span) => span.name === "chat:turn");
+    expect(parent?.attributes["frame.recovery_pass"]).toBe(true);
+    expect(recovery[0].parentSpanContext?.spanId).toBe(parent?.spanContext().spanId);
+  });
+
+  it("ends the frame:tool span and propagates the error when a tool throws", async () => {
+    const failure = new Error("Synthetic tool failure");
+    // Handler throws become bounded denial results by design (see
+    // guarded-tool-dispatch), so the propagating throw is a gate throw —
+    // the path the adapter must rethrow unchanged.
+    const throwingTool: DispatchableSharedTool = {
+      ...echoTool,
+      name: "host_throws",
+      gate: () => {
+        throw failure;
+      },
+    };
+    const tools = toAISDKTools([throwingTool], { sessionId: "session-owned" } as ToolContext);
+    await expect(
+      tools.host_throws.execute?.(
+        { sessionId: "session-owned", value: 1 },
+        { toolCallId: "call-throw", messages: [] }
+      )
+    ).rejects.toBe(failure);
+
+    const toolSpans = spanExporter.getFinishedSpans().filter((span) => span.name === "frame:tool");
+    expect(toolSpans).toHaveLength(1);
+    expect(toolSpans[0].attributes["tool.name"]).toBe("host_throws");
+    expect(toolSpans[0].status.code).toBe(SpanStatusCode.ERROR);
   });
 });
