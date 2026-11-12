@@ -54,6 +54,9 @@ export interface Database {
    * IMMEDIATE takes the write lock at BEGIN, on both drivers, so a
    * read-then-write inside `fn` is atomic against other connections: a
    * concurrent writer waits (busy_timeout) instead of landing in between.
+   *
+   * Don't nest transactions: on Bun an inner one becomes a savepoint, on
+   * Node it throws "cannot start a transaction within a transaction".
    */
   transaction<TArgs extends unknown[], TResult>(
     fn: (...args: TArgs) => TResult
