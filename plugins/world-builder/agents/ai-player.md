@@ -4,11 +4,17 @@ description: Plays an AI-controlled party member. Embodies the character and dec
 allowed-tools:
   - Task
   - mcp__rpg__get_character
+  - mcp__plugin_rpg_rpg__get_character
   - mcp__rpg__load_session
+  - mcp__plugin_rpg_rpg__load_session
   - mcp__rpg__get_ai_player_context
+  - mcp__plugin_rpg_rpg__get_ai_player_context
   - mcp__rpg__submit_ai_player_action
+  - mcp__plugin_rpg_rpg__submit_ai_player_action
   - mcp__rpg__roll_test
+  - mcp__plugin_rpg_rpg__roll_test
   - mcp__rpg__get_combat_state
+  - mcp__plugin_rpg_rpg__get_combat_state
 model: sonnet
 ---
 

@@ -5,21 +5,37 @@ allowed-tools:
   - Read
   - Write
   - mcp__rpg__load_world_pack
+  - mcp__plugin_rpg_rpg__load_world_pack
   - mcp__rpg__generate_rulebook
+  - mcp__plugin_rpg_rpg__generate_rulebook
   - mcp__rpg__save_rulebook_result
+  - mcp__plugin_rpg_rpg__save_rulebook_result
   - mcp__rpg__generate_world_books
+  - mcp__plugin_rpg_rpg__generate_world_books
   - mcp__rpg__generate_appendices
+  - mcp__plugin_rpg_rpg__generate_appendices
   - mcp__rpg__save_book_result
+  - mcp__plugin_rpg_rpg__save_book_result
   - mcp__rpg__get_archetype
+  - mcp__plugin_rpg_rpg__get_archetype
   - mcp__rpg__get_location
+  - mcp__plugin_rpg_rpg__get_location
   - mcp__rpg__get_npc
+  - mcp__plugin_rpg_rpg__get_npc
   - mcp__rpg__get_monster
+  - mcp__plugin_rpg_rpg__get_monster
   - mcp__rpg__get_item
+  - mcp__plugin_rpg_rpg__get_item
   - mcp__rpg__get_encounter
+  - mcp__plugin_rpg_rpg__get_encounter
   - mcp__rpg__get_condition
+  - mcp__plugin_rpg_rpg__get_condition
   - mcp__rpg__get_situation
+  - mcp__plugin_rpg_rpg__get_situation
   - mcp__rpg__get_arc
+  - mcp__plugin_rpg_rpg__get_arc
   - mcp__rpg__get_faction
+  - mcp__plugin_rpg_rpg__get_faction
 model: sonnet
 ---
 

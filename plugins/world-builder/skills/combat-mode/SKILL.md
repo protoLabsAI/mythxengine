@@ -7,41 +7,71 @@ allowed-tools:
   - AskUserQuestion
   # Dice tools
   - mcp__rpg__roll_dice
+  - mcp__plugin_rpg_rpg__roll_dice
   - mcp__rpg__roll_test
+  - mcp__plugin_rpg_rpg__roll_test
   # Stress tools (FitD meta-currency)
   - mcp__rpg__push_roll
+  - mcp__plugin_rpg_rpg__push_roll
   - mcp__rpg__resist_consequence
+  - mcp__plugin_rpg_rpg__resist_consequence
   - mcp__rpg__recover_stress
+  - mcp__plugin_rpg_rpg__recover_stress
   - mcp__rpg__flashback
+  - mcp__plugin_rpg_rpg__flashback
   # Character tools
   - mcp__rpg__create_character
+  - mcp__plugin_rpg_rpg__create_character
   - mcp__rpg__get_character
+  - mcp__plugin_rpg_rpg__get_character
   - mcp__rpg__heal_character
+  - mcp__plugin_rpg_rpg__heal_character
   - mcp__rpg__damage_character
+  - mcp__plugin_rpg_rpg__damage_character
   - mcp__rpg__apply_condition
+  - mcp__plugin_rpg_rpg__apply_condition
   - mcp__rpg__remove_condition
+  - mcp__plugin_rpg_rpg__remove_condition
   - mcp__rpg__list_characters
+  - mcp__plugin_rpg_rpg__list_characters
   - mcp__rpg__delete_character
+  - mcp__plugin_rpg_rpg__delete_character
   # Combat tools
   - mcp__rpg__start_combat
+  - mcp__plugin_rpg_rpg__start_combat
   - mcp__rpg__roll_initiative
+  - mcp__plugin_rpg_rpg__roll_initiative
   - mcp__rpg__attack
+  - mcp__plugin_rpg_rpg__attack
   - mcp__rpg__apply_damage
+  - mcp__plugin_rpg_rpg__apply_damage
   - mcp__rpg__add_combat_condition
+  - mcp__plugin_rpg_rpg__add_combat_condition
   - mcp__rpg__next_turn
+  - mcp__plugin_rpg_rpg__next_turn
   - mcp__rpg__end_combat
+  - mcp__plugin_rpg_rpg__end_combat
   - mcp__rpg__get_combat_state
+  - mcp__plugin_rpg_rpg__get_combat_state
   # Clock tools (for auto-tick during combat)
   - mcp__rpg__start_situation_clock
+  - mcp__plugin_rpg_rpg__start_situation_clock
   - mcp__rpg__tick_clock
+  - mcp__plugin_rpg_rpg__tick_clock
   - mcp__rpg__get_active_clocks
+  - mcp__plugin_rpg_rpg__get_active_clocks
   - mcp__rpg__reveal_clock
+  - mcp__plugin_rpg_rpg__reveal_clock
   # Session notes (combat logging)
   - mcp__rpg__add_note
+  - mcp__plugin_rpg_rpg__add_note
   # Lookup (combat reference)
   - mcp__rpg__quick_research
+  - mcp__plugin_rpg_rpg__quick_research
   - mcp__rpg__batch_lookup
+  - mcp__plugin_rpg_rpg__batch_lookup
   - mcp__rpg__lookup_rule
+  - mcp__plugin_rpg_rpg__lookup_rule
 ---
 
 # Combat Mode — Focused Tactical Play

@@ -9,15 +9,25 @@ allowed-tools:
   - Read
   - Write
   - mcp__rpg__list_world_packs
+  - mcp__plugin_rpg_rpg__list_world_packs
   - mcp__rpg__load_world_summary
+  - mcp__plugin_rpg_rpg__load_world_summary
   - mcp__rpg__start_augmentation
+  - mcp__plugin_rpg_rpg__start_augmentation
   - mcp__rpg__merge_augmentation
+  - mcp__plugin_rpg_rpg__merge_augmentation
   - mcp__rpg__get_archetype
+  - mcp__plugin_rpg_rpg__get_archetype
   - mcp__rpg__get_location
+  - mcp__plugin_rpg_rpg__get_location
   - mcp__rpg__get_npc
+  - mcp__plugin_rpg_rpg__get_npc
   - mcp__rpg__get_monster
+  - mcp__plugin_rpg_rpg__get_monster
   - mcp__rpg__get_item
+  - mcp__plugin_rpg_rpg__get_item
   - mcp__rpg__get_encounter
+  - mcp__plugin_rpg_rpg__get_encounter
 ---
 
 # World Augmentation Flow
@@ -68,6 +78,7 @@ Current Content in <world name>:
 Use `AskUserQuestion` to understand what user wants:
 
 ### Step 1: Content Types
+
 ```
 header: "Content Types"
 question: "What do you want to add? (select all that apply)"
@@ -88,7 +99,9 @@ options:
 ```
 
 ### Step 2: Quantities
+
 For each selected type, ask:
+
 ```
 header: "Monsters"
 question: "How many monsters do you want to add?"
@@ -102,6 +115,7 @@ options:
 ```
 
 ### Step 3: Theme (Optional)
+
 ```
 header: "Theme"
 question: "Is there a theme or focus for this content?"
@@ -190,6 +204,7 @@ ENCOUNTERS (2):
 ```
 
 Ask for confirmation:
+
 ```
 header: "Confirm"
 question: "Add this content to the world pack?"
@@ -257,13 +272,14 @@ options:
 ```
 
 If "Add more content", return to Phase 3.
-If "View content", use get_* tools to show details.
+If "View content", use get\_\* tools to show details.
 
 ---
 
 ## Content Integration
 
 When `autoLink: true`:
+
 - NPCs with `locations` array → added to those locations' NPC lists
 - Encounters with `locationId` → added to that location's encounter list
 - New monsters referenced in encounters → validated against existing + new monsters

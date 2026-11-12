@@ -10,47 +10,86 @@ allowed-tools:
   - Write
   # World generation tools
   - mcp__rpg__generate_world_seed
+  - mcp__plugin_rpg_rpg__generate_world_seed
   - mcp__rpg__generate_archetypes
+  - mcp__plugin_rpg_rpg__generate_archetypes
   - mcp__rpg__generate_monsters
+  - mcp__plugin_rpg_rpg__generate_monsters
   - mcp__rpg__generate_items
+  - mcp__plugin_rpg_rpg__generate_items
   - mcp__rpg__generate_encounters
+  - mcp__plugin_rpg_rpg__generate_encounters
   - mcp__rpg__generate_locations
+  - mcp__plugin_rpg_rpg__generate_locations
   - mcp__rpg__generate_npcs
+  - mcp__plugin_rpg_rpg__generate_npcs
   - mcp__rpg__generate_conditions
+  - mcp__plugin_rpg_rpg__generate_conditions
   - mcp__rpg__generate_factions
+  - mcp__plugin_rpg_rpg__generate_factions
   - mcp__rpg__generate_narrative
+  - mcp__plugin_rpg_rpg__generate_narrative
   - mcp__rpg__generate_situations
+  - mcp__plugin_rpg_rpg__generate_situations
   - mcp__rpg__generate_arcs
+  - mcp__plugin_rpg_rpg__generate_arcs
   - mcp__rpg__resume_generation
+  - mcp__plugin_rpg_rpg__resume_generation
   - mcp__rpg__get_generation_status
+  - mcp__plugin_rpg_rpg__get_generation_status
   - mcp__rpg__batch_generate
+  - mcp__plugin_rpg_rpg__batch_generate
   # World pack tools
   - mcp__rpg__save_generation_result
+  - mcp__plugin_rpg_rpg__save_generation_result
   - mcp__rpg__assemble_world_pack
+  - mcp__plugin_rpg_rpg__assemble_world_pack
   - mcp__rpg__validate_world_pack
+  - mcp__plugin_rpg_rpg__validate_world_pack
   - mcp__rpg__export_world_pack
+  - mcp__plugin_rpg_rpg__export_world_pack
   - mcp__rpg__list_world_packs
+  - mcp__plugin_rpg_rpg__list_world_packs
   - mcp__rpg__load_world_pack
+  - mcp__plugin_rpg_rpg__load_world_pack
   - mcp__rpg__load_world_summary
+  - mcp__plugin_rpg_rpg__load_world_summary
   - mcp__rpg__delete_world_pack
+  - mcp__plugin_rpg_rpg__delete_world_pack
   - mcp__rpg__get_archetype
+  - mcp__plugin_rpg_rpg__get_archetype
   - mcp__rpg__get_location
+  - mcp__plugin_rpg_rpg__get_location
   - mcp__rpg__get_npc
+  - mcp__plugin_rpg_rpg__get_npc
   - mcp__rpg__get_monster
+  - mcp__plugin_rpg_rpg__get_monster
   - mcp__rpg__get_item
+  - mcp__plugin_rpg_rpg__get_item
   - mcp__rpg__get_encounter
+  - mcp__plugin_rpg_rpg__get_encounter
   - mcp__rpg__get_condition
+  - mcp__plugin_rpg_rpg__get_condition
   - mcp__rpg__get_situation
+  - mcp__plugin_rpg_rpg__get_situation
   - mcp__rpg__get_arc
+  - mcp__plugin_rpg_rpg__get_arc
   - mcp__rpg__get_faction
+  - mcp__plugin_rpg_rpg__get_faction
   # World expansion tools
   - mcp__rpg__expand_location
+  - mcp__plugin_rpg_rpg__expand_location
   - mcp__rpg__expand_archetype
+  - mcp__plugin_rpg_rpg__expand_archetype
   - mcp__rpg__expand_npc
+  - mcp__plugin_rpg_rpg__expand_npc
   - mcp__rpg__expand_monster
+  - mcp__plugin_rpg_rpg__expand_monster
   # World augmentation tools
   - mcp__rpg__start_augmentation
+  - mcp__plugin_rpg_rpg__start_augmentation
   - mcp__rpg__merge_augmentation
+  - mcp__plugin_rpg_rpg__merge_augmentation
 ---
 
 # World-Building Mode — Complete World Creation

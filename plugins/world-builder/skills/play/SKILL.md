@@ -6,74 +6,138 @@ allowed-tools:
   - Task
   - AskUserQuestion
   - mcp__rpg__list_sessions
+  - mcp__plugin_rpg_rpg__list_sessions
   - mcp__rpg__load_session
+  - mcp__plugin_rpg_rpg__load_session
   - mcp__rpg__create_session
+  - mcp__plugin_rpg_rpg__create_session
   - mcp__rpg__delete_session
+  - mcp__plugin_rpg_rpg__delete_session
   - mcp__rpg__generate_world_seed
+  - mcp__plugin_rpg_rpg__generate_world_seed
   - mcp__rpg__save_generation_result
+  - mcp__plugin_rpg_rpg__save_generation_result
   - mcp__rpg__assemble_world_pack
+  - mcp__plugin_rpg_rpg__assemble_world_pack
   - mcp__rpg__validate_world_pack
+  - mcp__plugin_rpg_rpg__validate_world_pack
   - mcp__rpg__load_world_pack
+  - mcp__plugin_rpg_rpg__load_world_pack
   - mcp__rpg__load_world_summary
+  - mcp__plugin_rpg_rpg__load_world_summary
   - mcp__rpg__list_world_packs
+  - mcp__plugin_rpg_rpg__list_world_packs
   # Entity lookup tools (for on-demand details)
   - mcp__rpg__get_archetype
+  - mcp__plugin_rpg_rpg__get_archetype
   - mcp__rpg__get_location
+  - mcp__plugin_rpg_rpg__get_location
   - mcp__rpg__get_npc
+  - mcp__plugin_rpg_rpg__get_npc
   - mcp__rpg__get_monster
+  - mcp__plugin_rpg_rpg__get_monster
   - mcp__rpg__get_item
+  - mcp__plugin_rpg_rpg__get_item
   - mcp__rpg__get_encounter
+  - mcp__plugin_rpg_rpg__get_encounter
   - mcp__rpg__get_condition
+  - mcp__plugin_rpg_rpg__get_condition
   - mcp__rpg__get_situation
+  - mcp__plugin_rpg_rpg__get_situation
   - mcp__rpg__get_arc
+  - mcp__plugin_rpg_rpg__get_arc
   - mcp__rpg__get_faction
+  - mcp__plugin_rpg_rpg__get_faction
   - mcp__rpg__quick_research
+  - mcp__plugin_rpg_rpg__quick_research
   - mcp__rpg__batch_lookup
+  - mcp__plugin_rpg_rpg__batch_lookup
   - mcp__rpg__list_characters
+  - mcp__plugin_rpg_rpg__list_characters
   - mcp__rpg__get_character
+  - mcp__plugin_rpg_rpg__get_character
   - mcp__rpg__create_character
+  - mcp__plugin_rpg_rpg__create_character
   - mcp__rpg__heal_character
+  - mcp__plugin_rpg_rpg__heal_character
   - mcp__rpg__damage_character
+  - mcp__plugin_rpg_rpg__damage_character
   - mcp__rpg__apply_condition
+  - mcp__plugin_rpg_rpg__apply_condition
   - mcp__rpg__remove_condition
+  - mcp__plugin_rpg_rpg__remove_condition
   - mcp__rpg__roll_test
+  - mcp__plugin_rpg_rpg__roll_test
   - mcp__rpg__roll_dice
+  - mcp__plugin_rpg_rpg__roll_dice
   - mcp__rpg__start_combat
+  - mcp__plugin_rpg_rpg__start_combat
   - mcp__rpg__roll_initiative
+  - mcp__plugin_rpg_rpg__roll_initiative
   - mcp__rpg__attack
+  - mcp__plugin_rpg_rpg__attack
   - mcp__rpg__apply_damage
+  - mcp__plugin_rpg_rpg__apply_damage
   - mcp__rpg__add_combat_condition
+  - mcp__plugin_rpg_rpg__add_combat_condition
   - mcp__rpg__next_turn
+  - mcp__plugin_rpg_rpg__next_turn
   - mcp__rpg__end_combat
+  - mcp__plugin_rpg_rpg__end_combat
   - mcp__rpg__get_combat_state
+  - mcp__plugin_rpg_rpg__get_combat_state
   - mcp__rpg__add_note
+  - mcp__plugin_rpg_rpg__add_note
   - mcp__rpg__search_notes
+  - mcp__plugin_rpg_rpg__search_notes
   - mcp__rpg__get_time
+  - mcp__plugin_rpg_rpg__get_time
   - mcp__rpg__set_time
+  - mcp__plugin_rpg_rpg__set_time
   - mcp__rpg__advance_time
+  - mcp__plugin_rpg_rpg__advance_time
   - mcp__rpg__add_deadline
+  - mcp__plugin_rpg_rpg__add_deadline
   - mcp__rpg__remove_deadline
+  - mcp__plugin_rpg_rpg__remove_deadline
   # Play mode
   - mcp__rpg__set_play_mode
+  - mcp__plugin_rpg_rpg__set_play_mode
   # Player management (multi-player support)
   - mcp__rpg__create_player
+  - mcp__plugin_rpg_rpg__create_player
   - mcp__rpg__get_player
+  - mcp__plugin_rpg_rpg__get_player
   - mcp__rpg__list_players
+  - mcp__plugin_rpg_rpg__list_players
   - mcp__rpg__update_player
+  - mcp__plugin_rpg_rpg__update_player
   - mcp__rpg__delete_player
+  - mcp__plugin_rpg_rpg__delete_player
   - mcp__rpg__assign_character
+  - mcp__plugin_rpg_rpg__assign_character
   # Turn coordination
   - mcp__rpg__start_turns
+  - mcp__plugin_rpg_rpg__start_turns
   - mcp__rpg__get_current_turn
+  - mcp__plugin_rpg_rpg__get_current_turn
   - mcp__rpg__advance_turn
+  - mcp__plugin_rpg_rpg__advance_turn
   - mcp__rpg__end_turns
+  - mcp__plugin_rpg_rpg__end_turns
   - mcp__rpg__request_player_input
+  - mcp__plugin_rpg_rpg__request_player_input
   - mcp__rpg__submit_player_action
+  - mcp__plugin_rpg_rpg__submit_player_action
   - mcp__rpg__get_ai_player_context
+  - mcp__plugin_rpg_rpg__get_ai_player_context
   - mcp__rpg__submit_ai_player_action
+  - mcp__plugin_rpg_rpg__submit_ai_player_action
   # Book generation tools
   - mcp__rpg__generate_rulebook
+  - mcp__plugin_rpg_rpg__generate_rulebook
   - mcp__rpg__generate_world_books
+  - mcp__plugin_rpg_rpg__generate_world_books
 ---
 
 # RPG Game Master
