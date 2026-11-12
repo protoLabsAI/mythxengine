@@ -251,6 +251,9 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
   };
 
   if (config.abilities?.replace) {
+    if (config.abilities.add || config.abilities.override) {
+      errors.push("Cannot use 'replace' together with 'add' or 'override'");
+    }
     if (config.abilities.replace.length === 0) {
       errors.push("abilities.replace cannot be empty");
     }
@@ -264,11 +267,7 @@ export function validateRulesConfig(config: WorldRulesConfig): string[] {
         errors.push(`Cannot add ability ${ability.id}: conflicts with base ability`);
       }
     }
-    // An id already taken by `replace` is a duplicate too
-    checkAbilities(
-      config.abilities.add,
-      new Set((config.abilities.replace ?? []).map((a) => a.id))
-    );
+    checkAbilities(config.abilities.add, new Set<string>());
   }
 
   if (config.abilities?.override) {
