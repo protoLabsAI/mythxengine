@@ -15,8 +15,10 @@
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MockLanguageModelV3 } from "ai/test";
+import { SpanStatusCode } from "@opentelemetry/api";
 import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
 import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
+import type { HostGMTurnPort } from "../../gm-turn/host-turn";
 import {
   CharacterInventorySchema,
   createEmptyPsychology,
@@ -209,5 +211,111 @@ describe("runFrameTurn child telemetry through the production executor", () => {
     expect(recovery).toBeDefined();
     expect(recovery.attributes["frame.phase"]).toBe("NARRATE");
     expect(recovery.parentSpanContext?.spanId).toBe(turn.spanContext().spanId);
+  });
+});
+
+describe("runFrameTurn OFFER telemetry and player-facing timings (#873 part 2)", () => {
+  it("wraps projection and the beat commit in OFFER spans under chat:turn", async () => {
+    scriptedModel([
+      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      { text: "The quay falls quiet." },
+    ]);
+
+    await runFrameTurn(sessionId, { text: "Look around" });
+
+    const [turn] = spansByName("chat:turn");
+    expect(turn).toBeDefined();
+    const [projection] = spansByName("frame:projection");
+    const [commit] = spansByName("frame:commit");
+    for (const child of [projection, commit]) {
+      expect(child).toBeDefined();
+      expect(child.attributes["frame.phase"]).toBe("OFFER");
+      expect(child.status.code).toBe(SpanStatusCode.OK);
+      expect(child.parentSpanContext?.spanId).toBe(turn.spanContext().spanId);
+    }
+  });
+
+  it("records ms_to_frame and, when prose streamed, ms_to_first_narration", async () => {
+    scriptedModel([{ text: "The quay falls quiet." }]);
+
+    await runFrameTurn(sessionId, { text: "Look around" });
+
+    const [turn] = spansByName("chat:turn");
+    const msToFrame = turn.attributes["frame.ms_to_frame"];
+    const msToFirstNarration = turn.attributes["frame.ms_to_first_narration"];
+    expect(typeof msToFrame).toBe("number");
+    expect(typeof msToFirstNarration).toBe("number");
+    expect(msToFirstNarration as number).toBeGreaterThanOrEqual(0);
+    // Words reach the player no later than the frame commits.
+    expect(msToFirstNarration as number).toBeLessThanOrEqual(msToFrame as number);
+  });
+
+  it("leaves ms_to_first_narration off a turn that never streamed prose", async () => {
+    // A tool step, an empty stop, then an empty recovery pass: the turn
+    // resolves on fallback narration with no delta ever streamed.
+    scriptedModel([
+      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      {},
+      {},
+    ]);
+
+    const frame = await runFrameTurn(sessionId, { text: "Look around" });
+
+    expect(frame.narration).toBe("The moment passes in silence.");
+    const [turn] = spansByName("chat:turn");
+    expect(typeof turn.attributes["frame.ms_to_frame"]).toBe("number");
+    expect(turn.attributes["frame.ms_to_first_narration"]).toBeUndefined();
+  });
+
+  it("ends the chat:turn span when the port itself throws", async () => {
+    const turnPort: HostGMTurnPort = {
+      transport: "native",
+      async run() {
+        throw new Error("Synthetic port failure");
+      },
+    };
+
+    await expect(runFrameTurn(sessionId, { text: "Look" }, { turnPort })).rejects.toThrow(
+      "Synthetic port failure"
+    );
+
+    // The exporter only sees ENDED spans, so appearing here IS the proof
+    // the span closed. Neither OFFER span opened: the throw came first.
+    const [turn] = spansByName("chat:turn");
+    expect(turn).toBeDefined();
+    expect(turn.status.code).toBe(SpanStatusCode.ERROR);
+    expect(spansByName("frame:projection")).toHaveLength(0);
+    expect(spansByName("frame:commit")).toHaveLength(0);
+  });
+
+  it("ends an open projection span when the turn throws past it", async () => {
+    // The projection's own failure mode: the session vanishes mid-turn,
+    // projectGameFrame returns null, and the executor throws while the
+    // frame:projection span is still open.
+    const turnPort: HostGMTurnPort = {
+      transport: "native",
+      async run() {
+        await getSessionManager().delete(sessionId);
+        return {
+          steps: [],
+          narration: "Gone.",
+          finishReason: "stop",
+          outcome: "ok",
+          toolsUsed: [],
+        };
+      },
+    };
+
+    await expect(runFrameTurn(sessionId, { text: "Look" }, { turnPort })).rejects.toThrow(
+      `Session disappeared during turn: ${sessionId}`
+    );
+
+    const [turn] = spansByName("chat:turn");
+    const [projection] = spansByName("frame:projection");
+    expect(turn.status.code).toBe(SpanStatusCode.ERROR);
+    expect(projection).toBeDefined();
+    expect(projection.status.code).toBe(SpanStatusCode.ERROR);
+    expect(projection.parentSpanContext?.spanId).toBe(turn.spanContext().spanId);
+    expect(spansByName("frame:commit")).toHaveLength(0);
   });
 });
