@@ -198,6 +198,69 @@ describe("stress tools honour the world's stressConfig", () => {
     expect(output.stress.max).toBe(20);
   });
 
+  it("every tool that creates a tracker keeps the world's startingMinimum", async () => {
+    const config = { maxStress: 20, startingMinimum: 2 };
+
+    const flash = makeCtx(makeSession(), config);
+    await flashbackTool.handler(
+      { sessionId: "s1", characterId: "char-1", description: "a first-session flashback" },
+      flash.ctx
+    );
+    expect(flash.stressOf()?.minimum).toBe(2);
+
+    const push = makeCtx(makeSession(), config);
+    await pushRollTool.handler(
+      PushRollInputSchema.parse({
+        sessionId: "s1",
+        characterId: "char-1",
+        originalRoll: 8,
+        originalMargin: -6,
+      }),
+      push.ctx
+    );
+    expect(push.stressOf()?.minimum).toBe(2);
+
+    const resist = makeCtx(makeSession(), config);
+    await resistConsequenceTool.handler(
+      { sessionId: "s1", characterId: "char-1", severity: "minor", resistAbility: "CON" },
+      resist.ctx
+    );
+    expect(resist.stressOf()?.minimum).toBe(2);
+  });
+
+  it("flashback on a tracker-less character spends from the world's startingMinimum", async () => {
+    const { ctx, stressOf } = makeCtx(makeSession(), {
+      maxStress: 20,
+      startingMinimum: 2,
+      flashbackCost: 2,
+    });
+
+    const output = await flashbackTool.handler(
+      { sessionId: "s1", characterId: "char-1", description: "a first-session flashback" },
+      ctx
+    );
+
+    expect(output.stress.previous).toBe(2); // the minimum, not 0
+    expect(stressOf()).toEqual({ current: 4, max: 20, minimum: 2 });
+  });
+
+  it("resist_consequence on a tracker-less character spends from the world's startingMinimum", async () => {
+    const { ctx, stressOf } = makeCtx(makeSession(), {
+      maxStress: 20,
+      startingMinimum: 2,
+      resistSeverityCosts: { minor: 4, moderate: 5, severe: 6 },
+      resistThreshold: 1000, // never reduced, so the cost is exact
+    });
+
+    const envelope = await resistConsequenceTool.handler(
+      { sessionId: "s1", characterId: "char-1", severity: "minor", resistAbility: "CON" },
+      ctx
+    );
+
+    expect(envelope.state_delta.stress.previous).toBe(2); // the minimum, not 0
+    expect(stressOf()).toEqual({ current: 6, max: 20, minimum: 2 });
+  });
+
   it("get_stress scales its hint bands to the tracker's max", async () => {
     const { ctx } = makeCtx(makeSession({ current: 8, max: 20 }), {});
 

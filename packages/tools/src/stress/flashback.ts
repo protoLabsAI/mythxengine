@@ -68,8 +68,13 @@ export const flashbackTool = defineSharedTool({
     requireStressSpends(rules, "A flashback");
     const stressConfig = rules.rules.mechanics.stressConfig;
 
-    // Ensure stress tracker exists
+    // Ensure stress tracker exists — assigned before the engine runs:
+    // engineFlashback reads character.stress, so a character without one
+    // must start from the world's configured minimum, not 0.
     const stress = ensureStressTracker(character, stressConfig);
+    if (!character.stress) {
+      character.stress = stress;
+    }
     const previousStress = stress.current;
 
     // Execute flashback using engine function
@@ -79,9 +84,6 @@ export const flashbackTool = defineSharedTool({
     });
 
     // Update character stress
-    if (!character.stress) {
-      character.stress = { current: 0, max: stress.max };
-    }
     character.stress.current = result.newStress;
 
     // Handle trauma if triggered

@@ -190,8 +190,10 @@ export const pushRollTool = defineSharedTool({
       config: stressConfig,
     });
 
+    // Keep the ensured tracker so the world's configured minimum survives
+    // on a character without one.
     if (!character.stress) {
-      character.stress = { current: 0, max: stress.max };
+      character.stress = stress;
     }
     character.stress.current = result.newStress;
 
