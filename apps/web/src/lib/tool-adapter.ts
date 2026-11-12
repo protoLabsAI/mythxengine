@@ -4,6 +4,14 @@ import { endChildSpan, startChildSpan } from "@mythxengine/agents";
 import type { ToolContext } from "@mythxengine/types";
 import { dispatchSharedTool, type DispatchableSharedTool } from "./guarded-tool-dispatch";
 
+/** Per-execution telemetry for a tool set, e.g. frame:tool during a frame turn. */
+export interface ToolSpanOptions {
+  /** Span name, e.g. "frame:tool". */
+  name: string;
+  /** Value recorded as the frame.phase attribute, e.g. "RESOLVE". */
+  phase: string;
+}
+
 /**
  * Only the transport shape lives here. All execution goes through the shared
  * schema, gate and lifecycle boundary so native adapters can reuse it too.
@@ -16,7 +24,8 @@ export function toAISDKTools(
     tool: DispatchableSharedTool;
     input: unknown;
     execute: () => Promise<unknown>;
-  }) => Promise<unknown>
+  }) => Promise<unknown>,
+  spanOptions?: ToolSpanOptions
 ): ToolSet {
   const result: ToolSet = {};
 
@@ -24,13 +33,17 @@ export function toAISDKTools(
     result[t.name] = tool({
       description: t.description,
       inputSchema: t.inputSchema,
-      // The frame:tool span is telemetry only (#863 phase 0): it ends on
+      // The tool span is telemetry only (#863 phase 0) and opt-in: only the
+      // frame turn passes spanOptions, so surfaces outside the frame loop
+      // (e.g. world-gen chat) emit no frame-labelled spans. It ends on
       // success and on throw, and a thrown error is rethrown unchanged.
       execute: async (input: unknown, options: ToolExecutionOptions) => {
-        const span = startChildSpan("frame:tool", {
-          "tool.name": t.name,
-          "frame.phase": "RESOLVE",
-        });
+        const span = spanOptions
+          ? startChildSpan(spanOptions.name, {
+              "tool.name": t.name,
+              "frame.phase": spanOptions.phase,
+            })
+          : null;
         try {
           const output = await (executeTool
             ? executeTool({
@@ -40,10 +53,10 @@ export function toAISDKTools(
                 execute: () => dispatchSharedTool(t, input, ctx),
               })
             : dispatchSharedTool(t, input, ctx));
-          endChildSpan(span, "ok");
+          if (span) endChildSpan(span, "ok");
           return output;
         } catch (err) {
-          endChildSpan(span, err);
+          if (span) endChildSpan(span, err);
           throw err;
         }
       },

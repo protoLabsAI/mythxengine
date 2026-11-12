@@ -18,6 +18,20 @@ import type {
   HostGMTurnToolResult,
 } from "./host-turn";
 
+/**
+ * Preserve a non-Error stream failure (e.g. a {code, retryAfter} object) in
+ * the thrown message instead of collapsing it to "[object Object]".
+ */
+function toStreamError(value: unknown): Error {
+  if (value instanceof Error) return value;
+  if (typeof value === "string") return new Error(value);
+  try {
+    return new Error(JSON.stringify(value) ?? String(value));
+  } catch {
+    return new Error(String(value));
+  }
+}
+
 function normalizeToolResults(results: readonly unknown[]): HostGMTurnToolResult[] {
   return results.flatMap((candidate) => {
     if (!candidate || typeof candidate !== "object") return [];
@@ -62,7 +76,10 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
     transport: "api-sdk",
     async run(request: HostGMTurnRequest): Promise<HostGMTurnResult> {
       const messages: ModelMessage[] = request.messages;
-      const tools = toAISDKTools(request.tools, request.toolContext, request.executeTool);
+      const tools = toAISDKTools(request.tools, request.toolContext, request.executeTool, {
+        name: "frame:tool",
+        phase: "RESOLVE",
+      });
       const allowedToolNames = new Set(Object.keys(tools));
 
       const result = streamText({
@@ -161,7 +178,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
       request.stream.flush();
 
       if (streamError !== undefined) {
-        throw streamError instanceof Error ? streamError : new Error(String(streamError));
+        throw toStreamError(streamError);
       }
 
       const sdkSteps = await result.steps;

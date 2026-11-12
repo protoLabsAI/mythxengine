@@ -232,6 +232,22 @@ describe("API SDK host GM-turn port", () => {
     expect(streamed).toEqual([]);
     expect(flushes).toBe(1);
   });
+
+  it("serializes a non-Error stream failure instead of throwing [object Object]", async () => {
+    const model = scriptedModel([{ error: { code: "rate_limit", retryAfter: 5 } }]);
+
+    const turn = createApiSdkGMTurnPort(model).run({
+      system: "Fixture system prompt",
+      messages: [{ role: "user", content: "Open the ledger" }],
+      tools: [echoTool],
+      resolveActiveToolNames: () => ["host_echo"],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stepCap: 2,
+      stream: { delta: () => {}, flush: () => {} },
+    });
+
+    await expect(turn).rejects.toThrow('{"code":"rate_limit","retryAfter":5}');
+  });
 });
 
 describe("GM-turn child telemetry", () => {
@@ -336,7 +352,12 @@ describe("GM-turn child telemetry", () => {
         throw failure;
       },
     };
-    const tools = toAISDKTools([throwingTool], { sessionId: "session-owned" } as ToolContext);
+    const tools = toAISDKTools(
+      [throwingTool],
+      { sessionId: "session-owned" } as ToolContext,
+      undefined,
+      { name: "frame:tool", phase: "RESOLVE" }
+    );
     await expect(
       tools.host_throws.execute?.(
         { sessionId: "session-owned", value: 1 },
@@ -348,5 +369,19 @@ describe("GM-turn child telemetry", () => {
     expect(toolSpans).toHaveLength(1);
     expect(toolSpans[0].attributes["tool.name"]).toBe("host_throws");
     expect(toolSpans[0].status.code).toBe(SpanStatusCode.ERROR);
+  });
+
+  it("emits no frame:tool span when toAISDKTools gets no span option (world-gen path)", async () => {
+    const tools = toAISDKTools([echoTool], { sessionId: "session-owned" } as ToolContext);
+    await expect(
+      tools.host_echo.execute?.(
+        { sessionId: "session-owned", value: 2 },
+        { toolCallId: "call-plain", messages: [] }
+      )
+    ).resolves.toEqual({ sessionId: "session-owned", doubled: 4 });
+
+    expect(
+      spanExporter.getFinishedSpans().filter((span) => span.name === "frame:tool")
+    ).toHaveLength(0);
   });
 });
