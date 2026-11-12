@@ -104,14 +104,24 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
   const { sessionId, worldPackId, phase, tone } = opts;
   const directProse = opts.narrationMode === "direct";
 
-  const baseTemplate = await getRawPrompt(PromptName.DeepAgentSystem);
+  // Direct mode (the frame transport) runs on the purpose-built Frame GM
+  // prompt (#863 §3.5 / §10.5): the GM narrates the beat itself, so the
+  // deep-agent orchestration slab — whose doctrine is "no orchestrator
+  // prose, dispatch everything" — is replaced wholesale rather than
+  // countermanded with an override block.
+  const baseTemplate = await getRawPrompt(
+    directProse ? PromptName.FrameGM : PromptName.DeepAgentSystem
+  );
   let pinned = compileTemplate(baseTemplate, {
     SESSION_ID: sessionId,
     WORLD_PACK_ID: worldPackId ?? "none",
   });
 
   if (phase) {
-    const phasePrompt = await loadPhasePrompt(phase);
+    // FrameGM already IS the gameplay prompt for the frame transport —
+    // phase-gameplay.md would re-import the dispatch doctrine and the
+    // showDialogue/requestCombatAction tool surface frames don't have.
+    const phasePrompt = directProse && phase === "gameplay" ? null : await loadPhasePrompt(phase);
     if (phasePrompt) pinned += "\n\n---\n\n" + phasePrompt;
   }
 
@@ -262,26 +272,10 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
   // when the moment genuinely fits. Lives in the pinned slab because
   // party composition is stable mid-session; if a companion
   // joins/leaves the cache takes one miss.
-  // Direct-prose override. The doctrine it supersedes is baked into
-  // system.md and phase-gameplay.md, which the chat path still needs, so
-  // it is countermanded here rather than forked. Placed last on purpose:
-  // it is the final word the model reads before the state slab.
-  if (directProse) {
-    pinned +=
-      "\n\n---\n\n" +
-      [
-        "## Narration mode: DIRECT (supersedes the orchestration rules above)",
-        "",
-        "Everything above about emitting tool calls only, never narrating, and routing every prose beat through `dispatch_subagent` **does not apply on this transport**. `dispatch_subagent` is not available to you here — do not attempt to call it.",
-        "",
-        "You are the narrator. One turn produces ONE beat:",
-        "",
-        "1. Call whatever engine tools the moment needs (rolls, damage, clocks, location, bands).",
-        "2. Then write the beat yourself, in prose, as your final message.",
-        "",
-        "The prose you write IS what the player reads. A turn that ends without it renders an empty frame.",
-      ].join("\n");
-  }
+  //
+  // (The "Narration mode: DIRECT" override that used to sit here is
+  // gone: direct mode now loads the purpose-built FrameGM base above,
+  // so there is no dispatch doctrine left to countermand.)
 
   const roster = buildPartyRoster(opts);
   if (roster) pinned += "\n\n---\n\n" + roster;

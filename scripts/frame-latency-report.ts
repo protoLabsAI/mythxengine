@@ -46,11 +46,14 @@
  *   1  missing credentials, or the Langfuse fetch/parse failed
  *   2  invalid or unknown options
  *
- * The OTel span attributes land nested under the observation's
- * `metadata.attributes` catch-all (Langfuse OTLP ingestion maps
- * unmapped span attributes there), so the fetch requests the
- * `metadata` field group with `expandMetadata=attributes` to avoid
- * the 200-char metadata truncation of the v2 observations API.
+ * The OTel span attributes land in the observation's metadata in one
+ * of three shapes, depending on the Langfuse server version: nested
+ * under a `metadata.attributes` catch-all as an object, nested as a
+ * JSON string encoding one, or flattened into top-level
+ * `attributes.<key>` metadata keys (what the live v2 observations API
+ * returns). The fetch requests the `metadata` field group with
+ * `expandMetadata=attributes` to avoid the 200-char metadata
+ * truncation of the v2 observations API.
  */
 
 import { resolve } from "node:path";
@@ -173,8 +176,9 @@ export interface LangfuseConfig {
 
 /**
  * The slice of a v2 observation this report reads. Extra fields are
- * stripped; `metadata` is the OTLP-ingestion shape where unmapped span
- * attributes nest under the `attributes` key.
+ * stripped; `metadata` carries the unmapped span attributes in one of
+ * the three OTLP-ingestion shapes `attributeRecord()` reads (nested
+ * object, nested JSON string, or flattened `attributes.<key>` keys).
  */
 export const LangfuseObservationSchema = z.object({
   id: z.string(),
@@ -267,9 +271,14 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The unmapped OTel span attributes of an observation. Langfuse nests
- * them under `metadata.attributes`; depending on the server version the
- * value arrives as an object or a JSON string.
+ * The unmapped OTel span attributes of an observation. Depending on
+ * the Langfuse server version they arrive in one of three shapes:
+ * nested under `metadata.attributes` as a plain object, nested as a
+ * JSON string encoding one, or flattened into top-level
+ * `attributes.<key>` metadata keys (what the live v2 observations API
+ * returns). The flattened shape is read with the `attributes.` prefix
+ * stripped; other keys (`scope.*`, `resourceAttributes.*`) are
+ * ignored. Returns {} when no shape is present.
  */
 export function attributeRecord(
   metadata: Record<string, unknown> | null | undefined
@@ -278,12 +287,20 @@ export function attributeRecord(
   if (typeof raw === "string") {
     try {
       const parsed: unknown = JSON.parse(raw);
-      return isPlainRecord(parsed) ? parsed : {};
+      if (isPlainRecord(parsed)) return parsed;
     } catch {
-      return {};
+      // Not JSON — fall through to the flattened shape.
+    }
+  } else if (isPlainRecord(raw)) {
+    return raw;
+  }
+  const flattened: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(metadata ?? {})) {
+    if (key.startsWith("attributes.")) {
+      flattened[key.slice("attributes.".length)] = value;
     }
   }
-  return isPlainRecord(raw) ? raw : {};
+  return flattened;
 }
 
 /** A finite number, accepting the string form Langfuse stores for metadata. */
@@ -295,11 +312,14 @@ export function asFiniteNumber(value: unknown): number | null {
   return null;
 }
 
-/** A boolean, accepting the string form Langfuse stores for metadata. */
+/** A boolean, accepting the string forms Langfuse stores for metadata ("true"/"True" etc., case-insensitive). */
 export function asBoolean(value: unknown): boolean | null {
   if (typeof value === "boolean") return value;
-  if (value === "true") return true;
-  if (value === "false") return false;
+  if (typeof value === "string") {
+    const normalized = value.toLowerCase();
+    if (normalized === "true") return true;
+    if (normalized === "false") return false;
+  }
   return null;
 }
 
