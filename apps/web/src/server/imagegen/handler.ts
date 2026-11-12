@@ -205,10 +205,20 @@ async function loadOwnedInitImage(
   let bytes: Buffer;
   try {
     bytes = await runtime.readFile(path);
-  } catch {
+  } catch (err) {
+    const fsCode = err instanceof Error ? (err as NodeJS.ErrnoException).code : undefined;
+    if (fsCode === "ENOENT" || fsCode === "ENOTDIR") {
+      throw new ClassifiedImageGenError(
+        "Reference image was not found in the session's media",
+        "INVALID_PARAMS"
+      );
+    }
+    // EACCES, EIO, ...: the file may well exist — the server failed to read
+    // it, so this is a storage fault, not a bad request.
+    console.error(`[ImageGen] Failed to read reference image ${path}:`, err);
     throw new ClassifiedImageGenError(
-      "Reference image was not found in the session's media",
-      "INVALID_PARAMS"
+      "Reference image could not be read from media storage",
+      "STORAGE_ERROR"
     );
   }
   return { bytes, filename, mimeType: imageMimeType(filename) };

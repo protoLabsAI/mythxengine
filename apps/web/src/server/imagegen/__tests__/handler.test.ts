@@ -263,6 +263,62 @@ describe("standalone image job lifecycle", () => {
     expect(vi.mocked(fetchImpl).mock.calls[0]?.[0]).toBe("http://pixelgen.test/generate/img2img");
   });
 
+  it("reports a missing img2img reference file as INVALID_PARAMS", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, readFile } = harness(fetchImpl);
+    readFile.mockRejectedValue(
+      Object.assign(new Error("ENOENT: no such file or directory"), { code: "ENOENT" })
+    );
+    const terminal = waitForTerminal(bus, "missing-reference");
+    const request = requestEvent("missing-reference");
+    request.payload = {
+      ...(request.payload as object),
+      mode: "img2img",
+      initImageUrl: `/api/media/${SESSION_ID}/reference.png`,
+      strength: 0.5,
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "missing-reference",
+      error: "Reference image was not found in the session's media",
+      code: "INVALID_PARAMS",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("reports a non-ENOENT reference read failure as STORAGE_ERROR and logs the cause", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, store, readFile } = harness(fetchImpl);
+    const readError = Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+    readFile.mockRejectedValue(readError);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    cleanups.push(() => consoleError.mockRestore());
+    const terminal = waitForTerminal(bus, "unreadable-reference");
+    const request = requestEvent("unreadable-reference");
+    request.payload = {
+      ...(request.payload as object),
+      mode: "img2img",
+      initImageUrl: `/api/media/${SESSION_ID}/reference.png`,
+      strength: 0.5,
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "unreadable-reference",
+      error: "Reference image could not be read from media storage",
+      code: "STORAGE_ERROR",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(store.get("unreadable-reference", SESSION_ID)?.error?.code).toBe("STORAGE_ERROR");
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining("Failed to read reference image"),
+      readError
+    );
+  });
+
   it("isolates active cancellation when two sessions reuse a request ID", async () => {
     const signals: AbortSignal[] = [];
     const fetchImpl = vi.fn(

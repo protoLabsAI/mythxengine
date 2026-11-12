@@ -47,7 +47,7 @@ export interface ImageGenResult {
 export interface ImageGenError {
   requestId: string;
   error: string;
-  code: "INVALID_PARAMS" | "GPU_ERROR" | "TIMEOUT" | "CANCELLED";
+  code: "INVALID_PARAMS" | "GPU_ERROR" | "TIMEOUT" | "CANCELLED" | "STORAGE_ERROR";
 }
 
 /**
@@ -150,16 +150,19 @@ const ImageGenerationProvenancePayloadSchema = z.object({
   seed: z.number().int().nullable(),
   requestedDimensions: ImageDimensionsPayloadSchema,
   outputDimensions: ImageDimensionsPayloadSchema,
-  controls: z.object({
-    negativePrompt: z.string().optional(),
-    steps: z.number().int().positive().optional(),
-    cfgScale: z.number().nonnegative().optional(),
-    pixelCleanup: z.boolean().optional(),
-    reducePalette: z.boolean().optional(),
-    maxColors: z.number().int().positive().optional(),
-    pixelUpscale: z.number().int().positive().optional(),
-    strength: z.number().min(0).max(1).optional(),
-  }),
+  controls: z
+    .object({
+      negativePrompt: z.string().optional(),
+      steps: z.number().int().positive().optional(),
+      cfgScale: z.number().nonnegative().optional(),
+      pixelCleanup: z.boolean().optional(),
+      reducePalette: z.boolean().optional(),
+      maxColors: z.number().int().positive().optional(),
+      pixelUpscale: z.number().int().positive().optional(),
+      pixelScale: z.number().int().positive().optional(),
+      strength: z.number().min(0).max(1).optional(),
+    })
+    .strict(),
   providerMetadata: z
     .object({
       nativeDimensions: ImageDimensionsPayloadSchema.optional(),
@@ -186,7 +189,7 @@ const ImageGenCompletePayloadSchema = z.object({
 const ImageGenErrorPayloadSchema = z.object({
   requestId: z.string(),
   error: z.string(),
-  code: z.enum(["INVALID_PARAMS", "GPU_ERROR", "TIMEOUT", "CANCELLED"]),
+  code: z.enum(["INVALID_PARAMS", "GPU_ERROR", "TIMEOUT", "CANCELLED", "STORAGE_ERROR"]),
 });
 
 const ImageGenMessageSchema = z.object({
