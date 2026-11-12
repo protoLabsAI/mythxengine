@@ -90,6 +90,23 @@ function frameAttrs(overrides: Record<string, unknown> = {}): Record<string, unk
   };
 }
 
+/**
+ * The live v2 observations API flattens the span attributes into
+ * top-level `attributes.<key>` metadata keys — no `attributes` key at
+ * all. Verbatim from a real observation captured 2026-11-12 during the
+ * br-3kh.2 baseline.
+ */
+function flattenedMetadata(): Record<string, unknown> {
+  return {
+    "scope.name": "mythxengine",
+    "resourceAttributes.service.name": "mythxengine-web",
+    "attributes.chat.transport": "frame",
+    "attributes.frame.ms_to_frame": 53929,
+    "attributes.chat.steps": 10,
+    "attributes.frame.recovery_pass": false,
+  };
+}
+
 /** A FetchLike that serves canned pages in order and records every URL. */
 function stubFetch(pages: Array<{ status?: number; body: unknown }>): {
   impl: FetchLike;
@@ -324,6 +341,31 @@ describe("extractFrameTurn", () => {
     expect(extracted).toMatchObject({ world: "verdant-reach", msToFirstNarration: 1200 });
   });
 
+  it("reads the live v2 shape where attributes flatten into top-level metadata keys", () => {
+    // Only the de-prefixed attributes.* keys survive; scope.* and
+    // resourceAttributes.* are ignored.
+    expect(attributeRecord(flattenedMetadata())).toEqual({
+      "chat.transport": "frame",
+      "frame.ms_to_frame": 53929,
+      "chat.steps": 10,
+      "frame.recovery_pass": false,
+    });
+    expect(extractFrameTurn(observation({}, { metadata: flattenedMetadata() }))).toEqual({
+      sessionId: "session-1",
+      world: null,
+      msToFirstNarration: null,
+      msToFrame: 53929,
+      steps: 10,
+      recoveryPass: false,
+    });
+  });
+
+  it("accepts capitalised boolean strings case-insensitively", () => {
+    expect(asBoolean("True")).toBe(true);
+    expect(asBoolean("False")).toBe(false);
+    expect(asBoolean("yes")).toBeNull();
+  });
+
   it("excludes spans of another transport and spans without one", () => {
     expect(extractFrameTurn(observation(frameAttrs({ "chat.transport": "chat" })))).toBeNull();
     expect(extractFrameTurn(observation({ "chat.steps": 3 }))).toBeNull();
@@ -503,6 +545,27 @@ describe("frame latency report end to end", () => {
     // p50/p90 of [1200] (turn b has no narration timing), frame [4000, 6000],
     // steps [3, 5], one of two turns recovered.
     expect(output).toContain("| verdant-reach | 2 | 1200 | 1200 | 5000 | 5800 | 4 | 4.8 | 50.0% |");
+  });
+
+  it("counts frame turns whose attributes arrive flattened (live v2 API)", async () => {
+    const { impl } = stubFetch([
+      {
+        body: {
+          data: [observation({}, { id: "flat", metadata: flattenedMetadata() })],
+          meta: {},
+        },
+      },
+    ]);
+    const code = await main(
+      ["--from", "2026-11-11T00:00:00Z", "--to", "2026-11-12T00:00:00Z"],
+      { ...CREDS, LANGFUSE_BASE_URL: "https://langfuse.example.com" },
+      { fetchImpl: impl }
+    );
+    expect(code).toBe(0);
+    const output = loggedOutput();
+    expect(output).toContain("- Frame turns: 1");
+    // The baseline fixture has no narration timing or world pack id.
+    expect(output).toContain(`| ${UNKNOWN_WORLD} | 1 | — | — | 53929 | 53929 | 10 | 10 | 0.0% |`);
   });
 
   it("passes the session filter through to the query", async () => {
