@@ -53,21 +53,21 @@ silently declare a one-provider sprint complete.
    Show the effective model once resolved; unsupported explicit choices fail
    visibly rather than silently substituting another model.
 
-| Setting                          | Default / behavior                                                                                         |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Authentication                   | Runtime-owned existing login; explicit official sign-in when needed                                        |
-| Credentials UI                   | No native CLI-file/Keychain picker; no subscription tokens in settings                                     |
-| GM / player / worldgen           | Inherit the chosen runtime and its default model when unassigned                                           |
-| Existing role overrides          | Preserve; show an impact preview before applying a new default                                             |
-| AI-player automation             | Preserve the user's existing toggle; connecting does not start turns                                       |
-| Reasoning / temperature / tokens | Use runtime-supported defaults; do not forward incompatible API knobs                                      |
-| Provider/model fallback          | Off; an error never silently spends another account or switches providers                                  |
-| Concurrency                      | One active native operation per selected runtime/profile, plus session turn locking; visible bounded queue |
-| Speculative work                 | No background inference, prewarming, or hidden verification                                                |
-| Tools                            | Only host-selected Mythx tools through the shared guarded dispatcher                                       |
-| Memory and persistence           | Mythx context and SQLite are authoritative, not an ambient CLI conversation                                |
-| Images                           | Keep existing image configuration separate; missing pixelgen cannot block text-only play/worldgen          |
-| Disconnect                       | Remove Mythx selection/access only; do not silently log out the user's CLI                                 |
+| Setting                          | Default / behavior                                                                                                                                                                           |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentication                   | Runtime-owned existing login; explicit official sign-in when needed                                                                                                                          |
+| Credentials UI                   | No native CLI-file/Keychain picker; no subscription tokens in settings                                                                                                                       |
+| GM / player / worldgen           | Inherit the chosen runtime and its default model when unassigned; a phased GM turn may pick a model per phase (see Phased turns)                                                             |
+| Existing role overrides          | Preserve; show an impact preview before applying a new default                                                                                                                               |
+| AI-player automation             | Preserve the user's existing toggle; connecting does not start turns                                                                                                                         |
+| Reasoning / temperature / tokens | Use runtime-supported defaults; do not forward incompatible API knobs                                                                                                                        |
+| Provider/model fallback          | Off; an error never silently spends another account or switches providers                                                                                                                    |
+| Concurrency                      | One active native operation per selected runtime/profile, plus session turn locking; visible bounded queue. A phased turn is a sequence of operations under one admission (see Phased turns) |
+| Speculative work                 | No background inference or hidden verification. A session in play may keep its native process warm; warm never means a model call (see Phased turns)                                         |
+| Tools                            | Only host-selected Mythx tools through the shared guarded dispatcher                                                                                                                         |
+| Memory and persistence           | Mythx context and SQLite are authoritative, not an ambient CLI conversation                                                                                                                  |
+| Images                           | Keep existing image configuration separate; missing pixelgen cannot block text-only play/worldgen                                                                                            |
+| Disconnect                       | Remove Mythx selection/access only; do not silently log out the user's CLI                                                                                                                   |
 
 Native status must distinguish **not installed**, **signed out**, **unsupported**,
 **available (not verified)**, **checking**, **ready**, and **failed**. Keep installation/auth/protocol/inference
@@ -132,18 +132,66 @@ Never automatically replay a mutating turn after failure. A repeated request mus
 recover its recorded status rather than apply the same mechanics twice. Recovery
 must accurately show already-applied state before accepting another player action.
 
+### Phased turns
+
+Decided 2026-11-11 (KJ), for the beat pipeline proposed in
+[#863](https://github.com/protoLabsAI/mythxengine/issues/863). That plan turns one
+GM turn into host-owned phases (INTENT, RESOLVE, NARRATE, OFFER), each a separate
+model call with its own tool allowlist, and wants the dice on screen in a few
+seconds. A native runner runs each phase as its own operation through the host
+turn port. Three defaults above were written for a single-loop turn and are
+amended as follows. Everything else in this plan stands.
+
+- **A kept-warm session.** Once the player is in a session whose GM role resolves
+  to a verified native runtime, the host may start that runtime's process and keep
+  it alive between phases and between turns. Warm means a started, authenticated,
+  isolated process that is ready to accept a request. It never means a model call:
+  no inference is issued until the player acts, and verification stays explicit.
+  The warm process is visible in the runtime status, is torn down on session exit,
+  idle timeout, cancellation of the runtime selection, or any change that
+  invalidates readiness, and is covered by the same isolation proof as a cold
+  start. A warm process holds no game memory: each phase request carries the full
+  host context, and Mythx context and SQLite remain authoritative.
+- **A model per phase.** The host declares the tier a phase wants (a fast tier
+  for INTENT and RESOLVE, the orchestrator tier for NARRATE). Each runtime maps
+  those tiers onto models it reports as available, and the user sees and confirms
+  the mapping. A tier the runtime cannot map uses that runtime's default model.
+  It never falls back to another provider, an API connection, or a hardcoded
+  cross-provider slug, and the effective model per phase is recorded.
+- **One admission per turn.** The one-active-operation rule holds: phases of a
+  turn run one at a time. The visible queue admits whole turns, not phases, so a
+  second session cannot interleave between two phases of the same turn. A turn
+  paused on a player decision keeps its session lock and releases the runtime.
+
+Consequences for the workstreams:
+
+- **S5c ([#666](https://github.com/protoLabsAI/mythxengine/issues/666)) waits for
+  #863 Phase 1.** Building native GM frame integration against the single-loop
+  turn would be rebuilt once turns are phased. S5a and S5b are done and are the
+  seam the phases use.
+- **S2 and S3 gain two acceptance items:** the isolation proof covers a process
+  kept alive across several requests, and the capability manifest records which
+  models the runtime can select per request.
+- **S4 gains the tier-to-model mapping** on the provider card, with the same
+  impact preview as any other default.
+- **S7 measures native phase latency separately** from the API path. #863's
+  budgets are targets for the API path; the native numbers are recorded, not
+  assumed.
+
+S6 (AI players, world generation) is unaffected: those operations are not phased.
+
 ## Workstreams (tracking parents, not individual PRs)
 
-| Order  | Ticket                                                        | Deliverable / principal code areas                                                                                                       | Depends on                      | Effort |
-| ------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------ |
-| S1     | [#645](https://github.com/protoLabsAI/mythxengine/issues/645) | Native contracts, local authorization, probes, shared guarded dispatch; agents runtime/config, web tool adapter/server, desktop launcher | #642 merged                     | L      |
-| S2     | [#646](https://github.com/protoLabsAI/mythxengine/issues/646) | Claude CLI adapter, per-run MCP bridge, text/structured output, verified isolation and teardown                                          | S1                              | L      |
-| S3     | [#647](https://github.com/protoLabsAI/mythxengine/issues/647) | Codex RPC lifecycle, managed login, dynamic tools, structured output and teardown                                                        | S1                              | L      |
-| S4     | [#648](https://github.com/protoLabsAI/mythxengine/issues/648) | Provider cards, first-run verification, model/role defaults, reconnect flow; settings/context/config                                     | S1; activate after S2/S3        | M      |
-| S5     | [#649](https://github.com/protoLabsAI/mythxengine/issues/649) | Native GM turn integration, streaming/tool-result/persistence parity and safe cancellation; frame executor/route/storage                 | S1 + S2/S3                      | L      |
-| S6     | [#650](https://github.com/protoLabsAI/mythxengine/issues/650) | Both player paths and shared LangGraph worldgen model seam; retain schemas/fallbacks/checkpoints                                         | S1 + S2/S3                      | M–L    |
-| Errors | [#643](https://github.com/protoLabsAI/mythxengine/issues/643) | Safe actionable provider failures, including ambiguous 429; no quota diagnosis from status alone                                         | Contract in S1; integrate S4–S6 | M      |
-| S7     | [#651](https://github.com/protoLabsAI/mythxengine/issues/651) | Local/desktop acceptance matrix, operator live tests, docs and release gates                                                             | All above                       | M      |
+| Order  | Ticket                                                        | Deliverable / principal code areas                                                                                                       | Depends on                         | Effort |
+| ------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------ |
+| S1     | [#645](https://github.com/protoLabsAI/mythxengine/issues/645) | Native contracts, local authorization, probes, shared guarded dispatch; agents runtime/config, web tool adapter/server, desktop launcher | #642 merged                        | L      |
+| S2     | [#646](https://github.com/protoLabsAI/mythxengine/issues/646) | Claude CLI adapter, per-run MCP bridge, text/structured output, verified isolation and teardown                                          | S1                                 | L      |
+| S3     | [#647](https://github.com/protoLabsAI/mythxengine/issues/647) | Codex RPC lifecycle, managed login, dynamic tools, structured output and teardown                                                        | S1                                 | L      |
+| S4     | [#648](https://github.com/protoLabsAI/mythxengine/issues/648) | Provider cards, first-run verification, model/role defaults, reconnect flow; settings/context/config                                     | S1; activate after S2/S3           | M      |
+| S5     | [#649](https://github.com/protoLabsAI/mythxengine/issues/649) | Native GM turn integration, streaming/tool-result/persistence parity and safe cancellation; frame executor/route/storage                 | S1 + S2/S3; S5c after #863 Phase 1 | L      |
+| S6     | [#650](https://github.com/protoLabsAI/mythxengine/issues/650) | Both player paths and shared LangGraph worldgen model seam; retain schemas/fallbacks/checkpoints                                         | S1 + S2/S3                         | M–L    |
+| Errors | [#643](https://github.com/protoLabsAI/mythxengine/issues/643) | Safe actionable provider failures, including ambiguous 429; no quota diagnosis from status alone                                         | Contract in S1; integrate S4–S6    | M      |
+| S7     | [#651](https://github.com/protoLabsAI/mythxengine/issues/651) | Local/desktop acceptance matrix, operator live tests, docs and release gates                                                             | All above                          | M      |
 
 S2 and S3 are independent after S1. S4 can develop against fixtures while the
 runners are built. Start S5 with the first verified runner, then run the same
@@ -196,7 +244,7 @@ support.
 | S4b      | [#663](https://github.com/protoLabsAI/mythxengine/issues/663) | Role defaults, impact preview, reconnect and raw OAuth retirement after parity                                | S4a, both runners and role parity | UI/copy                   |
 | S5a      | [#664](https://github.com/protoLabsAI/mythxengine/issues/664) | Extract host GM-turn port with API prompt/history/recovery/persistence characterization                       | S1a                               | No                        |
 | S5b      | [#665](https://github.com/protoLabsAI/mythxengine/issues/665) | Request ledger, session locks, shared runtime queue integration, tool deduplication and cancel/crash recovery | S5a, S1d                          | Recovery/queue copy       |
-| S5c      | [#666](https://github.com/protoLabsAI/mythxengine/issues/666) | Native GM streaming/tool-result/frame parity; final acceptance both providers                                 | S5b, S2c/S3c                      | Operator evidence in S7   |
+| S5c      | [#666](https://github.com/protoLabsAI/mythxengine/issues/666) | Native GM streaming/tool-result/frame parity; final acceptance both providers                                 | S5b, S2c/S3c, #863 Phase 1        | Operator evidence in S7   |
 | S6a      | [#667](https://github.com/protoLabsAI/mythxengine/issues/667) | Both player paths, native text/structured decisions and existing fallbacks                                    | S1b, S1d, verified runner         | Operator evidence in S7   |
 | S6b      | [#668](https://github.com/protoLabsAI/mythxengine/issues/668) | Canonical LangGraph text-operation seam with API/XML/checkpoint characterization                              | S1b                               | No                        |
 | S6c      | [#669](https://github.com/protoLabsAI/mythxengine/issues/669) | Native worldgen wiring, cancellation and resume; images remain separate                                       | S6b, S1d, verified runner         | Operator evidence in S7   |
