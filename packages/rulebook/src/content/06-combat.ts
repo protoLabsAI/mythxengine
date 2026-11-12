@@ -90,7 +90,7 @@ export const combatChapter: Chapter = {
             },
             {
               kind: "prose",
-              text: "A world can make the attack an ordinary check instead (`mechanics.combat.attack: \"check\"`). It then rolls the world's test die in the world's direction — roll-under included ([4.2](4.2-roll-under)) — against the weapon ability's target, and carries that die's critical rules, doubles and always-ranges included ([2.2](2.2-criticals)). A critical is a fact about the roll either way: `outcomeThresholds.criticalSuccess` names the outcome **tier** a wide margin reaches, and does not multiply damage. A d20 attack carries only the explicit critical numbers, because the percentile rules belong to a die it isn't rolling. Where stress is a penalty, a failed attack check adds stress exactly as a failed test does ([5.7](5.7-stress-as-penalty)).",
+              text: "A world can make the attack an ordinary check instead (`mechanics.combat.attack: \"check\"`). It then rolls the world's test die in the world's direction — roll-under included ([1.3](1.3-roll-under)) — against the weapon ability's target, and carries that die's critical rules, doubles and always-ranges included ([2.2](2.2-criticals)). A critical is a fact about the roll either way: `outcomeThresholds.criticalSuccess` names the outcome **tier** a wide margin reaches, and does not multiply damage. A d20 attack carries only the explicit critical numbers, because the percentile rules belong to a die it isn't rolling. Where stress is a penalty, a failed attack check adds stress exactly as a failed test does ([5.7](5.7-stress-penalty)).",
             },
             {
               kind: "prose",
