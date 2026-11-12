@@ -120,6 +120,23 @@ const ImageGenPayloadSchema = z
 
 type ImageGenPayload = z.infer<typeof ImageGenPayloadSchema>;
 
+/**
+ * An error this handler raised itself (configuration, authorization,
+ * internal state), carrying the honest code for it. Anything else that
+ * escapes processRequest came out of the provider call and reports
+ * GPU_ERROR — #873's latency spans read these codes, so a refused
+ * request must never masquerade as a provider failure.
+ */
+class ClassifiedImageGenError extends Error {
+  constructor(
+    message: string,
+    readonly code: ImageGenErrorCode
+  ) {
+    super(message);
+    this.name = "ClassifiedImageGenError";
+  }
+}
+
 function imageMimeType(filename: string): string {
   const extension = filename.slice(filename.lastIndexOf(".")).toLowerCase();
   if (extension === ".jpg" || extension === ".jpeg") return "image/jpeg";
@@ -138,7 +155,10 @@ async function loadOwnedInitImage(
     initImageUrl.includes("?") ||
     initImageUrl.includes("#")
   ) {
-    throw new Error("Reference image must be owned by the active session");
+    throw new ClassifiedImageGenError(
+      "Reference image must be owned by the active session",
+      "INVALID_PARAMS"
+    );
   }
 
   const segments = initImageUrl.split("/");
@@ -168,15 +188,30 @@ async function loadOwnedInitImage(
     const ownedPackId =
       packId === ownerSessionId ? ownerSessionId : await runtime.resolveWorldPackId(ownerSessionId);
     if (packId !== ownedPackId) {
-      throw new Error("Reference image must belong to the active session's world pack");
+      throw new ClassifiedImageGenError(
+        "Reference image must belong to the active session's world pack",
+        "INVALID_PARAMS"
+      );
     }
     filename = segments[5]!;
     path = join(DATA_DIR, "worlds", packId, "media", filename);
   } else {
-    throw new Error("Reference image must use an app-owned media URL");
+    throw new ClassifiedImageGenError(
+      "Reference image must use an app-owned media URL",
+      "INVALID_PARAMS"
+    );
   }
 
-  return { bytes: await runtime.readFile(path), filename, mimeType: imageMimeType(filename) };
+  let bytes: Buffer;
+  try {
+    bytes = await runtime.readFile(path);
+  } catch {
+    throw new ClassifiedImageGenError(
+      "Reference image was not found in the session's media",
+      "INVALID_PARAMS"
+    );
+  }
+  return { bytes, filename, mimeType: imageMimeType(filename) };
 }
 
 function publishProgress(
@@ -297,7 +332,10 @@ async function processRequest(
     // pixelgen URL and is refused here rather than sent to a guessed host.
     const igCfg = runtime.getConfig();
     if (!igCfg.pixelgenUrl) {
-      throw new Error("No pixelgen server is configured (Settings → Image Gen, or PIXELGEN_URL)");
+      throw new ClassifiedImageGenError(
+        "No pixelgen server is configured (Settings → Image Gen, or PIXELGEN_URL)",
+        "INVALID_PARAMS"
+      );
     }
     const pixelgenUrl = igCfg.pixelgenUrl;
     let response: globalThis.Response;
@@ -489,7 +527,12 @@ async function processRequest(
       provenance,
     };
     if (!runtime.jobStore.complete(result, ownerSessionId, runtime.now())) {
-      throw new Error("Image generation completion could not be committed");
+      // A terminal transition (cancel/timeout/interruption) won the commit
+      // race and already published its own code — not a provider failure.
+      throw new ClassifiedImageGenError(
+        "Image generation completion could not be committed",
+        "CANCELLED"
+      );
     }
     publishComplete(eventBus, ownerSessionId, result);
 
@@ -498,7 +541,8 @@ async function processRequest(
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    const error: ImageGenJobError = { requestId, error: message, code: "GPU_ERROR" };
+    const code = err instanceof ClassifiedImageGenError ? err.code : "GPU_ERROR";
+    const error: ImageGenJobError = { requestId, error: message, code };
     if (runtime.jobStore.fail(error, ownerSessionId, runtime.now())) {
       console.error(`[ImageGen] Failed ${requestId}:`, message);
       publishError(eventBus, ownerSessionId, requestId, message, error.code);

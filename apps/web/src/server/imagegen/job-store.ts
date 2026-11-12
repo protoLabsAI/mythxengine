@@ -3,12 +3,7 @@ import { dirname } from "node:path";
 import { createDatabase, type Database } from "@mythxengine/storage";
 import type { ImageGenerationProvenance } from "@mythxengine/types";
 
-export type ImageGenErrorCode =
-  | "QUEUE_FULL"
-  | "INVALID_PARAMS"
-  | "GPU_ERROR"
-  | "TIMEOUT"
-  | "CANCELLED";
+export type ImageGenErrorCode = "INVALID_PARAMS" | "GPU_ERROR" | "TIMEOUT" | "CANCELLED";
 
 export interface ImageGenJobResult {
   requestId: string;

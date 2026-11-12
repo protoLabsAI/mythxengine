@@ -180,6 +180,17 @@ describe("callPixelgen", () => {
     });
   });
 
+  it("omits an unmeasured generation time on the Images API path instead of reporting 0", async () => {
+    const result = await callPixelgen(
+      params,
+      config({ imagesApi: { url: "http://gateway", apiKey: "sk-test", model: "pixel-xl" } })
+    );
+
+    // The OpenAI-compatible protocol reports no timing metadata; absent
+    // means "not measured" — 0 would read as "instant" to #873's spans.
+    expect(result).not.toHaveProperty("generationTimeMs");
+  });
+
   it("refuses to guess a host when nothing is configured", async () => {
     await expect(callPixelgen(params, config({ pixelgenUrl: null }))).rejects.toBeInstanceOf(
       ImageGenUnavailableError

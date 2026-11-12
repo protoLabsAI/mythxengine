@@ -7,6 +7,7 @@ import type { BusEvent } from "../../eventBus";
 import { startImageGenHandler } from "../handler";
 import { ImageGenJobStore } from "../job-store";
 import type { MediaEntry } from "@mythxengine/storage";
+import type { ImageGenConfig } from "@mythxengine/types";
 
 const SESSION_ID = "image-session";
 
@@ -95,11 +96,21 @@ afterEach(async () => {
   while (cleanups.length) cleanups.pop()?.();
 });
 
+const CONFIGURED_PIXELGEN: ImageGenConfig = {
+  imagesApi: null,
+  pixelgenUrl: "http://pixelgen.test",
+  steps: 4,
+  cfgScale: 1.5,
+  pixelCleanup: true,
+  upscaleFactor: 4,
+};
+
 function harness(
   fetchImpl: typeof fetch,
   deadlineMs = 1_000,
   resolveWorldPackId: (sessionId: string) => Promise<string | null | undefined> = async () =>
-    undefined
+    undefined,
+  getConfig: () => ImageGenConfig = () => CONFIGURED_PIXELGEN
 ) {
   const directory = mkdtempSync(join(tmpdir(), "mythx-image-jobs-"));
   const store = new ImageGenJobStore(join(directory, "jobs.sqlite"));
@@ -120,15 +131,7 @@ function harness(
     deadlineMs,
     randomUUID: () => "00000000-0000-4000-8000-000000000042",
     resolveWorldPackId,
-    getConfig: () => ({
-      imagesApi: null,
-      pixelgenUrl: "http://pixelgen.test",
-      steps: 4,
-      cfgScale: 1.5,
-      quality: "lightning",
-      pixelCleanup: true,
-      upscaleFactor: 4,
-    }),
+    getConfig,
   });
   cleanups.push(() => {
     stop();
@@ -178,6 +181,63 @@ describe("standalone image job lifecycle", () => {
       code: "INVALID_PARAMS",
     });
     expect(readFile).not.toHaveBeenCalled();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing provider configuration honestly, not as a GPU failure", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, store } = harness(fetchImpl, 1_000, async () => undefined, () => ({
+      ...CONFIGURED_PIXELGEN,
+      pixelgenUrl: null,
+    }));
+    const terminal = waitForTerminal(bus, "unconfigured");
+
+    bus.publish("imagegen:requests", requestEvent("unconfigured"));
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "unconfigured",
+      error: "No pixelgen server is configured (Settings → Image Gen, or PIXELGEN_URL)",
+      code: "INVALID_PARAMS",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(store.get("unconfigured", SESSION_ID)?.error?.code).toBe("INVALID_PARAMS");
+  });
+
+  it("keeps GPU_ERROR for a provider that answers non-OK", async () => {
+    const fetchImpl = vi.fn(
+      async () => new Response("model not loaded", { status: 500 })
+    ) as typeof fetch;
+    const { bus, store } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "provider-down");
+
+    bus.publish("imagegen:requests", requestEvent("provider-down"));
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "provider-down",
+      code: "GPU_ERROR",
+    });
+    expect(store.get("provider-down", SESSION_ID)?.error?.code).toBe("GPU_ERROR");
+  });
+
+  it("reports an unauthorized img2img reference as INVALID_PARAMS without provider work", async () => {
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus } = harness(fetchImpl);
+    const terminal = waitForTerminal(bus, "foreign-pack");
+    const request = requestEvent("foreign-pack");
+    request.payload = {
+      ...(request.payload as object),
+      mode: "img2img",
+      initImageUrl: "/api/media/world/foreign-pack/reference.png",
+      strength: 0.5,
+    };
+
+    bus.publish("imagegen:requests", request);
+
+    expect((await terminal).payload).toMatchObject({
+      requestId: "foreign-pack",
+      error: "Reference image must belong to the active session's world pack",
+      code: "INVALID_PARAMS",
+    });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
