@@ -42,7 +42,7 @@ claude --plugin-dir /path/to/world-builder
 /rpg:play
 ```
 
-The plugin launches the RPG MCP server automatically via `npx -y @mythxengine/mcp-server@^0.3.0` (requires Node >= 22.13 — no build step, no checkout). The version is pinned in `plugin.json` so npx can never resolve the retired pre-SQLite `0.1.x` snapshots that exist on npm; bump the pin alongside server releases. Game data lives in `~/.mythxengine/data`. Play from any directory on your system.
+The plugin launches the RPG MCP server automatically via `npx -y @mythxengine/mcp-server@^0.4.0` (requires Node >= 22.13 — no build step, no checkout). The version is pinned in `plugin.json` so npx can never resolve the retired pre-SQLite `0.1.x` snapshots that exist on npm; bump the pin alongside server releases. Game data lives in `~/.mythxengine/data`. Play from any directory on your system.
 
 ## What's Included
 
@@ -78,6 +78,8 @@ The plugin launches the RPG MCP server automatically via `npx -y @mythxengine/mc
 | handle-mcp-failure     | PostToolUse  | Auto-recovery from MCP errors                    |
 | validate-world-save    | PostToolUse  | Schema validation on save_generation_result      |
 | evaluate-session       | SessionEnd   | Pattern detection (bugs, retries, schema errors) |
+
+`pre-compact-save-state` and `session-context` read the most recently updated session straight from `mythx.db` (read-only, through `hooks/latest-session.mjs`) with Node's builtin `node:sqlite`, the same Node >= 22.13 the server needs, so they need no `sqlite3` CLI or extra packages. With no database or no sessions they stay silent.
 
 ## Features
 

@@ -3,13 +3,21 @@ name: content-generator
 description: Generates specific RPG content types for a world building session. Handles the full prompt-execute-save cycle.
 allowed-tools:
   - mcp__rpg__generate_archetypes
+  - mcp__plugin_rpg_rpg__generate_archetypes
   - mcp__rpg__generate_monsters
+  - mcp__plugin_rpg_rpg__generate_monsters
   - mcp__rpg__generate_items
+  - mcp__plugin_rpg_rpg__generate_items
   - mcp__rpg__generate_encounters
+  - mcp__plugin_rpg_rpg__generate_encounters
   - mcp__rpg__generate_locations
+  - mcp__plugin_rpg_rpg__generate_locations
   - mcp__rpg__generate_npcs
+  - mcp__plugin_rpg_rpg__generate_npcs
   - mcp__rpg__generate_narrative
+  - mcp__plugin_rpg_rpg__generate_narrative
   - mcp__rpg__save_generation_result
+  - mcp__plugin_rpg_rpg__save_generation_result
 model: sonnet
 memory: project
 ---
@@ -21,6 +29,7 @@ You generate one specific type of content for an RPG world.
 ## Input
 
 You receive:
+
 - A **sessionId**
 - A **content type** (archetypes, monsters, items, encounters, locations, npcs, narrative)
 
@@ -30,19 +39,20 @@ You receive:
 
 Based on the type:
 
-| Type | Tool |
-|------|------|
+| Type       | Tool                                           |
+| ---------- | ---------------------------------------------- |
 | archetypes | `mcp__rpg__generate_archetypes({ sessionId })` |
-| monsters | `mcp__rpg__generate_monsters({ sessionId })` |
-| items | `mcp__rpg__generate_items({ sessionId })` |
+| monsters   | `mcp__rpg__generate_monsters({ sessionId })`   |
+| items      | `mcp__rpg__generate_items({ sessionId })`      |
 | encounters | `mcp__rpg__generate_encounters({ sessionId })` |
-| locations | `mcp__rpg__generate_locations({ sessionId })` |
-| npcs | `mcp__rpg__generate_npcs({ sessionId })` |
-| narrative | `mcp__rpg__generate_narrative({ sessionId })` |
+| locations  | `mcp__rpg__generate_locations({ sessionId })`  |
+| npcs       | `mcp__rpg__generate_npcs({ sessionId })`       |
+| narrative  | `mcp__rpg__generate_narrative({ sessionId })`  |
 
 ### Step 2: Execute the Prompt
 
 The tool returns:
+
 ```json
 {
   "prompt": { "system": "...", "user": "...", "outputSchemaName": "..." },
@@ -68,6 +78,7 @@ mcp__rpg__save_generation_result({
 ### Step 4: Report
 
 Return a brief summary:
+
 - Content type generated
 - Count of items created
 - Any notable features

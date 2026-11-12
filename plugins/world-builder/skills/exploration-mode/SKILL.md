@@ -7,44 +7,75 @@ allowed-tools:
   - AskUserQuestion
   # Session tools
   - mcp__rpg__list_sessions
+  - mcp__plugin_rpg_rpg__list_sessions
   - mcp__rpg__load_session
+  - mcp__plugin_rpg_rpg__load_session
   - mcp__rpg__create_session
+  - mcp__plugin_rpg_rpg__create_session
   - mcp__rpg__add_note
+  - mcp__plugin_rpg_rpg__add_note
   - mcp__rpg__search_notes
+  - mcp__plugin_rpg_rpg__search_notes
   # Time tools
   - mcp__rpg__get_time
+  - mcp__plugin_rpg_rpg__get_time
   - mcp__rpg__set_time
+  - mcp__plugin_rpg_rpg__set_time
   - mcp__rpg__advance_time
+  - mcp__plugin_rpg_rpg__advance_time
   - mcp__rpg__add_deadline
+  - mcp__plugin_rpg_rpg__add_deadline
   - mcp__rpg__remove_deadline
+  - mcp__plugin_rpg_rpg__remove_deadline
   # Scene framing tools
   - mcp__rpg__analyze_scene
+  - mcp__plugin_rpg_rpg__analyze_scene
   - mcp__rpg__suggest_scene_cut
+  - mcp__plugin_rpg_rpg__suggest_scene_cut
   - mcp__rpg__frame_scene
+  - mcp__plugin_rpg_rpg__frame_scene
   # Encounter tools
   - mcp__rpg__generate_encounter
+  - mcp__plugin_rpg_rpg__generate_encounter
   - mcp__rpg__scale_encounter
+  - mcp__plugin_rpg_rpg__scale_encounter
   - mcp__rpg__get_encounter_suggestions
+  - mcp__plugin_rpg_rpg__get_encounter_suggestions
   # Lead / clue tools
   - mcp__rpg__get_available_leads
+  - mcp__plugin_rpg_rpg__get_available_leads
   - mcp__rpg__reveal_lead
+  - mcp__plugin_rpg_rpg__reveal_lead
   - mcp__rpg__search_leads
+  - mcp__plugin_rpg_rpg__search_leads
   - mcp__rpg__get_discovered_leads
+  - mcp__plugin_rpg_rpg__get_discovered_leads
   - mcp__rpg__suggest_lead_opportunity
+  - mcp__plugin_rpg_rpg__suggest_lead_opportunity
   # Relationship tools
   - mcp__rpg__get_relationship
+  - mcp__plugin_rpg_rpg__get_relationship
   - mcp__rpg__initialize_relationship
+  - mcp__plugin_rpg_rpg__initialize_relationship
   - mcp__rpg__update_relationship
+  - mcp__plugin_rpg_rpg__update_relationship
   - mcp__rpg__list_relationships
+  - mcp__plugin_rpg_rpg__list_relationships
   - mcp__rpg__get_npc_disposition
+  - mcp__plugin_rpg_rpg__get_npc_disposition
   # Character reference (read-only context)
   - mcp__rpg__get_character
+  - mcp__plugin_rpg_rpg__get_character
   - mcp__rpg__list_characters
+  - mcp__plugin_rpg_rpg__list_characters
   # GM guidance
   - mcp__rpg__get_gm_guidance
+  - mcp__plugin_rpg_rpg__get_gm_guidance
   # Lookup
   - mcp__rpg__quick_research
+  - mcp__plugin_rpg_rpg__quick_research
   - mcp__rpg__batch_lookup
+  - mcp__plugin_rpg_rpg__batch_lookup
 ---
 
 # Exploration Mode — Pacing, Discovery, and Relationships

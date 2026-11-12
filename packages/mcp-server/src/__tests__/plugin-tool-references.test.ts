@@ -31,6 +31,9 @@
  *   fenced code block (example code is what the agent copies). Prose may
  *   still mention tools the skill doesn't use ("don't call
  *   `start_combat` here").
+ * - Every MCP tool in `allowed-tools` is listed under both prefixes,
+ *   `mcp__rpg__x` and `mcp__plugin_rpg_rpg__x`, so the skill works whether
+ *   the server is configured directly or installed with the plugin (#814).
  *
  * Every failure lists each problem as `file:line tool: problem`.
  */
@@ -70,6 +73,35 @@ function unrecognisedPrefixes(text: string): Array<{ name: string; index: number
     .filter((m) => !RECOGNISED_MCP_NAME.test(m[0]))
     .map((m) => ({ name: m[0], index: m.index }));
 }
+/**
+ * Allowlist entries missing their other-prefix twin. The same tool is
+ * `mcp__rpg__x` when the server is configured directly as `rpg`, and
+ * `mcp__plugin_rpg_rpg__x` when the plugin is installed from the
+ * marketplace; an allowlist naming only one form lets a skill call
+ * nothing under the other (#814). `line` is 1-based within `frontmatter`.
+ */
+function unpairedAllowlistEntries(
+  frontmatter: string
+): Array<{ line: number; entry: string; missing: string }> {
+  const direct = new Set<string>();
+  const plugin = new Set<string>();
+  const entries: Array<{ line: number; entry: string; tool: string; isPlugin: boolean }> = [];
+  frontmatter.split("\n").forEach((text, i) => {
+    const m = /^\s*-\s*mcp__(plugin_rpg_)?rpg__([a-z0-9_]+)\s*$/.exec(text);
+    if (!m) return;
+    const isPlugin = Boolean(m[1]);
+    (isPlugin ? plugin : direct).add(m[2]);
+    entries.push({ line: i + 1, entry: text.trim().slice(1).trim(), tool: m[2], isPlugin });
+  });
+  return entries
+    .filter(({ tool, isPlugin }) => !(isPlugin ? direct : plugin).has(tool))
+    .map(({ line, entry, tool, isPlugin }) => ({
+      line,
+      entry,
+      missing: isPlugin ? `mcp__rpg__${tool}` : `mcp__plugin_rpg_rpg__${tool}`,
+    }));
+}
+
 /** An unprefixed snake_case identifier, and whether it is called. */
 const UNPREFIXED = /(?<![\w$./-])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?![\w$])(\()?/g;
 /** A call to a prefixed or unprefixed name, not a method call. */
@@ -305,6 +337,20 @@ describe("world-builder plugin tool references", () => {
     expect(problems, `\n${problems.join("\n")}\n`).toEqual([]);
   });
 
+  it("allowlists every MCP tool under both install prefixes", () => {
+    const problems: string[] = [];
+    for (const { file, text } of docs) {
+      const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(text);
+      if (!frontmatter || !/^allowed-tools:/m.test(frontmatter[1])) continue;
+      problems.push(
+        ...unpairedAllowlistEntries(frontmatter[1]).map(
+          ({ line, entry, missing }) => `${file}:${line + 1} ${entry}: allowlist ${missing} too`
+        )
+      );
+    }
+    expect(problems, `\n${problems.join("\n")}\n`).toEqual([]);
+  });
+
   it("shows every tool call with arguments the tool accepts", () => {
     const names = new Set(tools.keys());
     const problems: string[] = [];
@@ -351,6 +397,21 @@ describe("world-builder plugin tool references", () => {
         "mcp__plugin_rpg__get_session",
         "mcp__rpg_rpg__x",
         "mcp__mythx__y",
+      ]);
+    });
+
+    it("flags an allowlist entry without its other-prefix twin", () => {
+      const frontmatter = [
+        "allowed-tools:",
+        "  - Task",
+        "  - mcp__rpg__roll_dice",
+        "  - mcp__plugin_rpg_rpg__roll_dice",
+        "  - mcp__rpg__add_note",
+        "  - mcp__plugin_rpg_rpg__get_time",
+      ].join("\n");
+      expect(unpairedAllowlistEntries(frontmatter)).toEqual([
+        { line: 5, entry: "mcp__rpg__add_note", missing: "mcp__plugin_rpg_rpg__add_note" },
+        { line: 6, entry: "mcp__plugin_rpg_rpg__get_time", missing: "mcp__rpg__get_time" },
       ]);
     });
 

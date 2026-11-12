@@ -6,12 +6,19 @@ allowed-tools:
   - Task
   - AskUserQuestion
   - mcp__rpg__list_world_packs
+  - mcp__plugin_rpg_rpg__list_world_packs
   - mcp__rpg__load_world_pack
+  - mcp__plugin_rpg_rpg__load_world_pack
   - mcp__rpg__generate_rulebook
+  - mcp__plugin_rpg_rpg__generate_rulebook
   - mcp__rpg__save_rulebook_result
+  - mcp__plugin_rpg_rpg__save_rulebook_result
   - mcp__rpg__generate_world_books
+  - mcp__plugin_rpg_rpg__generate_world_books
   - mcp__rpg__generate_appendices
+  - mcp__plugin_rpg_rpg__generate_appendices
   - mcp__rpg__save_book_result
+  - mcp__plugin_rpg_rpg__save_book_result
 ---
 
 # Generate Books Command
