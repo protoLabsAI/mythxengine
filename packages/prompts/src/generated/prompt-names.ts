@@ -33,6 +33,7 @@ export enum PromptName {
   AssistMode = "RPG MCP Assist Mode",
   ScenePacing = "RPG MCP Scene Pacing",
   AiPlayerResponse = "RPG MCP AI Player Response",
+  FrameGM = "RPG MCP Frame GM",
 }
 
 /**
@@ -61,7 +62,8 @@ export type PromptNameType =
   | "RPG MCP Action Rendering"
   | "RPG MCP Assist Mode"
   | "RPG MCP Scene Pacing"
-  | "RPG MCP AI Player Response";
+  | "RPG MCP AI Player Response"
+  | "RPG MCP Frame GM";
 
 /**
  * Metadata for each prompt
@@ -215,5 +217,11 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     type: "text",
     labels: ["production"],
     tags: ["rpg-mcp", "deep-agent", "ai-player"],
+  },
+  "RPG MCP Frame GM": {
+    version: 1,
+    type: "text",
+    labels: ["production"],
+    tags: ["rpg-mcp", "frame", "game-master"],
   },
 };
