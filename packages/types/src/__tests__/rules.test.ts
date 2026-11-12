@@ -283,7 +283,7 @@ describe("Full Rules Resolution", () => {
   });
 
   describe("validateRulesConfig", () => {
-    it("returns no errors for valid config", () => {
+    it("returns no errors for a valid add-only config", () => {
       const errors = validateRulesConfig({
         abilities: {
           add: [
@@ -366,7 +366,8 @@ describe("Full Rules Resolution", () => {
       expect(errors).toContain("Duplicate ability ID: SAN");
     });
 
-    it("detects an added ability whose id a replaced one already took", () => {
+    it("rejects 'replace' together with 'add'", () => {
+      // Same rule as the world schema: a replaced set is the whole set
       const errors = validateRulesConfig({
         abilities: {
           replace: [
@@ -381,8 +382,49 @@ describe("Full Rules Resolution", () => {
           ],
           add: [
             {
+              id: "SAN",
+              name: "Sanity",
+              description: "",
+              minValue: 0,
+              maxValue: 100,
+              defaultValue: 30,
+            },
+          ],
+        },
+      });
+
+      expect(errors).toContain("Cannot use 'replace' together with 'add' or 'override'");
+    });
+
+    it("rejects 'replace' together with 'override'", () => {
+      const errors = validateRulesConfig({
+        abilities: {
+          replace: [
+            {
               id: "GRIT",
-              name: "Grit again",
+              name: "Grit",
+              description: "",
+              minValue: 0,
+              maxValue: 9,
+              defaultValue: 1,
+            },
+          ],
+          override: {
+            STR: { name: "Might" },
+          },
+        },
+      });
+
+      expect(errors).toContain("Cannot use 'replace' together with 'add' or 'override'");
+    });
+
+    it("returns no errors for a valid replace-only config", () => {
+      const errors = validateRulesConfig({
+        abilities: {
+          replace: [
+            {
+              id: "GRIT",
+              name: "Grit",
               description: "",
               minValue: 0,
               maxValue: 9,
@@ -392,7 +434,7 @@ describe("Full Rules Resolution", () => {
         },
       });
 
-      expect(errors).toContain("Duplicate ability ID: GRIT");
+      expect(errors).toEqual([]);
     });
 
     it("detects invalid ability ranges", () => {

@@ -151,6 +151,102 @@ describe("useImageGen recovery", () => {
     expect(result.current.error).toMatchObject({ requestId, code: "TIMEOUT" });
   });
 
+  it("keeps provenance pixelScale through the completion parse", async () => {
+    const { result } = renderHook(() => useImageGen("session-1"));
+    const socket = lastSocket();
+    act(() => socket.open());
+    let requestId = "";
+
+    act(() => {
+      requestId = result.current.generate({ prompt: "a pixel knight" }) ?? "";
+    });
+
+    act(() =>
+      socket.receive({
+        type: "IMAGEGEN_COMPLETE",
+        payload: {
+          requestId,
+          imageUrl: "/api/media/session-1/knight.png",
+          mediaId: "media-knight",
+          width: 64,
+          height: 64,
+          seed: 7,
+          generationTimeMs: 20,
+          provenance: {
+            provider: "pixelgen",
+            model: "stabilityai/sdxl",
+            prompt: "a pixel knight",
+            requestedSeed: null,
+            seed: 7,
+            requestedDimensions: { width: 256, height: 256 },
+            outputDimensions: { width: 64, height: 64 },
+            controls: {
+              steps: 4,
+              cfgScale: 1.5,
+              pixelCleanup: true,
+              reducePalette: true,
+              maxColors: 64,
+              pixelUpscale: 4,
+              pixelScale: 4,
+            },
+          },
+        },
+      })
+    );
+
+    await waitFor(() => expect(result.current.isGenerating).toBe(false));
+    expect(result.current.result?.provenance?.controls).toEqual({
+      steps: 4,
+      cfgScale: 1.5,
+      pixelCleanup: true,
+      reducePalette: true,
+      maxColors: 64,
+      pixelUpscale: 4,
+      pixelScale: 4,
+    });
+    expect(result.current.result?.provenance?.controls.pixelScale).toBe(4);
+  });
+
+  it("rejects a completion whose provenance controls carry an unknown key", async () => {
+    const { result } = renderHook(() => useImageGen("session-1"));
+    const socket = lastSocket();
+    act(() => socket.open());
+    let requestId = "";
+
+    act(() => {
+      requestId = result.current.generate({ prompt: "a pixel knight" }) ?? "";
+    });
+
+    act(() =>
+      socket.receive({
+        type: "IMAGEGEN_COMPLETE",
+        payload: {
+          requestId,
+          imageUrl: "/api/media/session-1/knight.png",
+          mediaId: "media-knight",
+          width: 64,
+          height: 64,
+          seed: 7,
+          generationTimeMs: 20,
+          provenance: {
+            provider: "pixelgen",
+            model: "stabilityai/sdxl",
+            prompt: "a pixel knight",
+            requestedSeed: null,
+            seed: 7,
+            requestedDimensions: { width: 256, height: 256 },
+            outputDimensions: { width: 64, height: 64 },
+            controls: { steps: 4, upscaleFactor: 2 },
+          },
+        },
+      })
+    );
+
+    // The strict controls schema fails the parse, so the message is ignored.
+    expect(result.current.result).toBeNull();
+    expect(result.current.isGenerating).toBe(true);
+  });
+
   it("keeps recovery state until the server accepts cancellation", async () => {
     const { result } = renderHook(() => useImageGen("session-1"));
     const socket = lastSocket();

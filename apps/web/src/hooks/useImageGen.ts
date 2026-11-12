@@ -150,16 +150,19 @@ const ImageGenerationProvenancePayloadSchema = z.object({
   seed: z.number().int().nullable(),
   requestedDimensions: ImageDimensionsPayloadSchema,
   outputDimensions: ImageDimensionsPayloadSchema,
-  controls: z.object({
-    negativePrompt: z.string().optional(),
-    steps: z.number().int().positive().optional(),
-    cfgScale: z.number().nonnegative().optional(),
-    pixelCleanup: z.boolean().optional(),
-    reducePalette: z.boolean().optional(),
-    maxColors: z.number().int().positive().optional(),
-    pixelUpscale: z.number().int().positive().optional(),
-    strength: z.number().min(0).max(1).optional(),
-  }),
+  controls: z
+    .object({
+      negativePrompt: z.string().optional(),
+      steps: z.number().int().positive().optional(),
+      cfgScale: z.number().nonnegative().optional(),
+      pixelCleanup: z.boolean().optional(),
+      reducePalette: z.boolean().optional(),
+      maxColors: z.number().int().positive().optional(),
+      pixelUpscale: z.number().int().positive().optional(),
+      pixelScale: z.number().int().positive().optional(),
+      strength: z.number().min(0).max(1).optional(),
+    })
+    .strict(),
   providerMetadata: z
     .object({
       nativeDimensions: ImageDimensionsPayloadSchema.optional(),

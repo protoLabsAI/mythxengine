@@ -228,6 +228,39 @@ describe("stress tools honour the world's stressConfig", () => {
     expect(resist.stressOf()?.minimum).toBe(2);
   });
 
+  it("flashback on a tracker-less character spends from the world's startingMinimum", async () => {
+    const { ctx, stressOf } = makeCtx(makeSession(), {
+      maxStress: 20,
+      startingMinimum: 2,
+      flashbackCost: 2,
+    });
+
+    const output = await flashbackTool.handler(
+      { sessionId: "s1", characterId: "char-1", description: "a first-session flashback" },
+      ctx
+    );
+
+    expect(output.stress.previous).toBe(2); // the minimum, not 0
+    expect(stressOf()).toEqual({ current: 4, max: 20, minimum: 2 });
+  });
+
+  it("resist_consequence on a tracker-less character spends from the world's startingMinimum", async () => {
+    const { ctx, stressOf } = makeCtx(makeSession(), {
+      maxStress: 20,
+      startingMinimum: 2,
+      resistSeverityCosts: { minor: 4, moderate: 5, severe: 6 },
+      resistThreshold: 1000, // never reduced, so the cost is exact
+    });
+
+    const envelope = await resistConsequenceTool.handler(
+      { sessionId: "s1", characterId: "char-1", severity: "minor", resistAbility: "CON" },
+      ctx
+    );
+
+    expect(envelope.state_delta.stress.previous).toBe(2); // the minimum, not 0
+    expect(stressOf()).toEqual({ current: 6, max: 20, minimum: 2 });
+  });
+
   it("get_stress scales its hint bands to the tracker's max", async () => {
     const { ctx } = makeCtx(makeSession({ current: 8, max: 20 }), {});
 
