@@ -105,8 +105,9 @@ const ENTITY_IMAGE_CONFIG: Partial<Record<EntityType, EntityImageConfig>> = {
   },
   items: {
     role: "icon",
-    width: 512,
-    height: 512,
+    // SDXL-native 1024²: at 512² half of item icons came back duplicated.
+    width: 1024,
+    height: 1024,
     promptSuffix: "item icon, isolated on plain dark background, top-down or 3/4 view",
   },
   factions: {

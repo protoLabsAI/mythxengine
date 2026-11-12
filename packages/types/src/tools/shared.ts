@@ -374,6 +374,7 @@ export interface ImageGenerationProvenance {
     reducePalette?: boolean;
     maxColors?: number;
     pixelUpscale?: number;
+    pixelScale?: number;
     strength?: number;
   };
   providerMetadata?: {

@@ -25,10 +25,14 @@ def k_centroid(image: Image.Image, width: int, height: int, centroids: int) -> I
     return image.convert("RGB").resize((width, height), Image.Resampling.BOX)
 
 
-def pixel_detect(image: Image.Image) -> tuple[Image.Image, float, float]:
-    """Detect native pixel scale and downscale to true pixel dimensions.
+def detect_scale(image: Image.Image) -> float:
+    """Estimate the image's pixel-art cell size as one factor for both axes.
 
-    Returns (downscaled_image, h_scale_factor, v_scale_factor).
+    SDXL output has no true grid — edge spacings spread over 2..9px — so a
+    per-axis median often lands on 3 for one axis and 4 for the other, which
+    stretched every 1024x768 scene to 1364x768. Pooling both axes' spacings
+    into a single median keeps the aspect ratio.
+
     Uses squared distances (skip sqrt — monotonic, same peaks).
     """
     npim = np.array(image)[..., :3].astype(np.float32)
@@ -44,16 +48,25 @@ def pixel_detect(image: Image.Image) -> tuple[Image.Image, float, float]:
     hpeaks, _ = scipy.signal.find_peaks(hsum, distance=1, height=0.0)
     vpeaks, _ = scipy.signal.find_peaks(vsum, distance=1, height=0.0)
 
-    hspacing = np.diff(hpeaks)
-    vspacing = np.diff(vpeaks)
+    spacing = np.concatenate([np.diff(hpeaks), np.diff(vpeaks)])
+    if len(spacing) == 0:
+        return 1.0
+    return max(1.0, float(np.median(spacing)))
 
-    h_factor = float(np.median(hspacing))
-    v_factor = float(np.median(vspacing))
 
-    new_w = max(1, round(image.width / h_factor))
-    new_h = max(1, round(image.height / v_factor))
+def pixel_detect(
+    image: Image.Image, pixel_scale: int | None = None
+) -> tuple[Image.Image, float]:
+    """Downscale to native pixel dimensions with one uniform scale factor.
 
-    return k_centroid(image, new_w, new_h, 2), h_factor, v_factor
+    `pixel_scale` fixes the cell size (consistent chunkiness across images,
+    and output == requested size when it equals the upscale factor); None
+    auto-detects it. Returns (downscaled_image, scale_factor).
+    """
+    factor = float(pixel_scale) if pixel_scale else detect_scale(image)
+    new_w = max(1, round(image.width / factor))
+    new_h = max(1, round(new_w * image.height / image.width))
+    return k_centroid(image, new_w, new_h, 2), factor
 
 
 def determine_best_k(image: Image.Image, max_k: int = 64) -> int:
@@ -104,12 +117,13 @@ def cleanup_pixel_art(
     reduce_palette: bool = True,
     max_colors: int = 64,
     upscale_factor: int | None = None,
+    pixel_scale: int | None = None,
 ) -> tuple[Image.Image, dict]:
     """Full pixel art cleanup pipeline: detect -> downscale -> palette -> upscale."""
     if image.mode != "RGB":
         image = image.convert("RGB")
 
-    downscaled, h_factor, v_factor = pixel_detect(image)
+    downscaled, factor = pixel_detect(image, pixel_scale)
 
     output = downscaled
     palette_colors = None
@@ -117,8 +131,10 @@ def cleanup_pixel_art(
     if reduce_palette:
         best_k = determine_best_k(downscaled, max_colors)
         palette_colors = best_k
+        # Median cut, not max coverage: max coverage blotched skin tones and
+        # smeared detail out of dark scenes at the same palette size.
         output = downscaled.quantize(
-            colors=best_k, method=1, kmeans=best_k, dither=0
+            colors=best_k, method=Image.Quantize.MEDIANCUT, kmeans=best_k, dither=0
         ).convert("RGB")
 
     if upscale_factor and upscale_factor > 1:
@@ -126,7 +142,7 @@ def cleanup_pixel_art(
         output = output.resize(new_size, Image.Resampling.NEAREST)
 
     return output, {
-        "detected_scale": (h_factor, v_factor),
+        "detected_scale": (factor, factor),
         "native_size": (downscaled.width, downscaled.height),
         "palette_colors": palette_colors,
         "output_size": (output.width, output.height),

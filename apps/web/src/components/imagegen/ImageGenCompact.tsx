@@ -43,7 +43,8 @@ const STYLE_PRESETS: Record<string, string> = {
 const RESOLUTION_PRESETS: Record<string, { width: number; height: number }> = {
   "Scene (1024x768)": { width: 1024, height: 768 },
   "Portrait (768x768)": { width: 768, height: 768 },
-  "Icon (512x512)": { width: 512, height: 512 },
+  // SDXL-native 1024²: smaller icons collapse into sprite-sheet grids.
+  "Icon (1024x1024)": { width: 1024, height: 1024 },
   "Wide (1024x576)": { width: 1024, height: 576 },
   "Square (1024x1024)": { width: 1024, height: 1024 },
 };
@@ -99,19 +100,19 @@ const EXAMPLE_PROMPTS: Array<{
     label: "Item: Crystal Core",
     type: "item",
     prompt:
-      "16-bit pixel art, retro RPG style, single object, Crystal Signal Core, blue-white crystalline orb with faint glow, dark background, blue magical aura, sharp pixels, clean edges",
+      "16-bit pixel art, retro RPG style, game item icon, one Crystal Signal Core, blue-white crystalline orb with faint glow, centered, large in frame, isolated on a plain dark background, blue magical aura, sharp pixels, clean edges",
     negative:
       "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, character, hand holding, busy background, cropped, frame, border, UI, inventory, grid, slot, sprite sheet, multiple items, multiple objects, variations, concept sheet, tiled, repeating pattern, shelf, wall, room, scene",
-    resolution: "Portrait (768x768)",
+    resolution: "Icon (1024x1024)",
   },
   {
     label: "Item: Rusty Blade",
     type: "item",
     prompt:
-      "16-bit pixel art, retro RPG style, single object, Rusty Scavenger's Blade, jagged short sword with a corroded edge and wrapped leather grip, dark background, sharp pixels, clean edges",
+      "16-bit pixel art, retro RPG style, game item icon, one Rusty Scavenger's Blade, jagged short sword with a corroded edge and wrapped leather grip, centered, large in frame, isolated on a plain dark background, sharp pixels, clean edges",
     negative:
       "blurry, smooth, photorealistic, 3d render, anti-aliased, gradient, noise, grain, watermark, text, signature, low quality, character, hand holding, busy background, cropped, frame, border, UI, inventory, grid, slot, sprite sheet, multiple items, multiple objects, variations, concept sheet, tiled, repeating pattern, shelf, wall, room, scene",
-    resolution: "Portrait (768x768)",
+    resolution: "Icon (1024x1024)",
   },
 ];
 
