@@ -260,6 +260,44 @@ export function endChatTurnSpan(span: Span, result: "ok" | unknown): void {
 }
 
 /**
+ * Start a child span under whatever OTel context is currently active
+ * (e.g. the `chat:turn` parent — a `frame:model_step`, `frame:tool` or
+ * `frame:narration_recovery` inside the GM turn). Lifecycle is
+ * manual-end like `startChatTurnSpan`: the caller MUST close it with
+ * `endChildSpan` on every path — success, throw, and abort. With no
+ * SDK registered the API hands back a non-recording span, so this is
+ * always safe to call.
+ */
+export function startChildSpan(name: string, attrs: Attributes): Span {
+  return tracer.startSpan(name, {
+    attributes: {
+      [LF_OBSERVATION_TYPE]: "span",
+      ...attrs,
+    },
+  });
+}
+
+/** Close a child span. `result` is "ok" or an Error/unknown. */
+export function endChildSpan(span: Span, result: "ok" | unknown): void {
+  if (result === "ok") {
+    span.setStatus({ code: SpanStatusCode.OK });
+  } else {
+    recordError(span, result);
+  }
+  span.end();
+}
+
+/**
+ * Set attributes on the span active in the current OTel context, if
+ * one exists. No-op otherwise, so call sites can annotate an ambient
+ * parent span (e.g. `chat:turn`) without taking their own
+ * `@opentelemetry/api` dependency.
+ */
+export function setActiveSpanAttributes(attrs: Attributes): void {
+  trace.getActiveSpan()?.setAttributes(attrs);
+}
+
+/**
  * Wrap any LLM-call site that's tied to a play session in a parent
  * span. All spans the AI SDK auto-instruments inside `fn` nest under
  * this one and inherit `langfuse.session.id`, so the AI companion's

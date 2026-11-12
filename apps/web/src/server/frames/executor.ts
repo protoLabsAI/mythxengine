@@ -698,17 +698,22 @@ export async function runFrameTurn(
     // This is the only active turn transport. The fixed API adapter preserves
     // current behavior while exposing the host-owned port that #666 can later
     // implement behind the request identity and cancellation boundary.
-    const turnResult = await turnPort.run({
-      system: `${staticPart}\n\n${dynamicPart}${frameInstruction}`,
-      messages,
-      tools,
-      resolveActiveToolNames,
-      toolContext: ctx,
-      executeTool: options.executeTool,
-      signal: options.signal,
-      stepCap: FRAME_GM_STEP_CAP,
-      stream: { delta: queueDelta, flush: flushDelta },
-    });
+    // runInContext activates the chat:turn span for the duration of the turn,
+    // so the port's frame:model_step / frame:tool / frame:narration_recovery
+    // child spans parent to it instead of starting new root traces.
+    const turnResult = await turnSpan.runInContext(() =>
+      turnPort.run({
+        system: `${staticPart}\n\n${dynamicPart}${frameInstruction}`,
+        messages,
+        tools,
+        resolveActiveToolNames,
+        toolContext: ctx,
+        executeTool: options.executeTool,
+        signal: options.signal,
+        stepCap: FRAME_GM_STEP_CAP,
+        stream: { delta: queueDelta, flush: flushDelta },
+      })
+    );
     const { steps, narration, finishReason, outcome, toolsUsed } = turnResult;
 
     // ── Merge turn artifacts onto the state projection ────────────────
