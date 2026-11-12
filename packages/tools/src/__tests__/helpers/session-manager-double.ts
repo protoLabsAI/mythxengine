@@ -106,6 +106,12 @@ export function createSessionManagerDouble(
       if (id === undefined) served.clear();
       else served.delete(id);
     }),
+
+    // Forgetting what was served makes every holder's next save stale,
+    // which is the revocation the real managers do with read tokens.
+    discard: vi.fn((id: string) => {
+      served.delete(id);
+    }),
   };
 
   return manager;

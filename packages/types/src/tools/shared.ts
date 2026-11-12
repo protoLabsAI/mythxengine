@@ -111,6 +111,15 @@ export interface ISessionManager {
    * bypassed this manager — a cascading SQL delete, for instance.
    */
   invalidate(sessionId?: string): void;
+  /**
+   * Drop the cached snapshot of `sessionId` and revoke the read tokens of
+   * every snapshot of it served so far, so a later `save()` of one throws
+   * StaleSessionError. Called when a tool fails: tools in a turn share the
+   * live session object, and a sibling still holding it must not save the
+   * failed tool's half-applied change (#832). Unlike `invalidate`, this
+   * stales in-flight `save()` writers, so it is for the failure path only.
+   */
+  discard(sessionId: string): void;
 }
 
 /** What `IWorldPackManager.replaceIfUnchanged` found. */

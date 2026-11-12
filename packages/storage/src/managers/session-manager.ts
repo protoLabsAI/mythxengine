@@ -178,6 +178,19 @@ export class FileSessionManager implements ISessionManager {
     else this.cache.delete(sessionId);
   }
 
+  /**
+   * Drop the cached snapshot of `sessionId` and revoke every read token this
+   * manager has issued for it, so no holder of the old object — or a spread
+   * of it — can save it (#832). For a tool that may have half-mutated the
+   * shared snapshot and then failed. Not part of `invalidate()`: `mutate()`
+   * invalidates on every attempt, and revoking there would stale every
+   * in-flight writer.
+   */
+  discard(sessionId: string): void {
+    this.cache.delete(sessionId);
+    this.revisions.revoke(sessionId);
+  }
+
   clearCache(): void {
     this.cache.clear();
   }

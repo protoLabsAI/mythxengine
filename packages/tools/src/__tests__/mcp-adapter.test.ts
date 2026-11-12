@@ -35,6 +35,7 @@ const mockSessionManager: ISessionManager = {
   delete: vi.fn(),
   list: vi.fn(),
   invalidate: vi.fn(),
+  discard: vi.fn(),
 };
 
 const mockWorldPackManager: IWorldPackManager = {

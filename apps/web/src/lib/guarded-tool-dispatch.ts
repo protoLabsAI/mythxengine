@@ -82,7 +82,8 @@ export async function dispatchSharedTool(
     handlerResult = await t.handler(validated, ctx);
   } catch (err) {
     // The handler may have mutated the shared session snapshot before
-    // throwing; drop it so the next read comes from storage (#828).
+    // throwing; discard it so the next read comes from storage and no
+    // concurrent holder can save it (#828, #832).
     dropSessionSnapshot(validated, ctx);
     // Keep corrective detail (e.g. a missing entity ID) rather than returning
     // an empty tool result that leads the model to repeat an identical call.
