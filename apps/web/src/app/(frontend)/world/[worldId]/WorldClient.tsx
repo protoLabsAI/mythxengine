@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { Icon } from "@mythxengine/glyphkit";
 import { AppShell, AppBar } from "@/components/layouts";
+import { sessionPlayHref } from "@/lib/flags";
 import dynamic from "next/dynamic";
 
 /**
@@ -98,9 +99,7 @@ export default function WorldClient() {
         ]}
         actions={
           <>
-            {exists && sessions.length > 0 && (
-              <SessionsMenu sessions={sessions} worldId={worldId} />
-            )}
+            {exists && sessions.length > 0 && <SessionsMenu sessions={sessions} />}
             {exists && (
               <PixelButton
                 onClick={handleNewSession}
@@ -165,7 +164,7 @@ function WorldNotReady({ error, onCreate }: { error: string | null; onCreate: ()
  * popover keeps the entry points discoverable without competing
  * with the workspace.
  */
-function SessionsMenu({ sessions, worldId }: { sessions: Session[]; worldId: string }) {
+function SessionsMenu({ sessions }: { sessions: Session[] }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -222,7 +221,7 @@ function SessionsMenu({ sessions, worldId }: { sessions: Session[]; worldId: str
             {sessions.map((session) => (
               <li key={session.id}>
                 <Link
-                  href={`/world/${worldId}/session/${session.id}`}
+                  href={sessionPlayHref(session.id)}
                   className="block px-3 py-2 hover:bg-(--primary)/5"
                   onClick={() => setOpen(false)}
                 >

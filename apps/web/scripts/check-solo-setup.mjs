@@ -124,7 +124,7 @@ async function wizard(fault) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
-  await page.goto(`${origin}/solo/new`);
+  await page.goto(`${origin}/new-game`);
   await page.getByRole("button", { name: /Synthetic World/ }).click();
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: /Witch/ }).first().click();
@@ -151,7 +151,7 @@ try {
   while (true) {
     if (server.exitCode !== null) throw new Error(`Next exited; see ${directory}/next.log`);
     try {
-      if ((await fetch(`${origin}/solo/new`, { signal: AbortSignal.timeout(45_000) })).ok) break;
+      if ((await fetch(`${origin}/new-game`, { signal: AbortSignal.timeout(45_000) })).ok) break;
     } catch {
       /* starting */
     }

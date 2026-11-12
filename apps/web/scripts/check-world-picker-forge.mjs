@@ -58,7 +58,7 @@ try {
         return route.continue();
       });
       const page = await context.newPage();
-      await page.goto(`${origin}/solo/new`);
+      await page.goto(`${origin}/new-game`);
       const main = page.locator("main:visible");
       const link = main.getByRole("link", { name: "Create a world in the Forge" });
       await link.waitFor();
@@ -83,7 +83,7 @@ try {
       }
       await link.scrollIntoViewIfNeeded();
       await link.focus();
-      assert.equal(await link.evaluate((node) => node === document.activeElement), true);
+      assert.equal(await link.evaluate((node) => node === node.ownerDocument.activeElement), true);
       if (process.env.PICKER_SCREENSHOT_DIR) {
         await page.screenshot({
           path: `${process.env.PICKER_SCREENSHOT_DIR}/picker-${width}-${populated ? "worlds" : "empty"}.png`,
