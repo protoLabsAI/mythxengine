@@ -66,11 +66,32 @@ export interface PixelgenParams {
   maxColors?: number;
   pixelUpscale?: number;
   /**
-   * Pixel-art cell size the cleanup downscales by. Defaults to the upscale
-   * factor, so the output comes back at exactly the requested size with the
-   * same chunkiness on every image.
+   * Pixel-art cell size the cleanup downscales by. Defaults via
+   * `effectivePixelScale`: the upscale factor when it is above 1 (output
+   * comes back at exactly the requested size with the same chunkiness on
+   * every image), `DEFAULT_PIXEL_SCALE` at factor 1 (cleanup still runs;
+   * output comes back at its native pixel-grid size).
    */
   pixelScale?: number;
+}
+
+/**
+ * Fixed pixel-art cell size used when the upscale factor is 1 and the caller
+ * passes no explicit pixelScale. A cell size of 1 would mean "downscale by 1"
+ * — pixelgen's cleanup pass would do nothing, so 1× ("none") would silently
+ * return unclean art.
+ */
+export const DEFAULT_PIXEL_SCALE = 4;
+
+/**
+ * Resolve the pixel-art cell size (`pixel_scale`) sent to pixelgen. An
+ * explicit pixelScale always wins. Otherwise the cell size follows the
+ * upscale factor only while that factor is above 1; at 1 it falls back to
+ * `DEFAULT_PIXEL_SCALE` so cleanup keeps working.
+ */
+export function effectivePixelScale(pixelUpscale: number, pixelScale?: number): number {
+  if (pixelScale !== undefined) return pixelScale;
+  return pixelUpscale > 1 ? pixelUpscale : DEFAULT_PIXEL_SCALE;
 }
 
 export interface PixelgenResult {
@@ -166,7 +187,7 @@ export async function callPixelgen(
 
     // Direct pixelgen path
     const pixelUpscale = params.pixelUpscale ?? config.upscaleFactor;
-    const pixelScale = params.pixelScale ?? pixelUpscale;
+    const pixelScale = effectivePixelScale(pixelUpscale, params.pixelScale);
     const response = await fetch(`${config.pixelgenUrl}/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
