@@ -23,7 +23,12 @@ import { allSharedTools } from "@mythxengine/tools";
 import type { BrowseShopOutput, FrameSceneOutput } from "@mythxengine/tools";
 import type { SessionWriteFence } from "@mythxengine/storage";
 import { buildSystemPromptParts } from "@mythxengine/agents/system-prompt";
-import { startChatTurnSpan, endChatTurnSpan } from "@mythxengine/agents";
+import {
+  startChatTurnSpan,
+  endChatTurnSpan,
+  startChildSpan,
+  endChildSpan,
+} from "@mythxengine/agents";
 import type {
   FrameDialogue,
   FrameResolution,
@@ -392,6 +397,10 @@ export async function runFrameTurn(
   input: FrameTurnInput,
   options: FrameTurnOptions = {}
 ): Promise<GameFrame> {
+  // Player-facing timings (#873): both frame.ms_* turn-span attributes
+  // anchor here, the moment the turn starts executing.
+  const turnStartedAt = performance.now();
+
   // `sessionId` on the context: the AI SDK tool adapter overrides every
   // tool input's sessionId with it (kills fabricated placeholder ids),
   // and the onSessionStart hook requires it.
@@ -639,10 +648,16 @@ export async function runFrameTurn(
   let pendingDelta = "";
   let lastFlushAt = 0;
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
-  // Hoisted so the catch can close the span on the throw path — an
+  // Hoisted so the catch can close the spans on the throw path — an
   // unclosed span shows as "stuck open" in Langfuse forever.
   let turnSpan: ReturnType<typeof startChatTurnSpan> | null = null;
+  let projectionSpan: ReturnType<typeof startChildSpan> | null = null;
+  let commitSpan: ReturnType<typeof startChildSpan> | null = null;
   let trainingTurn: TrainingTurnHandle | null = null;
+  // When the first non-empty narration delta reached the stream — the
+  // player-facing "words appear" moment. Stays null on a turn that never
+  // streamed prose, and the attribute is then left off the turn span.
+  let msToFirstNarration: number | null = null;
 
   const flushDelta = (): void => {
     if (flushTimer) {
@@ -657,6 +672,9 @@ export async function runFrameTurn(
   };
 
   const queueDelta = (chunk: string): void => {
+    if (msToFirstNarration === null && chunk) {
+      msToFirstNarration = performance.now() - turnStartedAt;
+    }
     pendingDelta += chunk;
     if (flushTimer) return;
     const elapsed = Date.now() - lastFlushAt;
@@ -717,10 +735,20 @@ export async function runFrameTurn(
     const { steps, narration, finishReason, outcome, toolsUsed } = turnResult;
 
     // ── Merge turn artifacts onto the state projection ────────────────
+    // Child spans parent to whatever context is active when they START,
+    // and runInContext only wrapped the port run above — so each OFFER
+    // span opens inside it to land under chat:turn. The awaited work
+    // itself needs no active context.
+    projectionSpan = turnSpan.runInContext(() =>
+      startChildSpan("frame:projection", { "frame.phase": "OFFER" })
+    );
     const frame = await projectGameFrame(sessionId, { turn });
     if (!frame) {
+      // The catch closes the still-open projection span with this error.
       throw new Error(`Session disappeared during turn: ${sessionId}`);
     }
+    endChildSpan(projectionSpan, "ok");
+    projectionSpan = null;
 
     const results = resultsOf(steps);
 
@@ -864,6 +892,9 @@ export async function runFrameTurn(
     // written. mutate() re-reads and re-appends if anything landed
     // meanwhile, which keeps a concurrent writer's beat in the history
     // instead of overwriting it.
+    commitSpan = turnSpan.runInContext(() =>
+      startChildSpan("frame:commit", { "frame.phase": "OFFER" })
+    );
     await ctx.sessions.mutate(sessionId, (current) => {
       const currentWorld = (current.worldState ?? {}) as Record<string, unknown>;
       const priorHistory = Array.isArray(currentWorld.frameHistory)
@@ -874,6 +905,9 @@ export async function runFrameTurn(
       );
       current.worldState = { ...currentWorld, frameTurn: turn, lastFrame: frame, frameHistory };
     });
+    endChildSpan(commitSpan, "ok");
+    commitSpan = null;
+    const msToFrame = performance.now() - turnStartedAt;
 
     // Only now that the frame is stored. The outcome is written onto the
     // stored copy, and with no usable provider it arrives in milliseconds
@@ -902,6 +936,10 @@ export async function runFrameTurn(
       "chat.finish_reason": finishReason,
       "chat.tools_used": toolsUsed.join(",") || "(none)",
       "chat.turn_outcome": outcome,
+      "frame.ms_to_frame": Math.round(msToFrame),
+      ...(msToFirstNarration !== null
+        ? { "frame.ms_to_first_narration": Math.round(msToFirstNarration) }
+        : {}),
     });
     if (turnSpan) endChatTurnSpan(turnSpan.span, "ok");
     return frame;
@@ -920,7 +958,20 @@ export async function runFrameTurn(
       status: "error",
     });
     trainingTurn?.finish({ outcome: "error", finishReason: "error" });
-    if (turnSpan) endChatTurnSpan(turnSpan.span, err);
+    // Close any OFFER span the throw left open; at most one of the two
+    // can be (commit only opens after projection closed).
+    if (projectionSpan) endChildSpan(projectionSpan, err);
+    if (commitSpan) endChildSpan(commitSpan, err);
+    if (turnSpan) {
+      // A failed turn can still have put words on screen — keep the
+      // player-facing timing when it streamed.
+      if (msToFirstNarration !== null) {
+        turnSpan.span.setAttributes({
+          "frame.ms_to_first_narration": Math.round(msToFirstNarration),
+        });
+      }
+      endChatTurnSpan(turnSpan.span, err);
+    }
     throw err;
   }
 }
