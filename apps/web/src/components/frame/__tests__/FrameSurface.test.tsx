@@ -494,6 +494,7 @@ describe("FrameSurface — standing affordances and chrome (#579, #580)", () => 
           hp: 7,
           maxHp: 7,
           conditions: [],
+          isPlayer: true,
           stress,
           ...(trauma.length > 0 ? { trauma } : {}),
         },
@@ -508,6 +509,74 @@ describe("FrameSurface — standing affordances and chrome (#579, #580)", () => 
 
   it("withholds FLASHBACK when the stress cost cannot be paid", () => {
     render(<FrameSurface frame={withPc({ current: 8, max: 9 })} instantNarration />);
+    expect(screen.queryByText("Flashback")).toBeNull();
+  });
+
+  /** A party led by a companion — the chip must price the isPlayer member (#878). */
+  const withCompanionFirst = (
+    companionStress: { current: number; max: number },
+    playerStress: { current: number; max: number }
+  ): GameFrame => ({
+    ...baseFrame,
+    party: [
+      {
+        id: "char:companion",
+        name: "Brakka",
+        hp: 9,
+        maxHp: 9,
+        conditions: [],
+        isPlayer: false,
+        stress: companionStress,
+      },
+      {
+        id: "char:pc",
+        name: "Marlowe Kane",
+        hp: 7,
+        maxHp: 7,
+        conditions: [],
+        isPlayer: true,
+        stress: playerStress,
+      },
+    ],
+  });
+
+  it("prices FLASHBACK against the player, not whoever leads the party (#878)", () => {
+    // The companion at 8/9 can't pay the 2-stress cost; the player at 0/9 can.
+    render(
+      <FrameSurface
+        frame={withCompanionFirst({ current: 8, max: 9 }, { current: 0, max: 9 })}
+        instantNarration
+      />
+    );
+    expect(screen.getByText("Flashback")).toBeDefined();
+  });
+
+  it("withholds FLASHBACK when the player can't pay, even if a companion could (#878)", () => {
+    render(
+      <FrameSurface
+        frame={withCompanionFirst({ current: 0, max: 9 }, { current: 8, max: 9 })}
+        instantNarration
+      />
+    );
+    expect(screen.queryByText("Flashback")).toBeNull();
+  });
+
+  it("withholds FLASHBACK when no party member is the player (#878)", () => {
+    const frame: GameFrame = {
+      ...baseFrame,
+      party: [
+        {
+          id: "char:companion",
+          name: "Brakka",
+          hp: 9,
+          maxHp: 9,
+          conditions: [],
+          isPlayer: false,
+          stress: { current: 0, max: 9 },
+        },
+      ],
+    };
+    render(<FrameSurface frame={frame} instantNarration />);
     expect(screen.queryByText("Flashback")).toBeNull();
   });
 
