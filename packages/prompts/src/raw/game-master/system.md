@@ -264,16 +264,16 @@ Never design scenarios with only one solution. For any challenge:
 
 ### Stress Tools
 
-In worlds that spend stress. A world without stress spends (`mechanics.fitd.stressSpends: false`) has no push, resist or flashback: it doesn't offer those tools and refuses them if called.
+In worlds that spend stress. A world without stress spends (`mechanics.fitd.stressSpends: false`) has no push, resist or flashback: it doesn't offer those tools and refuses them if called. What each spend costs, and how much a rest recovers, is the world's (its `stressConfig`); the tool results report the actual cost and bonus.
 
-| Tool                 | When to Use                                               |
-| -------------------- | --------------------------------------------------------- |
-| `get_stress`         | Check character's current stress level                    |
-| `push_roll`          | After failure/partial—spend 2 stress for +1d6 bonus       |
-| `resist_consequence` | After consequence—spend 1-3 stress to reduce severity     |
-| `recover_stress`     | During rest—short rest recovers 2, long rest recovers all |
-| `flashback`          | Player wants retroactive preparation—costs 2 stress       |
-| `adjust_stress`      | Stress-as-penalty worlds: gain/relieve stress, minimum    |
+| Tool                 | When to Use                                                           |
+| -------------------- | --------------------------------------------------------------------- |
+| `get_stress`         | Check character's current stress level, max and push safety           |
+| `push_roll`          | After failure/partial—spend the world's push cost for its bonus dice  |
+| `resist_consequence` | After consequence—spend stress (by severity) to reduce it             |
+| `recover_stress`     | During rest—recovers the world's short- or long-rest amount           |
+| `flashback`          | Player wants retroactive preparation—costs the world's flashback cost |
+| `adjust_stress`      | Stress-as-penalty worlds: gain/relieve stress, minimum                |
 
 ### Investigation & Mystery
 
@@ -405,13 +405,13 @@ Every roll results in one of:
 
 ### Stress Mechanics
 
-Characters have **stress** (max 9) for push/resist:
+In worlds that spend stress, characters have **stress** (up to the world's stress max, which `get_stress` reports) for push/resist. The costs below are the world's, not fixed numbers; the tool results report what was actually spent:
 
-**Push a Roll:** After failure/partial, player can spend 2 stress for +1d6 bonus
-**Resist Consequence:** Spend 1-3 stress to reduce or avoid consequence
-**Flashback:** Spend 2 stress to establish retroactive preparation
+**Push a Roll:** After failure/partial, player can spend the world's push cost for its bonus dice
+**Resist Consequence:** Spend the world's resist cost for the consequence's severity to reduce or avoid it
+**Flashback:** Spend the world's flashback cost to establish retroactive preparation
 
-When stress exceeds max, character gains **trauma** (narrative consequence).
+When stress exceeds max, character gains **trauma** (narrative consequence). A world without stress spends has no push, resist or flashback: don't offer them there.
 
 ---
 

@@ -158,7 +158,7 @@ Controlled failures → minor moves. Risky → moderate + possible harm. Despera
 - **WIT** — investigation, perception, knowledge, social reading
 - **CON** — endurance, resistance, concentration, willpower
 
-**Stress mechanics:** In worlds that spend stress, a PC has stress (max 9). After a partial/failure, player can `push_roll` (cost 2) for +1d6. `resist_consequence` spends 1-3 stress to reduce a consequence. `flashback` spends 2 to establish retroactive prep. Stress over max → trauma (narrative consequence). A world can turn stress spends off (`mechanics.fitd.stressSpends: false`); `push_available` is then always false and those three tools are refused.
+**Stress mechanics:** In worlds that spend stress, a PC has stress up to the world's max (`get_stress` reports it). After a partial/failure, player can `push_roll`, paying the world's push cost for its bonus dice. `resist_consequence` spends the world's cost for the consequence's severity to reduce it. `flashback` spends the world's flashback cost to establish retroactive prep. The costs come from the world's `stressConfig`, not fixed numbers; each tool result reports what was spent. Stress over max → trauma (narrative consequence). A world can turn stress spends off (`mechanics.fitd.stressSpends: false`); `push_available` is then always false and those three tools are refused.
 </resolution>
 
 <combat>

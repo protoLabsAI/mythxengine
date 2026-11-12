@@ -17,7 +17,7 @@
  */
 
 import { OUTCOME_TIERS, StakesChips } from "@mythxengine/glyphkit";
-import type { FrameResolution } from "@mythxengine/types";
+import type { FrameResolution, FrameStressCosts } from "@mythxengine/types";
 
 /** Banner styles per tier: crit-gold / green / amber / red / black. */
 const TIER_STYLE: Record<FrameResolution["tier"], string> = {
@@ -43,7 +43,20 @@ function Chip({ className, children }: { className?: string; children: React.Rea
   );
 }
 
-export function OutcomeCard({ resolution }: { resolution: FrameResolution }) {
+/** What a resist spends in this world: "1–3 stress", or "2 stress" when flat. */
+function resistCostLabel(resist: FrameStressCosts["resist"] | undefined): string {
+  if (!resist) return "stress";
+  return resist.min === resist.max ? `${resist.min} stress` : `${resist.min}–${resist.max} stress`;
+}
+
+export function OutcomeCard({
+  resolution,
+  resistCost,
+}: {
+  resolution: FrameResolution;
+  /** The world's resist cost range (frame.stressCosts.resist). */
+  resistCost?: FrameStressCosts["resist"];
+}) {
   const {
     tier,
     summary,
@@ -113,7 +126,7 @@ export function OutcomeCard({ resolution }: { resolution: FrameResolution }) {
               {resistable.severity}
             </span>
             <span className="text-[10px] leading-snug text-[var(--foreground-muted)]">
-              — spend 1–3 stress to reduce it
+              — spend {resistCostLabel(resistCost)} to reduce it
             </span>
           </div>
         )}

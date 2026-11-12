@@ -19,7 +19,7 @@ import * as React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import type { CharacterSnapshot, FrameResolution } from "@mythxengine/types";
+import type { CharacterSnapshot, FrameResolution, FrameStressCosts } from "@mythxengine/types";
 import { SettingsHotkeyProvider } from "../SettingsHotkeyProvider";
 import { CreateWorldDialog } from "@/components/world-library/CreateWorldDialog";
 import { PushOverlay } from "@/components/frame/PushOverlay";
@@ -95,6 +95,14 @@ const resolution: FrameResolution = {
   clocksTicked: [],
   pushAvailable: true,
   actorId: "char-1",
+};
+
+const costs: FrameStressCosts = {
+  push: 2,
+  pushBonus: { expression: "1d6", dice: { count: 1, sides: 6, modifier: 0 } },
+  flashback: 2,
+  resist: { min: 1, max: 3 },
+  newTracker: { current: 0, max: 9 },
 };
 
 const actor: CharacterSnapshot = {
@@ -208,7 +216,13 @@ describe("SettingsHotkeyProvider — Escape opens Settings", () => {
     const onAccept = vi.fn();
     render(
       <SettingsHotkeyProvider>
-        <PushOverlay resolution={resolution} actor={actor} onPush={vi.fn()} onAccept={onAccept} />
+        <PushOverlay
+          resolution={resolution}
+          actor={actor}
+          costs={costs}
+          onPush={vi.fn()}
+          onAccept={onAccept}
+        />
       </SettingsHotkeyProvider>
     );
     const dialog = screen.getByRole("dialog", { name: "Push yourself?" });

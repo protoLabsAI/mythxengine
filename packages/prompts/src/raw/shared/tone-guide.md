@@ -350,9 +350,9 @@ How **controlled/risky/desperate** should FEEL in each tone:
 
 ## Stress & Trauma Narration
 
-How to describe **stress levels** in each tone:
+How to describe **stress levels** in each tone. The bands are fractions of the character's stress max, which is the world's (`get_stress` reports it):
 
-### Low Stress (1-3)
+### Low Stress (up to a third of max)
 
 | Tone        | Description                                            |
 | ----------- | ------------------------------------------------------ |
@@ -362,7 +362,7 @@ How to describe **stress levels** in each tone:
 | **Mystery** | Mind racing; connections forming, details accumulating |
 | **Horror**  | Unease creeping in; starting to notice wrong things    |
 
-### Medium Stress (4-6)
+### Medium Stress (up to two-thirds of max)
 
 | Tone        | Description                                               |
 | ----------- | --------------------------------------------------------- |
@@ -372,7 +372,7 @@ How to describe **stress levels** in each tone:
 | **Mystery** | Obsessive; can't let go, sleep-deprived, seeing patterns  |
 | **Horror**  | Fear taking hold; flinching at shadows, hypervigilant     |
 
-### High Stress (7-8)
+### High Stress (nearing max)
 
 | Tone        | Description                                               |
 | ----------- | --------------------------------------------------------- |
@@ -382,7 +382,7 @@ How to describe **stress levels** in each tone:
 | **Mystery** | Consumed; can't distinguish paranoia from truth anymore   |
 | **Horror**  | Terror; mind trying to reject what it knows, dissociating |
 
-### Trauma (Stress exceeds 9)
+### Trauma (Stress exceeds max)
 
 | Tone        | Description                                                           |
 | ----------- | --------------------------------------------------------------------- |
@@ -396,7 +396,9 @@ How to describe **stress levels** in each tone:
 
 ## Push & Resist Narration
 
-### Push (2 stress for +1d6 bonus after failure/partial)
+For worlds that spend stress. A world without stress spends (`mechanics.fitd.stressSpends: false`) has no push or resist; skip this section there. What each spend costs is the world's; the tool result reports it.
+
+### Push (the world's push cost for its bonus dice, after failure/partial)
 
 | Tone        | Narration                                                                                         |
 | ----------- | ------------------------------------------------------------------------------------------------- |
@@ -406,7 +408,7 @@ How to describe **stress levels** in each tone:
 | **Mystery** | "Something clicks. A detail you missed. You have to try again, you have to know."                 |
 | **Horror**  | "You push through the fear. Bad idea. But you're committed now."                                  |
 
-### Resist (1-3 stress to reduce consequence)
+### Resist (the world's resist cost, by severity, to reduce a consequence)
 
 | Tone        | Narration                                                                                |
 | ----------- | ---------------------------------------------------------------------------------------- |

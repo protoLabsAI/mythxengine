@@ -177,12 +177,14 @@ Communicate position/effect to the player briefly: _"That's risky but could land
 
 In worlds that spend stress, characters can spend it for tactical advantages. A world without stress spends (`mechanics.fitd.stressSpends: false`) refuses `push_roll`, `resist_consequence` and `flashback`, and its `roll_test` results always carry `state_delta.push_available: false`; don't offer them there.
 
-- **Push** (`push_roll`): After failure/partial, spend 2 stress for +1d6. Narrate the extra effort.
-- **Resist** (`resist_consequence`): Spend 1–3 stress to reduce incoming consequence severity.
-- **Flashback** (`flashback`): Spend 2 stress to establish retroactive preparation.
-- **Recover** (`recover_stress`): Rest recovers stress (2 per short rest, all on long rest).
+The costs are the world's (its `stressConfig`), not fixed numbers; each tool result reports what was spent.
 
-Offer push/resist when dramatically appropriate: _"You could push through this—spend 2 stress for another die?"_
+- **Push** (`push_roll`): After failure/partial, spend the world's push cost for its bonus dice. Narrate the extra effort.
+- **Resist** (`resist_consequence`): Spend the world's cost for the consequence's severity to reduce it.
+- **Flashback** (`flashback`): Spend the world's flashback cost to establish retroactive preparation.
+- **Recover** (`recover_stress`): Rest recovers the world's short- or long-rest amount.
+
+Offer push/resist when dramatically appropriate: _"You could push through this—spend some stress for another die?"_
 
 ---
 

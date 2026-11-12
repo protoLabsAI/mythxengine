@@ -304,12 +304,16 @@ export function FrameSurface({
   // Not in a world that doesn't spend stress: a penalty-stress world gives
   // every character a tracker, and the GM isn't offered `flashback` there
   // (#815), so the chip would promise a beat that can't happen.
+  // The cost is the world's (frame.stressCosts); a frame that doesn't
+  // carry it can't price the chip, so it doesn't offer one.
+  const flashbackCost = frame.stressCosts?.flashback;
   const canFlashback =
     frame.stressSpends !== false &&
     frame.sceneType === "exploration" &&
     !readOnly &&
+    flashbackCost !== undefined &&
     !!pc?.stress &&
-    pc.stress.current + 2 <= pc.stress.max;
+    pc.stress.current + flashbackCost <= pc.stress.max;
 
   const actions = canFlashback
     ? [
@@ -318,7 +322,7 @@ export function FrameSurface({
           id: "action:flashback",
           label: "Flashback",
           kind: "custom" as const,
-          hint: "2 stress — you prepared for this",
+          hint: `${flashbackCost} stress — you prepared for this`,
           disabled: false,
         },
       ]
@@ -414,7 +418,9 @@ export function FrameSurface({
               </div>
             )}
 
-            {!streaming && frame.resolution && <OutcomeCard resolution={frame.resolution} />}
+            {!streaming && frame.resolution && (
+              <OutcomeCard resolution={frame.resolution} resistCost={frame.stressCosts?.resist} />
+            )}
 
             {streaming ? (
               <>
