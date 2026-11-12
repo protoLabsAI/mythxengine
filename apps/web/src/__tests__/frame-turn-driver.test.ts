@@ -7,14 +7,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_INPUTS,
   OPENING_PROMPT,
+  QUEUE_FULL_MAX_ATTEMPTS,
+  QUEUE_FULL_RETRY_BASE_MS,
+  QUEUE_FULL_RETRY_MAX_MS,
   USAGE,
   classifyTurnResponse,
   cycleInputs,
   exitCodeForRun,
   main,
   parseCli,
+  parseRetryAfterMs,
   percentile,
   planTurnTexts,
+  queueFullDelayMs,
   runTurns,
   summarize,
   type DriverTransport,
@@ -46,10 +51,14 @@ function frameFixture(turn: number, narration: string): Record<string, unknown> 
   };
 }
 
-function jsonResponse(status: number, body: unknown): Response {
+function jsonResponse(
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {}
+): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
   });
 }
 
@@ -61,19 +70,23 @@ interface RecordedPost {
 
 /**
  * A transport whose fetch is a scripted router: deterministic uuids, a
- * monotonic fake clock, and an instant sleep.
+ * monotonic fake clock, and an instant sleep that records the waits.
  */
 function fakeTransport(
   handler: (url: string, init: RequestInit | undefined) => Response | Promise<Response>
-): DriverTransport {
+): DriverTransport & { sleeps: number[] } {
   let uuid = 0;
   let clock = 0;
+  const sleeps: number[] = [];
   return {
     fetch: (async (input: RequestInfo | URL, init?: RequestInit) =>
       handler(String(input), init)) as typeof fetch,
     randomUUID: () => `uuid-${++uuid}`,
     now: () => (clock += 100),
-    sleep: async () => {},
+    sleep: async (ms: number) => {
+      sleeps.push(ms);
+    },
+    sleeps,
   };
 }
 
@@ -109,7 +122,7 @@ function frameServer(opts: {
     }
     throw new Error(`unexpected request: ${method} ${url}`);
   });
-  return { transport, posts };
+  return { transport, posts, sleeps: transport.sleeps };
 }
 
 function loopOptions(turns: number, inputs: string[]) {
@@ -233,12 +246,42 @@ describe("classifyTurnResponse", () => {
     [409, "FRAME_BUSY"],
     [409, "FRAME_REQUEST_QUEUED"],
     [409, "FRAME_REQUEST_ACTIVE"],
-    [429, "QUEUE_FULL"],
   ])("maps %i %s to queued", (status, code) => {
     expect(classifyTurnResponse(status, { error: "busy", code })).toEqual({
       kind: "queued",
       code,
     });
+  });
+
+  // 429 QUEUE_FULL is rejected before the ledger insert, so there is no
+  // request status to poll — it classifies as its own retried rejection.
+  it("maps 429 QUEUE_FULL to queue_full, carrying a delta-seconds Retry-After", () => {
+    const body = { error: "The frame turn queue is full.", code: "QUEUE_FULL" };
+    expect(classifyTurnResponse(429, body)).toEqual({ kind: "queue_full", retryAfterMs: null });
+    expect(classifyTurnResponse(429, body, "7")).toEqual({
+      kind: "queue_full",
+      retryAfterMs: 7_000,
+    });
+    expect(classifyTurnResponse(429, body, "Wed, 21 Oct 2026 07:28:00 GMT")).toEqual({
+      kind: "queue_full",
+      retryAfterMs: null,
+    });
+  });
+
+  it("a 429 without the QUEUE_FULL code is fatal, not retried", () => {
+    expect(classifyTurnResponse(429, { error: "slow down" }).kind).toBe("fatal");
+  });
+
+  it("parses and bounds the queue-full wait", () => {
+    expect(parseRetryAfterMs(null)).toBeNull();
+    expect(parseRetryAfterMs("abc")).toBeNull();
+    expect(parseRetryAfterMs(" 3 ")).toBe(3_000);
+    expect(parseRetryAfterMs("999999")).toBe(QUEUE_FULL_RETRY_MAX_MS);
+    // Retry-After wins; otherwise the delay doubles from the base, capped.
+    expect(queueFullDelayMs(7_000, 1)).toBe(7_000);
+    expect(queueFullDelayMs(null, 1)).toBe(QUEUE_FULL_RETRY_BASE_MS);
+    expect(queueFullDelayMs(null, 2)).toBe(QUEUE_FULL_RETRY_BASE_MS * 2);
+    expect(queueFullDelayMs(null, 99)).toBe(QUEUE_FULL_RETRY_MAX_MS);
   });
 
   it.each([
@@ -459,6 +502,71 @@ describe("queued handling", () => {
   });
 });
 
+// ─── 429 QUEUE_FULL is rejected pre-insert: resend, never poll ───────
+
+describe("queue-full handling", () => {
+  it("waits Retry-After and resends the same text without polling the status route", async () => {
+    // No onStatus handler: any status poll throws, proving a 429 never
+    // reaches the (404-bound) requestId route.
+    const { transport, posts, sleeps } = frameServer({
+      frames: [frameFixture(3, "ongoing")],
+      onPost: (_post, n) =>
+        n === 1
+          ? jsonResponse(
+              429,
+              { error: "The frame turn queue is full.", code: "QUEUE_FULL" },
+              { "retry-after": "3" }
+            )
+          : jsonResponse(200, { frame: frameFixture(4, "committed") }),
+    });
+
+    const result = await runTurns(transport, loopOptions(1, ["press on"]));
+
+    expect(posts).toHaveLength(2);
+    expect(posts[0]).toMatchObject({ text: "press on", expectedTurn: 3 });
+    expect(posts[1]).toMatchObject({ text: "press on", expectedTurn: 3 });
+    expect(posts[0].requestId).not.toBe(posts[1].requestId);
+    expect(sleeps).toEqual([3_000]);
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]).toMatchObject({
+      outcome: "ok",
+      queueFullRetries: 1,
+      queuedResolved: false,
+      frameTurn: 4,
+    });
+    expect(result.stoppedEarly).toBe(false);
+    expect(exitCodeForRun(1, result.records)).toBe(0);
+  });
+
+  it("fails the turn as QUEUE_FULL once the attempt cap is exhausted", async () => {
+    const { transport, posts, sleeps } = frameServer({
+      frames: [frameFixture(3, "ongoing")],
+      onPost: () =>
+        jsonResponse(429, { error: "The frame turn queue is full.", code: "QUEUE_FULL" }),
+    });
+
+    const result = await runTurns(transport, loopOptions(2, ["press on"]));
+
+    expect(posts).toHaveLength(QUEUE_FULL_MAX_ATTEMPTS);
+    // No Retry-After: the backoff doubles from the base between attempts.
+    expect(sleeps).toEqual(
+      Array.from({ length: QUEUE_FULL_MAX_ATTEMPTS - 1 }, (_, i) =>
+        Math.min(QUEUE_FULL_RETRY_BASE_MS * 2 ** i, QUEUE_FULL_RETRY_MAX_MS)
+      )
+    );
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]).toMatchObject({
+      outcome: "failed",
+      status: 429,
+      code: "QUEUE_FULL",
+      queueFullRetries: QUEUE_FULL_MAX_ATTEMPTS - 1,
+    });
+    expect(result.records[0].error).toContain(`${QUEUE_FULL_MAX_ATTEMPTS} attempts`);
+    expect(result.stoppedEarly).toBe(true);
+    expect(exitCodeForRun(2, result.records)).toBe(1);
+  });
+});
+
 // ─── r6: summary ────────────────────────────────────────────────────
 
 describe("summary", () => {
@@ -472,6 +580,7 @@ describe("summary", () => {
       replayed: false,
       queuedResolved: false,
       staleRetried: false,
+      queueFullRetries: 0,
       ms,
       frameTurn: turn,
       narrationLength: 100,

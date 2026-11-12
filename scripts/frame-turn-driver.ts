@@ -78,6 +78,19 @@ export const STATUS_POLL_INTERVAL_MS = 2_000;
 /** Poll ceiling (20 min) — above the 10-minute turn bound, below forever. */
 export const MAX_STATUS_POLLS = 600;
 
+/**
+ * A 429 QUEUE_FULL is thrown before the ledger insert
+ * (packages/storage/src/managers/frame-turn-request-manager.ts), so the
+ * rejected request has no durable status to poll — the status route
+ * would 404. The driver resends the same turn instead: Retry-After is
+ * respected when the response sends one, otherwise the delay doubles
+ * from the base, capped. Past the attempt cap the turn fails as
+ * QUEUE_FULL.
+ */
+export const QUEUE_FULL_MAX_ATTEMPTS = 5;
+export const QUEUE_FULL_RETRY_BASE_MS = 2_000;
+export const QUEUE_FULL_RETRY_MAX_MS = 60_000;
+
 /** Upper bound on `--turns` — a typo should not become an all-night run. */
 export const MAX_TURNS = 10_000;
 
@@ -211,14 +224,37 @@ export type TurnClassification =
   | { kind: "ok"; frame: GameFrame; replayed: boolean }
   | { kind: "stale" }
   | { kind: "queued"; code: string }
+  | { kind: "queue_full"; retryAfterMs: number | null }
   | { kind: "fatal"; code: string; message: string };
+
+/**
+ * Delta-seconds Retry-After → ms, clamped to the retry ceiling. The
+ * HTTP-date form (and anything else non-numeric) returns null, falling
+ * back to the driver's own backoff.
+ */
+export function parseRetryAfterMs(value: string | null | undefined): number | null {
+  if (value === undefined || value === null) return null;
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  return Math.min(Number(trimmed) * 1000, QUEUE_FULL_RETRY_MAX_MS);
+}
+
+/** Wait before queue-full retry number `retry` (1-based). */
+export function queueFullDelayMs(retryAfterMs: number | null, retry: number): number {
+  if (retryAfterMs !== null) return retryAfterMs;
+  return Math.min(QUEUE_FULL_RETRY_BASE_MS * 2 ** (retry - 1), QUEUE_FULL_RETRY_MAX_MS);
+}
 
 /**
  * Map one POST /frame/turn response to what the loop should do with it.
  * Recovery outcomes are checked first: a recovery-required body must
  * stop the run no matter which status it rode in on.
  */
-export function classifyTurnResponse(status: number, body: unknown): TurnClassification {
+export function classifyTurnResponse(
+  status: number,
+  body: unknown,
+  retryAfter?: string | null
+): TurnClassification {
   const envelope = TurnEnvelopeSchema.parse(body);
   const code = envelope.code;
   if (envelope.recoveryRequired === true || (code !== undefined && RECOVERY_CODES.has(code))) {
@@ -242,7 +278,8 @@ export function classifyTurnResponse(status: number, body: unknown): TurnClassif
     return { kind: "queued", code };
   }
   if (status === 429 && code === "QUEUE_FULL") {
-    return { kind: "queued", code };
+    // Rejected before the ledger insert — nothing to poll; resend later.
+    return { kind: "queue_full", retryAfterMs: parseRetryAfterMs(retryAfter) };
   }
   return {
     kind: "fatal",
@@ -267,6 +304,8 @@ export interface TurnRecord {
   /** Settled via the requestId status route (queued, busy, or net error). */
   queuedResolved: boolean;
   staleRetried: boolean;
+  /** POSTs resent after a 429 QUEUE_FULL rejection. */
+  queueFullRetries: number;
   /** Wall-clock ms from the turn's first POST to its resolution. */
   ms: number;
   frameTurn: number | null;
@@ -334,6 +373,7 @@ export function formatTurnLine(record: TurnRecord, total: number): string {
     record.replayed ? "replayed" : null,
     record.queuedResolved ? "queued" : null,
     record.staleRetried ? "stale-retry" : null,
+    record.queueFullRetries > 0 ? `queue-full-retry x${record.queueFullRetries}` : null,
     record.outcome === "failed" && record.code ? record.code : null,
   ].filter((f): f is string => f !== null);
   const input = record.input.length > 48 ? `${record.input.slice(0, 47)}…` : record.input;
@@ -574,6 +614,7 @@ interface TurnOutcomeContext {
   input: string;
   t0: number;
   staleRetried: boolean;
+  queueFullRetries: number;
 }
 
 function committedRecord(
@@ -591,6 +632,7 @@ function committedRecord(
     replayed: opts.replayed,
     queuedResolved: opts.queuedResolved,
     staleRetried: ctx.staleRetried,
+    queueFullRetries: ctx.queueFullRetries,
     ms: t.now() - ctx.t0,
     frameTurn: frame.turn,
     narrationLength: frame.narration.length,
@@ -612,6 +654,7 @@ function failedRecord(
     replayed: false,
     queuedResolved: opts.queuedResolved ?? false,
     staleRetried: ctx.staleRetried,
+    queueFullRetries: ctx.queueFullRetries,
     ms: t.now() - ctx.t0,
     frameTurn: null,
     narrationLength: null,
@@ -620,10 +663,12 @@ function failedRecord(
 }
 
 /**
- * Settle a turn whose POST did not resolve it: queued/busy admission, a
- * full queue, or a network error. Polls the durable requestId status
- * until it is no longer in progress. `committed` without a readable
- * frame falls back to GET /frame — the turn did commit either way.
+ * Settle a turn whose POST did not resolve it: queued/busy admission or
+ * a network error — states where the request may have a ledger row. A
+ * 429 QUEUE_FULL never gets here (rejected pre-insert, retried by the
+ * loop instead). Polls the durable requestId status until it is no
+ * longer in progress. `committed` without a readable frame falls back
+ * to GET /frame — the turn did commit either way.
  */
 async function settleByStatus(
   t: DriverTransport,
@@ -696,7 +741,13 @@ async function playTurn(
   text: string,
   initialExpectedTurn: number
 ): Promise<TurnRecord> {
-  const ctx: TurnOutcomeContext = { turn, input: text, t0: t.now(), staleRetried: false };
+  const ctx: TurnOutcomeContext = {
+    turn,
+    input: text,
+    t0: t.now(),
+    staleRetried: false,
+    queueFullRetries: 0,
+  };
   let expectedTurn = initialExpectedTurn;
   for (;;) {
     const requestId = t.randomUUID();
@@ -714,7 +765,11 @@ async function playTurn(
       // ask the ledger what happened before deciding anything.
       return settleByStatus(t, opts, ctx, requestId, 0);
     }
-    const classified = classifyTurnResponse(response.status, body);
+    const classified = classifyTurnResponse(
+      response.status,
+      body,
+      response.headers.get("retry-after")
+    );
     switch (classified.kind) {
       case "ok":
         return committedRecord(t, ctx, classified.frame, {
@@ -746,6 +801,21 @@ async function playTurn(
       }
       case "queued":
         return settleByStatus(t, opts, ctx, requestId, STATUS_POLL_INTERVAL_MS);
+      case "queue_full": {
+        // The request was never inserted, so there is no status to poll
+        // — wait and resend the same text (a fresh requestId is fine:
+        // the server never saw this one), up to the attempt cap.
+        if (ctx.queueFullRetries >= QUEUE_FULL_MAX_ATTEMPTS - 1) {
+          return failedRecord(t, ctx, {
+            status: response.status,
+            code: "QUEUE_FULL",
+            error: `the turn queue stayed full after ${QUEUE_FULL_MAX_ATTEMPTS} attempts`,
+          });
+        }
+        ctx.queueFullRetries++;
+        await t.sleep(queueFullDelayMs(classified.retryAfterMs, ctx.queueFullRetries));
+        continue;
+      }
       case "fatal":
         return failedRecord(t, ctx, {
           status: response.status,
