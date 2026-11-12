@@ -20,6 +20,7 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,mts,js,mjs,cjs,json,md,css}\" --ignore-path .prettierignore",
     "bundle:gen": "tsx scripts/generate-bundled-packs.ts",
     "engine:stress": "tsx scripts/engine-stress.ts",
+    "frame:latency": "tsx scripts/frame-latency-report.ts",
     "changeset": "changeset",
     "version-packages": "changeset version",
     "release": "turbo build --filter=@mythxengine/mcp-server... --filter=@mythxengine/glyphkit... && changeset publish"
@@ -58,7 +59,8 @@
     "typescript-eslint": "^8.54.0",
     "vite": "^6.3.5",
     "vitest": "^4.0.18",
-    "wrangler": "^4.87.0"
+    "wrangler": "^4.87.0",
+    "zod": "^3.25.76"
   },
   "packageManager": "pnpm@9.15.0",
   "engines": {
