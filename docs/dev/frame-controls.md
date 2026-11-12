@@ -34,7 +34,7 @@ Late initial loads and turn/push replies cannot populate another session.
 Build workspace packages, then run an isolated Next development server:
 
 ```bash
-NEXT_PUBLIC_FEATURE_FRAME_LOOP=true pnpm --filter @mythxengine/web dev:next --hostname 127.0.0.1 --port 3013
+pnpm --filter @mythxengine/web dev:next --hostname 127.0.0.1 --port 3013
 ```
 
 In another terminal:

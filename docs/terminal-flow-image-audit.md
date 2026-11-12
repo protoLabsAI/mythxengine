@@ -4,7 +4,7 @@ Audited 2026-09-13 against `origin/main` at `f18bfa32`. The original checkout wa
 
 Update: [#743](https://github.com/protoLabsAI/mythxengine/pull/743) subsequently fixed finding 1 for the web tool/entity paths. The broader [image generation and rendering audit](image-generation-rendering-audit.md) covers main `bae06202` and the remaining end-to-end gaps.
 
-The default play surface is `/frame/:sessionId`. Its component is now **layout A, Crawler**, with a large scene viewport; the earlier **layout C, Terminal** inset survives in documentation and terminology. `frameLoop` defaults on; explicitly setting `NEXT_PUBLIC_FEATURE_FRAME_LOOP=false` restores legacy chat. The `GameViewport` setting named `terminal` only changes its decorative border. See [flags](../apps/web/src/lib/flags.ts) and [FrameSurface](../apps/web/src/components/frame/FrameSurface.tsx).
+The default play surface is `/frame/:sessionId`. Its component is now **layout A, Crawler**, with a large scene viewport; the earlier **layout C, Terminal** inset survives in documentation and terminology. The frame loop is the only play surface; the chat surface and its `NEXT_PUBLIC_FEATURE_FRAME_LOOP` flag were removed in #874. The `GameViewport` setting named `terminal` only changes its decorative border. See [FrameSurface](../apps/web/src/components/frame/FrameSurface.tsx).
 
 ## Findings, in priority order
 
