@@ -45,7 +45,17 @@ const NOT_AN_INSTRUCTION: Record<string, string> = {
   load_world_summary: 'system-prompt-state.ts: "do NOT call" (the world is preloaded)',
   create_character: 'gm.md: "no create_character calls" (enemies go inline in start_combat)',
   upgrade_inventory:
-    'modify-gold.ts / use-item.ts narrative-mode error: "If upgrade_inventory is available, call it first; otherwise narrate the change" — MCP-only recovery path (MCP clients see the full registry; the frame GM, which never offers it, is told to narrate instead)',
+    'modify-gold.ts / use-item.ts narrative-mode error, and attack.ts\' no-weapon error: "If upgrade_inventory is available, call it first; otherwise narrate the change" — MCP-only recovery path (MCP clients see the full registry; the frame GM, which never offers it, is told to narrate / resolve another way instead)',
+  start_situation_clock:
+    'clocks/tick-clock.ts no-active-clocks gate reason: "If start_situation_clock is available, start one ...; otherwise carry the pressure in narration" — MCP-only recovery path (long-tail, not in any gameplay phase; the frame GM is given the narration fallback)',
+  resume_clock:
+    'clocks/tick-clock.ts paused-clock gate reason: "If resume_clock is available, resume it ...; otherwise carry the pressure in narration" — MCP-only recovery path (not in any gameplay phase; the frame GM is given the narration fallback)',
+  add_item:
+    'combat/attack.ts no-weapon error names the inventory tools (upgrade_inventory, then add_item and equip_item) — MCP-only recovery path (dropped from the gameplay hot set; the frame GM is told to resolve the blow with roll_test and damage_character instead)',
+  equip_item:
+    'combat/attack.ts no-weapon error names the inventory tools (upgrade_inventory, then add_item and equip_item) — MCP-only recovery path (dropped from the gameplay hot set; the frame GM is told to resolve the blow with roll_test and damage_character instead)',
+  roll_custom_test:
+    'dice/roll-test.ts difficulty description: "For an exact custom DC, use roll_custom_test if available; otherwise pick the nearest level and tune it with modifiers" — MCP-only recovery path (not in any gameplay phase; the frame GM is given the nearest-level fallback)',
 };
 
 /**

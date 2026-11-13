@@ -78,7 +78,7 @@ export const tickClockTool = defineSharedTool({
       return {
         allow: false,
         reason:
-          "No active clocks on this session, so there is nothing to tick. Clocks start from the world's situations; until one is running, carry the pressure in narration.",
+          "No active clocks on this session, so there is nothing to tick. If start_situation_clock is available, start one from the world's situations before ticking; otherwise carry the pressure in narration.",
       };
     }
     const clock = session.activeClocks.find((c) => c.clockId === input.clockId);
@@ -92,7 +92,7 @@ export const tickClockTool = defineSharedTool({
     if (clock.paused) {
       return {
         allow: false,
-        reason: `Clock "${clock.name}" is paused and cannot advance until it is resumed. Carry the pressure in narration instead.`,
+        reason: `Clock "${clock.name}" is paused and cannot advance until it is resumed. If resume_clock is available, resume it before ticking; otherwise carry the pressure in narration.`,
       };
     }
     return { allow: true };
