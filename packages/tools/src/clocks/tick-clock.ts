@@ -136,6 +136,7 @@ export const tickClockTool = defineSharedTool({
       // Apply consequences
       const consequences = finalStage.consequences as {
         setFlags?: string[];
+        removeFlags?: string[];
         narrative?: string;
       };
 
@@ -145,6 +146,10 @@ export const tickClockTool = defineSharedTool({
             session.flags.push(flag);
           }
         }
+      }
+
+      if (consequences.removeFlags) {
+        session.flags = session.flags.filter((f) => !consequences.removeFlags!.includes(f));
       }
 
       // Remove clock from active list
