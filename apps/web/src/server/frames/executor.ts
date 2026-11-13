@@ -28,6 +28,8 @@ import {
   endChatTurnSpan,
   startChildSpan,
   endChildSpan,
+  setSpanIO,
+  setTraceIO,
 } from "@mythxengine/agents";
 import type {
   FrameDialogue,
@@ -706,6 +708,14 @@ export async function runFrameTurn(
       ...(worldPackId ? { "chat.world_pack_id": worldPackId } : {}),
     });
 
+    // The player's action in, the committed narration out — recorded on
+    // the chat:turn observation AND at trace level so the Langfuse trace
+    // list shows them instead of `Input: undefined`. The input lands at
+    // open so a turn that dies mid-flight still shows what the player
+    // asked; the output waits for the committed narration below.
+    setSpanIO(turnSpan.span, { input: input.text });
+    setTraceIO(turnSpan.span, { input: input.text });
+
     // This is the only active turn transport. The fixed API adapter preserves
     // current behavior while exposing the host-owned port that #666 can later
     // implement behind the request identity and cancellation boundary.
@@ -935,7 +945,13 @@ export async function runFrameTurn(
         ? { "frame.ms_to_first_narration": Math.round(msToFirstNarration) }
         : {}),
     });
-    if (turnSpan) endChatTurnSpan(turnSpan.span, "ok");
+    if (turnSpan) {
+      // Only now that the frame is committed: an errored turn commits no
+      // narration, so its trace keeps the input alone.
+      setSpanIO(turnSpan.span, { output: frame.narration });
+      setTraceIO(turnSpan.span, { output: frame.narration });
+      endChatTurnSpan(turnSpan.span, "ok");
+    }
     return frame;
   } catch (err) {
     // Stop any pending delta flush, then close the stream marker so

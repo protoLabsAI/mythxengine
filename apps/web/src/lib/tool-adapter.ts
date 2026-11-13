@@ -1,6 +1,6 @@
 /** Convert shared tool definitions to AI SDK v6 tools. */
 import { tool, type ToolExecutionOptions, type ToolSet } from "ai";
-import { endChildSpan, startChildSpan } from "@mythxengine/agents";
+import { endChildSpan, setSpanIO, startChildSpan } from "@mythxengine/agents";
 import type { ToolContext } from "@mythxengine/types";
 import { dispatchSharedTool, type DispatchableSharedTool } from "./guarded-tool-dispatch";
 
@@ -44,6 +44,10 @@ export function toAISDKTools(
               "frame.phase": spanOptions.phase,
             })
           : null;
+        // Args recorded at open so a call that dies mid-flight still shows
+        // what the tool was asked to do; the result (or the error message
+        // on a throw) lands on the way out.
+        if (span) setSpanIO(span, { input });
         try {
           const output = await (executeTool
             ? executeTool({
@@ -53,10 +57,16 @@ export function toAISDKTools(
                 execute: () => dispatchSharedTool(t, input, ctx),
               })
             : dispatchSharedTool(t, input, ctx));
-          if (span) endChildSpan(span, "ok");
+          if (span) {
+            setSpanIO(span, { output });
+            endChildSpan(span, "ok");
+          }
           return output;
         } catch (err) {
-          if (span) endChildSpan(span, err);
+          if (span) {
+            setSpanIO(span, { output: err instanceof Error ? err.message : String(err) });
+            endChildSpan(span, err);
+          }
           throw err;
         }
       },

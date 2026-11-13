@@ -11,6 +11,13 @@
  * So unlike the sibling executor tests, `@mythxengine/agents` is NOT
  * mocked here: real spans, collected by an in-memory exporter. The model
  * stays synthetic — no provider calls, no credentials.
+ *
+ * Part 2 of the same card adds the turn/tool I/O contract: chat:turn
+ * carries the player action in and the committed narration out (at
+ * observation AND trace level), frame:tool carries the tool args and
+ * result (or the error message on a throw), and
+ * `MYTHX_TRACE_CONTENT=false` suppresses all of it while structure and
+ * timing keep exporting.
  */
 
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -328,5 +335,122 @@ describe("runFrameTurn OFFER telemetry and player-facing timings (#873 part 2)",
     expect(projection.status.code).toBe(SpanStatusCode.ERROR);
     expect(projection.parentSpanContext?.spanId).toBe(turn.spanContext().spanId);
     expect(spansByName("frame:commit")).toHaveLength(0);
+  });
+});
+
+describe("runFrameTurn turn and tool I/O (#863 phase 0, part 2)", () => {
+  it("records the player action and committed narration on chat:turn, observation- and trace-level", async () => {
+    scriptedModel([
+      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      { text: "The quay falls quiet." },
+    ]);
+
+    await runFrameTurn(sessionId, { text: "Look around" });
+
+    const [turn] = spansByName("chat:turn");
+    expect(turn.attributes["langfuse.observation.input"]).toBe("Look around");
+    expect(turn.attributes["langfuse.observation.output"]).toBe("The quay falls quiet.");
+    // The trace-level pair is what the Langfuse trace LIST renders; without
+    // it the list shows Input: undefined even when the observation has one.
+    expect(turn.attributes["langfuse.trace.input"]).toBe("Look around");
+    expect(turn.attributes["langfuse.trace.output"]).toBe("The quay falls quiet.");
+  });
+
+  it("records tool args as frame:tool input and the tool result as its output", async () => {
+    scriptedModel([
+      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      { text: "The quay falls quiet." },
+    ]);
+
+    await runFrameTurn(sessionId, { text: "Look around" });
+
+    const [toolSpan] = spansByName("frame:tool");
+    expect(toolSpan).toBeDefined();
+    expect(JSON.parse(String(toolSpan.attributes["langfuse.observation.input"]))).toMatchObject({
+      sessionId,
+      content: "A lead",
+    });
+    expect(JSON.parse(String(toolSpan.attributes["langfuse.observation.output"]))).toMatchObject({
+      message: "Note added",
+    });
+  });
+
+  it("records the error message as frame:tool output when dispatch throws", async () => {
+    scriptedModel([
+      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      { text: "The quay falls quiet." },
+    ]);
+
+    // The ledger executor is the real production seam that can throw past
+    // dispatchSharedTool's handler-error envelope (e.g. a lost lease).
+    await runFrameTurn(
+      sessionId,
+      { text: "Look around" },
+      {
+        executeTool: async () => {
+          throw new Error("Synthetic ledger failure");
+        },
+      }
+    );
+
+    const [toolSpan] = spansByName("frame:tool");
+    expect(toolSpan).toBeDefined();
+    expect(toolSpan.status.code).toBe(SpanStatusCode.ERROR);
+    expect(JSON.parse(String(toolSpan.attributes["langfuse.observation.input"]))).toMatchObject({
+      sessionId,
+      content: "A lead",
+    });
+    expect(toolSpan.attributes["langfuse.observation.output"]).toBe("Synthetic ledger failure");
+  });
+
+  it("records the player action as turn input even when the port throws, with no output", async () => {
+    const turnPort: HostGMTurnPort = {
+      transport: "native",
+      async run() {
+        throw new Error("Synthetic port failure");
+      },
+    };
+
+    await expect(
+      runFrameTurn(sessionId, { text: "Open the ledger" }, { turnPort })
+    ).rejects.toThrow("Synthetic port failure");
+
+    // A dead turn commits no narration — its trace keeps the input alone,
+    // so Langfuse still shows what the player asked for.
+    const [turn] = spansByName("chat:turn");
+    expect(turn.attributes["langfuse.observation.input"]).toBe("Open the ledger");
+    expect(turn.attributes["langfuse.trace.input"]).toBe("Open the ledger");
+    expect(turn.attributes["langfuse.observation.output"]).toBeUndefined();
+    expect(turn.attributes["langfuse.trace.output"]).toBeUndefined();
+  });
+
+  it("suppresses every turn and tool content attribute under MYTHX_TRACE_CONTENT=false", async () => {
+    vi.stubEnv("MYTHX_TRACE_CONTENT", "false");
+    scriptedModel([
+      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      { text: "The quay falls quiet." },
+    ]);
+
+    const frame = await runFrameTurn(sessionId, { text: "Look around" });
+
+    // The turn itself is unaffected: structure, timing and status still
+    // export — only prompt/response content stays home.
+    expect(frame.narration).toBe("The quay falls quiet.");
+    const contentKeys = [
+      "langfuse.observation.input",
+      "langfuse.observation.output",
+      "langfuse.trace.input",
+      "langfuse.trace.output",
+    ];
+    const [turn] = spansByName("chat:turn");
+    const spans = [turn, ...spansByName("frame:tool"), ...spansByName("frame:model_step")];
+    expect(spans.length).toBeGreaterThanOrEqual(4);
+    for (const span of spans) {
+      expect(span).toBeDefined();
+      for (const key of contentKeys) {
+        expect(span.attributes[key]).toBeUndefined();
+      }
+    }
+    expect(typeof turn.attributes["frame.ms_to_frame"]).toBe("number");
   });
 });
