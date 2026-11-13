@@ -105,26 +105,49 @@ function serializeIOValue(value: unknown): string {
   return capIOString(raw);
 }
 
+/** One capped replacement computed by {@link planContentCaps}. */
+export interface ContentCap {
+  key: string;
+  value: string | unknown[];
+}
+
+/**
+ * Compute the capped replacement for every oversized string attribute
+ * (including elements of string-array attributes) without mutating the
+ * input. The export boundary applies the writes one key at a time so a
+ * failed write on a read-only attributes object can be detected per key
+ * and handled (see `decideExport` in apps/web/src/lib/langfuse-export.ts).
+ * Idempotent: values already carrying the truncation marker (pre-capped
+ * setSpanIO/setTraceIO output) are not planned for re-truncation.
+ */
+export function planContentCaps(attributes: Record<string, unknown>): ContentCap[] {
+  const needsCap = (value: unknown): value is string =>
+    typeof value === "string" && value.length > MAX_IO_CHARS && !TRUNCATION_MARKER_RE.test(value);
+  const caps: ContentCap[] = [];
+  for (const [key, value] of Object.entries(attributes)) {
+    if (needsCap(value)) {
+      caps.push({ key, value: capIOString(value) });
+    } else if (Array.isArray(value) && value.some(needsCap)) {
+      caps.push({ key, value: value.map((item) => (needsCap(item) ? capIOString(item) : item)) });
+    }
+  }
+  return caps;
+}
+
 /**
  * Export-boundary content cap: truncate every oversized string attribute
  * (including elements of string-array attributes) to MAX_IO_CHARS. The
  * AI SDK records whole prompts and completions on its ai.streamText /
  * doStream spans and offers no cap option, so the host's span processor
- * applies this to `otelSpan.attributes` right before export — the same
- * best-effort in-place mutation as the install-id stamp in
- * apps/web/src/instrumentation.ts. Idempotent: values already carrying
- * the truncation marker (pre-capped setSpanIO/setTraceIO output) pass
+ * applies this to `otelSpan.attributes` right before export (via
+ * `decideExport` in apps/web/src/lib/langfuse-export.ts, which also
+ * verifies each write landed). Idempotent: values already carrying the
+ * truncation marker (pre-capped setSpanIO/setTraceIO output) pass
  * through untouched.
  */
 export function capSpanContentAttributes(attributes: Record<string, unknown>): void {
-  const needsCap = (value: unknown): value is string =>
-    typeof value === "string" && value.length > MAX_IO_CHARS && !TRUNCATION_MARKER_RE.test(value);
-  for (const [key, value] of Object.entries(attributes)) {
-    if (needsCap(value)) {
-      attributes[key] = capIOString(value);
-    } else if (Array.isArray(value) && value.some(needsCap)) {
-      attributes[key] = value.map((item) => (needsCap(item) ? capIOString(item) : item));
-    }
+  for (const { key, value } of planContentCaps(attributes)) {
+    attributes[key] = value;
   }
 }
 

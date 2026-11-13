@@ -55,9 +55,11 @@ export {
   setSpanIO,
   setTraceIO,
   capSpanContentAttributes,
+  planContentCaps,
   withSessionSpan,
   recordLLMUsage,
   MAX_IO_CHARS,
+  type ContentCap,
   type SpanIO,
   type SpanMetadata,
 } from "./telemetry.js";
