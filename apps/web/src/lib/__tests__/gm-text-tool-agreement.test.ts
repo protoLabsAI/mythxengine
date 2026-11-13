@@ -55,7 +55,7 @@ const NOT_AN_INSTRUCTION: Record<string, string> = {
   equip_item:
     'combat/attack.ts no-weapon error names the inventory tools (upgrade_inventory, then add_item and equip_item) — MCP-only recovery path (dropped from the gameplay hot set; the frame GM is told to resolve the blow with roll_test and damage_character instead)',
   roll_custom_test:
-    'dice/roll-test.ts difficulty description: "For an exact custom DC, use roll_custom_test if available; otherwise pick the nearest level and tune it with modifiers" — MCP-only recovery path (not in any gameplay phase; the frame GM is given the nearest-level fallback)',
+    'dice/roll-test.ts difficulty description: "For a test the world pack defines ..., use roll_custom_test with its testId if available" — MCP-only path for world-pack-defined tests (not in any gameplay phase; both transports are told to pick the nearest difficulty level and tune it with modifiers for an in-between DC)',
 };
 
 /**

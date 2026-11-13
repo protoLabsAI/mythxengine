@@ -111,11 +111,14 @@ describe("tick_clock gate reasons name a next step for both transports (#929 fol
 });
 
 describe("roll_test difficulty description names a next step for both transports (#929 follow-up)", () => {
-  it("points an exact-DC need at roll_custom_test AND a frame-GM fallback", () => {
+  it("tunes the nearest level for an in-between DC, and names roll_custom_test only for world-pack tests by testId", () => {
     const description = RollTestInputSchema.shape.difficulty.description ?? "";
-    // MCP client with the full registry.
-    expect(description).toContain("roll_custom_test");
-    // Frame GM, which never offers roll_custom_test: tune the nearest level.
-    expect(description).toMatch(/nearest level/);
+    // Both transports: roll_custom_test takes no DC, so an in-between DC is the nearest level plus modifiers.
+    expect(description).toMatch(/nearest difficulty level and tune it with modifiers/);
+    // roll_custom_test is offered only for world-pack-defined tests, addressed by testId.
+    expect(description).toMatch(/world pack defines[^.]*roll_custom_test with its testId/);
+    // Never as a route to an exact DC: RollCustomTestInputSchema has no DC field.
+    expect(description).not.toMatch(/exact custom DC/i);
+    expect(description).not.toMatch(/DC[^.]*roll_custom_test/);
   });
 });

@@ -62,7 +62,7 @@ export const RollTestInputSchema = z.object({
     .enum(["easy", "standard", "hard", "extreme"])
     .default("standard")
     .describe(
-      "Difficulty level: easy (DC 8), standard (DC 12, default), hard (DC 16), extreme (DC 20). Ignored in roll-under worlds, where the target is ability + skill + modifiers. For an exact custom DC, use roll_custom_test if available; otherwise pick the nearest level and tune it with modifiers."
+      "Difficulty level: easy (DC 8), standard (DC 12, default), hard (DC 16), extreme (DC 20). Ignored in roll-under worlds, where the target is ability + skill + modifiers. For a DC between levels, pick the nearest difficulty level and tune it with modifiers. For a test the world pack defines (for example 'panic'), use roll_custom_test with its testId if available."
     ),
   modifiers: z
     .array(
