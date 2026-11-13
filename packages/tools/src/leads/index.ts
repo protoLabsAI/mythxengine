@@ -16,8 +16,13 @@ export {
 
 export {
   getAvailableLeadsTool,
+  MAX_AVAILABLE_LEADS,
+  LEAD_HOOK_CHARS,
   type GetAvailableLeadsInput,
   type GetAvailableLeadsOutput,
+  type LeadSummary,
+  type LeadDetail,
+  type LeadDiscovery,
 } from "./get-available-leads.js";
 
 export {

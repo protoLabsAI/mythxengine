@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
+import { capList } from "../shared/result-caps.js";
 
 /**
  * Input schema for list_characters
@@ -15,6 +16,13 @@ export const ListCharactersInputSchema = z.object({
 });
 
 export type ListCharactersInput = z.infer<typeof ListCharactersInputSchema>;
+
+/**
+ * Most characters listed in one call. The result is re-sent on every
+ * later step of a frame turn, so the list is capped; per-character
+ * detail is a `get_character` call away.
+ */
+export const MAX_LISTED_CHARACTERS = 20;
 
 /**
  * Character summary in list output
@@ -33,6 +41,10 @@ export interface ListCharactersOutput {
   sessionId: string;
   count: number;
   characters: CharacterSummary[];
+  /** How many characters were dropped past the display cap. */
+  omittedCount: number;
+  /** Where to get the detail this summary drops. */
+  detail: string;
 }
 
 /**
@@ -49,7 +61,10 @@ export const listCharactersTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
-    const characters = Object.values(session.characters).map((c) => ({
+    const all = Object.values(session.characters);
+    const { items: shown, omittedCount } = capList(all, MAX_LISTED_CHARACTERS);
+
+    const characters: CharacterSummary[] = shown.map((c) => ({
       id: c.id,
       name: c.name,
       hp: c.hp,
@@ -58,8 +73,10 @@ export const listCharactersTool = defineSharedTool({
 
     return {
       sessionId: input.sessionId,
-      count: characters.length,
+      count: all.length,
       characters,
+      omittedCount,
+      detail: "Full detail for one character: get_character with its id.",
     };
   },
 });

@@ -8,8 +8,23 @@
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
 import type { WorldContentPack } from "@mythxengine/worlds";
-import { resolveEntityLookup, searchEntities, type LookupEntityType } from "./entity-resolver.js";
+import {
+  getCollection,
+  resolveEntityLookup,
+  searchEntities,
+  type LookupEntityType,
+} from "./entity-resolver.js";
 import { formatEntityAsMarkdown } from "./formatter.js";
+import { capTextWindow } from "../shared/result-caps.js";
+
+/**
+ * Max characters of formatted markdown returned by quick_research. The
+ * result is re-sent on every later step of a frame turn, so an overlong
+ * entity is truncated at a line boundary and the rest is recovered by
+ * paging quick_research itself with the marker's `offset` — no second,
+ * possibly-unreachable lookup tool is named.
+ */
+export const MAX_RESEARCH_MARKDOWN_CHARS = 4000;
 
 /**
  * Input schema for quick_research tool
@@ -42,6 +57,15 @@ export const QuickResearchInputSchema = z.object({
     .optional()
     .default(true)
     .describe("Whether to resolve cross-references (default: true)"),
+  offset: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .default(0)
+    .describe(
+      "Character offset into the full formatted markdown, for paging a long record. Follow a truncation marker's offset to read the rest."
+    ),
 });
 
 export type QuickResearchInput = z.infer<typeof QuickResearchInputSchema>;
@@ -55,6 +79,12 @@ export interface QuickResearchOutput {
   entityId?: string;
   entityName?: string;
   markdown: string;
+  /** True when `markdown` was truncated to the size cap. */
+  truncated?: boolean;
+  /** Characters remaining past this window, recoverable via `nextOffset`. */
+  omittedChars?: number;
+  /** Offset to pass back to quick_research to read the next window. */
+  nextOffset?: number;
   alternativeMatches?: Array<{ type: LookupEntityType; id: string; name: string }>;
   error?: string;
 }
@@ -99,7 +129,27 @@ export const quickResearchTool = defineSharedTool({
     // Search for matches
     const searchResults = searchEntities(pack, query, entityType ? [entityType] : undefined, 10);
 
-    if (searchResults.length === 0) {
+    // Prefer an exact id hit. A truncation marker emits the entity's exact
+    // id + type as the continuation query, and that call must reassemble
+    // the same record. searchEntities ranks id matches (40) below name
+    // matches, so an exact id can be outscored or pushed past the window —
+    // pin it when present, else resolve it directly by own-key.
+    let best: { type: LookupEntityType; id: string; name: string } | undefined =
+      searchResults.find((r) => r.id === query && (!entityType || r.type === entityType));
+
+    if (!best && entityType) {
+      const collection = getCollection(pack, entityType);
+      if (collection && Object.hasOwn(collection, query)) {
+        const entity = collection[query] as Record<string, unknown>;
+        best = { type: entityType, id: query, name: (entity.name as string) ?? query };
+      }
+    }
+
+    if (!best) {
+      best = searchResults[0];
+    }
+
+    if (!best) {
       return {
         found: false,
         markdown: entityType
@@ -109,8 +159,6 @@ export const quickResearchTool = defineSharedTool({
       };
     }
 
-    // Use the best match
-    const best = searchResults[0];
     const lookupResult = resolveEntityLookup(pack, {
       type: best.type,
       id: best.id,
@@ -127,20 +175,41 @@ export const quickResearchTool = defineSharedTool({
     }
 
     // Format output
-    const markdown = formatEntityAsMarkdown(lookupResult, {
+    const fullMarkdown = formatEntityAsMarkdown(lookupResult, {
       template: "full",
       accessLevel: includeSecrets ? "gm" : "player",
       includeReferences: resolveReferences,
     });
 
-    // Build alternative matches list (excluding the best match)
+    // Carry any non-default access flags so the continuation renders the
+    // exact same markdown. Both default to true, so a call made with
+    // includeSecrets=false (or resolveReferences=false) produces a shorter
+    // render; a marker that omitted the flag would resolve a different,
+    // longer record — the offset would misalign and the next page could
+    // surface GM-only text the caller excluded. Defaults are left out to
+    // keep the marker short.
+    const flagSuffix =
+      (includeSecrets === false ? ", includeSecrets=false" : "") +
+      (resolveReferences === false ? ", resolveReferences=false" : "");
+
+    // Cap the markdown: the full result is re-sent on every step of the
+    // turn. The marker names an exact, in-frame continuation — paging
+    // quick_research itself by the entity's id + type at the next offset.
+    const windowed = capTextWindow(
+      fullMarkdown,
+      input.offset,
+      MAX_RESEARCH_MARKDOWN_CHARS,
+      (nextOffset, remaining) =>
+        `\n\n_[${remaining} more chars — quick_research with query="${best!.id}", entityType="${best!.type}"${flagSuffix}, offset=${nextOffset}]_`
+    );
+
+    // Build alternative matches list (excluding the chosen match)
     const alternativeMatches =
       searchResults.length > 1
-        ? searchResults.slice(1, 5).map((r) => ({
-            type: r.type,
-            id: r.id,
-            name: r.name,
-          }))
+        ? searchResults
+            .filter((r) => r.id !== best!.id || r.type !== best!.type)
+            .slice(0, 4)
+            .map((r) => ({ type: r.type, id: r.id, name: r.name }))
         : undefined;
 
     return {
@@ -148,7 +217,10 @@ export const quickResearchTool = defineSharedTool({
       entityType: best.type,
       entityId: best.id,
       entityName: best.name,
-      markdown,
+      markdown: windowed.text,
+      ...(windowed.truncated
+        ? { truncated: true, omittedChars: windowed.omittedChars, nextOffset: windowed.nextOffset }
+        : {}),
       alternativeMatches,
     };
   },

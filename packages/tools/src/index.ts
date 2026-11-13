@@ -61,6 +61,9 @@ export * from "./skills/index.js";
 // Lookup utilities (deterministic replacement for GM Researcher)
 export * from "./lookup/index.js";
 
+// Shared result-capping helpers (keep chatty tool results compact)
+export * from "./shared/result-caps.js";
+
 // Aggregate all tools for convenience
 import { diceTools } from "./dice/index.js";
 import { sessionTools } from "./sessions/index.js";
