@@ -104,6 +104,15 @@ function getLangfuseClient(): Langfuse | null {
 }
 
 /**
+ * Escape regex metacharacters so a string can be used as a literal match
+ * inside a RegExp. Without this a variable name containing a metacharacter
+ * (e.g. "A.B" or "X+") would match the wrong text or throw a syntax error.
+ */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
  * Simple template variable injection
  * Replaces {{VARIABLE_NAME}} with provided values
  */
@@ -114,8 +123,12 @@ export function compileTemplate(
   let compiled = template;
 
   for (const [key, value] of Object.entries(variables)) {
-    const placeholder = new RegExp(`\\{\\{${key}\\}\\}`, "g");
-    compiled = compiled.replace(placeholder, String(value));
+    const placeholder = new RegExp(`\\{\\{${escapeRegExp(key)}\\}\\}`, "g");
+    // Pass a function so the replacement is inserted verbatim — a value
+    // containing "$&", "$1", etc. is treated as literal text, not a
+    // replacement-pattern reference.
+    const replacement = String(value);
+    compiled = compiled.replace(placeholder, () => replacement);
   }
 
   return compiled;
