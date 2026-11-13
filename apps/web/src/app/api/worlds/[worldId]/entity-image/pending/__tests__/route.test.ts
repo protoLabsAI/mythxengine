@@ -119,7 +119,7 @@ async function seedCanonicalAndPending(): Promise<{
 }
 
 describe("POST /api/worlds/[worldId]/entity-image/pending", () => {
-  it("400 when type is missing", async () => {
+  it("400 with the required-param message when type is missing", async () => {
     const { POST } = await import("../route");
     const res = await POST(
       makeRequest(`http://t/api/worlds/${WORLD_ID}/entity-image/pending?entityId=captain-ravens`, {
@@ -128,6 +128,8 @@ describe("POST /api/worlds/[worldId]/entity-image/pending", () => {
       makeParams({ worldId: WORLD_ID })
     );
     expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toBe("`type` query param is required");
   });
 
   it("400 when type has no image config", async () => {
@@ -144,7 +146,7 @@ describe("POST /api/worlds/[worldId]/entity-image/pending", () => {
     expect(body.supported).toContain("npcs");
   });
 
-  it("400 when entityId is missing", async () => {
+  it("400 with the required-param message when entityId is missing", async () => {
     const { POST } = await import("../route");
     const res = await POST(
       makeRequest(`http://t/api/worlds/${WORLD_ID}/entity-image/pending?type=npcs`, {
@@ -153,6 +155,8 @@ describe("POST /api/worlds/[worldId]/entity-image/pending", () => {
       makeParams({ worldId: WORLD_ID })
     );
     expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toBe("`entityId` query param is required");
   });
 
   it("404 when no pending exists for the tuple", async () => {

@@ -10,13 +10,16 @@ import {
 import { requireLicense } from "@/lib/license/server";
 
 // Both query params validated through Zod so the boundary contract is
-// in one typed step. `required_error` covers null inputs (missing
-// param) — `min(1)` alone produces a generic invalid-type message
-// when the value is absent rather than empty.
+// in one typed step. `message` sets a single error for every failure
+// mode on the field and is accepted by both zod 3.25 and zod 4 (zod 4
+// dropped the old required-error option). It covers the `null` that
+// `searchParams.get` returns for an absent param — where `min(1)` alone
+// would produce a generic invalid-type message rather than the
+// required-param one.
 const QuerySchema = z.object({
-  type: z.string({ required_error: "`type` query param is required" }),
+  type: z.string({ message: "`type` query param is required" }),
   entityId: z
-    .string({ required_error: "`entityId` query param is required" })
+    .string({ message: "`entityId` query param is required" })
     .trim()
     .min(1, "`entityId` query param is required"),
 });
