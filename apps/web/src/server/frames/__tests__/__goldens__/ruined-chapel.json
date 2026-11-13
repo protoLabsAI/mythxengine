@@ -156,7 +156,7 @@
         "type": "CHAT_TURN_STARTED",
         "payload": {
           "turnId": "<turnId>",
-          "systemPromptHash": "sha256:0581f45dab64c4a9",
+          "systemPromptHash": "sha256:c72b32663b3aef87",
           "transport": "frame",
           "role": "orchestrator",
           "messageCount": 1,
@@ -355,7 +355,7 @@
         "type": "CHAT_TURN_STARTED",
         "payload": {
           "turnId": "<turnId>",
-          "systemPromptHash": "sha256:0581f45dab64c4a9",
+          "systemPromptHash": "sha256:c72b32663b3aef87",
           "transport": "frame",
           "role": "orchestrator",
           "messageCount": 3,
@@ -579,7 +579,7 @@
         "type": "CHAT_TURN_STARTED",
         "payload": {
           "turnId": "<turnId>",
-          "systemPromptHash": "sha256:0581f45dab64c4a9",
+          "systemPromptHash": "sha256:c72b32663b3aef87",
           "transport": "frame",
           "role": "orchestrator",
           "messageCount": 5,
@@ -794,7 +794,7 @@
         "type": "CHAT_TURN_STARTED",
         "payload": {
           "turnId": "<turnId>",
-          "systemPromptHash": "sha256:0581f45dab64c4a9",
+          "systemPromptHash": "sha256:c72b32663b3aef87",
           "transport": "frame",
           "role": "orchestrator",
           "messageCount": 7,

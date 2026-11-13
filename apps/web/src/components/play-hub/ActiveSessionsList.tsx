@@ -8,7 +8,7 @@ import { SessionCard, SessionCardSkeleton, type SessionCardProps } from "./Sessi
 /**
  * Session data for display
  */
-export type SessionData = Omit<SessionCardProps, "onClick" | "className">;
+export type SessionData = Omit<SessionCardProps, "className">;
 
 /**
  * Props for ActiveSessionsList component
@@ -22,8 +22,6 @@ export interface ActiveSessionsListProps {
   error?: string;
   /** Empty state message */
   emptyMessage?: string;
-  /** Click handler for sessions */
-  onSessionClick?: (sessionId: string) => void;
   /** Additional CSS classes */
   className?: string;
 }
@@ -38,7 +36,6 @@ export interface ActiveSessionsListProps {
  * <ActiveSessionsList
  *   sessions={activeSessions}
  *   loading={isLoading}
- *   onSessionClick={(id) => navigate(`/session/${id}`)}
  * />
  * ```
  */
@@ -47,7 +44,6 @@ export function ActiveSessionsList({
   loading = false,
   error,
   emptyMessage = "No active sessions found",
-  onSessionClick,
   className,
 }: ActiveSessionsListProps) {
   // Loading state - show skeleton cards
@@ -99,11 +95,7 @@ export function ActiveSessionsList({
   return (
     <div className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-3", className)}>
       {sessions.map((session) => (
-        <SessionCard
-          key={session.id}
-          {...session}
-          onClick={onSessionClick ? () => onSessionClick(session.id) : undefined}
-        />
+        <SessionCard key={session.id} {...session} />
       ))}
     </div>
   );

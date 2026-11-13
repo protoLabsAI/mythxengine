@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { SessionCard } from "../SessionCard";
 import { sessionPlayHref } from "@/lib/flags";
@@ -45,6 +45,20 @@ describe("SessionCard", () => {
     const href = screen.getByRole("link").getAttribute("href") ?? "";
     expect(href).not.toContain("/world/");
     expect(href).not.toContain("/session/");
+  });
+
+  it("renders exactly one interactive element (the link) when joinable — no nested click path", () => {
+    const { container } = render(
+      <SessionCard id="session-123" name="The Dragon's Lair" status="active" joinable />
+    );
+    // One navigation path: a single <a>, and nothing interactive nested inside it.
+    const anchors = container.querySelectorAll("a");
+    expect(anchors).toHaveLength(1);
+    const link = anchors[0];
+    expect(within(link as HTMLElement).queryByRole("button")).toBeNull();
+    expect(link.querySelectorAll("a")).toHaveLength(0);
+    // The card body is the only child of the link, so a click can't fire twice.
+    expect(within(link as HTMLElement).getByText("The Dragon's Lair")).toBeInTheDocument();
   });
 
   it("renders no link when the session is full", () => {

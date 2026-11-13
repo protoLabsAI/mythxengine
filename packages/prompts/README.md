@@ -17,7 +17,7 @@ This package provides prompt management for the RPG MCP system:
 import { getRawPrompt, PromptName } from "@mythxengine/prompts";
 
 // Load a prompt by name
-const systemPrompt = await getRawPrompt(PromptName.DeepAgentSystem);
+const systemPrompt = await getRawPrompt(PromptName.FrameGm);
 ```
 
 ## Commands
@@ -38,14 +38,14 @@ pnpm test
 ```
 src/
 ├── raw/                          # Markdown prompt files
-│   ├── deep-agent/               # LangGraph agent prompts
-│   │   ├── system.md             # Main agent system prompt
-│   │   ├── ai-player.md          # AI player subagent
-│   │   ├── combat-resolver.md    # Combat resolution subagent
-│   │   ├── content-generator.md  # World gen content subagent
+│   ├── frame/                    # The frame-loop GM prompt (the only GM turn path)
+│   │   └── gm.md                 # Frame GM — direct narration per turn
+│   ├── deep-agent/               # LangGraph world-gen + phase prompts
+│   │   ├── world-generator.md        # World gen content subagent
 │   │   ├── world-gen-coordinator.md  # World gen orchestrator
-│   │   ├── phase-*.md            # Game phase prompts
-│   │   └── ...
+│   │   ├── phase-session-selection.md  # Session-selection phase prompt
+│   │   ├── tone-guidance.md          # Shared tone template
+│   │   └── auto-mode.md              # Autonomous play mode
 │   ├── game-master/              # GM narrative prompts
 │   │   ├── system.md
 │   │   ├── action-resolution.md
@@ -66,7 +66,7 @@ src/
 
 ### File Naming
 
-- Use kebab-case: `content-generator.md`, `phase-gameplay.md`
+- Use kebab-case: `world-generator.md`, `phase-session-selection.md`
 - Group by agent/subsystem in subdirectories
 - Prefix phase-specific prompts with `phase-`
 

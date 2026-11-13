@@ -10,6 +10,7 @@ import { endChatTurnSpan, startChatTurnSpan } from "@mythxengine/agents";
 import type { ToolContext } from "@mythxengine/types";
 import type { DispatchableSharedTool } from "../../../lib/guarded-tool-dispatch";
 import { toAISDKTools } from "../../../lib/tool-adapter";
+import { CLAUDE_CODE_IDENTITY, withClaudeCodeIdentity } from "../../../lib/claude-code-identity";
 import { createApiSdkGMTurnPort } from "../api-sdk-turn";
 
 // Child-span telemetry (#863 phase 0) is asserted against an in-memory
@@ -110,6 +111,9 @@ function promptShape(model: MockLanguageModelV3) {
     toolNames: call.tools?.map((tool) => tool.name),
     messages: call.prompt.map((message) => ({
       role: message.role,
+      // Surface the Anthropic cache breakpoint so the golden records which
+      // blocks the provider is told to cache (#907).
+      ...(message.providerOptions ? { providerOptions: message.providerOptions } : {}),
       content:
         typeof message.content === "string"
           ? message.content
@@ -122,6 +126,19 @@ function promptShape(model: MockLanguageModelV3) {
             ),
     })),
   }));
+}
+
+/** The Anthropic ephemeral-cache marker a message is carrying, if any. */
+function cacheControlOf(message: { providerOptions?: Record<string, unknown> }): unknown {
+  const anthropic = message.providerOptions?.anthropic as
+    | { cacheControl?: unknown }
+    | undefined;
+  return anthropic?.cacheControl;
+}
+
+/** How many prompt messages carry an Anthropic cache breakpoint. */
+function countCacheBreakpoints(prompt: ReadonlyArray<{ providerOptions?: Record<string, unknown> }>) {
+  return prompt.filter((message) => cacheControlOf(message) !== undefined).length;
 }
 
 describe("API SDK host GM-turn port", () => {
@@ -139,7 +156,7 @@ describe("API SDK host GM-turn port", () => {
     const executeTool = vi.fn((call: { execute: () => Promise<unknown> }) => call.execute());
 
     const result = await createApiSdkGMTurnPort(model).run({
-      system: "Fixture system prompt",
+      system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
       messages: [
         { role: "user", content: "Earlier intent" },
         { role: "assistant", content: "Earlier narration" },
@@ -197,7 +214,7 @@ describe("API SDK host GM-turn port", () => {
     const streamed: string[] = [];
 
     const result = await createApiSdkGMTurnPort(model).run({
-      system: "Fixture system prompt",
+      system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
       messages: [{ role: "user", content: "Count them" }],
       tools: [echoTool],
       resolveActiveToolNames: () => ["host_echo"],
@@ -225,7 +242,7 @@ describe("API SDK host GM-turn port", () => {
     let flushes = 0;
 
     const turn = createApiSdkGMTurnPort(model).run({
-      system: "Fixture system prompt",
+      system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
       messages: [{ role: "user", content: "Open the ledger" }],
       tools: [echoTool],
       resolveActiveToolNames: () => ["host_echo"],
@@ -248,7 +265,7 @@ describe("API SDK host GM-turn port", () => {
     const model = scriptedModel([{ error: { code: "rate_limit", retryAfter: 5 } }]);
 
     const turn = createApiSdkGMTurnPort(model).run({
-      system: "Fixture system prompt",
+      system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
       messages: [{ role: "user", content: "Open the ledger" }],
       tools: [echoTool],
       resolveActiveToolNames: () => ["host_echo"],
@@ -273,7 +290,7 @@ describe("GM-turn child telemetry", () => {
     const turn = startChatTurnSpan("session-owned", {});
     const result = await turn.runInContext(() =>
       createApiSdkGMTurnPort(model).run({
-        system: "Fixture system prompt",
+        system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Open the ledger" }],
         tools: [echoTool],
         resolveActiveToolNames: () => ["host_echo"],
@@ -333,7 +350,7 @@ describe("GM-turn child telemetry", () => {
     const turn = startChatTurnSpan("session-owned", {});
     const result = await turn.runInContext(() =>
       createApiSdkGMTurnPort(model).run({
-        system: "Fixture system prompt",
+        system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Count them" }],
         tools: [echoTool],
         resolveActiveToolNames: () => ["host_echo"],
@@ -420,7 +437,7 @@ describe("GM-turn streamText telemetry (Langfuse generations)", () => {
     const turn = startChatTurnSpan("session-owned", {});
     await turn.runInContext(() =>
       createApiSdkGMTurnPort(model).run({
-        system: "Fixture system prompt",
+        system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Count them" }],
         tools: [echoTool],
         resolveActiveToolNames: () => ["host_echo"],
@@ -474,7 +491,7 @@ describe("GM-turn streamText telemetry (Langfuse generations)", () => {
     const turn = startChatTurnSpan("session-owned", {});
     await turn.runInContext(() =>
       createApiSdkGMTurnPort(model).run({
-        system: "Fixture system prompt",
+        system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Count them" }],
         tools: [echoTool],
         resolveActiveToolNames: () => ["host_echo"],
@@ -522,7 +539,7 @@ describe("GM-turn streamText telemetry (Langfuse generations)", () => {
     const turn = startChatTurnSpan("session-owned", {});
     await turn.runInContext(() =>
       createApiSdkGMTurnPort(model).run({
-        system: "Fixture system prompt",
+        system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Count them" }],
         tools: [echoTool],
         resolveActiveToolNames: () => ["host_echo"],
@@ -539,5 +556,93 @@ describe("GM-turn streamText telemetry (Langfuse generations)", () => {
     // Control: our own child spans still exported, so the empty filter above
     // proves telemetry was off rather than the exporter being broken.
     expect(spans.filter((span) => span.name === "frame:model_step").length).toBeGreaterThan(0);
+  });
+});
+
+describe("GM-turn Anthropic prompt caching (#907)", () => {
+  it("caches the stable system block and leaves the per-turn block uncached", async () => {
+    const model = scriptedModel([{ text: "The lantern gutters once and holds." }]);
+
+    await createApiSdkGMTurnPort(model).run({
+      system: { stable: "STABLE pinned rules", perTurn: "PER-TURN snapshot" },
+      messages: [{ role: "user", content: "Look around" }],
+      tools: [echoTool],
+      resolveActiveToolNames: () => ["host_echo"],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stepCap: 4,
+      stream: { delta: () => {}, flush: () => {} },
+    });
+
+    const systemBlocks = model.doStreamCalls[0].prompt.filter(
+      (message) => message.role === "system"
+    );
+    // Two ordered blocks: the stable one first, carrying the breakpoint, then
+    // the per-turn one with none.
+    expect(systemBlocks.map((message) => message.content)).toEqual([
+      "STABLE pinned rules",
+      "PER-TURN snapshot",
+    ]);
+    expect(cacheControlOf(systemBlocks[0])).toEqual({ type: "ephemeral" });
+    expect(cacheControlOf(systemBlocks[1])).toBeUndefined();
+  });
+
+  it("moves the message breakpoint onto the last step-2 message, two markers at most", async () => {
+    const model = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
+      { text: "The counters settle on the table." },
+    ]);
+
+    await createApiSdkGMTurnPort(model).run({
+      system: { stable: "STABLE pinned rules", perTurn: "PER-TURN snapshot" },
+      messages: [{ role: "user", content: "Count them" }],
+      tools: [echoTool],
+      resolveActiveToolNames: () => ["host_echo"],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stepCap: 4,
+      stream: { delta: () => {}, flush: () => {} },
+    });
+
+    const step2 = model.doStreamCalls[1].prompt;
+    // The breakpoint walked forward onto the final message (the tool result),
+    // so step 2 reads step 1's transcript from cache.
+    const lastMessage = step2[step2.length - 1];
+    expect(lastMessage.role).toBe("tool");
+    expect(cacheControlOf(lastMessage)).toEqual({ type: "ephemeral" });
+    // The earlier user message no longer carries the stale step-1 breakpoint…
+    const userMessage = step2.find((message) => message.role === "user");
+    expect(cacheControlOf(userMessage ?? {})).toBeUndefined();
+    // …leaving exactly two: the stable system block plus the trailing message.
+    // Anthropic rejects a request with more than four.
+    expect(countCacheBreakpoints(step2)).toBe(2);
+  });
+
+  it("keeps the Claude Code identity as system[0] with the cache breakpoint after it", async () => {
+    const model = scriptedModel([{ text: "The door swings inward." }]);
+
+    // The OAuth path wraps the model so the identity is prepended as its own
+    // leading system block; the GM blocks (and their breakpoint) follow it.
+    await createApiSdkGMTurnPort(withClaudeCodeIdentity(model)).run({
+      system: { stable: "STABLE pinned rules", perTurn: "PER-TURN snapshot" },
+      messages: [{ role: "user", content: "Open the door" }],
+      tools: [echoTool],
+      resolveActiveToolNames: () => ["host_echo"],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stepCap: 4,
+      stream: { delta: () => {}, flush: () => {} },
+    });
+
+    const systemBlocks = model.doStreamCalls[0].prompt.filter(
+      (message) => message.role === "system"
+    );
+    expect(systemBlocks.map((message) => message.content)).toEqual([
+      CLAUDE_CODE_IDENTITY,
+      "STABLE pinned rules",
+      "PER-TURN snapshot",
+    ]);
+    // The identity itself stays uncached; the breakpoint sits on the stable
+    // GM block immediately after it.
+    expect(cacheControlOf(systemBlocks[0])).toBeUndefined();
+    expect(cacheControlOf(systemBlocks[1])).toEqual({ type: "ephemeral" });
+    expect(cacheControlOf(systemBlocks[2])).toBeUndefined();
   });
 });
