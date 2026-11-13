@@ -8,6 +8,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { listSkills } from "@mythxengine/prompts";
 import { buildSystemPrompt, detectGamePhase } from "../system-prompt.js";
 
 describe("detectGamePhase", () => {
@@ -189,5 +190,147 @@ describe("buildSystemPrompt — Frame GM base", () => {
     expect(prompt).toContain("# Phase: Session Selection");
     // The gameplay-only skills index stays out of non-gameplay phases.
     expect(prompt).not.toContain("## Available skills (load on demand)");
+  });
+});
+
+describe("buildSystemPrompt — tone guidance carries only the active tone", () => {
+  const base = { sessionId: "s1", worldPackId: "pack", phase: "gameplay" as const };
+
+  // Each tone's heading plus a phrase unique to that tone's section. The
+  // compiled slab for one tone must contain its own markers and none from
+  // any of the other four (#907 L3): the per-tone `{{#if TONE_*}}` blocks
+  // are now actually resolved at compile time instead of shipping whole.
+  const TONE_MARKERS: Record<string, { heading: string; unique: string }> = {
+    dark: { heading: "## Dark / Gritty", unique: "The win tastes like ash" },
+    heroic: { heading: "## Heroic / Adventure", unique: "The Sword of Dawn awaits" },
+    comedy: { heading: "## Comedy / Lighthearted", unique: "Do you have an appointment" },
+    mystery: { heading: "## Mystery / Noir", unique: "Someone wants you to look inside" },
+    horror: { heading: "## Horror", unique: "turning in their frames" },
+  };
+  const tones = Object.keys(TONE_MARKERS);
+
+  for (const active of tones) {
+    it(`emits only the ${active} tone section`, async () => {
+      const prompt = await buildSystemPrompt({ ...base, tone: active });
+
+      // The chosen tone is present...
+      expect(prompt).toContain(TONE_MARKERS[active].heading);
+      expect(prompt).toContain(TONE_MARKERS[active].unique);
+
+      // ...and nothing from the other four tones leaks in.
+      for (const other of tones) {
+        if (other === active) continue;
+        expect(prompt).not.toContain(TONE_MARKERS[other].heading);
+        expect(prompt).not.toContain(TONE_MARKERS[other].unique);
+      }
+
+      // The conditional markers themselves are resolved, not shipped raw.
+      expect(prompt).not.toContain("{{#if");
+      expect(prompt).not.toContain("{{/if}}");
+
+      // Shared, tone-agnostic guidance still rides along.
+      expect(prompt).toContain("# Tone Guidance: " + active);
+      expect(prompt).toContain("**Concision rule:**");
+      expect(prompt).toContain("**Sensory writing:**");
+    });
+  }
+});
+
+describe("buildSystemPrompt — compressed skills index", () => {
+  const base = { sessionId: "s1", worldPackId: "pack", phase: "gameplay" as const };
+
+  it("names exactly the registered skills, one compact line each", async () => {
+    const prompt = await buildSystemPrompt(base);
+    const registered = listSkills();
+
+    expect(prompt).toContain("## Available skills (load on demand)");
+
+    // Every registered skill is named, and the index names nothing else.
+    const named = [...prompt.matchAll(/^- `([a-z-]+)` — /gm)].map((m) => m[1]);
+    expect(new Set(named)).toEqual(new Set(registered.map((s) => s.name)));
+
+    // The verbose per-skill trigger block and the full-description catalog
+    // that used to sit in the pinned slab every turn are gone (#907 L3).
+    expect(prompt).not.toContain("Skill catalog (descriptions for cross-reference)");
+    expect(prompt).not.toContain("**Trigger → skill:**");
+  });
+
+  // Every trigger cue the verbose pre-#907 block carried, per skill. The
+  // index compresses the wording, never the triggers: if a trim drops a
+  // cue, the agent stops reaching for that skill and nothing else fails.
+  // Kept independent of the source so the test can't drift with it.
+  const TRIGGER_CUES: Record<string, string[]> = {
+    "combat-runner": [
+      "hostile contact",
+      "ready weapons",
+      "charge",
+      "attack",
+      "draws a weapon and closes",
+      "tactical parameter",
+      "desperate position",
+      "effect=great",
+      "target",
+      "weapon",
+    ],
+    "engine-flows": [
+      "merchant",
+      "buy",
+      "sell",
+      "trade",
+      "browse goods",
+      "rest",
+      "make camp",
+      "take a breather",
+      "party HP is critical",
+      "named NPC",
+      "structured back-and-forth conversation",
+    ],
+    // Pre-#907: "About to call `generate_portrait` or `generate_item_art`"
+    // and "Introducing a new named NPC mid-session (governs the add_npc →
+    // portrait → showDialogue contract)". The situations survive as cues;
+    // the tool names are in RETIRED_TOOL_CUES below because #929 takes
+    // them out of the frame tool set.
+    "image-generation": ["portrait", "item art", "new named NPC", "mid-session"],
+    "player-interaction": [
+      "structured question",
+      "dialogue choice",
+      "shop transaction",
+      "combat action",
+      "yes/no",
+    ],
+    "companion-intelligence": ["AI companions", "narrate", "resolve", "companion's action"],
+  };
+
+  it("keeps every trigger cue in each skill's index line", async () => {
+    const prompt = await buildSystemPrompt(base);
+    const lines = new Map(
+      [...prompt.matchAll(/^- `([a-z-]+)` — (.*)$/gm)].map((m) => [m[1], m[2]])
+    );
+
+    for (const [skill, cues] of Object.entries(TRIGGER_CUES)) {
+      const line = lines.get(skill);
+      expect(line, `skill ${skill} missing from the index`).toBeDefined();
+      for (const cue of cues) {
+        expect(line, `${skill} lost the "${cue}" cue`).toContain(cue);
+      }
+    }
+  });
+
+  // Tool names the pre-#907 triggers told the agent to call. #929 drops
+  // them from the frame GM's tool set, so the index must not name them:
+  // a trigger that cues an unavailable tool produces a failed call.
+  const RETIRED_TOOL_CUES = ["generate_portrait", "generate_item_art", "add_npc"];
+
+  it("names no tool the frame GM can no longer call", async () => {
+    const prompt = await buildSystemPrompt(base);
+    const index = [...prompt.matchAll(/^- `([a-z-]+)` — (.*)$/gm)].map((m) => m[2]).join("\n");
+    for (const tool of RETIRED_TOOL_CUES) {
+      expect(index, `index still cues ${tool}`).not.toContain(tool);
+    }
+  });
+
+  it("has a cue list for every registered skill", () => {
+    // A newly registered skill needs its cues pinned here too.
+    expect(new Set(Object.keys(TRIGGER_CUES))).toEqual(new Set(listSkills().map((s) => s.name)));
   });
 });

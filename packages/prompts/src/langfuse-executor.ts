@@ -93,14 +93,41 @@ function escapeRegExp(value: string): string {
 }
 
 /**
- * Simple template variable injection
- * Replaces {{VARIABLE_NAME}} with provided values
+ * Matches a `{{#if VAR}}...{{/if}}` conditional block. Non-greedy body so
+ * a run of sibling blocks (e.g. the five per-tone sections in
+ * tone-guidance.md) each match the nearest `{{/if}}`. Blocks are not
+ * nested in any template we ship, so a flat matcher is sufficient.
+ */
+const CONDITIONAL_BLOCK = /\{\{#if\s+(\w+)\}\}([\s\S]*?)\{\{\/if\}\}/g;
+
+/**
+ * Resolve `{{#if VAR}}...{{/if}}` conditionals: keep the block body when
+ * `variables[VAR]` is truthy, drop the whole block otherwise. Templates
+ * with no conditional markers are returned untouched (byte-identical), so
+ * this is a no-op for every prompt except the per-tone tone-guidance file.
+ */
+function resolveConditionals(
+  template: string,
+  variables: Record<string, string | number | boolean>
+): string {
+  if (!template.includes("{{#if")) return template;
+  const resolved = template.replace(CONDITIONAL_BLOCK, (_match, name: string, body: string) =>
+    variables[name] ? body : ""
+  );
+  // Dropping the inactive branches leaves ragged blank-line runs where the
+  // blocks used to sit; collapse 3+ newlines back to a single blank line.
+  return resolved.replace(/\n{3,}/g, "\n\n");
+}
+
+/**
+ * Simple template compiler: resolves `{{#if VAR}}...{{/if}}` conditionals,
+ * then replaces `{{VARIABLE_NAME}}` with provided values.
  */
 export function compileTemplate(
   template: string,
   variables: Record<string, string | number | boolean>
 ): string {
-  let compiled = template;
+  let compiled = resolveConditionals(template, variables);
 
   for (const [key, value] of Object.entries(variables)) {
     const placeholder = new RegExp(`\\{\\{${escapeRegExp(key)}\\}\\}`, "g");
