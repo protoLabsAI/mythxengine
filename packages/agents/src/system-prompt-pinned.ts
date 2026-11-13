@@ -163,53 +163,48 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
       );
     }
     if (skills.length > 0) {
-      // Trigger lines reference specific skill names. Gate each line
-      // on the skill being present in the registry so we never tell
-      // the LLM to `load_skill({ name: "deleted-skill" })` if a
-      // skill is renamed/dropped — the pinned slab is the agent's
-      // ground truth and instructing it to call a non-existent skill
-      // would reintroduce the load failures this whole block exists
-      // to avoid (CodeRabbit on #527).
-      const have = new Set(skills.map((s) => s.name));
-      const triggerLines: string[] = [];
-      if (have.has("combat-runner")) {
-        triggerLines.push(
-          "- Hostile contact established (enemies ready weapons, charge, or attack) OR player draws a weapon and closes → `combat-runner`",
-          '- Player names a tactical parameter ("desperate position", "effect=great", a specific target or weapon) → `combat-runner`'
-        );
-      }
-      if (have.has("engine-flows")) {
-        triggerLines.push(
-          '- Player approaches a merchant or says "buy / sell / trade / browse goods" → `engine-flows`',
-          '- Player says "rest / make camp / take a breather" OR party HP is critical → `engine-flows`',
-          "- Named NPC starts a structured back-and-forth conversation → `engine-flows`"
-        );
-      }
-      if (have.has("image-generation")) {
-        triggerLines.push(
-          "- About to call `generate_portrait` or `generate_item_art` → `image-generation`",
-          "- Introducing a new named NPC mid-session → `image-generation` (governs the add_npc → portrait → showDialogue contract)"
-        );
-      }
-      if (have.has("player-interaction")) {
-        triggerLines.push(
-          "- About to ask the player a structured question (dialogue choice, shop transaction, combat action, yes/no) → `player-interaction`"
-        );
-      }
-      if (have.has("companion-intelligence")) {
-        triggerLines.push(
-          "- Active session has AI companions AND about to narrate or resolve a companion's action → `companion-intelligence`"
-        );
-      }
+      // One compact line per skill: name + the trigger phrase that
+      // should make the agent load it. The verbose per-skill trigger
+      // bullets and the full catalog descriptions lived in the pinned
+      // slab every turn (~740 tokens, #907 §2); the skill's own body
+      // carries the detail, so the index only has to get the agent to
+      // reach for the right one.
+      //
+      // The index is built from the registry list, so every line names a
+      // skill that is present — we never tell the LLM to
+      // `load_skill({ name: "deleted-skill" })` if a skill is
+      // renamed/dropped (the pinned slab is the agent's ground truth and
+      // instructing it to call a non-existent skill would reintroduce the
+      // load failures this block exists to avoid — CodeRabbit on #527). A
+      // short trigger is hand-written per known skill; any skill without
+      // one falls back to its registry description so a newly-added skill
+      // is still listed rather than silently dropped.
+      //
+      // Compress the wording, never the triggers: every cue the verbose
+      // block carried is still here, and system-prompt.test.ts asserts
+      // each one per skill so a later trim can't drop one silently.
+      const SHORT_TRIGGERS: Record<string, string> = {
+        "combat-runner":
+          "hostile contact (enemies ready weapons, charge or attack), the player draws a weapon and closes, or the player names a tactical parameter (desperate position, effect=great, a target or weapon)",
+        "engine-flows":
+          "merchant or buy/sell/trade/browse goods; rest, make camp or take a breather, or party HP is critical; a named NPC starts a structured back-and-forth conversation",
+        "image-generation":
+          "introducing a new named NPC mid-session, or describing a portrait, item art or a new scene (scene art is generated automatically; this governs the visual description)",
+        "player-interaction":
+          "about to ask the player a structured question (dialogue choice, shop transaction, combat action, yes/no)",
+        "companion-intelligence":
+          "session has AI companions and you're about to narrate or resolve a companion's action",
+      };
+      const indexLines = skills.map(
+        (s) => `- \`${s.name}\` — ${SHORT_TRIGGERS[s.name] ?? s.description}`
+      );
 
       const skillsBlock = [
         "## Available skills (load on demand)",
         "",
-        "Skills are detailed playbooks held out of the pinned slab. Call `load_skill({ name })` first when one of the triggers below fires; the skill body is markdown with the exact tool sequence and rules for that flow.",
+        "Detailed playbooks held out of this prompt. When a trigger below fires, call `load_skill({ name })` first — the skill body has the exact tool sequence.",
         "",
-        ...(triggerLines.length > 0 ? ["**Trigger → skill:**", ...triggerLines, ""] : []),
-        "**Skill catalog (descriptions for cross-reference):**",
-        ...skills.map((s) => `- \`${s.name}\` — ${s.description}`),
+        ...indexLines,
       ].join("\n");
       pinned += "\n\n---\n\n" + skillsBlock;
     }

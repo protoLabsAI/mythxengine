@@ -55,6 +55,56 @@ describe("compileTemplate", () => {
     const result = compileTemplate(template, { NAME: "$& and $1" });
     expect(result).toBe("Value is $& and $1");
   });
+
+  describe("{{#if}} conditionals", () => {
+    it("keeps a block whose variable is truthy and drops its markers", () => {
+      const template = "a\n{{#if SHOW}}\nkept\n{{/if}}\nb";
+      const result = compileTemplate(template, { SHOW: true });
+      expect(result).toContain("kept");
+      expect(result).not.toContain("{{#if");
+      expect(result).not.toContain("{{/if}}");
+    });
+
+    it("drops a block whose variable is falsy", () => {
+      const template = "a\n{{#if SHOW}}\ngone\n{{/if}}\nb";
+      const result = compileTemplate(template, { SHOW: false });
+      expect(result).not.toContain("gone");
+      expect(result).not.toContain("{{#if");
+    });
+
+    it("treats a missing variable as falsy and drops the block", () => {
+      const template = "a\n{{#if SHOW}}\ngone\n{{/if}}\nb";
+      const result = compileTemplate(template, {});
+      expect(result).not.toContain("gone");
+    });
+
+    it("keeps exactly one of a run of sibling blocks (non-greedy)", () => {
+      const template = "{{#if A}}\nalpha\n{{/if}}\n{{#if B}}\nbeta\n{{/if}}\n{{#if C}}\ngamma\n{{/if}}";
+      const result = compileTemplate(template, { A: false, B: true, C: false });
+      expect(result).toContain("beta");
+      expect(result).not.toContain("alpha");
+      expect(result).not.toContain("gamma");
+    });
+
+    it("collapses the blank-line runs left where inactive blocks were removed", () => {
+      const template = "head\n\n{{#if A}}\nalpha\n{{/if}}\n\n{{#if B}}\nbeta\n{{/if}}\n\ntail";
+      const result = compileTemplate(template, { A: false, B: true });
+      expect(result).not.toMatch(/\n{3,}/);
+      expect(result).toContain("beta");
+    });
+
+    it("substitutes variables inside a kept block", () => {
+      const template = "{{#if SHOW}}\nHello {{NAME}}\n{{/if}}";
+      const result = compileTemplate(template, { SHOW: true, NAME: "World" });
+      expect(result).toContain("Hello World");
+    });
+
+    it("leaves a template with no conditionals byte-identical", () => {
+      const template = "plain {{NAME}} text with no conditionals";
+      const result = compileTemplate(template, { NAME: "X" });
+      expect(result).toBe("plain X text with no conditionals");
+    });
+  });
 });
 
 describe("getAvailablePrompts", () => {
