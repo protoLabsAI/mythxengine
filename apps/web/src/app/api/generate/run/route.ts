@@ -48,6 +48,19 @@ const RunRequestSchema = z.object({
 import { getEventBus, Channels, EventTypes, getActiveChannels } from "@/server/eventBus";
 
 /**
+ * Per-packId in-flight guard. A world generation owns a single progress
+ * publisher in the per-process `progressPublishers` registry (keyed by
+ * packId). A second concurrent /run for the same packId would overwrite
+ * the first run's publisher, and whichever run finished first would
+ * `unregisterProgressPublisher(packId)` and tear down the other run's
+ * publisher mid-flight — corrupting the lifecycle. This Set lets the
+ * handler reject a duplicate /run while one is already running. It lives
+ * in the same process as the publisher registry it protects, so its
+ * (in-memory, single-process) scope is exactly right.
+ */
+const generationsInFlight = new Set<string>();
+
+/**
  * Publish progress update to event bus
  */
 async function publishProgress(
@@ -370,11 +383,32 @@ export async function POST(request: Request) {
       // Hash matches — demo retry of the original inputs. Allowed.
     }
 
-    // Fire and forget - run in background
-    // We don't await this; the agent updates world_packs row as it progresses
-    runWorldGeneration(packId, campaignSeed, tier, settings).catch((error) => {
-      console.error("[generate/run] Background error:", error);
-    });
+    // Guard against concurrent duplicate generations for the same packId.
+    // Two rapid POSTs would otherwise both reach runWorldGeneration and
+    // fight over the single per-packId progress publisher (see
+    // generationsInFlight above). This check-and-add runs synchronously
+    // with no await before the fire below, so two concurrent requests
+    // cannot both pass it.
+    if (generationsInFlight.has(packId)) {
+      return NextResponse.json(
+        { error: `Generation already in progress for '${packId}'` },
+        { status: 409 }
+      );
+    }
+    generationsInFlight.add(packId);
+
+    // Fire and forget - run in background. We don't await this; the agent
+    // updates world_packs row as it progresses. The guard is released when
+    // the run settles (resolve OR reject) so a later /run can proceed and
+    // the packId never stays locked, even if the run rejects before its own
+    // cleanup runs.
+    runWorldGeneration(packId, campaignSeed, tier, settings)
+      .catch((error) => {
+        console.error("[generate/run] Background error:", error);
+      })
+      .finally(() => {
+        generationsInFlight.delete(packId);
+      });
 
     console.log(`[generate/run] Triggered generation for ${packId}`);
 

@@ -12,6 +12,10 @@
  *   3. The /run background-workflow error path publishes a generic
  *      message + errorId to the progress stream, never the raw
  *      error.message.
+ *   4. Two rapid /run POSTs for the same packId don't both invoke the
+ *      workflow: the second is rejected with 409 while the first is
+ *      still in flight, protecting the single per-packId progress
+ *      publisher from a lifecycle race.
  *
  * Every storage / license / agent boundary is mocked so no real DB,
  * license store, or LangGraph workflow is touched.
@@ -241,5 +245,49 @@ describe("/api/generate/run", () => {
     const serialized = JSON.stringify(payload);
     expect(serialized).not.toContain("SQLITE_CANTOPEN");
     expect(serialized).not.toContain("/secret/path");
+  });
+
+  it("rejects a concurrent duplicate /run for the same packId with 409", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+
+    // Hold the first run inside the workflow so its in-flight guard stays
+    // set while the second request arrives. A unique packId keeps this
+    // test independent of any guard state left by sibling tests.
+    const packId = "pack-concurrent";
+    let releaseWorkflow!: () => void;
+    const workflowGate = new Promise<void>((resolve) => {
+      releaseWorkflow = resolve;
+    });
+    h.workflowInvoke.mockImplementationOnce(async () => {
+      await workflowGate;
+      return { phase: "error", error: "boom" };
+    });
+
+    const makeReq = () =>
+      jsonRequest("http://localhost/api/generate/run", {
+        packId,
+        campaignSeed: "a drowned harbor town",
+      });
+
+    // First request is accepted and starts the (gated) background run.
+    const first = await runPOST(makeReq());
+    expect(first.status).toBe(202);
+
+    // Second request arrives while the first run is still gated.
+    const second = await runPOST(makeReq());
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual({
+      error: `Generation already in progress for '${packId}'`,
+    });
+
+    // Only the first request ever reached the workflow.
+    expect(h.workflowInvoke).toHaveBeenCalledTimes(1);
+
+    // Let the first run finish; its publisher is torn down and the guard
+    // released so a later /run for this packId could proceed.
+    releaseWorkflow();
+    await vi.waitFor(() => {
+      expect(h.unregisterProgressPublisher).toHaveBeenCalledWith(packId);
+    });
   });
 });
