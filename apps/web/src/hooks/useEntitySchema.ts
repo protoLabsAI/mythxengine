@@ -10,11 +10,15 @@
  * to avoid waterfalls across components.
  *
  * The route returns:
- *   { entityType, schema: <JSON Schema, with definitions[entityType] root> }
+ *   { entityType, schema: <JSON Schema, inlined object with top-level
+ *     properties/required> }
  *
- * We dereference `definitions[entityType]` to give consumers the flat
- * `{ properties, required }` shape — what the EntityEditor actually
- * needs to drive type-aware widgets and required-field markers.
+ * The schema route runs the Zod schema through the `@mythxengine/tools`
+ * adapter, which inlines every definition (`$refStrategy: "none"`), so
+ * the object carries `properties`/`required` at the top level. We read
+ * them directly to give consumers the flat `{ properties, required }`
+ * shape — what the EntityEditor needs to drive type-aware widgets and
+ * required-field markers.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -100,18 +104,6 @@ const SchemaResponseSchema = z
         // being removed). Behavior is identical under v3.
         properties: z.record(z.string(), FieldSchemaShape).optional(),
         required: z.array(z.string()).optional(),
-        definitions: z
-          .record(
-            z.string(),
-            z
-              .object({
-                properties: z.record(z.string(), FieldSchemaShape).optional(),
-                required: z.array(z.string()).optional(),
-              })
-              .passthrough()
-          )
-          .optional(),
-        $ref: z.string().optional(),
       })
       .passthrough(),
   })
@@ -132,25 +124,20 @@ export interface UseEntitySchemaResult {
 const cache = new Map<string, EntitySchema>();
 const inflight = new Map<string, Promise<EntitySchema>>();
 
-function flattenSchema(payload: SchemaResponse, entityType: string): EntitySchema {
+function flattenSchema(payload: SchemaResponse): EntitySchema {
   const root = payload.schema;
   if (!root) return EMPTY_SCHEMA;
 
-  // zod-to-json-schema with `name: <entityType>` produces a $ref-ed
-  // structure: { $ref: "#/definitions/<entityType>", definitions: { ... } }.
-  // Dereference once so consumers don't have to.
-  const inner =
-    root.definitions?.[entityType] ??
-    (root.properties ? { properties: root.properties, required: root.required } : undefined);
-
-  if (!inner) return EMPTY_SCHEMA;
-
-  const requiredSet = new Set(inner.required ?? []);
+  // The schema route runs the Zod schema through the `@mythxengine/tools`
+  // adapter, which inlines every definition (`$refStrategy: "none"`), so
+  // the object carries its `properties`/`required` at the top level. Read
+  // them directly — there's no `$ref`/`definitions` wrapper to deref.
+  const requiredSet = new Set(root.required ?? []);
   const properties: Record<string, FieldSchema> = {};
-  for (const [key, value] of Object.entries(inner.properties ?? {})) {
+  for (const [key, value] of Object.entries(root.properties ?? {})) {
     properties[key] = { ...value, required: requiredSet.has(key) };
   }
-  return { properties, required: inner.required ?? [] };
+  return { properties, required: root.required ?? [] };
 }
 
 export function useEntitySchema(
@@ -223,7 +210,7 @@ export function useEntitySchema(
           return parsed.data;
         })
         .then((payload) => {
-          const flat = flattenSchema(payload, entityType);
+          const flat = flattenSchema(payload);
           cache.set(key, flat);
           inflight.delete(key);
           return flat;

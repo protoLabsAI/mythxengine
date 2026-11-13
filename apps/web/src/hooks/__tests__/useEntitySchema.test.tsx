@@ -3,8 +3,8 @@
  *
  * Verifies:
  *   - Returns empty + idle when worldId or entityType is null
- *   - Fetches /api/worlds/<id>/schema/<type>, dereferences definitions,
- *     marks required fields, normalizes shape
+ *   - Fetches /api/worlds/<id>/schema/<type>, reads the inlined top-level
+ *     properties/required, marks required fields, normalizes shape
  *   - Caches results across hook instances (no duplicate fetches)
  *   - Coalesces parallel in-flight fetches for the same key
  *   - Surfaces fetch errors
@@ -75,23 +75,18 @@ describe("useEntitySchema", () => {
     expect(result.current.loading).toBe(false);
   });
 
-  it("dereferences definitions[entityType] and marks required fields", async () => {
+  it("reads top-level properties/required and marks required fields", async () => {
     setupFetch(() =>
       jsonResponse({
         entityType: "npcs",
         schema: {
-          $ref: "#/definitions/npcs",
-          definitions: {
-            npcs: {
-              type: "object",
-              properties: {
-                name: { type: "string", description: "Display name" },
-                attitude: { type: "string", enum: ["friendly", "neutral", "hostile"] },
-                age: { type: "number", minimum: 0 },
-              },
-              required: ["name", "attitude"],
-            },
+          type: "object",
+          properties: {
+            name: { type: "string", description: "Display name" },
+            attitude: { type: "string", enum: ["friendly", "neutral", "hostile"] },
+            age: { type: "number", minimum: 0 },
           },
+          required: ["name", "attitude"],
         },
       })
     );
@@ -114,34 +109,36 @@ describe("useEntitySchema", () => {
     expect(result.current.schema.properties.age.minimum).toBe(0);
   });
 
-  it("falls back to root properties when no definitions wrapper is present", async () => {
+  it("yields an empty schema for a payload with no top-level properties", async () => {
+    // The adapter inlines everything, so the route never emits the legacy
+    // `{ $ref, definitions }` wrapper. A payload that carries only a
+    // `definitions` block (and no top-level `properties`) is not read — the
+    // hook surfaces an empty schema rather than deref-ing it.
     setupFetch(() =>
       jsonResponse({
-        entityType: "items",
+        entityType: "npcs",
         schema: {
-          type: "object",
-          properties: {
-            name: { type: "string" },
-          },
-          required: ["name"],
+          $ref: "#/definitions/npcs",
+          definitions: { npcs: { properties: { name: { type: "string" } }, required: ["name"] } },
         },
       })
     );
 
-    const { result } = renderHook(() => useEntitySchema("world-1", "items"));
+    const { result } = renderHook(() => useEntitySchema("world-1", "npcs"));
 
     await waitFor(() => {
       expect(result.current.loading).toBe(false);
     });
 
-    expect(result.current.schema.properties.name.required).toBe(true);
+    expect(result.current.schema.properties).toEqual({});
+    expect(result.current.schema.required).toEqual([]);
   });
 
   it("caches across hook instances — second mount fires no fetch", async () => {
     const { calls } = setupFetch(() =>
       jsonResponse({
         entityType: "npcs",
-        schema: { definitions: { npcs: { properties: { name: { type: "string" } } } } },
+        schema: { type: "object", properties: { name: { type: "string" } } },
       })
     );
 
@@ -178,7 +175,7 @@ describe("useEntitySchema", () => {
     (resolveFetch as Resolver | null)?.(
       jsonResponse({
         entityType: "npcs",
-        schema: { definitions: { npcs: { properties: { name: { type: "string" } } } } },
+        schema: { type: "object", properties: { name: { type: "string" } } },
       })
     );
 
@@ -215,7 +212,7 @@ describe("useEntitySchema", () => {
       return Promise.resolve(
         jsonResponse({
           entityType: "items",
-          schema: { definitions: { items: { properties: { name: { type: "string" } } } } },
+          schema: { type: "object", properties: { name: { type: "string" } } },
         })
       );
     });
@@ -240,9 +237,7 @@ describe("useEntitySchema", () => {
     (resolveFirst as Resolver | null)?.(
       jsonResponse({
         entityType: "npcs",
-        schema: {
-          definitions: { npcs: { properties: { attitude: { type: "string", enum: ["x"] } } } },
-        },
+        schema: { type: "object", properties: { attitude: { type: "string", enum: ["x"] } } },
       })
     );
     await new Promise((r) => setTimeout(r, 0));

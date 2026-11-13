@@ -29,21 +29,24 @@ describe("GET /api/worlds/[worldId]/schema/[entityType]", () => {
     expect(body.received).toBe("kobolds");
   });
 
-  it("returns a JSON Schema object with the entity type label", async () => {
+  it("returns an inlined JSON Schema object with top-level properties/required", async () => {
     const res = await callGET("any-world", "npcs");
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.entityType).toBe("npcs");
     expect(body.schema).toBeTypeOf("object");
-    // zod-to-json-schema emits draft-07 by default — title at root or under
-    // $ref/definitions depending on options. We named it `npcs` so look
-    // for that key in the definitions or as the wrapper title.
+    // The tools adapter inlines definitions (`$refStrategy: "none"`), so the
+    // schema is a plain object carrying `properties`/`required` at the top
+    // level — no `$ref`/`definitions` wrapper to dereference.
     const schema = body.schema as Record<string, unknown>;
-    const hasDefinitions = "definitions" in schema && typeof schema.definitions === "object";
-    expect(hasDefinitions || "type" in schema).toBe(true);
+    expect(schema.type).toBe("object");
+    expect(schema.properties).toBeTypeOf("object");
+    expect(Array.isArray(schema.required)).toBe(true);
+    expect(schema).not.toHaveProperty("$ref");
+    expect(schema).not.toHaveProperty("definitions");
   });
 
-  it("returns a schema for every supported entity type", async () => {
+  it("returns top-level properties and required for every supported entity type", async () => {
     // Drives off ENTITY_TYPES so a new entity type added in
     // world-entities.ts automatically expands the assertion surface
     // here — no parallel list to keep in sync.
@@ -53,6 +56,18 @@ describe("GET /api/worlds/[worldId]/schema/[entityType]", () => {
       const body = await res.json();
       expect(body.entityType).toBe(t);
       expect(body.schema).toBeTypeOf("object");
+      const schema = body.schema as Record<string, unknown>;
+      expect(schema.type, `type=${t} root should be an object schema`).toBe("object");
+      const props = schema.properties as Record<string, unknown> | undefined;
+      expect(props, `type=${t} should expose top-level properties`).toBeTypeOf("object");
+      expect(
+        Object.keys(props ?? {}).length,
+        `type=${t} should expose at least one property`
+      ).toBeGreaterThan(0);
+      expect(
+        Array.isArray(schema.required),
+        `type=${t} should expose a top-level required array`
+      ).toBe(true);
     }
   });
 
