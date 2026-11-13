@@ -42,7 +42,11 @@ import { BASE_FITD, GM_MOVE_DESCRIPTIONS, type FitdConfig, type GMMove } from "@
 import { getFitd, isRollUnder, type RulesContext } from "@mythxengine/engine";
 import { getEventBus, createEvent } from "../eventBus";
 import { getModel } from "../../lib/ai-provider";
-import { getToolDefinitionsForPhases } from "../../lib/active-tools";
+import {
+  getActiveToolDefinitions,
+  getToolDefinitionsForPhases,
+  type GamePhase,
+} from "../../lib/active-tools";
 import { createSqliteToolContext, getActManager } from "../../lib/sqlite-tool-context";
 import {
   runOnSessionStart,
@@ -621,29 +625,33 @@ export async function runFrameTurn(
   }
   messages.push({ role: "user", content: input.text });
 
-  // The gameplay tool list is the bounded exploration∪combat union, resolved
-  // once here and returned by resolveActiveToolNames on every provider step.
-  // Two requirements drive sending the whole union rather than one phase:
-  //  1. Byte-identical per step — the transport calls resolveActiveToolNames
-  //     before each step (api-sdk-turn.ts prepareStep); a list that changed
-  //     mid-turn would rewrite the serialized tool block and bust the Anthropic
-  //     tool cache (#907 lever 2 — the old per-phase exploration set was ~50
-  //     tools / ~12.3K tokens, ~57% of the cached prefix). The union is
-  //     independent of session.combat, so it never changes: not across a turn's
-  //     steps, and not even across an exploration↔combat turn boundary, so the
-  //     tool block caches for the whole session.
-  //  2. Scene-opener AND combat-core tools present at once — the frame GM prompt
-  //     tells the model to start_combat → roll_initiative → attack → end_combat
-  //     inside ONE turn (gm.md tactical sequence; start_combat's own next_action
-  //     is roll_initiative). Pinning to the turn-start phase froze out the combat
-  //     core after a mid-turn start_combat, so initiative slipped a full turn and
-  //     the player's attack went unresolved. The union keeps every mid-turn
-  //     transition reachable in the same turn.
-  // The union never exposes world-gen, and tools the world can't use (stress
-  // spends, say) are never registered, so they can never enter the active set.
+  // The active tool list is keyed on the CURRENT phase and recomputed from
+  // session state on every provider step: resolveActiveToolNames re-reads
+  // session.combat?.active and returns the combat hot set when a fight is live,
+  // otherwise the exploration hot set (~25 tools each, #907 lever 2 — the old
+  // per-phase exploration set was ~50 tools / ~12.3K tokens, ~57% of the cached
+  // prefix). While the phase is unchanged the list is byte-identical step to
+  // step (same names, same order), so the Anthropic tool-prefix cache holds for
+  // the whole run of same-phase steps. A mid-turn transition (a start_combat
+  // flips to combat, an end_combat back to exploration) costs exactly one
+  // tools-prefix cache miss — accepted, because transitions are rare.
+  //
+  // We still REGISTER the bounded exploration∪combat union with the transport
+  // (`tools`), so a mid-turn transition's new-phase names are already registered
+  // and dispatch the instant the phase flips — the frame GM prompt drives
+  // start_combat → roll_initiative → attack → end_combat inside ONE turn, and
+  // each of those becomes reachable as soon as start_combat flips the flag. Only
+  // what is ADVERTISED to the model each step narrows to the current phase; the
+  // SDK executes any registered tool a step returns (ai@6 resolves tool calls
+  // against the full `tools` map, not the per-step activeTools view). The union
+  // never exposes world-gen, and tools the world can't use (stress spends, say)
+  // are never registered, so they can never enter the active set.
   const tools = getToolDefinitionsForPhases(allSharedTools, ["exploration", "combat"], fitd);
-  const activeToolNames = tools.map((definition) => definition.name);
-  const resolveActiveToolNames = (): string[] => activeToolNames;
+  const resolveActiveToolNames = async (): Promise<string[]> => {
+    const current = await ctx.sessions.get(sessionId);
+    const phase: GamePhase = current?.combat?.active ? "combat" : "exploration";
+    return getActiveToolDefinitions(tools, phase, fitd).map((definition) => definition.name);
+  };
 
   // ── Streaming plumbing ───────────────────────────────────────────────
   // Narration deltas go out on the session chat channel as they arrive,

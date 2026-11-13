@@ -19,15 +19,21 @@
  *   personalize_content, generate_engagement_hooks, etc.).
  * - Low-frequency mutators (the #907 drive's long tail: generate_encounter,
  *   generate_portrait, upgrade_inventory, recover_stress, flashback, add_npc,
- *   sell_item, the AI-player turn pair, …) are dropped from the per-step set.
- *   A dropped capability is still reachable: the GM pulls detail through
- *   quick_research / batch_lookup, or loads the relevant playbook with
- *   load_skill (both in CORE). The frame executor does not pin a single
- *   phase: it sends the bounded exploration∪combat union on every gameplay
- *   turn (getToolDefinitionsForPhases), so the tool block is byte-identical
- *   across a turn's steps AND across turns, and a mid-turn start_combat can
- *   still reach the combat core (roll_initiative / attack / …) in the same
- *   turn (see executor.ts).
+ *   the AI-player turn pair, …) are dropped from the per-step set. A dropped
+ *   capability is still reachable: the GM pulls detail through quick_research /
+ *   batch_lookup, or loads the relevant playbook with load_skill (both in
+ *   CORE).
+ * - The frame executor keys the active set on the CURRENT phase, recomputed
+ *   from session state on every step: session.combat?.active → the combat set,
+ *   else the exploration set (see executor.ts `resolveActiveToolNames`). While
+ *   the phase is unchanged the returned list is byte-identical step to step
+ *   (same names, same order), so the Anthropic tool-prefix cache holds for the
+ *   whole run of same-phase steps. A mid-turn start_combat / end_combat flips
+ *   the phase and costs one tools-prefix cache miss — accepted, transitions are
+ *   rare. The executor still REGISTERS the bounded exploration∪combat union
+ *   with the transport (getToolDefinitionsForPhases) so a mid-turn transition's
+ *   new-phase names already validate and dispatch; only what is advertised to
+ *   the model each step narrows to the current phase.
  * - Each phase only includes tools the GM actually needs mid-turn.
  */
 
@@ -106,9 +112,9 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
   // common clock + stress mutators, and the economy/inventory the GM
   // reaches for mid-scene. Everything the #907 drive showed as long-tail
   // (generate_encounter, generate_portrait, upgrade_inventory, add_npc,
-  // recover_stress, flashback, adjust_stress, sell_item, the AI-player
-  // turn pair) and every runtime read already carried by the per-turn
-  // prompt snapshot (get_available_leads, reveal_lead, get_active_clocks,
+  // recover_stress, flashback, adjust_stress, the AI-player turn pair) and
+  // every runtime read already carried by the per-turn prompt snapshot
+  // (get_available_leads, reveal_lead, get_active_clocks,
   // start_situation_clock, the relationship get/update trio, add_item,
   // remove_item) are dropped. `frame_scene` stays restricted to the
   // scene_framer subagent (coordinator pattern, #527).
@@ -122,10 +128,13 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "start_dialogue",
     "browse_shop",
     "take_rest",
-    // Economy — buy from an open shop; modify_gold is the only direct
-    // gold mutator (rewards, bribes, fines) and the canonical engine-flows
-    // gate demonstrator the executor/golden suites exercise.
+    // Economy — buy from an open shop, sell a carried item back to it (the
+    // shop offers a sell action; the engine-flows playbook routes it through
+    // `sell_item`). modify_gold is the only direct gold mutator (rewards,
+    // bribes, fines) and the canonical engine-flows gate demonstrator the
+    // executor/golden suites exercise.
     "buy_item",
+    "sell_item",
     "modify_gold",
     // Inventory — consume a carried item. (add/remove/equip/transfer/list
     // are long-tail and dropped; loot lands through buy_item or narration.)
@@ -171,13 +180,14 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
   ],
 
   // Dialogue hot set — conversation plus the transitions a scene can take
-  // out of it (combat, shop, buy), movement/time, and the player stress
+  // out of it (combat, shop, buy/sell), movement/time, and the player stress
   // spends. No flashback. Scene reads live in the prompt snapshot.
   dialogue: [
     "start_combat",
     "start_dialogue",
     "browse_shop",
     "buy_item",
+    "sell_item",
     "modify_gold",
     "use_item",
     "set_party_location",
