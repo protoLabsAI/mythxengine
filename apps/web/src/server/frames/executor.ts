@@ -577,11 +577,11 @@ export async function runFrameTurn(
     ...(fitd.clockAutoTick
       ? [
           "- On partial/failure outcomes pass `autoTickClockIds` (the clock",
-          "  ids above) to `roll_test` so situation clocks advance.",
+          "  ids below) to `roll_test` so situation clocks advance.",
         ]
       : [
           "- Rolls don't advance clocks in this world: call `tick_clock`",
-          "  (the clock ids above) when an outcome should move one.",
+          "  (the clock ids below) when an outcome should move one.",
         ]),
     "- Clocks marked `hidden` exist only on your side: call",
     "  `reveal_clock` the moment your narration surfaces that threat or",
