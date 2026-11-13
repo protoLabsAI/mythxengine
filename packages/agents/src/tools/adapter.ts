@@ -17,10 +17,12 @@ import { runToolHandler } from "@mythxengine/tools";
  * @param getContext - Function to get the current tool context
  * @returns LangChain DynamicStructuredTool instance
  */
-export function toStructuredTool<TInput extends z.ZodTypeAny, TOutput>(
+export function toStructuredTool<TInput extends z.ZodType, TOutput>(
   sharedTool: SharedToolDefinition<TInput, TOutput>,
   getContext: () => ToolContext
-): DynamicStructuredTool<TInput> {
+  // `func` returns the stringified handler result, so the tool's output type
+  // (4th generic) is `string` — not the schema's parsed output type.
+): DynamicStructuredTool<TInput, z.infer<TInput>, z.input<TInput>, string> {
   return new DynamicStructuredTool({
     name: sharedTool.name,
     description: sharedTool.description,

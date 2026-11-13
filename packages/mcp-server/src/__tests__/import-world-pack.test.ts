@@ -96,7 +96,9 @@ describe("import_world_pack", () => {
 
     const error = await run(importPack, { pack: probe, packId: "probe" }).catch((e: Error) => e);
 
-    expect(String(error)).toMatch(/meta\.settings\.lethality: invalid enum value/);
+    // zod 4 renamed the enum issue code `invalid_enum_value` -> `invalid_value`;
+    // the formatter still renders only the path + generic code, never the value.
+    expect(String(error)).toMatch(/meta\.settings\.lethality: invalid value/);
     expect(String(error)).not.toContain("PROBE-SECRET-42");
   });
 

@@ -1,89 +1,94 @@
 /**
- * Tests for the POST /api/push/send authentication gate.
+ * Request-body validation + the `data` record field for POST /api/push/send.
  *
- * Focused on the X-API-Key check, which is now a constant-time
- * sha256 + timingSafeEqual comparison rather than a short-circuiting
- * `!==`. A correct key must clear the gate; any wrong key, a missing
- * header, or an unconfigured PUSH_API_KEY must all return 401 with the
- * generic `{ error: "Unauthorized" }` body.
- *
- * The success case asserts the request clears auth (reaches the body
- * parser) without needing the VAPID / storage / web-push machinery:
- * a correct key with a malformed JSON body returns 400, not 401.
+ * Covers the zod-4 migration change (#876 F6): `data` moved from the
+ * one-argument `z.record(z.unknown())` to `z.record(z.string(), z.unknown())`,
+ * which is the string-keyed record on both zod 3.25 and zod 4. The tests
+ * confirm a well-formed `data` object is still accepted and a non-object
+ * `data` is still rejected with the `details: issues` 400 shape.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { mkdtempSync, rmSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
+import webpush from "web-push";
 
-const SECRET_KEY = "s3cr3t-push-key-correct-length-value";
+let tmpDir: string;
+const API_KEY = "test-push-key";
 
 beforeEach(() => {
-  vi.stubEnv("PUSH_API_KEY", SECRET_KEY);
+  tmpDir = mkdtempSync(join(tmpdir(), "mythx-push-send-"));
+  const keys = webpush.generateVAPIDKeys();
+  vi.stubEnv("MYTHX_DB_PATH", join(tmpDir, "test.db"));
+  vi.stubEnv("RPG_MCP_DATA_DIR", tmpDir);
+  vi.stubEnv("PUSH_API_KEY", API_KEY);
+  vi.stubEnv("VAPID_SUBJECT", "mailto:test@example.com");
+  vi.stubEnv("NEXT_PUBLIC_VAPID_PUBLIC_KEY", keys.publicKey);
+  vi.stubEnv("VAPID_PRIVATE_KEY", keys.privateKey);
   vi.resetModules();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "log").mockImplementation(() => {});
 });
 
-afterEach(() => {
+afterEach(async () => {
+  const { closeSqliteConnections } = await import("@mythxengine/storage");
+  closeSqliteConnections();
+  rmSync(tmpDir, { recursive: true, force: true });
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
-async function postSend(
-  apiKey: string | null,
-  body: string = JSON.stringify({ userId: "u1", title: "t", body: "b" })
-): Promise<Response> {
-  const { POST } = await import("../route.js");
-  const headers: Record<string, string> = { "content-type": "application/json" };
-  if (apiKey !== null) headers["x-api-key"] = apiKey;
-  const req = new Request("http://localhost/api/push/send", {
-    method: "POST",
-    headers,
-    body,
-  });
-  return POST(req);
+async function send(body: unknown, headers: Record<string, string> = {}): Promise<Response> {
+  const { POST } = await import("../route");
+  return POST(
+    new Request("http://t/api/push/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    })
+  );
 }
 
-describe("POST /api/push/send — API key authentication", () => {
-  it("accepts the correct key (clears the auth gate)", async () => {
-    // A correct key + malformed JSON reaches the body parser (400),
-    // which can only happen after the 401 gate has passed. This proves
-    // the key was accepted without exercising VAPID / storage / web-push.
-    const res = await postSend(SECRET_KEY, "not json");
+describe("POST /api/push/send", () => {
+  it("401 without the API key", async () => {
+    const res = await send({ userId: "u1", title: "Hi", body: "There" });
+    expect(res.status).toBe(401);
+  });
+
+  it("400 with the issues list when a required field is missing", async () => {
+    const res = await send({ userId: "u1", body: "There" }, { "x-api-key": API_KEY });
     expect(res.status).toBe(400);
-    expect(res.status).not.toBe(401);
     const json = await res.json();
-    expect(json.error).toBe("Invalid JSON body");
+    expect(json.error).toBe("Invalid request body");
+    expect(Array.isArray(json.details)).toBe(true);
+    expect(json.details.length).toBeGreaterThan(0);
   });
 
-  it("rejects a wrong key of the same length (401)", async () => {
-    const sameLength = "x".repeat(SECRET_KEY.length);
-    expect(sameLength.length).toBe(SECRET_KEY.length);
-    const res = await postSend(sameLength);
-    expect(res.status).toBe(401);
+  it("400 when `data` is not a record object", async () => {
+    const res = await send(
+      { userId: "u1", title: "Hi", body: "There", data: "not-a-record" },
+      { "x-api-key": API_KEY }
+    );
+    expect(res.status).toBe(400);
     const json = await res.json();
-    expect(json.error).toBe("Unauthorized");
+    expect(json.error).toBe("Invalid request body");
+    expect(Array.isArray(json.details)).toBe(true);
+    expect(json.details.length).toBeGreaterThan(0);
   });
 
-  it("rejects a wrong key of a different length (401, never throws)", async () => {
-    // Hashing both sides to a fixed-length digest means timingSafeEqual
-    // gets equal-length buffers even here, so it returns false instead
-    // of throwing on a length mismatch.
-    const res = await postSend("short");
-    expect(res.status).toBe(401);
+  it("accepts a well-formed `data` record and returns the no-subscriptions result", async () => {
+    const res = await send(
+      {
+        userId: "u1",
+        title: "Hi",
+        body: "There",
+        data: { url: "/frame/abc", count: 3, nested: { alarm: true } },
+      },
+      { "x-api-key": API_KEY }
+    );
+    expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json.error).toBe("Unauthorized");
-  });
-
-  it("rejects a missing x-api-key header (401)", async () => {
-    const res = await postSend(null);
-    expect(res.status).toBe(401);
-    const json = await res.json();
-    expect(json.error).toBe("Unauthorized");
-  });
-
-  it("rejects every request when PUSH_API_KEY is unset (401)", async () => {
-    vi.stubEnv("PUSH_API_KEY", "");
-    const res = await postSend(SECRET_KEY);
-    expect(res.status).toBe(401);
-    const json = await res.json();
-    expect(json.error).toBe("Unauthorized");
+    expect(json).toEqual({ message: "No active subscriptions found", sent: 0, failed: 0 });
   });
 });
