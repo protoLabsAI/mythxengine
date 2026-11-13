@@ -67,7 +67,7 @@ describe("gameplay hot set (#907 L2)", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it.each(["exploration", "combat"] as const)("drops the #907 long tail from %s", (phase) => {
+  it.each(PHASES)("drops the #907 long tail from %s", (phase) => {
     const names = getActiveToolNames(phase);
     for (const tool of DROPPED_FROM_HOT_SET) expect(names).not.toContain(tool);
   });

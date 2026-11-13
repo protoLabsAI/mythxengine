@@ -63,6 +63,15 @@ export const setPartyLocationTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
+    // The party can't relocate mid-fight: moving the scene pointer while
+    // combat is active would strand the encounter. The frame tool set
+    // offers this tool in every turn (#907), so the guard lives here.
+    if (session.combat?.active) {
+      throw new Error(
+        "Cannot change the party's location while combat is active. Resolve the fight (end_combat) first, then call set_party_location."
+      );
+    }
+
     // Validate against the world pack when one is active. Without a
     // pack we can't check membership — accept the write anyway so
     // pre-pack sessions (e.g. tutorials) aren't blocked. The UI lookup
