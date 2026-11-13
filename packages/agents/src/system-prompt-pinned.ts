@@ -189,7 +189,7 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
         "engine-flows":
           "merchant or buy/sell/trade/browse goods; rest, make camp or take a breather, or party HP is critical; a named NPC starts a structured back-and-forth conversation",
         "image-generation":
-          "describing how a new scene, a new named NPC or a notable item looks (scene art is generated automatically; this governs the visual description)",
+          "introducing a new named NPC mid-session, or describing a portrait, item art or a new scene (scene art is generated automatically; this governs the visual description)",
         "player-interaction":
           "about to ask the player a structured question (dialogue choice, shop transaction, combat action, yes/no)",
         "companion-intelligence":

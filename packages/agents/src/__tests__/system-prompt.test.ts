@@ -285,12 +285,12 @@ describe("buildSystemPrompt — compressed skills index", () => {
       "named NPC",
       "structured back-and-forth conversation",
     ],
-    "image-generation": [
-      "new scene",
-      "new named NPC",
-      "notable item",
-      "generated automatically",
-    ],
+    // Pre-#907: "About to call `generate_portrait` or `generate_item_art`"
+    // and "Introducing a new named NPC mid-session (governs the add_npc →
+    // portrait → showDialogue contract)". The situations survive as cues;
+    // the tool names are in RETIRED_TOOL_CUES below because #929 takes
+    // them out of the frame tool set.
+    "image-generation": ["portrait", "item art", "new named NPC", "mid-session"],
     "player-interaction": [
       "structured question",
       "dialogue choice",
@@ -313,6 +313,19 @@ describe("buildSystemPrompt — compressed skills index", () => {
       for (const cue of cues) {
         expect(line, `${skill} lost the "${cue}" cue`).toContain(cue);
       }
+    }
+  });
+
+  // Tool names the pre-#907 triggers told the agent to call. #929 drops
+  // them from the frame GM's tool set, so the index must not name them:
+  // a trigger that cues an unavailable tool produces a failed call.
+  const RETIRED_TOOL_CUES = ["generate_portrait", "generate_item_art", "add_npc"];
+
+  it("names no tool the frame GM can no longer call", async () => {
+    const prompt = await buildSystemPrompt(base);
+    const index = [...prompt.matchAll(/^- `([a-z-]+)` — (.*)$/gm)].map((m) => m[2]).join("\n");
+    for (const tool of RETIRED_TOOL_CUES) {
+      expect(index, `index still cues ${tool}`).not.toContain(tool);
     }
   });
 
