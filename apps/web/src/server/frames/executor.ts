@@ -510,14 +510,6 @@ export async function runFrameTurn(
     worldPackId,
     phase: "gameplay",
     ...promptInputs,
-    // The frame executor does not surface `dispatch_subagent`, and a
-    // frame IS one narration beat. Direct mode builds the pinned slab
-    // on the purpose-built Frame GM prompt (PromptName.FrameGm) instead
-    // of the chat-era orchestration slab, whose "emit no prose, route
-    // everything through dispatch_subagent" doctrine is the
-    // contradiction docs/frame-loop-audit.md §3 traced the blank-turn
-    // recovery pass back to.
-    narrationMode: "direct",
     playMode: session.playMode ?? undefined,
     sessionSnapshot: session as unknown as Record<string, unknown>,
     worldSummary: worldSummaryMarkdown,

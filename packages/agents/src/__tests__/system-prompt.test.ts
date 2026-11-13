@@ -128,24 +128,15 @@ describe("buildSystemPrompt — storyPages Story so far block", () => {
   });
 });
 
-describe("buildSystemPrompt — narrationMode", () => {
+describe("buildSystemPrompt — Frame GM base", () => {
   const base = { sessionId: "s1", worldPackId: "pack", phase: "gameplay" as const };
 
-  it("keeps the dispatch doctrine by default (the dispatch transport's contract)", async () => {
+  it("builds the gameplay slab on the purpose-built Frame GM prompt", async () => {
     const prompt = await buildSystemPrompt(base);
 
-    // The pure-split doctrine and the persona picker both stand.
-    expect(prompt).toContain("dispatch_subagent");
-    expect(prompt).toContain("Picking a persona for `dispatch_subagent`");
-    // And the frame prompt stays out of the dispatch slab.
-    expect(prompt).not.toContain("# RPG Frame Game Master");
-  });
-
-  it("builds the slab on the purpose-built Frame GM prompt in direct mode", async () => {
-    const prompt = await buildSystemPrompt({ ...base, narrationMode: "direct" });
-
-    // The frame transport runs on frame/gm.md (#863 §3.5 / §10.5): the
-    // GM narrates the beat itself, directly.
+    // The frame loop is the only play surface, so the slab always runs
+    // on frame/gm.md (#863 §3.5 / §10.5): the GM narrates the beat
+    // itself, directly.
     expect(prompt).toContain("# RPG Frame Game Master");
     expect(prompt).toContain("2–5 sentences of second-person, present-tense prose");
 
@@ -156,15 +147,17 @@ describe("buildSystemPrompt — narrationMode", () => {
     expect(prompt).toContain("World pack: pack");
   });
 
-  it("carries no chat-era orchestration doctrine in direct mode", async () => {
-    const prompt = await buildSystemPrompt({ ...base, narrationMode: "direct" });
+  it("carries no chat-era orchestration doctrine", async () => {
+    const prompt = await buildSystemPrompt(base);
 
     // system.md's orchestration mode, phase-gameplay.md's pure-split
     // rules, the persona picker, and the countermanding override that
-    // used to paper over them are all gone — the frame slab never
-    // mentions a dispatch tool the executor doesn't surface
+    // used to paper over them are all deleted — the slab never mentions
+    // a dispatch tool the executor doesn't surface
     // (docs/frame-loop-audit.md §3 traced blank turns to exactly that
     // contradiction).
+    expect(prompt).not.toContain("# RPG Game Master System Prompt");
+    expect(prompt).not.toContain("# Phase: Active Gameplay");
     expect(prompt).not.toContain("dispatch_subagent");
     expect(prompt).not.toContain("You emit tool calls only");
     expect(prompt).not.toContain("No direct prose.");
@@ -172,12 +165,11 @@ describe("buildSystemPrompt — narrationMode", () => {
     expect(prompt).not.toContain("Narration mode: DIRECT");
   });
 
-  it("keeps the shared gameplay sections around the Frame GM base in direct mode", async () => {
+  it("keeps the shared gameplay sections around the Frame GM base", async () => {
     const prompt = await buildSystemPrompt({
       ...base,
-      narrationMode: "direct",
       tone: "dark",
-      humanPlayers: [{ playerId: "p1", characterName: "Roz" }],
+      humanPlayers: [{ playerId: "p1", name: "KJ", characterName: "Roz", characterId: "c1" }],
     });
 
     // Tone guidance, the load_skill index, and the party roster are
@@ -186,5 +178,16 @@ describe("buildSystemPrompt — narrationMode", () => {
     expect(prompt).toContain("## Available skills (load on demand)");
     expect(prompt).toContain("## Party Roster");
     expect(prompt).toContain("Roz");
+  });
+
+  it("still layers the session-selection phase prompt", async () => {
+    const prompt = await buildSystemPrompt({
+      sessionId: "s1",
+      phase: "session-selection",
+    });
+
+    expect(prompt).toContain("# Phase: Session Selection");
+    // The gameplay-only skills index stays out of non-gameplay phases.
+    expect(prompt).not.toContain("## Available skills (load on demand)");
   });
 });
