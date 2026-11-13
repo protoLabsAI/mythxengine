@@ -13,6 +13,8 @@
  * Returns: 200 with { sent, failed } counts | 400 | 401 | 500
  */
 
+import { createHash, timingSafeEqual } from "node:crypto";
+
 import { NextResponse } from "next/server";
 import {
   getDb,
@@ -23,6 +25,19 @@ import webpush from "web-push";
 import { z } from "zod";
 
 import { DB_PATH } from "@/lib/data-paths";
+
+/**
+ * Constant-time comparison of the received API key against the configured
+ * one. Both are hashed to a fixed-length sha256 digest first so
+ * `timingSafeEqual` always gets equal-length buffers — it never throws and
+ * the comparison leaks neither the key contents nor its length through
+ * response timing (a plain `!==` short-circuits on the first differing byte).
+ */
+function apiKeyMatches(apiKey: string, expectedKey: string): boolean {
+  const received = createHash("sha256").update(apiKey).digest();
+  const expected = createHash("sha256").update(expectedKey).digest();
+  return timingSafeEqual(received, expected);
+}
 
 // Configure VAPID details lazily (only when env vars are available)
 function getVapidConfig() {
@@ -55,7 +70,7 @@ export async function POST(request: Request) {
     const apiKey = request.headers.get("x-api-key");
     const expectedKey = process.env.PUSH_API_KEY;
 
-    if (!expectedKey || !apiKey || apiKey !== expectedKey) {
+    if (!expectedKey || !apiKey || !apiKeyMatches(apiKey, expectedKey)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
