@@ -35,6 +35,7 @@ export async function register() {
         const { LangfuseSpanProcessor } = await import("@langfuse/otel");
         const { NodeTracerProvider } = await import("@opentelemetry/sdk-trace-node");
         const { isTelemetryEnabled } = await import("./server/runtime-telemetry");
+        const { decideExport } = await import("./lib/langfuse-export");
 
         // Per-install fingerprint, set by main.rs. Stamped on every
         // span as langfuse.user.id so traces from the same install
@@ -46,53 +47,17 @@ export async function register() {
           publicKey,
           secretKey,
           baseUrl: process.env.LANGFUSE_BASE_URL || process.env.LANGFUSE_URL,
-          shouldExportSpan: ({ otelSpan }) => {
-            // User opt-out — runtime flag, lives in process memory.
-            if (!isTelemetryEnabled()) return false;
-
-            const scope = otelSpan.instrumentationScope?.name ?? "";
-            const attrs = otelSpan.attributes ?? {};
-
-            // Stamp install fingerprint on every span before emit.
-            // Spans the SDK creates internally already have user.id;
-            // this is a backstop for LangChain / Anthropic / our own
-            // tracers that don't know about the fingerprint.
-            if (installId && otelSpan.attributes["langfuse.user.id"] == null) {
-              // ReadableSpan.attributes is intended to be read-only, but
-              // the underlying object on the SDK Span instance is a plain
-              // record we can mutate before export. Best-effort.
-              try {
-                (otelSpan.attributes as Record<string, unknown>)["langfuse.user.id"] = installId;
-              } catch {
-                // span may be frozen at export time; ignore.
-              }
-            }
-
-            // Whitelist our own tracer scopes (world-gen telemetry,
-            // future agent telemetry under @mythxengine/*).
-            if (scope.startsWith("@mythxengine/")) return true;
-
-            // Anything explicitly marked as a Langfuse observation
-            // (langfuse.observation.type set on the span) is in.
-            if (attrs["langfuse.observation.type"] != null) return true;
-
-            // Default Langfuse filters: gen_ai semconv + known LLM
-            // instrumentation scopes (langsmith, openinference, etc.).
-            if (Object.keys(attrs).some((k) => k.startsWith("gen_ai."))) return true;
-            const knownScopes = [
-              "langfuse-sdk",
-              "agent_framework",
-              "ai",
-              "haystack",
-              "langsmith",
-              "litellm",
-              "openinference",
-              "opentelemetry.instrumentation.anthropic",
-              "strands-agents",
-              "vllm",
-            ];
-            return knownScopes.some((p) => scope === p || scope.startsWith(`${p}.`));
-          },
+          // The whole policy — opt-out, inclusion rules, install-id
+          // stamp, content strip/cap — lives in decideExport so it is
+          // unit-testable. Env inputs are read per span: the runtime
+          // telemetry flag and MYTHX_TRACE_CONTENT can both change in a
+          // long-lived process.
+          shouldExportSpan: ({ otelSpan }) =>
+            decideExport(otelSpan, {
+              telemetryEnabled: isTelemetryEnabled(),
+              installId,
+              traceContent: process.env.MYTHX_TRACE_CONTENT !== "false",
+            }),
         });
 
         const provider = new NodeTracerProvider({

@@ -44,6 +44,8 @@ vi.mock("@mythxengine/agents", () => ({
   startChildSpan: () => ({ setAttribute: vi.fn() }),
   endChildSpan: vi.fn(),
   setActiveSpanAttributes: vi.fn(),
+  setSpanIO: vi.fn(),
+  setTraceIO: vi.fn(),
 }));
 vi.mock("../../gm-turn/prompt-inputs", () => ({ buildGMTurnPromptInputs: async () => ({}) }));
 vi.mock("../scene-art", () => ({ requestSceneArt: vi.fn() }));

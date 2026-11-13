@@ -7,8 +7,14 @@ import {
   type ModelMessage,
   type ToolCallPart,
 } from "ai";
-import { endChildSpan, setActiveSpanAttributes, startChildSpan } from "@mythxengine/agents";
+import {
+  endChildSpan,
+  setActiveSpanAttributes,
+  setSpanIO,
+  startChildSpan,
+} from "@mythxengine/agents";
 import { channelMarkerTransform } from "../../lib/chat/channel-marker-filter";
+import { getTelemetryConfig } from "../../lib/langfuse";
 import { toAISDKTools } from "../../lib/tool-adapter";
 import type {
   HostGMTurnPort,
@@ -82,6 +88,15 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
       });
       const allowedToolNames = new Set(Object.keys(tools));
 
+      // With Langfuse credentials set, the AI SDK records each model call as
+      // a generation (model, prompt, completion, usage, cost) nested under
+      // the ambient chat:turn span. Without them it stays off, exactly like
+      // the world-gen / story-page call sites.
+      const telemetryMetadata = {
+        sessionId: request.toolContext.sessionId,
+        turn: request.turn,
+      };
+
       const result = streamText({
         model,
         system: request.system,
@@ -100,6 +115,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
         }),
         experimental_transform: channelMarkerTransform(),
         abortSignal: request.signal,
+        ...getTelemetryConfig("frame-turn", telemetryMetadata),
       });
 
       // A step that ends in tool calls contains model working-out, not player
@@ -129,6 +145,9 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
       let stepIndex = 0;
       let stepSpan: ReturnType<typeof startChildSpan> | null = null;
       let stepToolNames: string[] = [];
+      // The step's finish reason from the finish-step part; stays null when
+      // the step dies before finishing (provider error, throw, abort).
+      let stepFinishReason: string | null = null;
       const openStepSpan = (): void => {
         stepSpan ??= startChildSpan("frame:model_step", {
           "step.index": stepIndex,
@@ -141,9 +160,13 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
           "step.tool_names",
           stepToolNames.length > 0 ? stepToolNames.join(",") : "(none)"
         );
+        setSpanIO(stepSpan, {
+          output: { finishReason: stepFinishReason, toolCalls: stepToolNames },
+        });
         endChildSpan(stepSpan, spanResult);
         stepSpan = null;
         stepToolNames = [];
+        stepFinishReason = null;
         stepIndex += 1;
       };
 
@@ -158,6 +181,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
             stepUsedTools = true;
             stepToolNames.push(part.toolName);
           } else if (part.type === "finish-step") {
+            stepFinishReason = part.finishReason;
             closeStepSpan("ok");
             if (!stepUsedTools && stepBuffer.trim()) emitNarration(stepBuffer);
             stepBuffer = "";
@@ -224,6 +248,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
             activeTools: [],
             toolChoice: "none",
             abortSignal: request.signal,
+            ...getTelemetryConfig("frame-narration-recovery", telemetryMetadata),
           });
           for await (const part of followup.fullStream) {
             if (part.type === "text-delta") emitNarration(part.text);

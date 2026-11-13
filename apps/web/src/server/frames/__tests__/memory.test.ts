@@ -59,6 +59,8 @@ vi.mock("@mythxengine/agents", () => ({
   startChildSpan: () => ({ setAttribute: vi.fn() }),
   endChildSpan: vi.fn(),
   setActiveSpanAttributes: vi.fn(),
+  setSpanIO: vi.fn(),
+  setTraceIO: vi.fn(),
   withSessionSpan: (_name: string, _sessionId: string, _attrs: unknown, run: () => unknown) =>
     run(),
 }));

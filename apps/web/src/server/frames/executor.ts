@@ -723,6 +723,7 @@ export async function runFrameTurn(
         signal: options.signal,
         stepCap: FRAME_GM_STEP_CAP,
         stream: { delta: queueDelta, flush: flushDelta },
+        turn,
       })
     );
     const { steps, narration, finishReason, outcome, toolsUsed } = turnResult;

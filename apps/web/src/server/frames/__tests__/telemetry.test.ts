@@ -13,7 +13,7 @@
  * stays synthetic — no provider calls, no credentials.
  */
 
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MockLanguageModelV3 } from "ai/test";
 import { SpanStatusCode } from "@opentelemetry/api";
 import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
@@ -129,6 +129,14 @@ let counter = 0;
 beforeEach(async () => {
   spanExporter.reset();
   fixture.publish.mockClear();
+  // "No credentials" (header) must hold even on a shell that exports real
+  // Langfuse keys: with credentials the AI SDK emits its own ai.* spans
+  // between chat:turn and frame:tool, and the direct-parentage assertions
+  // below are about executor context propagation, not SDK nesting (that
+  // path is covered in api-sdk-turn.golden.test.ts).
+  vi.stubEnv("LANGFUSE_PUBLIC_KEY", "");
+  vi.stubEnv("LANGFUSE_SECRET_KEY", "");
+  vi.stubEnv("MYTHX_TRACE_CONTENT", "");
   sessionId = `telemetry-${++counter}`;
   const session = createEmptySession(sessionId, "Telemetry fixture");
   session.characters.hero = {
@@ -148,6 +156,9 @@ beforeEach(async () => {
     psychology: createEmptyPsychology(),
   };
   await getSessionManager().create(session);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 afterAll(() => {
   closeSqliteConnections();

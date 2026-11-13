@@ -7,6 +7,8 @@ export function getTelemetryConfig(
 ): {
   experimental_telemetry: {
     isEnabled: boolean;
+    recordInputs?: boolean;
+    recordOutputs?: boolean;
     functionId?: string;
     metadata?: Record<string, string | number | boolean>;
   };
@@ -17,10 +19,18 @@ export function getTelemetryConfig(
     return { experimental_telemetry: { isEnabled: false } };
   }
 
+  // The incognito switch (MYTHX_TRACE_CONTENT=false, see CLAUDE.md) must
+  // also cover the AI SDK's own spans: without recordInputs/recordOutputs
+  // false, every streamText call would export the full prompt and
+  // completion even though setSpanIO/setTraceIO suppress theirs. Span
+  // structure, timing and token usage still export either way.
+  const recordContent = process.env.MYTHX_TRACE_CONTENT !== "false";
+
   return {
     experimental_telemetry: {
       isEnabled: true,
       functionId,
+      ...(recordContent ? {} : { recordInputs: false, recordOutputs: false }),
       ...(metadata ? { metadata: cleanMetadata(metadata) } : {}),
     },
   };

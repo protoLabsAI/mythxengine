@@ -69,6 +69,8 @@ export interface HostGMTurnRequest {
   signal?: AbortSignal;
   stepCap: number;
   stream: HostGMTurnStreamSink;
+  /** Frame turn number — telemetry metadata only, never prompt content. */
+  turn?: number;
 }
 
 export interface HostGMTurnResult {
