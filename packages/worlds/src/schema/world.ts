@@ -719,7 +719,7 @@ export const WorldNPCSchema = z.object({
   locations: z.array(z.string()).optional(),
 
   /** Relationships to other NPCs/characters */
-  relationships: z.record(z.string()).optional(),
+  relationships: z.record(z.string(), z.string()).optional(),
 
   /** Secrets this NPC knows or hides */
   secrets: z.array(z.string()).optional(),
@@ -772,6 +772,7 @@ export const WorldFactionSchema = z.object({
 
   /** Relationships to other factions */
   relationships: z.record(
+    z.string(),
     z.object({
       attitude: z.enum(["hostile", "unfriendly", "neutral", "friendly", "allied"]),
       reason: z.string(),
@@ -1123,7 +1124,7 @@ export const WorldSituationSchema = z.object({
     /** Related location IDs */
     related: z.array(z.string()).optional(),
     /** Location-specific context */
-    details: z.record(z.string()).optional(),
+    details: z.record(z.string(), z.string()).optional(),
   }),
 
   // Clock - what happens over time
@@ -1274,7 +1275,7 @@ export const WorldArcSchema = z.object({
       "web", // Interconnected without clear structure
     ]),
     /** Situation ID -> layer number mapping */
-    layers: z.record(z.number()).optional(),
+    layers: z.record(z.string(), z.number()).optional(),
     /** Entry point situation IDs (for funnel) */
     entryPoints: z.array(z.string()).optional(),
     /** Climax situation ID (for funnel) */
@@ -1334,34 +1335,34 @@ const WorldContentPackShapeSchema = z.object({
   meta: WorldMetaSchema,
 
   /** Playable archetypes */
-  archetypes: z.record(WorldArchetypeSchema),
+  archetypes: z.record(z.string(), WorldArchetypeSchema),
 
   /** Items */
-  items: z.record(WorldItemSchema),
+  items: z.record(z.string(), WorldItemSchema),
 
   /** Monsters */
-  monsters: z.record(WorldMonsterSchema),
+  monsters: z.record(z.string(), WorldMonsterSchema),
 
   /** Encounters */
-  encounters: z.record(WorldEncounterSchema),
+  encounters: z.record(z.string(), WorldEncounterSchema),
 
   /** Conditions (status effects) */
-  conditions: z.record(WorldConditionSchema),
+  conditions: z.record(z.string(), WorldConditionSchema),
 
   /** Locations */
-  locations: z.record(WorldLocationSchema),
+  locations: z.record(z.string(), WorldLocationSchema),
 
   /** NPCs */
-  npcs: z.record(WorldNPCSchema),
+  npcs: z.record(z.string(), WorldNPCSchema),
 
   /** Factions (optional) */
-  factions: z.record(WorldFactionSchema).optional(),
+  factions: z.record(z.string(), WorldFactionSchema).optional(),
 
   /** Situations - node-based scenario design (optional) */
-  situations: z.record(WorldSituationSchema).optional(),
+  situations: z.record(z.string(), WorldSituationSchema).optional(),
 
   /** Story arcs grouping situations (optional) */
-  arcs: z.record(WorldArcSchema).optional(),
+  arcs: z.record(z.string(), WorldArcSchema).optional(),
 
   /** Narrative guidance for AI/GM */
   narrativeGuidance: NarrativeGuidanceSchema,
