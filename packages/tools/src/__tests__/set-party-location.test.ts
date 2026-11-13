@@ -165,6 +165,25 @@ describe("setPartyLocationTool", () => {
     expect(sessions.get("s1")?.currentLocationId).toBe("any-id-goes");
   });
 
+  it("refuses to move the party while combat is active, and writes nothing", async () => {
+    const session = createMockSession("s1", {
+      currentLocationId: "arena",
+      combat: {
+        active: true,
+        round: 1,
+        turnOrder: ["pc"],
+        currentTurnId: "pc",
+        turnIndex: 0,
+      },
+    });
+    const { ctx, sessions } = createMockContext({ session });
+
+    await expect(
+      setPartyLocationTool.handler({ sessionId: "s1", locationId: "harbor" }, ctx)
+    ).rejects.toThrow(/while combat is active/);
+    expect(sessions.get("s1")?.currentLocationId).toBe("arena");
+  });
+
   it("throws when worldPackId is set but the pack itself is missing", async () => {
     const session = createMockSession("s1", { worldPackId: "deleted-pack" });
     const { ctx } = createMockContext({ session, worldPack: null });

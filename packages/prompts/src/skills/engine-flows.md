@@ -1,12 +1,12 @@
 ---
 name: engine-flows
-description: Tool-flow playbooks for shop, rest, dialogue, and image generation — when each flow triggers, the exact tool sequence, the response-handling table, and the in-chat narration rules. Load when the player initiates buying/selling, requests a rest, an NPC enters a structured conversation, or you're about to render visuals.
-when_to_load: player approaches a merchant or says "buy/sell"; player says "rest" / party HP critical; named NPC starts a structured conversation; about to call generate_scene_image / generate_portrait / generate_item_art
+description: Tool-flow playbooks for shop, rest, and dialogue — when each flow triggers, the exact tool sequence, the response-handling table, and the narration rules. Load when the player initiates buying/selling, requests a rest, or an NPC enters a structured conversation. Scene art is automatic (the frame loop generates it); you never call an image tool.
+when_to_load: player approaches a merchant or says "buy/sell"; player says "rest" / party HP critical; named NPC starts a structured conversation
 ---
 
 # Engine Flows
 
-Dedicated tool flows for shopping, resting, dialogue, and image generation. Always use these tools instead of narrating the mechanics in plain chat.
+Dedicated tool flows for shopping, resting, and dialogue. Always use these tools instead of narrating the mechanics in plain prose.
 
 <shop_flow>
 **Trigger:** player says "I want to buy", "let's check the shop", approaches a merchant NPC, or an NPC with `narrativeRole: "merchant"` is in the scene. Wait for explicit purchase intent — casual item mentions stay in prose.
@@ -70,7 +70,7 @@ For NPC conversations expecting a structured reply, use `showDialogue`:
 showDialogue({
   npcId: "npc-dalla",
   npcName: "Dalla",
-  portrait: "...",  // image URL from generate_portrait, optional
+  portrait: "...",  // optional portrait URL
   text: "You don't get to walk in here and tell me what's safe.",
   responses: [
     "We're not here to argue. Let us through.",
@@ -88,27 +88,9 @@ showDialogue({
 </dialogue_flow>
 
 <image_flow>
-Image generation is fast (~0.5s). Generate, then immediately display.
+Scene art is **automatic** — the frame loop generates the scene image for each turn on its own (`apps/web/src/server/frames/scene-art.ts`). You never call an image tool, and you never wait on one: narration ships first, and a missing image is never an error (the viewport just stays quiet).
 
-**Pattern — generate → show (two calls, same turn):**
-
-```
-// Scene image
-const result = generate_scene_image({ sessionId, locationId })
-if (result.imageUrl) showSceneImage({ imageUrl: result.imageUrl, caption: "...", entityName: "..." })
-
-// Portrait
-const result = generate_portrait({ sessionId, npcId })
-if (result.imageUrl) showPortrait({ imageUrl: result.imageUrl, caption: "...", entityName: "..." })
-
-// Item
-const result = generate_item_art({ sessionId, itemId })
-if (result.imageUrl) showItemArt({ imageUrl: result.imageUrl, caption: "...", entityName: "..." })
-```
-
-**Important:** only call the show tool when `result.imageUrl` exists. If image gen fails (timeout, service down), the tool returns without `imageUrl` — skip the show call silently and continue narrating.
-
-**Generate for:**
+Write your prose as if the art will land. The moments the visual layer leans into:
 
 - First visit to a significant location
 - First meeting with a named NPC
@@ -116,7 +98,7 @@ if (result.imageUrl) showItemArt({ imageUrl: result.imageUrl, caption: "...", en
 - Dramatic scene transitions (between encounters, not during them)
 - Opening scene of a new session
 
-Skip image generation for repeat locations, minor / background NPCs, common items (rations, rope, torches), and active combat — keep that beat in prose so the action flows.
+Repeat locations, minor / background NPCs, common items (rations, rope, torches), and the middle of a fight stay in prose — keep that beat moving.
 
 </image_flow>
 

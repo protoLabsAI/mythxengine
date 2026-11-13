@@ -2,16 +2,38 @@
  * Active Tools Selector
  *
  * Selects a subset of tools based on game phase to keep the active tool list
- * small (~30-40 tools including client tools). Fewer tools = fewer spurious
- * tool calls, smaller request payload, faster responses.
+ * a tight hot set (about 30 tools per gameplay phase). Fewer tools = fewer spurious
+ * tool calls, a smaller request payload, and — because the exploration set used
+ * to be ~50 tools / ~12.3K tokens of JSON schema, about 57% of the cached
+ * prefix — a much cheaper cached prefix per step (#907 lever 2).
  *
  * Design rules:
  * - No individual get_* lookup tools during gameplay — use quick_research /
- *   batch_lookup (already in CORE) instead. get_* returns full JSON blobs;
- *   quick_research returns compact markdown summaries.
+ *   batch_lookup (both in CORE) instead. get_* returns full JSON blobs;
+ *   quick_research returns compact markdown summaries. Runtime reads the per-turn
+ *   system-prompt snapshot already carries (active clocks, relationships, leads,
+ *   roster) are dropped for the same reason: the GM reads them from the prompt,
+ *   not a tool.
  * - No "research assist" tools that encourage the GM to call multiple lookups
  *   before acting (analyze_scene, suggest_scene_cut, get_encounter_suggestions,
  *   personalize_content, generate_engagement_hooks, etc.).
+ * - Low-frequency mutators (the #907 drive's long tail: generate_encounter,
+ *   generate_portrait, upgrade_inventory, add_npc,
+ *   the AI-player turn pair, …) are dropped from the per-step set. A dropped
+ *   capability is still reachable: the GM pulls detail through quick_research /
+ *   batch_lookup, or loads the relevant playbook with load_skill (both in
+ *   CORE).
+ * - The frame executor keys the active set on the CURRENT phase, recomputed
+ *   from session state on every step: session.combat?.active → the combat set,
+ *   else the exploration set (see executor.ts `resolveActiveToolNames`). While
+ *   the phase is unchanged the returned list is byte-identical step to step
+ *   (same names, same order), so the Anthropic tool-prefix cache holds for the
+ *   whole run of same-phase steps. A mid-turn start_combat / end_combat flips
+ *   the phase and costs one tools-prefix cache miss — accepted, transitions are
+ *   rare. The executor still REGISTERS the bounded exploration∪combat union
+ *   with the transport (getToolDefinitionsForPhases) so a mid-turn transition's
+ *   new-phase names already validate and dispatch; only what is advertised to
+ *   the model each step narrows to the current phase.
  * - Each phase only includes tools the GM actually needs mid-turn.
  */
 
@@ -34,20 +56,26 @@ const CORE_TOOLS = [
   // Dice
   "roll_dice",
   "roll_test",
-  // Session
+  // Session memory. `search_notes` dropped from the hot set (#907): a
+  // mid-turn note read is rare, and the GM carries recent beats through
+  // the replayed frame history. `add_note` stays — the frame prompt
+  // instructs recording state changes through it.
   "add_note",
-  "search_notes",
   // Character — intent-named state mutators (PR #389/#XYZ replaced
   // the kitchen-sink `update_character` with these). For combat-only
   // condition application use `add_combat_condition` so combat
   // effects (advantage/disadvantage, modifiers) are picked up.
+  // `list_characters` dropped from the hot set (#907): the party roster
+  // is injected into the per-turn system-prompt snapshot; `get_character`
+  // stays for per-character detail.
   "get_character",
-  "list_characters",
   "heal_character",
   "damage_character",
   "apply_condition",
   "remove_condition",
-  // Lookup — use these instead of individual get_* tools
+  // Lookup — use these instead of individual get_* tools. These two are
+  // the escape hatch for every dropped read: the GM reaches any world
+  // entity through them rather than a per-entity get_* tool.
   "quick_research",
   "batch_lookup",
   // Rulebook lookup — on-demand engine-mechanic detail (roll-under math,
@@ -55,18 +83,22 @@ const CORE_TOOLS = [
   // Cheap (~1ms, no LLM call). Agent calls this when it needs depth the
   // system prompt doesn't carry.
   "lookup_rule",
-  // GM guidance
-  "get_gm_guidance",
-  // Director state-tracking — pair with the inline PC internal-state and
-  // narrative pacing sections that buildSystemPrompt injects. The system
-  // prompt instructs the model to call these after meaningful beats; if
-  // they're missing from the active set the instructions are dead text.
+  // Director state-tracking — the system prompt instructs calling these
+  // after meaningful beats (companion loyalty/mood shifts via
+  // `update_companion_state`; tension/spotlight via `update_pacing_state`
+  // in the pacing slab, system-prompt-state.ts). Both must stay in the
+  // active set or those instructions are dead text / a tool-call error at
+  // runtime. They are per-beat calls, not long-tail — dropping them from
+  // the hot set was reverted in #907 (the pacing instruction references
+  // the tool even when the frame action bar does not).
   "update_companion_state",
   "update_pacing_state",
   // Skill loader — must be in CORE so the agent can satisfy
   // `requireSkill` gate denials in the same multi-step loop. Without
   // this, a denial like "load engine-flows first" would dead-end the
-  // turn because the model couldn't make the corrective call.
+  // turn because the model couldn't make the corrective call. It is also
+  // the escape hatch for any dropped guidance: load the matching playbook
+  // (combat-runner, engine-flows, companion-intelligence, …) on demand.
   "load_skill",
 ] as const;
 
@@ -76,78 +108,66 @@ const CORE_TOOLS = [
  * per session, not once on startup.
  */
 const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
+  // Exploration hot set — the scene-band openers, movement/time, the
+  // common clock + stress mutators, and the economy/inventory the GM
+  // reaches for mid-scene. Everything the #907 drive showed as long-tail
+  // (generate_encounter, generate_portrait, upgrade_inventory, add_npc,
+  // the AI-player turn pair) and
+  // every runtime read already carried by the per-turn prompt snapshot
+  // (get_available_leads, reveal_lead, get_active_clocks,
+  // start_situation_clock, the relationship get/update trio, add_item,
+  // remove_item) are dropped. `frame_scene` stays restricted to the
+  // scene_framer subagent (coordinator pattern, #527).
   exploration: [
-    // `frame_scene` deliberately NOT here — it's restricted to the
-    // scene_framer subagent so scene transitions go through the
-    // focused worker. cc-2.18 coordinator pattern: workers have tools
-    // the coordinator doesn't, so dispatch is the only path. With
-    // frame_scene available to the orchestrator, dispatch_subagent
-    // had no economic reason to fire (live harness #527 confirmed:
-    // 0 dispatches across 57 turns). Dispatching now wins because
-    // it's the only way to render a scene card.
     // Scene-band openers — the frame loop's executor maps these tool
-    // outputs onto dialogue/shop/combat bands; without them in the
+    // outputs onto dialogue/shop/combat/rest bands; without them in the
     // exploration phase the bands are unreachable (start_combat used
     // to live only in the combat phase: a can't-start-combat-unless-
     // combat-is-active deadlock found in the 2026-06-10 playtest).
     "start_combat",
     "start_dialogue",
     "browse_shop",
-    // Shop precondition for default-created characters (string-array
-    // equipment) — browse_shop refuses until inventory is itemized.
-    "upgrade_inventory",
-    // World expansion (session-scoped)
-    "add_npc",
-    // Encounters
-    "generate_encounter",
-    // Leads
-    "get_available_leads",
-    "reveal_lead",
-    // Situation clocks
-    "start_situation_clock",
+    "take_rest",
+    // Economy — buy from an open shop, sell a carried item back to it (the
+    // shop offers a sell action; the engine-flows playbook routes it through
+    // `sell_item`). modify_gold is the only direct gold mutator (rewards,
+    // bribes, fines) and the canonical engine-flows gate demonstrator the
+    // executor/golden suites exercise.
+    "buy_item",
+    "sell_item",
+    "modify_gold",
+    // Inventory — consume a carried item. (add/remove/equip/transfer/list
+    // are long-tail and dropped; loot lands through buy_item or narration.)
+    "use_item",
+    // Clocks — advance on partial/failure, reveal a hidden one the moment
+    // narration surfaces it. Both are instructed by the frame prompt.
     "tick_clock",
-    "get_active_clocks",
     "reveal_clock",
-    // NPC relationships
-    "get_relationship",
-    "update_relationship",
-    "get_npc_disposition",
     // Time
     "advance_time",
-    // Location pointer — the prompts (system.md, phase-gameplay.md,
-    // scene-transition nudge) all instruct calling this on scene
+    // Location pointer — the frame prompt instructs calling this on scene
     // moves; it was previously in NO list, so mid-session location
     // transitions silently never updated the HUD pointer
     // (frame-loop audit 2026-06-10).
     "set_party_location",
-    // Images (scene image is inside frame_scene; portrait for new NPCs)
-    "generate_portrait",
-    // Stress
+    // FitD stress meta (#929: core mechanics, not long-tail). The spends
+    // the player drives after a bad roll, and flashback (the frame's
+    // flashback chip, #893) — all gated off in a world without stress
+    // spends, see STRESS_SPEND_TOOLS. adjust_stress is the overflow path
+    // the roll results name ("adjust_stress with `ability` applies it");
+    // recover_stress is downtime relief outside a rest (take_rest covers
+    // rest recovery).
     "push_roll",
     "resist_consequence",
-    "recover_stress",
     "flashback",
     "adjust_stress",
-    // Inventory (simple add/remove/use — no equip/transfer/list bloat)
-    "add_item",
-    "remove_item",
-    "use_item",
-    // Economy
-    "browse_shop",
-    "buy_item",
-    "sell_item",
-    "modify_gold",
-    // Rest
-    "take_rest",
-    // AI companion turn-taking — kept. Pure multiplayer turn
-    // coordination (start_turns / advance_turn / request_player_input
-    // / submit_player_action) dropped per multiplayer-deferred-
-    // indefinitely; the companion-intelligence skill documents this
-    // pair as the load-bearing solo-companion path.
-    "get_ai_player_context",
-    "submit_ai_player_action",
+    "recover_stress",
   ],
 
+  // Combat hot set — the eight combat-core tools plus time, the common
+  // clock tick, and the FitD stress meta. Battle-art portraits, the
+  // AI-player turn pair, the clock reads, and mid-fight inventory churn are
+  // dropped as long-tail (#907). recover_stress is downtime, not a fight.
   combat: [
     // Combat core
     "start_combat",
@@ -158,75 +178,35 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "next_turn",
     "end_combat",
     "get_combat_state",
-    // Stress
-    "push_roll",
-    "resist_consequence",
-    "recover_stress",
-    "flashback",
-    "adjust_stress",
     // Clocks (tick on partial/failure)
     "tick_clock",
-    "get_active_clocks",
-    "check_clock_triggers",
-    "reveal_clock",
-    // Time
+    // Time (a fight still burns minutes)
     "advance_time",
-    // Images (battle art)
-    "generate_portrait",
-    // Inventory (item use in combat)
-    "add_item",
-    "remove_item",
-    "use_item",
-    // AI companion turn-taking in combat (multiplayer turn
-    // coordination dropped — see exploration phase comment).
-    "get_ai_player_context",
-    "submit_ai_player_action",
+    // FitD stress meta: the spends, flashback, and the overflow path
+    "push_roll",
+    "resist_consequence",
+    "flashback",
+    "adjust_stress",
   ],
 
+  // Dialogue hot set — conversation plus the transitions a scene can take
+  // out of it (combat, shop, buy/sell), movement/time, and the FitD stress
+  // meta. Scene reads live in the prompt snapshot.
   dialogue: [
-    // `frame_scene` deliberately NOT here — see exploration phase
-    // comment. Dialogue scenes also flow through scene_framer
-    // dispatch.
-    // Scene-band openers — the frame loop's executor maps these tool
-    // outputs onto dialogue/shop/combat bands; without them in the
-    // exploration phase the bands are unreachable (start_combat used
-    // to live only in the combat phase: a can't-start-combat-unless-
-    // combat-is-active deadlock found in the 2026-06-10 playtest).
     "start_combat",
     "start_dialogue",
     "browse_shop",
-    // Shop precondition for default-created characters (string-array
-    // equipment) — browse_shop refuses until inventory is itemized.
-    "upgrade_inventory",
-    // World expansion (session-scoped)
-    "add_npc",
-    // NPC relationships
-    "get_relationship",
-    "update_relationship",
-    "get_npc_disposition",
-    // Leads (dialogue often reveals leads)
-    "get_available_leads",
-    "reveal_lead",
-    // Clocks (dialogue often reveals hidden threats/deadlines)
-    "reveal_clock",
-    // Location pointer — see exploration phase comment.
-    "set_party_location",
-    // Images (NPC portrait)
-    "generate_portrait",
-    // Shop (can transition from dialogue)
-    "browse_shop",
     "buy_item",
     "sell_item",
-    // Inventory / economy
-    "add_item",
     "modify_gold",
-    // Stress
+    "use_item",
+    "set_party_location",
+    "advance_time",
+    "reveal_clock",
     "push_roll",
     "resist_consequence",
-    // AI companion turn-taking in dialogue (multiplayer turn
-    // coordination dropped — see exploration phase comment).
-    "get_ai_player_context",
-    "submit_ai_player_action",
+    "flashback",
+    "adjust_stress",
   ],
 
   "world-gen": [
@@ -275,7 +255,7 @@ export type ToolWorld = Pick<FitdConfig, "stressSpends">;
  * @param allTools - Full ToolSet from toAISDKTools()
  * @param phase - Current game phase
  * @param world - The world's FitD switches; tools it can't use are dropped
- * @returns Filtered ToolSet (~30-40 tools including client tools)
+ * @returns Filtered ToolSet (about 30 tools for a gameplay phase)
  */
 export function getActiveTools(allTools: ToolSet, phase: GamePhase, world?: ToolWorld): ToolSet {
   const allowedNames = new Set(getActiveToolNames(phase, world));

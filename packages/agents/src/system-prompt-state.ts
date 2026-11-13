@@ -149,8 +149,8 @@ function buildPacingState(opts: BuildSystemPromptOptions): string {
 /**
  * Soft threshold (in messages) past which the scene-transition nudge fires.
  * Pairs with the chat route's auto-act-break thresholds (~25 soft, 37 hard) —
- * we want the nudge to appear before the hard cap so the GM has time to
- * land a `frame_scene` instead of getting auto-broken mid-beat.
+ * we want the nudge to appear before the hard cap so the GM has time to move
+ * the party to a fresh scene instead of getting auto-broken mid-beat.
  */
 const SCENE_TRANSITION_NUDGE_THRESHOLD = 40;
 
@@ -165,7 +165,7 @@ function buildSceneTransitionNudge(opts: BuildSystemPromptOptions): string {
 
   let block = "**Scene Pacing Note:** The current scene has been running for a while. ";
   block +=
-    "Consider transitioning to a new location when narratively appropriate — call `set_party_location` to update the pointer (the persistent scene panel re-renders from it) and then dispatch `scene_framer` for the opening prose. ";
+    "Consider transitioning to a new location when narratively appropriate — call `set_party_location` to update the pointer (the scene panel re-renders from it) and open the new scene in your narration. ";
   block += "This helps players track the story and keeps the pace fresh.";
   return block;
 }

@@ -625,16 +625,31 @@ export async function runFrameTurn(
   }
   messages.push({ role: "user", content: input.text });
 
-  // Register only the bounded gameplay union with the transport. Before each
-  // provider step the resolver below narrows this to the current phase after
-  // re-reading session state. A start_combat/end_combat result therefore
-  // changes the tools visible on the following step without exposing world-gen.
-  // Tools the world can't use (stress spends, say) are never registered.
+  // The active tool list is keyed on the CURRENT phase and recomputed from
+  // session state on every provider step: resolveActiveToolNames re-reads
+  // session.combat?.active and returns the combat hot set when a fight is live,
+  // otherwise the exploration hot set (~30 tools each, #907 lever 2 — the old
+  // per-phase exploration set was ~50 tools / ~12.3K tokens, ~57% of the cached
+  // prefix). While the phase is unchanged the list is byte-identical step to
+  // step (same names, same order), so the Anthropic tool-prefix cache holds for
+  // the whole run of same-phase steps. A mid-turn transition (a start_combat
+  // flips to combat, an end_combat back to exploration) costs exactly one
+  // tools-prefix cache miss — accepted, because transitions are rare.
+  //
+  // We still REGISTER the bounded exploration∪combat union with the transport
+  // (`tools`), so a mid-turn transition's new-phase names are already registered
+  // and dispatch the instant the phase flips — the frame GM prompt drives
+  // start_combat → roll_initiative → attack → end_combat inside ONE turn, and
+  // each of those becomes reachable as soon as start_combat flips the flag. Only
+  // what is ADVERTISED to the model each step narrows to the current phase; the
+  // SDK executes any registered tool a step returns (ai@6 resolves tool calls
+  // against the full `tools` map, not the per-step activeTools view). The union
+  // never exposes world-gen, and tools the world can't use (stress spends, say)
+  // are never registered, so they can never enter the active set.
   const tools = getToolDefinitionsForPhases(allSharedTools, ["exploration", "combat"], fitd);
   const resolveActiveToolNames = async (): Promise<string[]> => {
     const current = await ctx.sessions.get(sessionId);
-    if (!current) throw new Error(`Session disappeared during turn: ${sessionId}`);
-    const phase: GamePhase = current.combat?.active ? "combat" : "exploration";
+    const phase: GamePhase = current?.combat?.active ? "combat" : "exploration";
     return getActiveToolDefinitions(tools, phase, fitd).map((definition) => definition.name);
   };
 

@@ -167,6 +167,8 @@ function providerToolNames(model: MockLanguageModelV3, step: number): string[] {
 }
 
 describe("runFrameTurn in a world without the FitD layer (#815)", () => {
+  // The gated stress-spend tools, all offered in exploration by default
+  // (flashback backs the frame's flashback chip, #893).
   const STRESS_SPEND = ["push_roll", "resist_consequence", "flashback"];
 
   it("offers the stress-spend tools by default", async () => {
@@ -309,11 +311,12 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       expect(frame.shop).toBeUndefined();
       expect(frame.rest).toBeUndefined();
       expect((await projectGameFrame(sessionId))?.sceneType).toBe("combat");
-      if (scene === "rest" && combatFirst) {
-        expect(JSON.stringify(model.doStreamCalls.at(-1)?.prompt)).toContain(
-          "unavailable tool 'take_rest'"
-        );
-      }
+      // By the last step combat is active, so resolveActiveToolNames (recomputed
+      // per step from session.combat, #907 L2) serves the combat hot set — the
+      // combat core is reachable. The scene opener still executes when scripted
+      // (ai@6 dispatches any registered tool, not just the advertised subset),
+      // but persisted combat wins the frame regardless.
+      expect(providerToolNames(model, model.doStreamCalls.length - 1)).toContain("attack");
     }
   );
 
@@ -574,56 +577,81 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     });
   });
 
-  it("refreshes exploration, combat, and postcombat tools from authoritative state", async () => {
+  it("recomputes the phase each step: start_combat reaches the combat core, same-phase steps are byte-identical", async () => {
+    // The turn starts in exploration (no active combat). resolveActiveToolNames
+    // recomputes from session.combat BEFORE every step (#907 L2): while the
+    // phase is unchanged the advertised list is byte-identical (same names, same
+    // order) so the Anthropic tool-prefix cache holds; a mid-turn start_combat
+    // flips the phase to combat and the combat core (roll_initiative → attack →
+    // end_combat) becomes reachable on the NEXT step — the frame GM prompt
+    // drives that whole sequence inside ONE turn.
+    // The turn advertises AND dispatches attack at step 3 (it is in the combat
+    // hot set once start_combat flips the flag). Whether the attack's own domain
+    // math lands is beside the point here — this guards the tool SURFACE: the
+    // call is reachable mid-turn and recorded in toolsUsed.
     const model = scriptedModel([
-      { call: { name: "load_skill", input: { name: "combat-runner" } } },
-      {
-        call: {
-          name: "start_combat",
-          input: {
-            sessionId: "model-made",
-            characterIds: ["hero"],
-            enemies: [{ id: "raider", name: "Raider", hp: 3, attacks: ["Knife (1d4)"] }],
-          },
-        },
-      },
-      { call: { name: "end_combat", input: { sessionId: "model-made", outcome: "victory" } } },
-      { text: "The raider lowers the knife and backs into the rain." },
+      loadCombat(), // step 0 — exploration (combat not yet active)
+      startCombat(), // step 1 — exploration (the flag flips only after this commits)
+      { call: { name: "roll_initiative", input: { sessionId } } }, // step 2 — combat
+      { call: { name: "attack", input: { sessionId, attackerId: "hero", defenderId: "bandit" } } }, // step 3 — combat
+      { call: { name: "end_combat", input: { sessionId, outcome: "victory" } } }, // step 4 — combat (flips back off)
+      { text: "The dust settles over the fallen raider." }, // step 5 — exploration again
     ]);
 
-    const frame = await runFrameTurn(sessionId, { text: "Drive the raider off" });
+    const frame = await runFrameTurn(sessionId, { text: "Face the raider" });
 
-    expect(providerToolNames(model, 0)).toEqual(
-      expect.arrayContaining(["start_combat", "browse_shop"])
+    const perStep = [0, 1, 2, 3, 4, 5].map((step) => providerToolNames(model, step));
+
+    // Steps 0 and 1 are both exploration (start_combat flips the flag only after
+    // step 1 commits), so their advertised lists are byte-identical — and they
+    // carry the scene openers, not the combat core.
+    expect(perStep[1]).toEqual(perStep[0]);
+    expect(perStep[0]).toEqual(
+      expect.arrayContaining(["start_combat", "browse_shop", "take_rest", "set_party_location"])
     );
-    expect(providerToolNames(model, 0)).not.toContain("end_combat");
-    expect(providerToolNames(model, 0)).not.toContain("generate_world_images");
-    expect(providerToolNames(model, 1)).toEqual(
-      expect.arrayContaining(["start_combat", "browse_shop"])
+    expect(perStep[0]).not.toContain("attack");
+    expect(perStep[0]).not.toContain("roll_initiative");
+
+    // Steps 2–4 are all combat — same phase, so byte-identical step to step —
+    // and they carry the combat core the GM drives after start_combat flips on.
+    expect(perStep[2]).toEqual(perStep[3]);
+    expect(perStep[3]).toEqual(perStep[4]);
+    expect(perStep[2]).toEqual(
+      expect.arrayContaining([
+        "roll_initiative",
+        "attack",
+        "apply_damage",
+        "next_turn",
+        "end_combat",
+        "get_combat_state",
+      ])
     );
-    expect(providerToolNames(model, 2)).toEqual(expect.arrayContaining(["attack", "end_combat"]));
-    expect(providerToolNames(model, 2)).not.toContain("browse_shop");
-    expect(providerToolNames(model, 2)).not.toContain("set_party_location");
-    expect(providerToolNames(model, 2)).not.toContain("generate_world_images");
-    expect(JSON.stringify(model.doStreamCalls[2].prompt)).toContain(
-      "Combat stays at its current location"
-    );
-    expect(providerToolNames(model, 3)).toEqual(
-      expect.arrayContaining(["start_combat", "browse_shop"])
-    );
-    expect(providerToolNames(model, 3)).toContain("set_party_location");
-    expect(providerToolNames(model, 3)).not.toContain("end_combat");
+    expect(perStep[2]).not.toContain("browse_shop");
+
+    // end_combat flipped combat back off, so the final (narration) step is
+    // exploration again — identical to the opening exploration list.
+    expect(perStep[5]).toEqual(perStep[0]);
+
+    // World-gen never leaks into any gameplay step.
+    for (const names of perStep) expect(names).not.toContain("generate_world_images");
+
+    // The combat core actually ran this turn, and combat ended coherently.
     expect(stored().combat).toBeNull();
-    expect(frame.narration).toBe("The raider lowers the knife and backs into the rain.");
+    expect(frame.narration).toBe("The dust settles over the fallen raider.");
     expect(finished()[0].payload).toMatchObject({
       outcome: "ok",
       finishReason: "stop",
-      stepCount: 4,
-      toolsUsed: ["load_skill", "start_combat", "end_combat"],
+      toolsUsed: expect.arrayContaining([
+        "load_skill",
+        "start_combat",
+        "roll_initiative",
+        "attack",
+        "end_combat",
+      ]),
     });
   });
 
-  it("keeps a transition committed and reports the real failure after the refreshed step", async () => {
+  it("keeps a mid-turn transition committed and reports the real failure", async () => {
     const model = scriptedModel([
       { call: { name: "load_skill", input: { name: "combat-runner" } } },
       {
@@ -643,7 +671,13 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       "Synthetic post-transition failure"
     );
 
-    expect(providerToolNames(model, 2)).toEqual(expect.arrayContaining(["attack", "end_combat"]));
+    // start_combat committed (combat is active), so the step AFTER the
+    // transition re-derives the phase from session.combat and serves the combat
+    // hot set — the combat core is reachable and the exploration scene openers
+    // are gone (the per-step recompute that #907 L2 keys on the current phase).
+    expect(providerToolNames(model, 2)).toEqual(
+      expect.arrayContaining(["start_combat", "attack", "end_combat", "get_combat_state"])
+    );
     expect(providerToolNames(model, 2)).not.toContain("browse_shop");
     expect(stored().combat).toMatchObject({ active: true });
     expect(stored().worldState).not.toHaveProperty("lastFrame");

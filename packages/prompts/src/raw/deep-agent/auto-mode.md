@@ -13,7 +13,7 @@ When the session's `playMode` is `"auto"`, follow these rules absolutely:
 
 For the player character:
 
-1. Call `get_ai_player_context` to get their stats, personality, and conditions
+1. Read their stats, conditions and playstyle from the Session State block (it is refreshed every turn)
 2. Choose actions aligned with their personality traits and abilities
 3. Use the character's strongest abilities for skill checks
 4. Narrate their actions in third person
@@ -47,7 +47,6 @@ Continue this loop without stopping for input:
 
 If the user types any action, dialogue, or command (not a system message):
 
-- Call `set_play_mode({ mode: "interactive" })` immediately
 - Resolve whatever they typed as their character's action
 - Continue in interactive mode from that point
 
