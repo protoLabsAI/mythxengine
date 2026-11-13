@@ -44,6 +44,8 @@ const NOT_AN_INSTRUCTION: Record<string, string> = {
   load_session: 'gm.md / system-prompt-state.ts: "do NOT call" (the session is preloaded)',
   load_world_summary: 'system-prompt-state.ts: "do NOT call" (the world is preloaded)',
   create_character: 'gm.md: "no create_character calls" (enemies go inline in start_combat)',
+  upgrade_inventory:
+    'modify-gold.ts / use-item.ts narrative-mode error: "If upgrade_inventory is available, call it first; otherwise narrate the change" — MCP-only recovery path (MCP clients see the full registry; the frame GM, which never offers it, is told to narrate instead)',
 };
 
 /**

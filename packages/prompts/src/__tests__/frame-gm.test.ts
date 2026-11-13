@@ -50,6 +50,9 @@ describe("Frame GM prompt", () => {
     expect(prompt).toContain("critical_success");
     expect(prompt).toContain("Controlled");
     expect(prompt).toContain("Stress mechanics");
+    // `flashback` is in every gameplay hot set; the stress-mechanics
+    // paragraph must spell out its cost alongside push / resist (#929 follow-up).
+    expect(prompt).toContain("`flashback` spends the world's flashback cost");
     // Template variables compiled by buildPinnedSlab.
     expect(prompt).toContain("{{SESSION_ID}}");
     expect(prompt).toContain("{{WORLD_PACK_ID}}");
