@@ -27,6 +27,8 @@
  *   text/plain streaming response with narrative prose
  */
 
+import { randomUUID } from "node:crypto";
+
 import { streamText } from "ai";
 import { z } from "zod";
 import { getModel } from "@/lib/ai-provider";
@@ -216,13 +218,22 @@ export async function POST(req: Request): Promise<Response> {
 
     return result.toTextStreamResponse();
   } catch (error) {
-    console.error("[/api/narrative] Error:", error);
-
+    // Tie the client-facing response to the server log without ever
+    // returning the thrown message (it can carry internal paths, secrets,
+    // or provider internals).
+    const errorId = randomUUID();
     const message = error instanceof Error ? error.message : "Unknown error";
-    const status = isCredentialResolutionError(message) ? 503 : 500;
+    console.error(`[/api/narrative] Error (${errorId}):`, error);
 
-    return new Response(JSON.stringify({ error: message }), {
-      status,
+    if (isCredentialResolutionError(message)) {
+      return new Response(
+        JSON.stringify({ error: "AI provider credentials are not configured", errorId }),
+        { status: 503, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    return new Response(JSON.stringify({ error: "Internal server error", errorId }), {
+      status: 500,
       headers: { "Content-Type": "application/json" },
     });
   }
