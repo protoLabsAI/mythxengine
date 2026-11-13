@@ -204,7 +204,7 @@ export function extractEntityId(query: string): string | null {
 /**
  * Get the entity collection from a world pack by type
  */
-function getCollection(
+export function getCollection(
   pack: WorldContentPack,
   type: LookupEntityType
 ): Record<string, unknown> | undefined {
@@ -258,8 +258,12 @@ export function resolveEntityLookup<T = unknown>(
     };
   }
 
-  // Try exact ID match first
-  let entity = collection[id] as T | undefined;
+  // Try exact ID match first. Guard with Object.hasOwn so caller-supplied
+  // ids like "__proto__", "constructor" or "toString" resolve to undefined
+  // rather than to an Object.prototype member.
+  let entity: T | undefined = Object.hasOwn(collection, id)
+    ? (collection[id] as T)
+    : undefined;
 
   // Try case-insensitive match
   if (!entity) {

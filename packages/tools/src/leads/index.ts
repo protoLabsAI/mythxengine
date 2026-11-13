@@ -21,6 +21,8 @@ export {
   type GetAvailableLeadsInput,
   type GetAvailableLeadsOutput,
   type LeadSummary,
+  type LeadDetail,
+  type LeadDiscovery,
 } from "./get-available-leads.js";
 
 export {

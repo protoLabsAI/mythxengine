@@ -7,8 +7,10 @@
  *
  * The pattern each chatty tool follows: return a compact, fixed-shape
  * summary — ids, names, one-line hooks — plus a count of what was
- * omitted, and keep full detail reachable through an existing
- * per-entity lookup tool (e.g. `get_character`, `get_situation`).
+ * omitted, and keep full detail reachable through a tool the frame's
+ * active set actually exposes during play — either the same tool, paged
+ * (e.g. `quick_research` with an `offset`, `get_available_leads` with a
+ * `leadId`), or a CORE lookup like `get_character`.
  */
 
 /** Result of capping an array to a maximum item count. */
@@ -77,4 +79,57 @@ export function capText(text: string, maxChars: number, marker: string): CappedT
     cut = cut.slice(0, boundary);
   }
   return { text: cut + marker, omittedChars: text.length - cut.length, truncated: true };
+}
+
+/** A single offset-addressable window of a larger text. */
+export interface TextWindow {
+  /** The retained slice (continuation marker included); never exceeds `maxChars`. */
+  text: string;
+  /** Characters remaining after this window, recoverable via `nextOffset`. */
+  omittedChars: number;
+  /** True when the text was truncated and more remains. */
+  truncated: boolean;
+  /** Offset to request next; present only when more remains. */
+  nextOffset?: number;
+}
+
+/**
+ * Return the window of `full` starting at `offset`, truncated to at most
+ * `maxChars` at a line or word boundary. When content remains past the
+ * window, `makeMarker(nextOffset, remaining)` is appended and `nextOffset`
+ * is returned, so the caller can fetch the continuation by paging the same
+ * tool with that offset — no second tool needed. The returned `text`
+ * (marker included) never exceeds `maxChars`.
+ */
+export function capTextWindow(
+  full: string,
+  offset: number,
+  maxChars: number,
+  makeMarker: (nextOffset: number, remaining: number) => string
+): TextWindow {
+  const start = Math.max(0, Math.min(Math.trunc(offset), full.length));
+  const slice = full.slice(start);
+  if (slice.length <= maxChars) {
+    return { text: slice, omittedChars: 0, truncated: false };
+  }
+  // Reserve room for the widest marker the cut could produce (the full
+  // length bounds both numbers it carries). The real marker carries
+  // smaller or equal numbers, so the final string always fits maxChars.
+  const reserved = makeMarker(full.length, full.length).length;
+  const budget = Math.max(0, maxChars - reserved);
+  let cut = slice.slice(0, budget);
+  const nl = cut.lastIndexOf("\n");
+  const sp = cut.lastIndexOf(" ");
+  const boundary = nl >= budget * 0.5 ? nl : sp >= budget * 0.5 ? sp : -1;
+  if (boundary > 0) {
+    cut = cut.slice(0, boundary);
+  }
+  const nextOffset = start + cut.length;
+  const remaining = full.length - nextOffset;
+  return {
+    text: cut + makeMarker(nextOffset, remaining),
+    omittedChars: remaining,
+    truncated: true,
+    nextOffset,
+  };
 }

@@ -4,15 +4,18 @@
  * A frame turn re-sends every tool result on every later step, so the
  * three chattiest results — get_available_leads, quick_research and
  * list_characters — are bounded to compact, fixed-shape summaries with a
- * count of what was omitted. Each tool keeps a full-detail escape hatch
- * reachable by id through an existing lookup tool:
- *   - get_available_leads  → reveal_lead (lead id) / get_situation
- *   - list_characters      → get_character (character id)
- *   - quick_research       → get_<type> (entity id)
+ * count of what was omitted. Every cut part stays recoverable through a
+ * tool the frame's active set actually exposes during play — a read path,
+ * never one with side effects:
+ *   - get_available_leads  → paged by offset; one lead's full text by leadId
+ *   - list_characters      → get_character (CORE)
+ *   - quick_research        → paged by offset (self-continuation)
  *
  * Each case feeds a fixture whose uncapped result would blow past the
  * stated cap, then asserts the serialized result stays under it and
- * reports how many items (or characters) were dropped.
+ * reports how much was omitted. A final pair of cases asserts no marker
+ * ever names a mutating or unreachable tool, and that caller-supplied
+ * entity ids can't reach Object.prototype members.
  */
 
 import { describe, it, expect, vi } from "vitest";
@@ -23,6 +26,7 @@ import type {
   SessionState,
   Character,
 } from "@mythxengine/types";
+import type { WorldContentPack } from "@mythxengine/worlds";
 import { getDefaultRulesContext } from "@mythxengine/engine";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
@@ -32,7 +36,6 @@ import {
   MAX_AVAILABLE_LEADS,
   LEAD_HOOK_CHARS,
 } from "../leads/get-available-leads.js";
-import { revealLeadTool, RevealLeadInputSchema } from "../leads/reveal-lead.js";
 import {
   listCharactersTool,
   ListCharactersInputSchema,
@@ -44,7 +47,7 @@ import {
   QuickResearchInputSchema,
   MAX_RESEARCH_MARKDOWN_CHARS,
 } from "../lookup/research-tool.js";
-import { getNpcTool, GetNpcInputSchema } from "../worldpack/entity-lookup.js";
+import { resolveEntityLookup } from "../lookup/entity-resolver.js";
 
 // Stated serialized-size caps (chars). Comfortably under each tool's
 // pre-cap output while leaving headroom for worst-case hooks/ids.
@@ -100,6 +103,8 @@ function makeCtx(session: SessionState, pack: unknown) {
 describe("get_available_leads result cap", () => {
   const TOTAL_LEADS = 30;
   const LONG_INFO = `A tangled thread of the plot that runs on well past any one line. `.repeat(6);
+  const TEST_LEAD_ID = "lead:thread-01";
+  const TEST_SPEC = { ability: "WIT", difficulty: 2, skill: "investigation" };
 
   function makeLeadsPack() {
     const outgoingLeads = Array.from({ length: TOTAL_LEADS }, (_, i) => ({
@@ -111,6 +116,8 @@ describe("get_available_leads result cap", () => {
         method: "location",
         sourceId: "location:blackwater-wharf",
         description: `A long narrative description of how clue ${i} surfaces, dropped from the summary.`,
+        // Lead 1 requires a skill test to discover.
+        ...(i === 1 ? { test: { ...TEST_SPEC } } : {}),
       },
       prominence: "available" as const,
     }));
@@ -126,7 +133,7 @@ describe("get_available_leads result cap", () => {
     };
   }
 
-  it("caps the list, reports omissions, and stays under the size cap", async () => {
+  it("pages the list, reports omissions, keeps discovery, and stays under the size cap", async () => {
     const session = makeSession("leads", { worldPackId: PACK_ID } as Partial<SessionState>);
     const { ctx } = makeCtx(session, makeLeadsPack());
 
@@ -137,13 +144,19 @@ describe("get_available_leads result cap", () => {
 
     expect(result.leads).toHaveLength(MAX_AVAILABLE_LEADS);
     expect(result.availableCount).toBe(TOTAL_LEADS);
+    expect(result.offset).toBe(0);
+    expect(result.limit).toBe(MAX_AVAILABLE_LEADS);
     expect(result.omittedCount).toBe(TOTAL_LEADS - MAX_AVAILABLE_LEADS);
+    expect(result.nextOffset).toBe(MAX_AVAILABLE_LEADS);
     expect(result.message).toContain(`${result.omittedCount} more`);
 
     // Hooks are one line and bounded; the long lead is truncated.
     for (const lead of result.leads) {
       expect(lead.hook.length).toBeLessThanOrEqual(LEAD_HOOK_CHARS + 1); // +1 for the ellipsis
       expect(lead.hook).not.toContain("\n");
+      // The mechanics the GM needs to run the discovery survive the cap.
+      expect(lead.discovery.method).toBe("location");
+      expect(lead.discovery.description.length).toBeGreaterThan(0);
     }
     expect(result.leads[0].hook.endsWith("…")).toBe(true);
 
@@ -153,30 +166,68 @@ describe("get_available_leads result cap", () => {
     expect(serialized).toBeLessThan(TOTAL_LEADS * 300);
   });
 
-  it("keeps full lead detail reachable by id via reveal_lead", async () => {
-    const session = makeSession("leads2", { worldPackId: PACK_ID } as Partial<SessionState>);
+  it("keeps a lead's full discovery test spec (ability, difficulty, skill)", async () => {
+    const session = makeSession("leads-test", { worldPackId: PACK_ID } as Partial<SessionState>);
     const { ctx } = makeCtx(session, makeLeadsPack());
 
-    const summary = await getAvailableLeadsTool.handler(
-      GetAvailableLeadsInputSchema.parse({ sessionId: "leads2" }),
-      ctx
-    );
-    const first = summary.leads[0];
-
-    const full = await revealLeadTool.handler(
-      RevealLeadInputSchema.parse({
-        sessionId: "leads2",
-        leadId: first.id,
-        discoveryMethod: "location",
-      }),
+    const result = await getAvailableLeadsTool.handler(
+      GetAvailableLeadsInputSchema.parse({ sessionId: "leads-test" }),
       ctx
     );
 
-    // The full information is the untruncated text the hook previewed.
-    expect(full.lead.id).toBe(first.id);
-    expect(full.lead.information).toBe(LONG_INFO);
-    expect(full.lead.information.length).toBeGreaterThan(first.hook.length);
-    expect(full.lead.targetSituation?.name).toBe("The Unravelling");
+    const withTest = result.leads.find((l) => l.id === TEST_LEAD_ID);
+    expect(withTest).toBeDefined();
+    expect(withTest?.discovery.test).toEqual(TEST_SPEC);
+  });
+
+  it("walks every lead exactly once via offset/nextOffset paging", async () => {
+    const session = makeSession("leads-page", { worldPackId: PACK_ID } as Partial<SessionState>);
+    const { ctx } = makeCtx(session, makeLeadsPack());
+
+    const seen: string[] = [];
+    let offset = 0;
+    for (let guard = 0; guard < TOTAL_LEADS + 5; guard++) {
+      const page = await getAvailableLeadsTool.handler(
+        GetAvailableLeadsInputSchema.parse({ sessionId: "leads-page", offset }),
+        ctx
+      );
+      expect(page.offset).toBe(offset);
+      for (const lead of page.leads) seen.push(lead.id);
+      if (page.nextOffset === undefined) {
+        expect(page.omittedCount).toBe(0);
+        break;
+      }
+      expect(page.nextOffset).toBeGreaterThan(offset);
+      offset = page.nextOffset;
+    }
+
+    expect(seen).toHaveLength(TOTAL_LEADS);
+    expect(new Set(seen).size).toBe(TOTAL_LEADS);
+    for (let i = 0; i < TOTAL_LEADS; i++) {
+      expect(seen).toContain(`lead:thread-${i.toString().padStart(2, "0")}`);
+    }
+  });
+
+  it("reads one lead's full information by leadId without any session side effects", async () => {
+    const session = makeSession("leads-read", { worldPackId: PACK_ID } as Partial<SessionState>);
+    const { ctx } = makeCtx(session, makeLeadsPack());
+
+    const result = await getAvailableLeadsTool.handler(
+      GetAvailableLeadsInputSchema.parse({ sessionId: "leads-read", leadId: "lead:thread-00" }),
+      ctx
+    );
+
+    // Full, untruncated information and discovery come back.
+    expect(result.lead?.id).toBe("lead:thread-00");
+    expect(result.lead?.information).toBe(LONG_INFO);
+    expect(result.lead?.information.length).toBeGreaterThan(LEAD_HOOK_CHARS);
+    expect(result.lead?.discovery.description.length).toBeGreaterThan(0);
+    expect(result.lead?.targetSituation.name).toBe("The Unravelling");
+
+    // Read-only: no session write, no LEAD_REVEALED emission, nothing discovered.
+    expect(ctx.sessions.save).not.toHaveBeenCalled();
+    expect(ctx.eventBus.publish).not.toHaveBeenCalled();
+    expect(session.discoveredLeads).toBeUndefined();
   });
 });
 
@@ -254,7 +305,11 @@ describe("list_characters result cap", () => {
 });
 
 describe("quick_research result cap", () => {
-  const BIG_DESCRIPTION = "This NPC has an enormous dossier. ".repeat(260); // ~8.6k chars
+  const DESC_SENTINEL = "ZZZ_UNIQUE_DOSSIER_TAIL_SENTINEL_ZZZ";
+  // ~9.6k chars of body, then a unique sentinel only reachable past the
+  // first window — so a continuation must page beyond it to see it.
+  const BIG_DESCRIPTION =
+    "This NPC has an enormous dossier spanning years of records. ".repeat(160) + DESC_SENTINEL;
 
   function makeResearchPack() {
     return {
@@ -272,7 +327,7 @@ describe("quick_research result cap", () => {
     };
   }
 
-  it("truncates overlong markdown under the cap and points to the typed getter", async () => {
+  it("truncates overlong markdown under the cap and points to a quick_research continuation", async () => {
     const session = makeSession("research", { worldPackId: PACK_ID } as Partial<SessionState>);
     const { ctx } = makeCtx(session, makeResearchPack());
 
@@ -286,26 +341,204 @@ describe("quick_research result cap", () => {
     expect(result.truncated).toBe(true);
     expect(result.markdown.length).toBeLessThanOrEqual(MAX_RESEARCH_MARKDOWN_CHARS);
     expect(result.omittedChars).toBeGreaterThan(0);
-    // The marker names the existing lookup that returns the full record.
-    expect(result.markdown).toContain("get_npc");
-    expect(result.markdown).toContain("npc:the-archivist");
+    expect(result.nextOffset).toBeGreaterThan(0);
+
+    // The marker names a self-continuation: quick_research by exact id + type + offset.
+    expect(result.markdown).toContain('quick_research with query="npc:the-archivist"');
+    expect(result.markdown).toContain('entityType="npc"');
+    expect(result.markdown).toContain("offset=");
+    // It never points at an unreachable typed getter.
+    expect(result.markdown).not.toContain("get_npc");
+    expect(result.markdown).not.toContain("get_<type>");
+    // The first window stops before the tail sentinel.
+    expect(result.markdown).not.toContain(DESC_SENTINEL);
   });
 
-  it("keeps the full record reachable by id via get_npc", async () => {
+  it("reassembles the full record by following the offset continuation", async () => {
     const session = makeSession("research2", { worldPackId: PACK_ID } as Partial<SessionState>);
     const { ctx } = makeCtx(session, makeResearchPack());
 
-    const summary = await quickResearchTool.handler(
-      QuickResearchInputSchema.parse({ worldPackId: PACK_ID, query: "The Archivist" }),
-      ctx
-    );
+    const MARKER_HEAD = "\n\n_[";
+    let assembled = "";
+    let offset = 0;
+    let windows = 0;
+    for (let guard = 0; guard < 20; guard++) {
+      const r = await quickResearchTool.handler(
+        QuickResearchInputSchema.parse({
+          worldPackId: PACK_ID,
+          query: "npc:the-archivist",
+          entityType: "npc",
+          offset,
+        }),
+        ctx
+      );
+      expect(r.found).toBe(true);
+      windows++;
+      if (r.truncated) {
+        const idx = r.markdown.lastIndexOf(MARKER_HEAD);
+        assembled += r.markdown.slice(0, idx);
+        expect(r.nextOffset).toBeGreaterThan(offset);
+        offset = r.nextOffset as number;
+      } else {
+        assembled += r.markdown;
+        break;
+      }
+    }
 
-    const full = (await getNpcTool.handler(
-      GetNpcInputSchema.parse({ packId: PACK_ID, npcId: summary.entityId! }),
-      ctx
-    )) as { npc: { description: string } };
+    // Multiple windows were needed, and concatenating them is lossless.
+    expect(windows).toBeGreaterThan(1);
+    expect(assembled).toContain(DESC_SENTINEL);
+    expect(assembled).toContain(BIG_DESCRIPTION);
+  });
+});
 
-    expect(full.npc.description).toBe(BIG_DESCRIPTION);
-    expect(full.npc.description.length).toBeGreaterThan(summary.markdown.length);
+describe("cap markers only name reachable, side-effect-free read paths", () => {
+  // Mirror of CORE_TOOLS read paths from apps/web/src/lib/active-tools.ts.
+  // NOT imported — tools sits below web in the dependency graph. A marker
+  // may name the tool that produced the result (a self-continuation is
+  // always callable while its result exists) or a CORE lookup tool.
+  const ALLOWED_READ_TOOLS = new Set([
+    // self-continuations
+    "get_available_leads",
+    "quick_research",
+    "list_characters",
+    // CORE_TOOLS read paths
+    "get_character",
+    "batch_lookup",
+  ]);
+  const TOOL_TOKEN = /\b(?:get|list|reveal|search|batch|quick)_[a-z]+(?:_[a-z]+)*\b/g;
+
+  async function collectMarkerStrings(): Promise<string[]> {
+    const strings: string[] = [];
+
+    // get_available_leads: list page, single-lead read, and empty-pack path.
+    const leadsPack = {
+      id: PACK_ID,
+      situations: {
+        "situation:s": {
+          id: "situation:s",
+          name: "S",
+          outgoingLeads: Array.from({ length: 15 }, (_, i) => ({
+            id: `lead:${i}`,
+            information: `info ${i}`,
+            targetSituationId: "situation:s",
+            discovery: { method: "location", sourceId: "location:x", description: `desc ${i}` },
+            prominence: "available" as const,
+          })),
+        },
+      },
+    };
+    {
+      const session = makeSession("mk-leads", { worldPackId: PACK_ID } as Partial<SessionState>);
+      const { ctx } = makeCtx(session, leadsPack);
+      const page = await getAvailableLeadsTool.handler(
+        GetAvailableLeadsInputSchema.parse({ sessionId: "mk-leads" }),
+        ctx
+      );
+      strings.push(page.message, page.detail);
+      const read = await getAvailableLeadsTool.handler(
+        GetAvailableLeadsInputSchema.parse({ sessionId: "mk-leads", leadId: "lead:0" }),
+        ctx
+      );
+      strings.push(read.message, read.detail);
+    }
+    {
+      const session = makeSession("mk-empty", {} as Partial<SessionState>);
+      const { ctx } = makeCtx(session, { id: PACK_ID });
+      const empty = await getAvailableLeadsTool.handler(
+        GetAvailableLeadsInputSchema.parse({ sessionId: "mk-empty" }),
+        ctx
+      );
+      strings.push(empty.message, empty.detail);
+    }
+
+    // list_characters detail.
+    {
+      const session = makeSession("mk-chars", {
+        characters: {
+          "char:a": {
+            id: "char:a",
+            name: "A",
+            hp: { current: 1, max: 1 },
+            conditions: [],
+          } as unknown as Character,
+        },
+      } as Partial<SessionState>);
+      const { ctx } = makeCtx(session, { id: PACK_ID });
+      const list = await listCharactersTool.handler(
+        ListCharactersInputSchema.parse({ sessionId: "mk-chars" }),
+        ctx
+      );
+      strings.push(list.detail);
+    }
+
+    // quick_research truncation marker (long record forces a marker).
+    {
+      const pack = {
+        id: PACK_ID,
+        npcs: {
+          "npc:long": {
+            id: "npc:long",
+            name: "Long One",
+            narrativeRole: "r",
+            attitude: "wary",
+            description: "A very long record. ".repeat(400),
+            personality: "x",
+          },
+        },
+      };
+      const session = makeSession("mk-research", { worldPackId: PACK_ID } as Partial<SessionState>);
+      const { ctx } = makeCtx(session, pack);
+      const r = await quickResearchTool.handler(
+        QuickResearchInputSchema.parse({ worldPackId: PACK_ID, query: "npc:long", entityType: "npc" }),
+        ctx
+      );
+      strings.push(r.markdown);
+    }
+
+    return strings;
+  }
+
+  it("every tool a marker names is a self-continuation or a CORE read tool", async () => {
+    const strings = await collectMarkerStrings();
+    for (const s of strings) {
+      for (const token of s.match(TOOL_TOKEN) ?? []) {
+        expect(ALLOWED_READ_TOOLS.has(token), `"${token}" not a reachable read path in: ${s}`).toBe(
+          true
+        );
+      }
+    }
+  });
+
+  it("no marker points at a mutating (reveal_lead) or unreachable (get_situation/get_<type>) path", async () => {
+    const strings = await collectMarkerStrings();
+    for (const s of strings) {
+      expect(s).not.toContain("reveal_lead");
+      expect(s).not.toContain("get_situation");
+      expect(s).not.toContain("get_npc");
+      expect(s).not.toContain("get_<type>");
+      expect(s).not.toContain("get_${");
+    }
+  });
+});
+
+describe("entity-resolver id lookup safety", () => {
+  const safetyPack = {
+    monsters: { goblin: { id: "goblin", name: "Goblin" } },
+  } as unknown as WorldContentPack;
+
+  it.each(["__proto__", "constructor", "toString"])(
+    "returns found:false for prototype key %s",
+    (id) => {
+      const result = resolveEntityLookup(safetyPack, { type: "monster", id });
+      expect(result.found).toBe(false);
+      expect(result.entity).toBeNull();
+    }
+  );
+
+  it("still resolves a genuine own-key id", () => {
+    const result = resolveEntityLookup(safetyPack, { type: "monster", id: "goblin" });
+    expect(result.found).toBe(true);
+    expect((result.entity as { name: string }).name).toBe("Goblin");
   });
 });
