@@ -17,8 +17,8 @@ async function loadPhasePrompt(phase: GamePhase): Promise<string | null> {
   switch (phase) {
     case "session-selection":
       return getRawPrompt(PromptName.PhaseSessionSelection);
-    case "gameplay":
-      return getRawPrompt(PromptName.PhaseGameplay);
+    // Gameplay layers no phase prompt — the Frame GM base IS the
+    // gameplay prompt.
     default:
       return null;
   }
@@ -102,44 +102,26 @@ function buildPartyRoster(opts: BuildSystemPromptOptions): string {
  */
 export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<string> {
   const { sessionId, worldPackId, phase, tone } = opts;
-  const directProse = opts.narrationMode === "direct";
 
-  // Direct mode (the frame transport) runs on the purpose-built Frame GM
-  // prompt (#863 §3.5 / §10.5): the GM narrates the beat itself, so the
-  // deep-agent orchestration slab — whose doctrine is "no orchestrator
-  // prose, dispatch everything" — is replaced wholesale rather than
-  // countermanded with an override block.
-  const baseTemplate = await getRawPrompt(
-    directProse ? PromptName.FrameGm : PromptName.DeepAgentSystem
-  );
+  // The frame loop is the only play surface, and it runs on the
+  // purpose-built Frame GM prompt (#863 §3.5 / §10.5): the GM narrates
+  // the beat itself. The chat-era deep-agent orchestration slab
+  // (system.md + phase-gameplay.md, "no orchestrator prose, dispatch
+  // everything") lost its last caller when /api/chat was retired (#874).
+  const baseTemplate = await getRawPrompt(PromptName.FrameGm);
   let pinned = compileTemplate(baseTemplate, {
     SESSION_ID: sessionId,
     WORLD_PACK_ID: worldPackId ?? "none",
   });
 
   if (phase) {
-    // FrameGm already IS the gameplay prompt for the frame transport —
-    // phase-gameplay.md would re-import the dispatch doctrine and the
-    // showDialogue/requestCombatAction tool surface frames don't have.
-    const phasePrompt = directProse && phase === "gameplay" ? null : await loadPhasePrompt(phase);
+    const phasePrompt = await loadPhasePrompt(phase);
     if (phasePrompt) pinned += "\n\n---\n\n" + phasePrompt;
   }
 
   // Scene pacing template intentionally not loaded — its only behavioral
   // hook (analyze_scene / suggest_scene_cut tools) is excluded from the
   // active toolset by design.
-  //
-  // ActionRendering prompt retired — its content was the legacy
-  // "orchestrator narrates around tool calls" guide (frame_scene direct
-  // calls, "narrate the next beat" examples, Channel 1 chat-text usage).
-  // Under the cc-2.18 pure-split architecture the orchestrator emits
-  // ZERO prose — all narration goes through dispatch_subagent personas
-  // (scene_framer / npc_dialogue / combat_runner / ambient_narrator).
-  // Keeping action-rendering.md in the pinned slab gave the orchestrator
-  // contradictory instructions and it voted with the volume of legacy
-  // guidance, calling frame_scene directly and emitting prose between
-  // tool calls. The relevant tool-reference tables (auto-render /
-  // show-companion / interactive) now live in system.md.
   //
   // player-interaction and engine-flows guidance both migrated to
   // load-on-demand skills — most turns don't trigger their flows, so
@@ -231,33 +213,6 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
       ].join("\n");
       pinned += "\n\n---\n\n" + skillsBlock;
     }
-
-    // Subagent dispatch is THE narration path under cc-2.18 pure split.
-    // Skipped in direct mode — the frame loop has no dispatch_subagent to
-    // pick a persona for.
-    // This block exists to anchor *which persona* fits which moment —
-    // the rule that you always dispatch (no orchestrator prose) is
-    // already drilled in system.md's <orchestration_mode>. Adding
-    // "save dispatch for special moments" language here would give the
-    // orchestrator permission to narrate directly, which broke the
-    // architecture in earlier testing. Don't.
-    const subagentBlock = directProse
-      ? null
-      : [
-          "## Picking a persona for `dispatch_subagent`",
-          "",
-          "Every prose beat the player reads comes from `dispatch_subagent`. Your job is to pick the persona that fits the moment and brief it well. Personas:",
-          "",
-          "- `scene_framer` — scene openings, location changes, major reveals. Renders the scene card AND its prose in one shot. Use for the first beat of a new scene; not for in-between moments. **First-turn opener of a session always uses this** (party location is already set by the deterministic onSessionStart hook).",
-          "- `npc_dialogue` — NPC speaks, charged confrontation, villain monologue, emotional beat. Use when a specific NPC voice carries the moment.",
-          "- `combat_runner` — a combatant's beat inside an active fight. Pair with `attack` resolution: call `attack` first, then dispatch combat_runner with the outcome envelope folded into the brief.",
-          '- `ambient_narrator` — short outcome narration (post `roll_test`), atmospheric beats, "what do you do?" openings, in-between moments. Cheaper and tighter than scene_framer. **This is your default when no other persona obviously fits.**',
-          "",
-          "Dispatch budget is 8 per turn. Most turns use 1-2 dispatches; complex combat rounds use more.",
-          "",
-          "The subagent only sees what you give it — your `brief` is its entire context. Include: who/what to address, the player's last words, current scene state, tone cues, any `gm_moves` you picked from a failed roll.",
-        ].join("\n");
-    if (subagentBlock) pinned += "\n\n---\n\n" + subagentBlock;
   }
 
   // Assist mode template intentionally not loaded — its only behavioral
@@ -270,10 +225,6 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
   // when the moment genuinely fits. Lives in the pinned slab because
   // party composition is stable mid-session; if a companion
   // joins/leaves the cache takes one miss.
-  //
-  // (The "Narration mode: DIRECT" override that used to sit here is
-  // gone: direct mode now loads the purpose-built FrameGm base above,
-  // so there is no dispatch doctrine left to countermand.)
 
   const roster = buildPartyRoster(opts);
   if (roster) pinned += "\n\n---\n\n" + roster;
