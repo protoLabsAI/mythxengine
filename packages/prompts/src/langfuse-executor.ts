@@ -61,6 +61,11 @@ const FILE_MAP: Record<string, string> = {
   "RPG MCP Auto Mode": resolve(__dirname, "./raw/deep-agent/auto-mode.md"),
   // AI player interrupt response
   "RPG MCP AI Player Response": resolve(__dirname, "./raw/deep-agent/ai-player-response.md"),
+  // Frame GM — the purpose-built prompt for the frame turn (the only GM
+  // turn path, #863 §10.5). The GM narrates directly: one beat of 2–5
+  // sentences after the engine tools run. Replaces the chat-era
+  // deep-agent/system.md + phase-gameplay.md slab for frame turns.
+  "RPG MCP Frame GM": resolve(__dirname, "./raw/frame/gm.md"),
   // Image generation, Player Interaction, Engine Flows, and Companion
   // Intelligence used to live here as inline-loaded prompt slabs in
   // the orchestrator's pinned slab. They were migrated to the skills

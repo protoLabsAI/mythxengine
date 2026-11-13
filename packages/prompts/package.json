@@ -39,6 +39,7 @@
     "@types/node": "22.20.1",
     "@vitest/coverage-v8": "^4.0.18",
     "dotenv": "^16.4.0",
+    "prettier": "^3.8.1",
     "tsup": "^8.0.1",
     "tsx": "^4.7.0",
     "typescript": "^5.5.4",

@@ -14,7 +14,10 @@
 import { writeFileSync, readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { format, resolveConfig } from 'prettier';
 import 'dotenv/config';
+
+import { extractFileMapEntries } from './extract-file-map.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -36,15 +39,9 @@ function getPromptsFromFileMap(): Array<{
   const executorPath = resolve(__dirname, '../src/langfuse-executor.ts');
   const executorSource = readFileSync(executorPath, 'utf-8');
 
-  // Extract FILE_MAP entries using regex
-  // Match: 'Prompt Name': resolve(__dirname, './path/to/file.md'),
-  const fileMapRegex = /'([^']+)':\s*resolve\(__dirname,\s*'\.\/raw\/([^']+)\.md'\)/g;
-  const matches = [...executorSource.matchAll(fileMapRegex)];
-
-  return matches.map((match) => {
-    const name = match[1]; // e.g., "RPG MCP Deep Agent System"
-    const path = match[2]; // e.g., "deep-agent/system"
-
+  // Extract FILE_MAP entries (quote-style-agnostic, multi-line tolerant —
+  // see extract-file-map.ts and its tests)
+  return extractFileMapEntries(executorSource).map(({ name, path }) => {
     // Infer tags from the file path
     const pathParts = path.split('/');
     const category = pathParts[0]; // e.g., "deep-agent", "game-master", "world-creator", "shared"
@@ -250,8 +247,15 @@ async function main() {
   // Generate TypeScript code
   const code = generateCode(prompts);
 
+  // Format with the repo's prettier config before writing. The pre-commit
+  // hook runs `prettier --write` over staged .ts files, so unformatted
+  // codegen output would never survive a commit byte-identical — and
+  // "codegen is a no-op on a clean checkout" is the invariant we want.
+  const prettierOptions = await resolveConfig(OUTPUT_FILE);
+  const formatted = await format(code, { ...prettierOptions, filepath: OUTPUT_FILE });
+
   // Write to file
-  writeFileSync(OUTPUT_FILE, code, 'utf-8');
+  writeFileSync(OUTPUT_FILE, formatted, 'utf-8');
 
   console.log(`✅ Generated ${OUTPUT_FILE}`);
 }
