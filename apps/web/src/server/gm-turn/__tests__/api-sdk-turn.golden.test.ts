@@ -1,6 +1,6 @@
 /** Characterization golden for the active API implementation of HostGMTurnPort. */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MockLanguageModelV3 } from "ai/test";
 import { SpanStatusCode } from "@opentelemetry/api";
 import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
@@ -23,6 +23,17 @@ new NodeTracerProvider({
 
 beforeEach(() => {
   spanExporter.reset();
+  // Deterministic baseline: getTelemetryConfig reads these at call time, so a
+  // dev machine with real Langfuse credentials must not flip the AI SDK's
+  // telemetry on in the characterization tests. Credential-enabled tests
+  // stub real values on top of this.
+  vi.stubEnv("LANGFUSE_PUBLIC_KEY", "");
+  vi.stubEnv("LANGFUSE_SECRET_KEY", "");
+  vi.stubEnv("MYTHX_TRACE_CONTENT", "");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 type StreamPart =
@@ -288,6 +299,15 @@ describe("GM-turn child telemetry", () => {
       { index: 1, toolNames: "(none)", phase: "RESOLVE" },
     ]);
 
+    // Each step records its outcome as the Langfuse observation output, so
+    // the trace shows why a step ended instead of `Output: undefined`.
+    expect(
+      modelSteps.map((span) => JSON.parse(String(span.attributes["langfuse.observation.output"])))
+    ).toEqual([
+      { finishReason: "tool-calls", toolCalls: ["host_echo"] },
+      { finishReason: "stop", toolCalls: [] },
+    ]);
+
     const toolSpans = spans.filter((span) => span.name === "frame:tool");
     expect(toolSpans).toHaveLength(1);
     expect(toolSpans[0].attributes["tool.name"]).toBe("host_echo");
@@ -383,5 +403,80 @@ describe("GM-turn child telemetry", () => {
     expect(
       spanExporter.getFinishedSpans().filter((span) => span.name === "frame:tool")
     ).toHaveLength(0);
+  });
+});
+
+describe("GM-turn streamText telemetry (Langfuse generations)", () => {
+  it("enables experimental_telemetry on both streamText calls when credentials are set", async () => {
+    vi.stubEnv("LANGFUSE_PUBLIC_KEY", "pk-lf-test");
+    vi.stubEnv("LANGFUSE_SECRET_KEY", "sk-lf-test");
+    // Tool-only turn so the narration-recovery pass also runs: one request
+    // exercises both streamText call sites.
+    const model = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
+      { call: { id: "call-2", name: "host_echo", input: { sessionId: "wrong", value: 2 } } },
+      { text: "Two brass counters settle on the table." },
+    ]);
+    const turn = startChatTurnSpan("session-owned", {});
+    await turn.runInContext(() =>
+      createApiSdkGMTurnPort(model).run({
+        system: "Fixture system prompt",
+        messages: [{ role: "user", content: "Count them" }],
+        tools: [echoTool],
+        resolveActiveToolNames: () => ["host_echo"],
+        toolContext: { sessionId: "session-owned" } as ToolContext,
+        stepCap: 2,
+        stream: { delta: () => {}, flush: () => {} },
+        turn: 7,
+      })
+    );
+    endChatTurnSpan(turn.span, "ok");
+
+    const spans = spanExporter.getFinishedSpans();
+    const aiSpans = spans.filter((span) => span.name === "ai.streamText");
+    const functionIds = aiSpans.map((span) => span.attributes["ai.telemetry.functionId"]);
+    expect(functionIds).toContain("frame-turn");
+    expect(functionIds).toContain("frame-narration-recovery");
+
+    // Every generation carries the session + turn and nests inside the
+    // chat:turn trace instead of starting a trace of its own.
+    const parent = spans.find((span) => span.name === "chat:turn");
+    expect(parent).toBeDefined();
+    for (const span of aiSpans) {
+      expect(span.attributes["ai.telemetry.metadata.sessionId"]).toBe("session-owned");
+      expect(span.attributes["ai.telemetry.metadata.turn"]).toBe(7);
+      expect(span.spanContext().traceId).toBe(parent?.spanContext().traceId);
+    }
+
+    // The per-call LLM spans the Langfuse exporter turns into generations.
+    expect(spans.some((span) => span.name === "ai.streamText.doStream")).toBe(true);
+  });
+
+  it("leaves AI SDK telemetry disabled without Langfuse credentials", async () => {
+    const model = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
+      { call: { id: "call-2", name: "host_echo", input: { sessionId: "wrong", value: 2 } } },
+      { text: "Two brass counters settle on the table." },
+    ]);
+    const turn = startChatTurnSpan("session-owned", {});
+    await turn.runInContext(() =>
+      createApiSdkGMTurnPort(model).run({
+        system: "Fixture system prompt",
+        messages: [{ role: "user", content: "Count them" }],
+        tools: [echoTool],
+        resolveActiveToolNames: () => ["host_echo"],
+        toolContext: { sessionId: "session-owned" } as ToolContext,
+        stepCap: 2,
+        stream: { delta: () => {}, flush: () => {} },
+        turn: 7,
+      })
+    );
+    endChatTurnSpan(turn.span, "ok");
+
+    const spans = spanExporter.getFinishedSpans();
+    expect(spans.filter((span) => span.name.startsWith("ai."))).toHaveLength(0);
+    // Control: our own child spans still exported, so the empty filter above
+    // proves telemetry was off rather than the exporter being broken.
+    expect(spans.filter((span) => span.name === "frame:model_step").length).toBeGreaterThan(0);
   });
 });

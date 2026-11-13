@@ -52,7 +52,11 @@ export {
   startChildSpan,
   endChildSpan,
   setActiveSpanAttributes,
+  setSpanIO,
+  setTraceIO,
   withSessionSpan,
   recordLLMUsage,
+  MAX_IO_CHARS,
+  type SpanIO,
   type SpanMetadata,
 } from "./telemetry.js";
