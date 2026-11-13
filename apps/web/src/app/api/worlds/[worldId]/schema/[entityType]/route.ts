@@ -57,8 +57,11 @@ export async function GET(
     },
     {
       headers: {
-        // Schema is compiled-in — safe to cache aggressively. Clients can
-        // re-fetch on app version bump; CDNs honor immutable to skip
+        // Schema is compiled-in — safe to cache aggressively. The
+        // useEntitySchema hook fetches this with a `?v=` version param
+        // (SCHEMA_RESPONSE_VERSION); clients bust a stale cache entry by
+        // bumping that constant when the response shape changes, which is
+        // what keeps `immutable` safe. CDNs honor immutable to skip
         // revalidation roundtrips entirely.
         "Cache-Control": "public, max-age=3600, immutable",
       },

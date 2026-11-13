@@ -5,6 +5,7 @@
  *   - Returns empty + idle when worldId or entityType is null
  *   - Fetches /api/worlds/<id>/schema/<type>, reads the inlined top-level
  *     properties/required, marks required fields, normalizes shape
+ *   - Appends the ?v= response-version param so a stale cache can't answer
  *   - Caches results across hook instances (no duplicate fetches)
  *   - Coalesces parallel in-flight fetches for the same key
  *   - Surfaces fetch errors
@@ -14,7 +15,11 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
-import { useEntitySchema, __clearEntitySchemaCache } from "../useEntitySchema";
+import {
+  useEntitySchema,
+  __clearEntitySchemaCache,
+  SCHEMA_RESPONSE_VERSION,
+} from "../useEntitySchema";
 
 function setupFetch(handler: (url: string) => Response | Promise<Response>): {
   calls: { url: string }[];
@@ -107,6 +112,24 @@ describe("useEntitySchema", () => {
     ]);
     expect(result.current.schema.properties.age.required).toBe(false);
     expect(result.current.schema.properties.age.minimum).toBe(0);
+  });
+
+  it("appends the response-version param so a stale cache entry can't answer", async () => {
+    // The route serves `immutable` Cache-Control; the `?v=` param is what
+    // keeps that safe. A browser/CDN entry cached under an older shape
+    // sits at a different URL and can never answer the current request.
+    const { calls } = setupFetch(() =>
+      jsonResponse({
+        entityType: "npcs",
+        schema: { type: "object", properties: { name: { type: "string" } } },
+      })
+    );
+
+    const { result } = renderHook(() => useEntitySchema("world-1", "npcs"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(calls.length).toBe(1);
+    expect(calls[0].url).toContain(`?v=${SCHEMA_RESPONSE_VERSION}`);
   });
 
   it("yields an empty schema for a payload with no top-level properties", async () => {

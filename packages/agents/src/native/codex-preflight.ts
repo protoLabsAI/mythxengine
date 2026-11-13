@@ -37,7 +37,7 @@ const configSchema = z.object({
 const requirementsSchema = z.object({
   // Intentionally do not interpret/override managed policy. Any non-null policy
   // needs operator review, including future fields this adapter cannot evaluate.
-  requirements: z.record(z.unknown()).nullable(),
+  requirements: z.record(z.string(), z.unknown()).nullable(),
 });
 const accountSchema = z.object({
   account: z

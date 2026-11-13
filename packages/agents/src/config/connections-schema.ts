@@ -112,6 +112,20 @@ export const ConnectionModelRefSchema = z.object({
 });
 export type ConnectionModelRef = z.infer<typeof ConnectionModelRefSchema>;
 
+/**
+ * Per-role override map. Every role key is optional, so any subset parses.
+ *
+ * Built as a strict object (not `z.record(RPGAgentRoleSchema, …)`): in zod 4
+ * an enum-keyed `z.record` is EXHAUSTIVE — it would require every role to be
+ * present and type as a full `Record<RPGAgentRole, …>`. An object of optional
+ * keys stays a partial map on both zod 3 and zod 4, and `.strict()` rejects any
+ * key outside the role enum (matching the old enum-keyed record's key check).
+ */
+const roleOverrideShape = Object.fromEntries(
+  RPG_AGENT_ROLES.map((role) => [role, ConnectionModelRefSchema.optional()])
+) as Record<RPGAgentRole, z.ZodOptional<typeof ConnectionModelRefSchema>>;
+export const RoleOverrideSchema = z.object(roleOverrideShape).strict();
+
 export const TierRoleAssignmentSchema = z.object({
   tiers: z
     .object({
@@ -125,7 +139,7 @@ export const TierRoleAssignmentSchema = z.object({
    * `world-generator` to a specific creative model regardless of the creative
    * tier selection.
    */
-  roles: z.record(RPGAgentRoleSchema, ConnectionModelRefSchema).default({}),
+  roles: RoleOverrideSchema.default({}),
 });
 export type TierRoleAssignment = z.infer<typeof TierRoleAssignmentSchema>;
 
