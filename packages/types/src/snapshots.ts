@@ -325,7 +325,7 @@ const TestResolvedEventSchema = BaseEventSchema.extend({
  */
 const GenericEventSchema = BaseEventSchema.extend({
   type: z.string(),
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
 });
 
 /**
