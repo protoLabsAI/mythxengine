@@ -214,20 +214,17 @@ describe("EntityEditor — schema-driven enum select preserves option identity",
   it("renders distinct options for [1, '1'] and selecting each preserves the original primitive", async () => {
     const { calls } = mockSchemaResponse({
       entityType: "npcs",
+      // The schema route inlines definitions ($refStrategy: "none"), so
+      // the payload carries `properties`/`required` at the top level.
       schema: {
-        $ref: "#/definitions/npcs",
-        definitions: {
-          npcs: {
-            type: "object",
-            properties: {
-              level: {
-                // Heterogeneous-typed enum to force the collision.
-                enum: [1, "1", 2],
-              },
-            },
-            required: [],
+        type: "object",
+        properties: {
+          level: {
+            // Heterogeneous-typed enum to force the collision.
+            enum: [1, "1", 2],
           },
         },
+        required: [],
       },
     });
 

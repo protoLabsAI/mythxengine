@@ -131,9 +131,16 @@ showing the affected paths so the user knows what they're orphaning.
 ## Schema endpoint
 
 `GET /api/worlds/[worldId]/schema/[entityType]` reflects the canonical
-Zod schema as JSON Schema draft-07. Schemas are precomputed at module
-load and served with `Cache-Control: public, max-age=3600, immutable`
-since they only change on a deploy.
+Zod schema as JSON Schema draft 2020-12, inlined so `properties` and
+`required` sit at the top level. Schemas are precomputed at module load
+and served with `Cache-Control: public, max-age=3600, immutable` since
+they only change on a deploy.
+
+The `useEntitySchema` hook fetches this with a
+`?v=<SCHEMA_RESPONSE_VERSION>` version param. The route ignores it, but
+it is what keeps `immutable` safe: when the response shape changes,
+bumping that constant moves the URL, so a browser or CDN entry cached
+under the old version can never answer the new request.
 
 `worldId` is part of the path for routing symmetry but ignored — schemas
 are uniform per type across all packs. The endpoint exists so the
