@@ -8,6 +8,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { listSkills } from "@mythxengine/prompts";
 import { buildSystemPrompt, detectGamePhase } from "../system-prompt.js";
 
 describe("detectGamePhase", () => {
@@ -189,5 +190,68 @@ describe("buildSystemPrompt — Frame GM base", () => {
     expect(prompt).toContain("# Phase: Session Selection");
     // The gameplay-only skills index stays out of non-gameplay phases.
     expect(prompt).not.toContain("## Available skills (load on demand)");
+  });
+});
+
+describe("buildSystemPrompt — tone guidance carries only the active tone", () => {
+  const base = { sessionId: "s1", worldPackId: "pack", phase: "gameplay" as const };
+
+  // Each tone's heading plus a phrase unique to that tone's section. The
+  // compiled slab for one tone must contain its own markers and none from
+  // any of the other four (#907 L3): the per-tone `{{#if TONE_*}}` blocks
+  // are now actually resolved at compile time instead of shipping whole.
+  const TONE_MARKERS: Record<string, { heading: string; unique: string }> = {
+    dark: { heading: "## Dark / Gritty", unique: "The win tastes like ash" },
+    heroic: { heading: "## Heroic / Adventure", unique: "The Sword of Dawn awaits" },
+    comedy: { heading: "## Comedy / Lighthearted", unique: "Do you have an appointment" },
+    mystery: { heading: "## Mystery / Noir", unique: "Someone wants you to look inside" },
+    horror: { heading: "## Horror", unique: "turning in their frames" },
+  };
+  const tones = Object.keys(TONE_MARKERS);
+
+  for (const active of tones) {
+    it(`emits only the ${active} tone section`, async () => {
+      const prompt = await buildSystemPrompt({ ...base, tone: active });
+
+      // The chosen tone is present...
+      expect(prompt).toContain(TONE_MARKERS[active].heading);
+      expect(prompt).toContain(TONE_MARKERS[active].unique);
+
+      // ...and nothing from the other four tones leaks in.
+      for (const other of tones) {
+        if (other === active) continue;
+        expect(prompt).not.toContain(TONE_MARKERS[other].heading);
+        expect(prompt).not.toContain(TONE_MARKERS[other].unique);
+      }
+
+      // The conditional markers themselves are resolved, not shipped raw.
+      expect(prompt).not.toContain("{{#if");
+      expect(prompt).not.toContain("{{/if}}");
+
+      // Shared, tone-agnostic guidance still rides along.
+      expect(prompt).toContain("# Tone Guidance: " + active);
+      expect(prompt).toContain("**Concision rule:**");
+      expect(prompt).toContain("**Sensory writing:**");
+    });
+  }
+});
+
+describe("buildSystemPrompt — compressed skills index", () => {
+  const base = { sessionId: "s1", worldPackId: "pack", phase: "gameplay" as const };
+
+  it("names exactly the registered skills, one compact line each", async () => {
+    const prompt = await buildSystemPrompt(base);
+    const registered = listSkills();
+
+    expect(prompt).toContain("## Available skills (load on demand)");
+
+    // Every registered skill is named, and the index names nothing else.
+    const named = [...prompt.matchAll(/^- `([a-z-]+)` — /gm)].map((m) => m[1]);
+    expect(new Set(named)).toEqual(new Set(registered.map((s) => s.name)));
+
+    // The verbose per-skill trigger block and the full-description catalog
+    // that used to sit in the pinned slab every turn are gone (#907 L3).
+    expect(prompt).not.toContain("Skill catalog (descriptions for cross-reference)");
+    expect(prompt).not.toContain("**Trigger → skill:**");
   });
 });
