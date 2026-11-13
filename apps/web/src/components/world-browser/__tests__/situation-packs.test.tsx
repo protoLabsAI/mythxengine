@@ -16,7 +16,7 @@ const situations = readdirSync(packsDir)
   .filter((file) => file.endsWith(".world.json"))
   .flatMap((file) => {
     const pack = z
-      .object({ situations: z.record(WorldSituationSchema) })
+      .object({ situations: z.record(z.string(), WorldSituationSchema) })
       .parse(JSON.parse(readFileSync(resolve(packsDir, file), "utf8")));
     return Object.values(pack.situations).map((entity) => ({ file, entity }));
   });
