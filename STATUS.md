@@ -13,7 +13,7 @@ chat-stream SoloView to a composed retro screen per turn. Terminal
 layout picked; chat SoloView is legacy-pending-parity behind the
 `NEXT_PUBLIC_FEATURE_FRAME_LOOP` flag. Shipped today (#545–#558):
 
-- **#545** `GameFrame` contract (`packages/types/src/frames.ts`), `GET /api/sessions/:id/frame` projection, `TerminalFrame` + bands/panels, `DELETE /api/sessions/:id`, `.beads` removed, `create_character` id auto-slug, `start_combat` name-only inline enemies
+- **#545** `GameFrame` contract (`packages/types/src/frames.ts`), `GET /api/sessions/:id/frame` projection, `TerminalFrame` + bands/panels, `DELETE /api/sessions/:id`, beads tracker removed, `create_character` id auto-slug, `start_combat` name-only inline enemies
 - **#546** frame turn executor + `POST /frame/turn`
 - **#547/#548** `/frame/[sessionId]` page behind the flag; auto-run opening turn + GM-thinking state
 - **#549/#550/#551/#552** band-tool error hardening, last-frame persistence + turn counter, exploration-phase band unlock, shop/inventory tool fixes

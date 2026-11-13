@@ -116,7 +116,7 @@ assembly. #558 closed the P0s:
 - **`DELETE /api/sessions/:id`** (#545): same op as the `delete_session`
   tool, exposed on the web surface for the frame page + test harnesses
   (404 on unknown id).
-- **`.beads/` removed** (#545, after #544's workspace-config
+- **beads tracker removed** (#545, after #544's workspace-config
   conformance).
 
 ## 4. PR list (all merged to main, 2026-06-10)

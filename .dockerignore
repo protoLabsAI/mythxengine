@@ -3,7 +3,6 @@
 .claude
 .automaker
 .worktrees
-.beads
 
 # Runtime data (never bake into image)
 data/
