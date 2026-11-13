@@ -73,7 +73,9 @@ describe("getAvailablePrompts", () => {
     expect(prompts).toContain("RPG MCP AI Player Response");
     // Auto-mode
     expect(prompts).toContain("RPG MCP Auto Mode");
-    expect(prompts.length).toBe(24);
+    // Frame GM (the frame loop's direct-narration prompt)
+    expect(prompts).toContain("RPG MCP Frame GM");
+    expect(prompts.length).toBe(25);
   });
 });
 

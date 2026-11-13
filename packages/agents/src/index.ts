@@ -54,6 +54,7 @@ export {
   setActiveSpanAttributes,
   setSpanIO,
   setTraceIO,
+  capSpanContentAttributes,
   withSessionSpan,
   recordLLMUsage,
   MAX_IO_CHARS,

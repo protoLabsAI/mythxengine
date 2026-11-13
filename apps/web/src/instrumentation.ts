@@ -35,6 +35,7 @@ export async function register() {
         const { LangfuseSpanProcessor } = await import("@langfuse/otel");
         const { NodeTracerProvider } = await import("@opentelemetry/sdk-trace-node");
         const { isTelemetryEnabled } = await import("./server/runtime-telemetry");
+        const { capSpanContentAttributes } = await import("@mythxengine/agents");
 
         // Per-install fingerprint, set by main.rs. Stamped on every
         // span as langfuse.user.id so traces from the same install
@@ -66,6 +67,17 @@ export async function register() {
               } catch {
                 // span may be frozen at export time; ignore.
               }
+            }
+
+            // Export-boundary content cap (protoAgent's MAX_IO_CHARS): the
+            // AI SDK records whole prompts and completions on its spans and
+            // offers no cap option, so truncate oversized attribute values
+            // here before they leave the process. Our own setSpanIO /
+            // setTraceIO values arrive pre-capped and pass through.
+            try {
+              capSpanContentAttributes(attrs as Record<string, unknown>);
+            } catch {
+              // span may be frozen at export time; ignore.
             }
 
             // Whitelist our own tracer scopes (world-gen telemetry,

@@ -450,6 +450,67 @@ describe("GM-turn streamText telemetry (Langfuse generations)", () => {
 
     // The per-call LLM spans the Langfuse exporter turns into generations.
     expect(spans.some((span) => span.name === "ai.streamText.doStream")).toBe(true);
+
+    // Positive control for the incognito test below: with the switch on
+    // (default), the generations carry prompt and response content.
+    const allAiKeys = spans
+      .filter((span) => span.name.startsWith("ai."))
+      .flatMap((span) => Object.keys(span.attributes));
+    expect(allAiKeys.some((key) => key.startsWith("ai.prompt"))).toBe(true);
+    expect(allAiKeys.some((key) => key.startsWith("ai.response"))).toBe(true);
+  });
+
+  it("keeps generations but records no content when MYTHX_TRACE_CONTENT=false", async () => {
+    vi.stubEnv("LANGFUSE_PUBLIC_KEY", "pk-lf-test");
+    vi.stubEnv("LANGFUSE_SECRET_KEY", "sk-lf-test");
+    vi.stubEnv("MYTHX_TRACE_CONTENT", "false");
+    // Tool-only turn again, so the incognito switch is proven on both
+    // streamText call sites (the turn and the narration recovery).
+    const model = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
+      { call: { id: "call-2", name: "host_echo", input: { sessionId: "wrong", value: 2 } } },
+      { text: "Two brass counters settle on the table." },
+    ]);
+    const turn = startChatTurnSpan("session-owned", {});
+    await turn.runInContext(() =>
+      createApiSdkGMTurnPort(model).run({
+        system: "Fixture system prompt",
+        messages: [{ role: "user", content: "Count them" }],
+        tools: [echoTool],
+        resolveActiveToolNames: () => ["host_echo"],
+        toolContext: { sessionId: "session-owned" } as ToolContext,
+        stepCap: 2,
+        stream: { delta: () => {}, flush: () => {} },
+        turn: 7,
+      })
+    );
+    endChatTurnSpan(turn.span, "ok");
+
+    const spans = spanExporter.getFinishedSpans();
+    const aiSpans = spans.filter((span) => span.name.startsWith("ai."));
+
+    // Structure survives: both call sites still emit their generations…
+    const functionIds = spans
+      .filter((span) => span.name === "ai.streamText")
+      .map((span) => span.attributes["ai.telemetry.functionId"]);
+    expect(functionIds).toContain("frame-turn");
+    expect(functionIds).toContain("frame-narration-recovery");
+    // …with token usage intact (the incognito switch keeps timing + usage).
+    const allAiKeys = aiSpans.flatMap((span) => Object.keys(span.attributes));
+    expect(allAiKeys.some((key) => key.includes("usage"))).toBe(true);
+
+    // …but no prompt or completion content leaves the process.
+    const contentKeys = allAiKeys.filter(
+      (key) =>
+        key === "ai.prompt" ||
+        key.startsWith("ai.prompt.") ||
+        ["ai.response.text", "ai.response.object", "ai.response.toolCalls"].includes(key) ||
+        key.startsWith("ai.toolCall.args") ||
+        key.startsWith("ai.toolCall.result") ||
+        key.startsWith("gen_ai.prompt") ||
+        key.startsWith("gen_ai.completion")
+    );
+    expect(contentKeys).toEqual([]);
   });
 
   it("leaves AI SDK telemetry disabled without Langfuse credentials", async () => {

@@ -71,6 +71,20 @@ function traceContentEnabled(): boolean {
 }
 
 /**
+ * Matches a value that already carries the truncation marker, so the
+ * export-boundary cap never re-truncates a setSpanIO/setTraceIO value
+ * (pre-capped output runs over MAX_IO_CHARS by the marker's own length).
+ */
+const TRUNCATION_MARKER_RE = / …\[truncated \d+ chars\]$/;
+
+/** Cap one string at MAX_IO_CHARS with a marker naming the dropped count. */
+function capIOString(raw: string): string {
+  if (raw.length <= MAX_IO_CHARS) return raw;
+  const dropped = raw.length - MAX_IO_CHARS;
+  return `${raw.slice(0, MAX_IO_CHARS)} …[truncated ${dropped} chars]`;
+}
+
+/**
  * Serialize one I/O value for a Langfuse attribute: strings pass
  * through (Langfuse renders them directly), everything else becomes a
  * JSON string. Capped at MAX_IO_CHARS with a marker naming how many
@@ -88,9 +102,30 @@ function serializeIOValue(value: unknown): string {
       raw = String(value);
     }
   }
-  if (raw.length <= MAX_IO_CHARS) return raw;
-  const dropped = raw.length - MAX_IO_CHARS;
-  return `${raw.slice(0, MAX_IO_CHARS)} …[truncated ${dropped} chars]`;
+  return capIOString(raw);
+}
+
+/**
+ * Export-boundary content cap: truncate every oversized string attribute
+ * (including elements of string-array attributes) to MAX_IO_CHARS. The
+ * AI SDK records whole prompts and completions on its ai.streamText /
+ * doStream spans and offers no cap option, so the host's span processor
+ * applies this to `otelSpan.attributes` right before export — the same
+ * best-effort in-place mutation as the install-id stamp in
+ * apps/web/src/instrumentation.ts. Idempotent: values already carrying
+ * the truncation marker (pre-capped setSpanIO/setTraceIO output) pass
+ * through untouched.
+ */
+export function capSpanContentAttributes(attributes: Record<string, unknown>): void {
+  const needsCap = (value: unknown): value is string =>
+    typeof value === "string" && value.length > MAX_IO_CHARS && !TRUNCATION_MARKER_RE.test(value);
+  for (const [key, value] of Object.entries(attributes)) {
+    if (needsCap(value)) {
+      attributes[key] = capIOString(value);
+    } else if (Array.isArray(value) && value.some(needsCap)) {
+      attributes[key] = value.map((item) => (needsCap(item) ? capIOString(item) : item));
+    }
+  }
 }
 
 /** Input/output payloads for {@link setSpanIO} / {@link setTraceIO}. */

@@ -4,6 +4,7 @@ import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-tr
 import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
 import {
   MAX_IO_CHARS,
+  capSpanContentAttributes,
   endChatTurnSpan,
   endChildSpan,
   setSpanIO,
@@ -125,6 +126,49 @@ describe("setSpanIO / setTraceIO", () => {
     const finished = spanExporter.getFinishedSpans().find((s) => s.name === "io-toggle");
     expect(finished?.attributes["langfuse.observation.input"]).toBeUndefined();
     expect(finished?.attributes["langfuse.observation.output"]).toBe("recorded");
+  });
+});
+
+describe("capSpanContentAttributes", () => {
+  const oversize = "p".repeat(MAX_IO_CHARS + 500);
+
+  it("caps oversized string attributes and leaves everything else alone", () => {
+    const attributes: Record<string, unknown> = {
+      "ai.prompt.messages": oversize,
+      "ai.response.text": "short reply",
+      "gen_ai.usage.output_tokens": 42,
+      "step.flags": [true, false],
+    };
+    capSpanContentAttributes(attributes);
+
+    const capped = String(attributes["ai.prompt.messages"]);
+    expect(capped.startsWith("p".repeat(MAX_IO_CHARS))).toBe(true);
+    expect(capped).toContain("…[truncated 500 chars]");
+    expect(attributes["ai.response.text"]).toBe("short reply");
+    expect(attributes["gen_ai.usage.output_tokens"]).toBe(42);
+    expect(attributes["step.flags"]).toEqual([true, false]);
+  });
+
+  it("caps oversized elements inside string-array attributes", () => {
+    const attributes: Record<string, unknown> = { "ai.prompt.tools": ["small", oversize] };
+    capSpanContentAttributes(attributes);
+
+    const [small, capped] = attributes["ai.prompt.tools"] as string[];
+    expect(small).toBe("small");
+    expect(capped.startsWith("p".repeat(MAX_IO_CHARS))).toBe(true);
+    expect(capped).toContain("…[truncated 500 chars]");
+  });
+
+  it("is idempotent: a pre-capped setSpanIO value is not re-truncated", () => {
+    // A setSpanIO value runs over MAX_IO_CHARS by the marker's own length;
+    // the export-boundary cap must recognize the marker and pass it through.
+    const exported = recordedAttributes((span) => setSpanIO(span, { input: oversize }));
+    const precapped = String(exported["langfuse.observation.input"]);
+    expect(precapped.length).toBeGreaterThan(MAX_IO_CHARS);
+
+    const attributes: Record<string, unknown> = { "langfuse.observation.input": precapped };
+    capSpanContentAttributes(attributes);
+    expect(attributes["langfuse.observation.input"]).toBe(precapped);
   });
 });
 

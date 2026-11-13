@@ -439,9 +439,9 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 - `LANGFUSE_SECRET_KEY` - Langfuse secret key (optional)
 - `MYTHX_TRACE_CONTENT` - set to `false` to suppress prompt/response content
   in Langfuse traces (the incognito switch: span structure, timing, and token
-  usage still export, but trace/observation inputs and outputs are omitted).
-  Default on; content values are capped at 8,000 chars with a truncation
-  marker either way
+  usage still export, but trace/observation inputs and outputs and the AI
+  SDK's generation prompts/completions are omitted). Default on; content
+  values are capped at 8,000 chars with a truncation marker either way
 - `PIXELGEN_URL` - pixelgen server used when Settings → Image Gen has no URL
 - `IMAGE_API_URL` / `IMAGE_API_KEY` / `IMAGE_MODEL` - OpenAI-compatible images
   endpoint, used when Settings has no URL (preferred over `PIXELGEN_URL`).
