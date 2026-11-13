@@ -218,7 +218,16 @@ export const InventorySchema = z.object({
   items: z.array(ItemSchema).default([]),
   maxSlots: z.number().int().positive().default(20),
   gold: z.number().int().nonnegative().default(0),
-  equipment: EquipmentLoadoutSchema.default({}),
+  equipment: EquipmentLoadoutSchema.default({
+    mainHand: null,
+    offHand: null,
+    head: null,
+    body: null,
+    hands: null,
+    feet: null,
+    accessory1: null,
+    accessory2: null,
+  }),
 });
 export type Inventory = z.infer<typeof InventorySchema>;
 
