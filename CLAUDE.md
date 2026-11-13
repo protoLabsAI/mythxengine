@@ -143,6 +143,11 @@ presentation model.
 > [handoffs/037-reliability-pass-and-sprint-handoff.md](./handoffs/037-reliability-pass-and-sprint-handoff.md)
 > — what landed, the open human gates, the ordered next-sprint queue, and
 > the traps that cost the most time (read §6 before debugging).
+>
+> **Latest (2026-11-13):**
+> [handoffs/038-mythxengineer-board-and-phase-0.md](./handoffs/038-mythxengineer-board-and-phase-0.md)
+> — #863 Phase 0 results (latency unchanged, prompt caching off), the
+> mythxEngineer agent and its board, and the in-flight token audit.
 
 ## MCP Tools (162 tools)
 
