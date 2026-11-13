@@ -13,7 +13,7 @@ import type { EventBusProvider, BusEvent } from '../types'
 import type { EventBusAdapter, AdapterContext } from './types'
 
 // Validation schemas for event payloads
-const StateUpdateSchema = z.record(z.unknown())
+const StateUpdateSchema = z.record(z.string(), z.unknown())
 
 const ChatMessageSchema = z.object({
   role: z.string().optional(),

@@ -16,7 +16,7 @@ import { dropSessionSnapshot } from "@mythxengine/tools";
 export interface DispatchableSharedTool {
   name: string;
   description: string;
-  inputSchema: z.ZodType<unknown, z.ZodTypeDef, unknown>;
+  inputSchema: z.ZodType<unknown>;
   handler(input: unknown, ctx: ToolContext): Promise<unknown>;
   emits?: string[];
   gate?(input: unknown, ctx: ToolContext): Promise<GateResult> | GateResult;

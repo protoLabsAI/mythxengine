@@ -185,7 +185,7 @@ export const LangfuseObservationSchema = z.object({
   name: z.string().nullish(),
   startTime: z.string(),
   sessionId: z.string().nullish(),
-  metadata: z.record(z.unknown()).nullish(),
+  metadata: z.record(z.string(), z.unknown()).nullish(),
 });
 export type LangfuseObservation = z.infer<typeof LangfuseObservationSchema>;
 
