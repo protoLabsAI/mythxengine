@@ -22,9 +22,12 @@
  *   sell_item, the AI-player turn pair, …) are dropped from the per-step set.
  *   A dropped capability is still reachable: the GM pulls detail through
  *   quick_research / batch_lookup, or loads the relevant playbook with
- *   load_skill (both in CORE). A phase change only takes effect on the next
- *   turn — the executor pins this list at turn start so the tool block stays
- *   byte-identical across every step of a turn (see executor.ts).
+ *   load_skill (both in CORE). The frame executor does not pin a single
+ *   phase: it sends the bounded exploration∪combat union on every gameplay
+ *   turn (getToolDefinitionsForPhases), so the tool block is byte-identical
+ *   across a turn's steps AND across turns, and a mid-turn start_combat can
+ *   still reach the combat core (roll_initiative / attack / …) in the same
+ *   turn (see executor.ts).
  * - Each phase only includes tools the GM actually needs mid-turn.
  */
 
@@ -74,11 +77,16 @@ const CORE_TOOLS = [
   // Cheap (~1ms, no LLM call). Agent calls this when it needs depth the
   // system prompt doesn't carry.
   "lookup_rule",
-  // Director state-tracking — the frame prompt instructs calling this
-  // after meaningful companion beats; if it's missing from the active set
-  // the instruction is dead text. (`update_pacing_state` dropped from the
-  // hot set in #907: the frame prompt never references it.)
+  // Director state-tracking — the system prompt instructs calling these
+  // after meaningful beats (companion loyalty/mood shifts via
+  // `update_companion_state`; tension/spotlight via `update_pacing_state`
+  // in the pacing slab, system-prompt-state.ts). Both must stay in the
+  // active set or those instructions are dead text / a tool-call error at
+  // runtime. They are per-beat calls, not long-tail — dropping them from
+  // the hot set was reverted in #907 (the pacing instruction references
+  // the tool even when the frame action bar does not).
   "update_companion_state",
+  "update_pacing_state",
   // Skill loader — must be in CORE so the agent can satisfy
   // `requireSkill` gate denials in the same multi-step loop. Without
   // this, a denial like "load engine-flows first" would dead-end the

@@ -37,8 +37,8 @@ describe("gameplay hot set (#907 L2)", () => {
   // ~25 names per gameplay phase (20–30). The exploration set used to be ~50
   // tools / ~12.3K tokens of JSON schema, ~57% of the cached prefix.
   it.each([
-    ["exploration", 27],
-    ["combat", 26],
+    ["exploration", 28],
+    ["combat", 27],
   ] as const)("keeps %s to a %d-name hot set in 20..30", (phase, expected) => {
     const names = getActiveToolNames(phase);
     expect(names).toHaveLength(expected);
@@ -59,6 +59,17 @@ describe("gameplay hot set (#907 L2)", () => {
     // lookup pair, guidance/playbooks via load_skill.
     expect(getActiveToolNames(phase)).toEqual(
       expect.arrayContaining(["quick_research", "batch_lookup", "load_skill"])
+    );
+  });
+
+  it.each(PHASES)("keeps the director state-tracking tools the system prompt instructs in %s", (phase) => {
+    // The system prompt instructs calling these after each beat
+    // (update_companion_state after loyalty/mood shifts; update_pacing_state
+    // in the pacing slab). Dropping either from the hot set makes the
+    // instruction dead text or a tool-call error at runtime — the #907
+    // regression this asserts against.
+    expect(getActiveToolNames(phase)).toEqual(
+      expect.arrayContaining(["update_companion_state", "update_pacing_state"])
     );
   });
 

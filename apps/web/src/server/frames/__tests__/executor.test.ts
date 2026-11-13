@@ -314,12 +314,13 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       expect(frame.shop).toBeUndefined();
       expect(frame.rest).toBeUndefined();
       expect((await projectGameFrame(sessionId))?.sceneType).toBe("combat");
-      // The tool list is pinned to the turn-start (exploration) phase for the
-      // whole turn, so the scene tool is offered on every step even after
-      // start_combat flips the flag — but persisted combat still wins the
-      // frame. (It used to be rejected as an "unavailable tool" once combat
-      // went active mid-turn; that per-step refresh is gone with #907 L2.)
-      expect(providerToolNames(model, model.doStreamCalls.length - 1)).not.toContain("attack");
+      // The tool list is the exploration∪combat union, byte-identical for the
+      // whole turn, so both the scene opener and the combat core ride every
+      // step even after start_combat flips the flag — but persisted combat
+      // still wins the frame. (The scene tool used to be rejected as an
+      // "unavailable tool" once combat went active mid-turn; that per-step
+      // refresh is gone with #907 L2.)
+      expect(providerToolNames(model, model.doStreamCalls.length - 1)).toContain("attack");
     }
   );
 
@@ -580,27 +581,21 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     });
   });
 
-  it("pins the turn's tool list to the turn-start phase even when combat flips mid-turn", async () => {
-    // The turn starts in exploration (no active combat). A start_combat
-    // mid-turn flips the session's combat flag, but the provider must still
-    // see the SAME exploration tool list on every step so the tool block is
-    // byte-identical across the turn and the Anthropic tool cache survives
-    // (#907 L2). The phase change takes effect on the NEXT turn.
+  it("sends the stable exploration∪combat union every step so a mid-turn start_combat resolves in-turn", async () => {
+    // The turn starts in exploration (no active combat). The provider must
+    // see the SAME tool list on every step so the block is byte-identical and
+    // the Anthropic tool cache survives a multi-step turn (#907 L2) — AND that
+    // list must carry the combat core, because the frame GM prompt drives
+    // start_combat → roll_initiative → attack inside ONE turn. Pinning to the
+    // turn-start phase froze out roll_initiative/attack after a mid-turn
+    // start_combat, deferring initiative a whole turn; the union fixes that.
     const model = scriptedModel([
-      { call: { name: "load_skill", input: { name: "combat-runner" } } },
-      {
-        call: {
-          name: "start_combat",
-          input: {
-            sessionId: "model-made",
-            characterIds: ["hero"],
-            enemies: [{ id: "raider", name: "Raider", hp: 3, attacks: ["Knife (1d4)"] }],
-          },
-        },
-      },
-      // A tool-capable step AFTER the flag flipped — still exploration-pinned.
-      { call: { name: "advance_time", input: { sessionId: "model-made", minutes: 10 } } },
-      { text: "The raider circles, blade low, as the minutes bleed away." },
+      loadCombat(),
+      startCombat(),
+      // A combat-core call AFTER start_combat flipped the flag — reachable only
+      // because the union keeps it advertised from turn start.
+      { call: { name: "roll_initiative", input: { sessionId } } },
+      { text: "Steel sings as initiative is called." },
     ]);
 
     const frame = await runFrameTurn(sessionId, { text: "Face the raider" });
@@ -608,29 +603,36 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     // The flip genuinely happened: combat is active in storage by turn end.
     expect(stored().combat).toMatchObject({ active: true });
 
-    // Every step advertised the identical list.
+    // Every step advertised the identical list — the cache-survival invariant.
     const perStep = [0, 1, 2, 3].map((step) => providerToolNames(model, step));
     for (const names of perStep) expect(names).toEqual(perStep[0]);
 
-    // Pinned to exploration on every step: scene openers present, combat-only
-    // tools absent even on the steps AFTER start_combat flipped the flag, and
-    // world-gen never leaks.
-    expect(perStep[0]).toEqual(
-      expect.arrayContaining(["start_combat", "browse_shop", "take_rest", "set_party_location"])
-    );
+    // The union carries BOTH scene openers and the combat core on every step,
+    // so the tactical sequence is reachable mid-turn; world-gen never leaks.
     for (const names of perStep) {
-      expect(names).not.toContain("attack");
-      expect(names).not.toContain("end_combat");
-      expect(names).not.toContain("roll_initiative");
+      expect(names).toEqual(
+        expect.arrayContaining(["start_combat", "browse_shop", "take_rest", "set_party_location"])
+      );
+      expect(names).toEqual(
+        expect.arrayContaining([
+          "roll_initiative",
+          "attack",
+          "apply_damage",
+          "next_turn",
+          "end_combat",
+          "get_combat_state",
+        ])
+      );
       expect(names).not.toContain("generate_world_images");
     }
 
-    expect(frame.narration).toBe("The raider circles, blade low, as the minutes bleed away.");
+    // roll_initiative actually ran this turn — the regression finding 1 guards.
+    expect(frame.narration).toBe("Steel sings as initiative is called.");
     expect(finished()[0].payload).toMatchObject({
       outcome: "ok",
       finishReason: "stop",
       stepCount: 4,
-      toolsUsed: ["load_skill", "start_combat", "advance_time"],
+      toolsUsed: ["load_skill", "start_combat", "roll_initiative"],
     });
   });
 
@@ -654,14 +656,13 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       "Synthetic post-transition failure"
     );
 
-    // start_combat committed (combat is active), but the tool list stays
-    // pinned to the turn-start exploration phase — the step after the
-    // transition still never sees the combat-only tools.
+    // start_combat committed (combat is active); the tool list is the stable
+    // exploration∪combat union, so the step after the transition still carries
+    // both the scene openers and the combat core — the union never changes
+    // mid-turn.
     expect(providerToolNames(model, 2)).toEqual(
-      expect.arrayContaining(["start_combat", "browse_shop"])
+      expect.arrayContaining(["start_combat", "browse_shop", "attack", "end_combat"])
     );
-    expect(providerToolNames(model, 2)).not.toContain("attack");
-    expect(providerToolNames(model, 2)).not.toContain("end_combat");
     expect(stored().combat).toMatchObject({ active: true });
     expect(stored().worldState).not.toHaveProperty("lastFrame");
     expect(finished()[0].payload).toMatchObject({ outcome: "error", finishReason: "error" });
