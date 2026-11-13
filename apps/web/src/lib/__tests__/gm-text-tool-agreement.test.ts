@@ -9,8 +9,9 @@
  *
  * - the frame GM prompt (`packages/prompts/src/raw/frame/gm.md`);
  * - the pinned and state prompt sections: the string literals in
- *   `system-prompt-pinned.ts` / `system-prompt-state.ts`, plus the tone
- *   guidance template the pinned slab compiles in;
+ *   `system-prompt-pinned.ts` / `system-prompt-state.ts`, plus every prompt
+ *   file the pinned slab adds conditionally in gameplay (tone guidance by
+ *   world tone, auto-mode rules when `playMode === "auto"`);
  * - every runtime skill (`packages/prompts/src/skills/*.md`), reachable
  *   through `load_skill`;
  * - every prose string literal in the `packages/tools/src` files a gameplay
@@ -107,8 +108,12 @@ function gmFacingTexts(): Record<string, string> {
 
   const prompts = join(PACKAGES, "prompts/src");
   add(join(prompts, "raw/frame/gm.md"), readFileSync(join(prompts, "raw/frame/gm.md"), "utf-8"));
-  const tone = join(prompts, "raw/deep-agent/tone-guidance.md");
-  add(tone, readFileSync(tone, "utf-8"));
+  // Prompt files the pinned slab adds conditionally during gameplay: tone
+  // guidance (by world tone) and auto-mode rules (by playMode === "auto").
+  for (const conditional of ["raw/deep-agent/tone-guidance.md", "raw/deep-agent/auto-mode.md"]) {
+    const path = join(prompts, conditional);
+    add(path, readFileSync(path, "utf-8"));
+  }
   for (const skill of readdirSync(join(prompts, "skills"))) {
     if (!skill.endsWith(".md")) continue;
     const path = join(prompts, "skills", skill);
@@ -136,6 +141,8 @@ describe("GM-facing text names only tools a gameplay phase offers (#929)", () =>
     expect(paths).toEqual(
       expect.arrayContaining([
         "packages/prompts/src/raw/frame/gm.md",
+        "packages/prompts/src/raw/deep-agent/auto-mode.md",
+        "packages/prompts/src/raw/deep-agent/tone-guidance.md",
         "packages/prompts/src/skills/engine-flows.md",
         "packages/prompts/src/skills/combat-runner.md",
         "packages/agents/src/system-prompt-state.ts",
