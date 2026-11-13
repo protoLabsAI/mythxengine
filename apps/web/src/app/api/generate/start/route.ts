@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     const parseResult = StartRequestSchema.safeParse(body);
     if (!parseResult.success) {
       return NextResponse.json(
-        { error: parseResult.error.errors[0]?.message ?? "Invalid request" },
+        { error: parseResult.error.issues[0]?.message ?? "Invalid request" },
         { status: 400 }
       );
     }

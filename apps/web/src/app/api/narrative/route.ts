@@ -46,10 +46,10 @@ const ActionRecordSchema = z.object({
 
 const CurrentStateSchema = z.object({
   characters: z
-    .record(z.object({ name: z.string().optional(), archetype: z.string().optional() }))
+    .record(z.string(), z.object({ name: z.string().optional(), archetype: z.string().optional() }))
     .optional(),
   combat: z.object({ round: z.number().optional() }).nullable().optional(),
-  worldState: z.record(z.unknown()).optional(),
+  worldState: z.record(z.string(), z.unknown()).optional(),
 });
 
 const RequestSchema = z.object({

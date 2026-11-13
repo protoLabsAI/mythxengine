@@ -46,7 +46,7 @@ const SendSchema = z.object({
   icon: z.string().optional(),
   badge: z.string().optional(),
   tag: z.string().optional(),
-  data: z.record(z.unknown()).optional(),
+  data: z.record(z.string(), z.unknown()).optional(),
 });
 
 export async function POST(request: Request) {
