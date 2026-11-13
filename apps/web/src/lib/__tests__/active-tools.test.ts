@@ -29,8 +29,6 @@ const DROPPED_FROM_HOT_SET = [
   "generate_encounter",
   "generate_portrait",
   "upgrade_inventory",
-  "recover_stress",
-  "flashback",
   "get_ai_player_context",
   "submit_ai_player_action",
   "add_npc",
@@ -51,17 +49,19 @@ const CORE_MEMBERS = [
 ];
 
 describe("gameplay hot set (#907 L2)", () => {
-  // ~25 names per gameplay phase (20–30). The exploration set used to be ~50
-  // tools / ~12.3K tokens of JSON schema, ~57% of the cached prefix.
+  // ~25-30 names per gameplay phase. The exploration set used to be ~50
+  // tools / ~12.3K tokens of JSON schema, ~57% of the cached prefix. The FitD
+  // stress meta (flashback, adjust_stress, recover_stress) was restored in
+  // #929 as core mechanics, which takes exploration to 32.
   it.each([
-    ["exploration", 29],
-    ["combat", 27],
-    ["dialogue", 27],
-  ] as const)("keeps %s to a %d-name hot set in 20..30", (phase, expected) => {
+    ["exploration", 32],
+    ["combat", 29],
+    ["dialogue", 29],
+  ] as const)("keeps %s to a %d-name hot set", (phase, expected) => {
     const names = getActiveToolNames(phase);
     expect(names).toHaveLength(expected);
     expect(names.length).toBeGreaterThanOrEqual(20);
-    expect(names.length).toBeLessThanOrEqual(30);
+    expect(names.length).toBeLessThanOrEqual(32);
     // No name appears twice — a duplicate would both mislead the count and
     // bloat the serialized tool block.
     expect(new Set(names).size).toBe(names.length);
@@ -132,10 +132,14 @@ describe("gameplay hot set (#907 L2)", () => {
 
 describe("active tools and stress spends", () => {
   it.each(PHASES)("keeps the stress-spend tools in %s by default", (phase) => {
-    // Every gameplay phase offers a push and a resist; dialogue has no flashback
+    // Every gameplay phase offers the FitD stress meta: the spends (push,
+    // resist, flashback — the frame's flashback chip, #893) and the overflow
+    // path adjust_stress that roll results name. recover_stress is downtime,
+    // so exploration only.
     expect(getActiveToolNames(phase)).toEqual(
-      expect.arrayContaining(["push_roll", "resist_consequence"])
+      expect.arrayContaining([...STRESS_SPEND, "adjust_stress"])
     );
+    expect(getActiveToolNames(phase).includes("recover_stress")).toBe(phase === "exploration");
     expect(getActiveToolNames(phase, { stressSpends: true })).toEqual(getActiveToolNames(phase));
   });
 
@@ -147,11 +151,7 @@ describe("active tools and stress spends", () => {
   });
 
   it("applies to every selector", () => {
-    // Use the stress spends the combat hot set actually offers — flashback is
-    // dropped from every gameplay phase (#907 L2), so it is filtered by phase
-    // membership, not the stressSpends switch this test exercises.
-    const COMBAT_SPENDS = ["push_roll", "resist_consequence"];
-    const definitions = [...COMBAT_SPENDS, "roll_test"].map((name) => ({ name }));
+    const definitions = [...STRESS_SPEND, "roll_test"].map((name) => ({ name }));
     const world = { stressSpends: false };
 
     expect(getActiveToolDefinitions(definitions, "combat", world)).toEqual([{ name: "roll_test" }]);
@@ -163,7 +163,7 @@ describe("active tools and stress spends", () => {
     ) as unknown as ToolSet;
     expect(Object.keys(getActiveTools(toolSet, "combat", world))).toEqual(["roll_test"]);
     expect(Object.keys(getActiveTools(toolSet, "combat")).sort()).toEqual(
-      [...COMBAT_SPENDS, "roll_test"].sort()
+      [...STRESS_SPEND, "roll_test"].sort()
     );
   });
 });

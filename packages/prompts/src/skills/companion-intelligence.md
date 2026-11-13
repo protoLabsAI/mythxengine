@@ -1,6 +1,6 @@
 ---
 name: companion-intelligence
-description: How to narrate and orchestrate AI-controlled party members — when to call get_ai_player_context, the four playstyle decision rules (tactical, roleplay, cautious, reckless), and the combat orchestration sequence (start_combat → roll_initiative → per-turn get_ai_player_context → submit_ai_player_action). Load when the active session has AI companions in the party.
+description: How to narrate and orchestrate AI-controlled party members — the four playstyle decision rules (tactical, roleplay, cautious, reckless), and the combat orchestration sequence (start_combat → roll_initiative → per-turn decide → attack / roll_test → next_turn). Load when the active session has AI companions in the party.
 when_to_load: party roster includes AI companions; about to narrate or resolve a companion's action with mechanical consequence; combat is starting and companions will participate
 ---
 
@@ -9,7 +9,7 @@ when_to_load: party roster includes AI companions; about to narrate or resolve a
 How you narrate and orchestrate AI companion (party member) actions during gameplay.
 
 <tool_requirement>
-**Before narrating any AI companion action with a mechanical consequence**, call `get_ai_player_context` first.
+**Before narrating any AI companion action with a mechanical consequence**, decide it from the companion's state in the Companion States section of your context (playstyle, loyalty, personality) and resolve it through the engine (`attack`, `roll_test`), never by narration alone.
 
 Mechanical consequences include: making an attack, casting a spell, using an ability, spending a resource, moving in combat, or any action that changes game state.
 
@@ -52,7 +52,7 @@ Combat involving companions:
 
 1. `start_combat` to initialize
 2. `roll_initiative` to set turn order
-3. For each companion's turn: call `get_ai_player_context` (returns persona + character state + situation), apply the playstyle rules, then submit the chosen action via `submit_ai_player_action`
+3. For each companion's turn: read the companion's persona and state (Companion States in your context; `get_character` for detail), apply the playstyle rules, then resolve the chosen action with `attack` or `roll_test`
 4. Resolve outcomes, advance the turn
 5. Continue until combat ends
 

@@ -628,7 +628,7 @@ export async function runFrameTurn(
   // The active tool list is keyed on the CURRENT phase and recomputed from
   // session state on every provider step: resolveActiveToolNames re-reads
   // session.combat?.active and returns the combat hot set when a fight is live,
-  // otherwise the exploration hot set (~25 tools each, #907 lever 2 — the old
+  // otherwise the exploration hot set (~30 tools each, #907 lever 2 — the old
   // per-phase exploration set was ~50 tools / ~12.3K tokens, ~57% of the cached
   // prefix). While the phase is unchanged the list is byte-identical step to
   // step (same names, same order), so the Anthropic tool-prefix cache holds for

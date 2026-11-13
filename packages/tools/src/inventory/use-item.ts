@@ -82,7 +82,7 @@ export const useItemTool = defineSharedTool({
 
     if (!hasItemizedInventory(character)) {
       throw new Error(
-        `Character '${character.name}' is in narrative inventory mode. Use upgrade_inventory first.`
+        `Character '${character.name}' is in narrative inventory mode (no itemized inventory). Narrate the change instead.`
       );
     }
 

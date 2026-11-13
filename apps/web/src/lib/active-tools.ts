@@ -2,7 +2,7 @@
  * Active Tools Selector
  *
  * Selects a subset of tools based on game phase to keep the active tool list
- * a tight hot set (~25 tools per gameplay phase). Fewer tools = fewer spurious
+ * a tight hot set (about 30 tools per gameplay phase). Fewer tools = fewer spurious
  * tool calls, a smaller request payload, and — because the exploration set used
  * to be ~50 tools / ~12.3K tokens of JSON schema, about 57% of the cached
  * prefix — a much cheaper cached prefix per step (#907 lever 2).
@@ -18,7 +18,7 @@
  *   before acting (analyze_scene, suggest_scene_cut, get_encounter_suggestions,
  *   personalize_content, generate_engagement_hooks, etc.).
  * - Low-frequency mutators (the #907 drive's long tail: generate_encounter,
- *   generate_portrait, upgrade_inventory, recover_stress, flashback, add_npc,
+ *   generate_portrait, upgrade_inventory, add_npc,
  *   the AI-player turn pair, …) are dropped from the per-step set. A dropped
  *   capability is still reachable: the GM pulls detail through quick_research /
  *   batch_lookup, or loads the relevant playbook with load_skill (both in
@@ -112,7 +112,7 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
   // common clock + stress mutators, and the economy/inventory the GM
   // reaches for mid-scene. Everything the #907 drive showed as long-tail
   // (generate_encounter, generate_portrait, upgrade_inventory, add_npc,
-  // recover_stress, flashback, adjust_stress, the AI-player turn pair) and
+  // the AI-player turn pair) and
   // every runtime read already carried by the per-turn prompt snapshot
   // (get_available_leads, reveal_lead, get_active_clocks,
   // start_situation_clock, the relationship get/update trio, add_item,
@@ -150,16 +150,24 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     // transitions silently never updated the HUD pointer
     // (frame-loop audit 2026-06-10).
     "set_party_location",
-    // Stress spends the player drives after a bad roll (gated off in a
-    // world without stress spends, see STRESS_SPEND_TOOLS).
+    // FitD stress meta (#929: core mechanics, not long-tail). The spends
+    // the player drives after a bad roll, and flashback (the frame's
+    // flashback chip, #893) — all gated off in a world without stress
+    // spends, see STRESS_SPEND_TOOLS. adjust_stress is the overflow path
+    // the roll results name ("adjust_stress with `ability` applies it");
+    // recover_stress is downtime relief outside a rest (take_rest covers
+    // rest recovery).
     "push_roll",
     "resist_consequence",
+    "flashback",
+    "adjust_stress",
+    "recover_stress",
   ],
 
   // Combat hot set — the eight combat-core tools plus time, the common
-  // clock tick, and the player stress spends. Battle-art portraits, the
-  // AI-player turn pair, recover_stress/flashback, the clock reads, and
-  // mid-fight inventory churn are dropped as long-tail (#907).
+  // clock tick, and the FitD stress meta. Battle-art portraits, the
+  // AI-player turn pair, the clock reads, and mid-fight inventory churn are
+  // dropped as long-tail (#907). recover_stress is downtime, not a fight.
   combat: [
     // Combat core
     "start_combat",
@@ -174,14 +182,16 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "tick_clock",
     // Time (a fight still burns minutes)
     "advance_time",
-    // Stress spends the player drives after a bad roll
+    // FitD stress meta: the spends, flashback, and the overflow path
     "push_roll",
     "resist_consequence",
+    "flashback",
+    "adjust_stress",
   ],
 
   // Dialogue hot set — conversation plus the transitions a scene can take
-  // out of it (combat, shop, buy/sell), movement/time, and the player stress
-  // spends. No flashback. Scene reads live in the prompt snapshot.
+  // out of it (combat, shop, buy/sell), movement/time, and the FitD stress
+  // meta. Scene reads live in the prompt snapshot.
   dialogue: [
     "start_combat",
     "start_dialogue",
@@ -195,6 +205,8 @@ const PHASE_TOOLS: Record<GamePhase, readonly string[]> = {
     "reveal_clock",
     "push_roll",
     "resist_consequence",
+    "flashback",
+    "adjust_stress",
   ],
 
   "world-gen": [
@@ -243,7 +255,7 @@ export type ToolWorld = Pick<FitdConfig, "stressSpends">;
  * @param allTools - Full ToolSet from toAISDKTools()
  * @param phase - Current game phase
  * @param world - The world's FitD switches; tools it can't use are dropped
- * @returns Filtered ToolSet (~25 tools for a gameplay phase)
+ * @returns Filtered ToolSet (about 30 tools for a gameplay phase)
  */
 export function getActiveTools(allTools: ToolSet, phase: GamePhase, world?: ToolWorld): ToolSet {
   const allowedNames = new Set(getActiveToolNames(phase, world));

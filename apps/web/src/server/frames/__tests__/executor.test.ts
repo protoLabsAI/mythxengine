@@ -167,17 +167,14 @@ function providerToolNames(model: MockLanguageModelV3, step: number): string[] {
 }
 
 describe("runFrameTurn in a world without the FitD layer (#815)", () => {
-  // The gated stress-spend tools. flashback is gated the same way but was
-  // dropped from the per-step hot set (#907 L2), so it is never offered —
-  // only push_roll / resist_consequence ride in the exploration tool list.
+  // The gated stress-spend tools, all offered in exploration by default
+  // (flashback backs the frame's flashback chip, #893).
   const STRESS_SPEND = ["push_roll", "resist_consequence", "flashback"];
-  const OFFERED_SPENDS = ["push_roll", "resist_consequence"];
 
   it("offers the stress-spend tools by default", async () => {
     const model = scriptedModel([{ text: "Nothing stirs." }]);
     await runFrameTurn(sessionId, { text: "Wait" });
-    expect(providerToolNames(model, 0)).toEqual(expect.arrayContaining(OFFERED_SPENDS));
-    expect(providerToolNames(model, 0)).not.toContain("flashback");
+    expect(providerToolNames(model, 0)).toEqual(expect.arrayContaining(STRESS_SPEND));
   });
 
   it("registers none of them, and asks for test-only stakes", async () => {

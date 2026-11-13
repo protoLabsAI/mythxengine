@@ -113,6 +113,6 @@ On `partial` / `failure`, `suggested_next.gm_moves` lists position-appropriate m
 - **Route narrative damage through `damage_character`** — traps, falls, poison, environmental hazards. `attack` is for combat swings, `apply_damage` is for combat-target effects.
 - **Round through `next_turn`** — the round counter, turn order, and condition durations all key off it. The active combatant is `session.combat.currentTurnId`.
 - **Close with `end_combat`** — passing `outcome` records the result and clears `session.combat` so the party can rest / loot / continue.
-- **One scene-frame at combat boundaries** — `frame_scene` once at combat start (or load `image-generation` if the encounter deserves a fresh scene image), once at end. Mid-fight scene images interrupt action.
+- **Scene art is automatic** — the frame loop draws the scene at combat boundaries. Don't ask for mid-fight images; they interrupt action.
 - **Stress mechanics live alongside** — in worlds that spend stress, `push_roll`, `resist_consequence` and `flashback` all apply during combat. Document the spend in narration. A world without stress spends (`mechanics.fitd.stressSpends: false`) doesn't offer them, and refuses them if called.
 </rules>

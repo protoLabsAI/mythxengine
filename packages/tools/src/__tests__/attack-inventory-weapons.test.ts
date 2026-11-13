@@ -101,9 +101,9 @@ function setup() {
 const swing = AttackInputSchema.parse({ sessionId: "s1", attackerId: "pc", defenderId: "thug" });
 
 describe("attack with an inventory weapon", () => {
-  it("still refuses an unarmed character, with advice that works", async () => {
+  it("still refuses an unarmed character, with advice the gameplay set can follow", async () => {
     await expect(attackTool.handler(swing, setup())).rejects.toThrow(
-      /no weapons.*equip a weapon item/
+      /no weapons.*roll_test and damage_character/
     );
   });
 
