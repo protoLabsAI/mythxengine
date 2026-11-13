@@ -298,7 +298,7 @@ export const ExpandedMonsterSchema = WorldMonsterSchema.extend({
       z.object({
         name: z.string(),
         description: z.string(),
-        modifications: z.record(z.unknown()),
+        modifications: z.record(z.string(), z.unknown()),
       })
     )
     .optional(),
