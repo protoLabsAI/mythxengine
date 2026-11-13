@@ -28,43 +28,23 @@ const FILE_MAP: Record<string, string> = {
   "RPG MCP Action Resolution": resolve(__dirname, "./raw/game-master/action-resolution.md"),
   "RPG MCP Combat Narration": resolve(__dirname, "./raw/game-master/combat-narration.md"),
   "RPG MCP Tone Guide": resolve(__dirname, "./raw/shared/tone-guide.md"),
-  // Deep Agent prompts
-  "RPG MCP Deep Agent System": resolve(__dirname, "./raw/deep-agent/system.md"),
-  "RPG MCP Combat Resolver": resolve(__dirname, "./raw/deep-agent/combat-resolver.md"),
+  // World generation prompts (LangGraph world-gen pipeline)
   "RPG MCP World Generator": resolve(__dirname, "./raw/deep-agent/world-generator.md"),
-  "RPG MCP AI Player": resolve(__dirname, "./raw/deep-agent/ai-player.md"),
-  // Deep Agent subagent prompts
-  "RPG MCP Player Researcher": resolve(__dirname, "./raw/deep-agent/player-researcher.md"),
-  "RPG MCP Deep Roleplay": resolve(__dirname, "./raw/deep-agent/deep-roleplay.md"),
-  // Deep Agent phase-specific prompts
+  "RPG MCP World Gen Coordinator": resolve(__dirname, "./raw/deep-agent/world-gen-coordinator.md"),
+  // Phase-specific prompt — session selection is the only phase prompt the
+  // pinned slab still layers; gameplay runs on the Frame GM base below.
   "RPG MCP Phase Session Selection": resolve(
     __dirname,
     "./raw/deep-agent/phase-session-selection.md"
   ),
-  "RPG MCP Phase World Creation": resolve(__dirname, "./raw/deep-agent/phase-world-creation.md"),
-  "RPG MCP Phase Character Creation": resolve(
-    __dirname,
-    "./raw/deep-agent/phase-character-creation.md"
-  ),
-  "RPG MCP Phase Gameplay": resolve(__dirname, "./raw/deep-agent/phase-gameplay.md"),
+  // Tone guidance template (shared by the frame turn and world-gen)
   "RPG MCP Tone Guidance": resolve(__dirname, "./raw/deep-agent/tone-guidance.md"),
-  // World generation subagent prompts
-  "RPG MCP Content Generator": resolve(__dirname, "./raw/deep-agent/content-generator.md"),
-  "RPG MCP World Gen Coordinator": resolve(__dirname, "./raw/deep-agent/world-gen-coordinator.md"),
-  // Action rendering (frontend display actions)
-  "RPG MCP Action Rendering": resolve(__dirname, "./raw/deep-agent/action-rendering.md"),
-  // Assist mode (AI collaboration)
-  "RPG MCP Assist Mode": resolve(__dirname, "./raw/deep-agent/assist-mode.md"),
-  // Scene pacing (auto-pacing for solo mode)
-  "RPG MCP Scene Pacing": resolve(__dirname, "./raw/deep-agent/scene-pacing.md"),
   // Auto-mode (play all characters autonomously)
   "RPG MCP Auto Mode": resolve(__dirname, "./raw/deep-agent/auto-mode.md"),
-  // AI player interrupt response
-  "RPG MCP AI Player Response": resolve(__dirname, "./raw/deep-agent/ai-player-response.md"),
   // Frame GM — the purpose-built prompt for the frame turn (the only GM
   // turn path, #863 §10.5). The GM narrates directly: one beat of 2–5
-  // sentences after the engine tools run. Replaces the chat-era
-  // deep-agent/system.md + phase-gameplay.md slab for frame turns.
+  // sentences after the engine tools run. Replaces the retired chat-era
+  // deep-agent orchestration slab for frame turns.
   "RPG MCP Frame GM": resolve(__dirname, "./raw/frame/gm.md"),
   // Image generation, Player Interaction, Engine Flows, and Companion
   // Intelligence used to live here as inline-loaded prompt slabs in

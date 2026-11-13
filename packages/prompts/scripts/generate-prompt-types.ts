@@ -45,7 +45,7 @@ function getPromptsFromFileMap(): Array<{
     // Infer tags from the file path
     const pathParts = path.split('/');
     const category = pathParts[0]; // e.g., "deep-agent", "game-master", "world-creator", "shared"
-    const filename = pathParts[pathParts.length - 1]; // e.g., "system", "combat-resolver"
+    const filename = pathParts[pathParts.length - 1]; // e.g., "system", "world-generator"
 
     const tags = ['rpg-mcp'];
 
