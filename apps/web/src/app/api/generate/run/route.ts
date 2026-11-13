@@ -287,10 +287,17 @@ async function runWorldGenerationInner(
       });
     }
   } catch (error) {
-    console.error(`[generate/run] Error in workflow ${packId}:`, error);
+    // The raw error can carry SQLite messages, file paths, or provider
+    // config — none of which belong on the client progress stream. Log
+    // the detail server-side keyed by a correlation id and publish only
+    // a generic message plus that id.
+    const errorId = crypto.randomUUID();
+    console.error(`[generate/run] Error in workflow ${packId}`, errorId, error);
 
-    const errorMessage = error instanceof Error ? error.message : "Unknown error";
-    await publishProgress(packId, "error", 0, "Generation failed", { error: errorMessage });
+    await publishProgress(packId, "error", 0, "Generation failed", {
+      error: "Internal server error",
+      errorId,
+    });
     updateWorldsDoc(packId, {
       status: "generating", // Keep as generating so user can retry
     });
@@ -313,7 +320,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
 
     // Validate request body with Zod
     const parseResult = RunRequestSchema.safeParse(body);
@@ -369,10 +381,11 @@ export async function POST(request: Request) {
     // Return 202 Accepted to indicate async processing started
     return NextResponse.json({ accepted: true, packId }, { status: 202 });
   } catch (error) {
-    console.error("[generate/run] Error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    // Don't leak the raw error (SQLite messages, file paths, provider
+    // config) to the client. Log the detail server-side keyed by a
+    // correlation id and return only that id.
+    const errorId = crypto.randomUUID();
+    console.error("[generate/run] Error", errorId, error);
+    return NextResponse.json({ error: "Internal server error", errorId }, { status: 500 });
   }
 }
