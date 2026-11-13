@@ -21,7 +21,7 @@ import { validatePack } from "./validate.js";
 const ImportWorldPackInput = z
   .object({
     path: z.string().min(1).optional(),
-    pack: z.record(z.unknown()).optional(),
+    pack: z.record(z.string(), z.unknown()).optional(),
     packId: z.string().min(1).optional(),
     overwrite: z.boolean().default(false),
   })
@@ -65,12 +65,13 @@ async function readPackFile(path: string): Promise<unknown> {
 /**
  * Describe a schema issue by where it is and what kind it is, never by the
  * offending value: the file is the caller's, but an error should not echo
- * its contents back.
+ * its contents back. We name only the expected type, not the one received:
+ * zod 4 dropped `issue.received`, and the path already points at the value.
  */
 function describeIssue(issue: ZodIssue): string {
   const where = issue.path.join(".") || "(root)";
   if (issue.code === "invalid_type") {
-    return `${where}: expected ${issue.expected}, got ${issue.received}`;
+    return `${where}: expected ${issue.expected}`;
   }
   // Custom rules' messages are the schema's own text, not the file's.
   if (issue.code === "custom") return `${where}: ${issue.message}`;
