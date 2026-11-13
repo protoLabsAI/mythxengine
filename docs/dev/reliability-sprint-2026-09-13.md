@@ -303,10 +303,10 @@ no corresponding open GitHub issue in this snapshot, so the combined backlog is
 - `mythxengine-4` Broken image fallback — V4/E2 · Low · broken viewport; local error state; easy to verify. **Stretch.**
 - `mythxengine-5` Frame capabilities — V3/E5 · Med · richer play; image/rest scope undecided; contract expansion. **Needs scope before scheduling.**
 
-Current AGENTS.md requires Beads; `bd onboard`, `bd ready`, and `bd list` work
-with this checkout's JSONL/no-db configuration. Older handoff claims that Beads
-is retired or unavailable are historical. Existing issues already track all
-implementation follow-up named here; none are closed by planning. GitHub labels,
+At the time of this sprint, AGENTS.md still required the Beads tracker; it has
+since been retired and issues are tracked on GitHub. Existing issues already
+track all implementation follow-up named here; none are closed by planning.
+GitHub labels,
 assignees, milestones, comments and issue states were not changed.
 
 Sources: [terminal/game-flow audit](../terminal-flow-image-audit.md),

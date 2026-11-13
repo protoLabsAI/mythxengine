@@ -1,16 +1,7 @@
 # Agent Instructions
 
-This project uses **bd** (beads) for issue tracking. Run `bd onboard` to get started.
-
-## Quick Reference
-
-```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --status in_progress  # Claim work
-bd close <id>         # Complete work
-bd sync               # Sync with git
-```
+This project tracks issues on GitHub. Use the `gh` CLI (or the web UI) to
+find, claim, and close work.
 
 ## Landing the Plane (Session Completion)
 
@@ -22,7 +13,6 @@ When ending a work session, finish these steps; work isn't complete until it is 
 4. **Push to the remote:**
    ```bash
    git pull --rebase
-   bd sync
    git push
    git status  # should show "up to date with origin"
    ```

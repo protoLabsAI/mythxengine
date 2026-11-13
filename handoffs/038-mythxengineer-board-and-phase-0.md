@@ -146,5 +146,5 @@ KJ asked for this on 11-13. The agent's brief, which is inbox #50 and also saved
   - remove the dead session-route references (`providers.tsx`, `JoinCodeInput`, `SessionCard`);
   - escape regex characters in `compileTemplate`;
   - add a `toPromptDataBlock` test.
-- **KJ's own data:** the stale `quality` key in `data/imagegen-config.json` (#897 made the server tolerate it). Also decide whether the `.beads/` directory at the repo root is stale (beads was removed on 2026-06-10).
+- **KJ's own data:** the stale `quality` key in `data/imagegen-config.json` (#897 made the server tolerate it). The stale beads directory at the repo root (beads was removed on 2026-06-10) was confirmed stale and deleted; issues are tracked on GitHub.
 - **Parked:** design step 6, and lockpicking (Prototype D), which is out of scope for this pass.
