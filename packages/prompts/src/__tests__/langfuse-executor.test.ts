@@ -36,6 +36,25 @@ describe("compileTemplate", () => {
     const result = compileTemplate(template, { NAME: "User" });
     expect(result).toBe("Hello User, your ID is {{ID}}.");
   });
+
+  it("should treat a key's metacharacters literally (A.B matches {{A.B}} not {{AxB}})", () => {
+    const template = "dot {{A.B}} and other {{AxB}}";
+    const result = compileTemplate(template, { "A.B": "HIT" });
+    expect(result).toBe("dot HIT and other {{AxB}}");
+  });
+
+  it("should not throw on keys with regex metacharacters and replace them", () => {
+    const template = "plus {{X+}} paren {{G(1)}}";
+    expect(() => compileTemplate(template, { "X+": "ONE", "G(1)": "TWO" })).not.toThrow();
+    const result = compileTemplate(template, { "X+": "ONE", "G(1)": "TWO" });
+    expect(result).toBe("plus ONE paren TWO");
+  });
+
+  it("should insert a value containing replacement patterns literally", () => {
+    const template = "Value is {{NAME}}";
+    const result = compileTemplate(template, { NAME: "$& and $1" });
+    expect(result).toBe("Value is $& and $1");
+  });
 });
 
 describe("getAvailablePrompts", () => {
