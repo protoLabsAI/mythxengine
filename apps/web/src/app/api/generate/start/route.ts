@@ -75,7 +75,12 @@ export async function POST(request: Request) {
   if (gate instanceof NextResponse) return gate;
 
   try {
-    const body = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
 
     const parseResult = StartRequestSchema.safeParse(body);
     if (!parseResult.success) {
@@ -124,10 +129,11 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ packId });
   } catch (error) {
-    console.error("[generate/start] Error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unknown error" },
-      { status: 500 }
-    );
+    // Don't leak the raw error (SQLite messages, file paths, provider
+    // config) to the client. Log the detail server-side keyed by a
+    // correlation id and return only that id.
+    const errorId = crypto.randomUUID();
+    console.error("[generate/start] Error", errorId, error);
+    return NextResponse.json({ error: "Internal server error", errorId }, { status: 500 });
   }
 }
