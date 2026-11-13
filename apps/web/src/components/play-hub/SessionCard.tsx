@@ -5,6 +5,7 @@ import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
+import { sessionPlayHref } from "@/lib/flags";
 
 /**
  * Session status types
@@ -33,8 +34,6 @@ export interface SessionCardProps {
   joinable?: boolean;
   /** Join code for the session */
   joinCode?: string;
-  /** Click handler */
-  onClick?: () => void;
   /** Additional CSS classes */
   className?: string;
 }
@@ -89,11 +88,14 @@ export function SessionCard({
   lastActivity,
   joinable = false,
   joinCode,
-  onClick,
   className,
 }: SessionCardProps) {
   const statusStyle = statusStyles[status];
   const isFull = playerCount >= maxPlayers;
+  // Only a joinable, active, non-full card is wrapped in a Link below, so
+  // only that card should look clickable. A card that can't be joined
+  // must not present a pointer cursor.
+  const isJoinable = joinable && status === "active" && !isFull;
 
   const content = (
     <PixelMotion
@@ -104,12 +106,11 @@ export function SessionCard({
       className={cn(
         pixelSurface,
         "rounded-none p-4",
-        "cursor-pointer",
+        isJoinable && "cursor-pointer",
         "hover:border-[var(--primary)]/50",
         "transition-none",
         className
       )}
-      onClick={onClick}
     >
       {/* Header row */}
       <div className="flex items-start justify-between gap-3 mb-3">
@@ -166,7 +167,7 @@ export function SessionCard({
       </div>
 
       {/* Joinable indicator */}
-      {joinable && status === "active" && !isFull && (
+      {isJoinable && (
         <div className="mt-3 pt-3 border-t border-[var(--foreground-muted)]/20">
           <span className="text-[10px] font-pixel text-[var(--success)] flex items-center gap-1.5">
             <Icon name="ui-arrow-right" size="xs" aria-hidden />
@@ -177,10 +178,10 @@ export function SessionCard({
     </PixelMotion>
   );
 
-  // If joinable and active, wrap in link
-  if (joinable && status === "active" && !isFull) {
+  // If joinable and active, wrap in link to the frame-loop play surface
+  if (isJoinable) {
     return (
-      <Link href={`/world/default/session/${id}`} className="block">
+      <Link href={sessionPlayHref(id)} className="block">
         {content}
       </Link>
     );
