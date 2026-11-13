@@ -15,12 +15,12 @@ const WorldPackListSchema = z.object({
     name: z.string(),
     tagline: z.string(),
   }),
-  archetypes: z.record(z.unknown()),
-  monsters: z.record(z.unknown()),
-  items: z.record(z.unknown()),
-  encounters: z.record(z.unknown()),
-  locations: z.record(z.unknown()),
-  npcs: z.record(z.unknown()),
+  archetypes: z.record(z.string(), z.unknown()),
+  monsters: z.record(z.string(), z.unknown()),
+  items: z.record(z.string(), z.unknown()),
+  encounters: z.record(z.string(), z.unknown()),
+  locations: z.record(z.string(), z.unknown()),
+  npcs: z.record(z.string(), z.unknown()),
 });
 
 export interface WorldPackSummary {

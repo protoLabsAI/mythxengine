@@ -74,6 +74,16 @@ export type LookupRuleOutput =
 // Build index once at module load — rulebook is immutable per build.
 const _index = buildRulebookIndex(rulebook);
 
+/**
+ * Exhaustiveness guard. Reached only if a `ContentBlock` variant isn't
+ * handled above: TypeScript then can't narrow `value` to `never`, so the
+ * call is a compile-time error (and a thrown error if it ever runs).
+ * Exported so the type test can assert the switch stays exhaustive.
+ */
+export function assertNever(value: never): never {
+  throw new Error(`Unhandled content block kind: ${JSON.stringify(value)}`);
+}
+
 function renderBlock(block: ContentBlock): string {
   switch (block.kind) {
     case "prose":
@@ -118,6 +128,9 @@ function renderBlock(block: ContentBlock): string {
       });
       return `*Flow:*\n${lines.join("\n")}`;
     }
+
+    default:
+      return assertNever(block);
   }
 }
 
