@@ -60,7 +60,7 @@ These power "the four bundled starter worlds work in demo." Locking them would d
 | `/api/chat`                                         | POST        | DEMO_OK — main game-master streaming chat.                                                        |
 | `/api/plain-chat`                                   | POST        | DEMO_OK — lightweight chat.                                                                       |
 | `/api/decide`                                       | POST        | DEMO_OK — auto-mode AI decision.                                                                  |
-| `/api/narrative`                                    | POST        | DEMO_OK — streaming narrative text.                                                               |
+| ~~`/api/narrative`~~                                | —           | Deleted: chat-era narrative route retired with the chat surface (#863 decision 10.5); no callers. |
 | ~~`/api/tools/execute`~~                            | —           | Deleted in #855: unauthenticated shared-tool execution, with no callers.                          |
 | `/api/sessions`                                     | GET,POST    | DEMO_OK — session list + create. The `fifth_demo_session_total` cap is enforced client-side.      |
 | `/api/sessions/create`                              | POST        | DEMO_OK — session create with join code.                                                          |
