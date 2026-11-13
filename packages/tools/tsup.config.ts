@@ -33,7 +33,6 @@ export default defineConfig({
     // Runtime dependencies - keep external
     "lodash-es",
     "zod",
-    "zod-to-json-schema",
   ],
   // Copy template markdown files after build (since clean: true deletes them)
   onSuccess: async () => {
