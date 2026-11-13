@@ -179,14 +179,19 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
       // short trigger is hand-written per known skill; any skill without
       // one falls back to its registry description so a newly-added skill
       // is still listed rather than silently dropped.
+      //
+      // Compress the wording, never the triggers: every cue the verbose
+      // block carried is still here, and system-prompt.test.ts asserts
+      // each one per skill so a later trim can't drop one silently.
       const SHORT_TRIGGERS: Record<string, string> = {
         "combat-runner":
-          "hostile contact, or the player names a tactical parameter (position, effect, target, weapon)",
+          "hostile contact (enemies ready weapons, charge or attack), the player draws a weapon and closes, or the player names a tactical parameter (desperate position, effect=great, a target or weapon)",
         "engine-flows":
-          "player buys/sells/browses a shop, rests or makes camp, or a named NPC starts a structured conversation",
-        "image-generation": "about to generate a portrait or item art, or introducing a new named NPC",
+          "merchant or buy/sell/trade/browse goods; rest, make camp or take a breather, or party HP is critical; a named NPC starts a structured back-and-forth conversation",
+        "image-generation":
+          "about to call `generate_portrait` or `generate_item_art`, or introducing a new named NPC mid-session (governs the add_npc → portrait → showDialogue contract)",
         "player-interaction":
-          "about to ask the player a structured question (dialogue choice, shop, combat action, yes/no)",
+          "about to ask the player a structured question (dialogue choice, shop transaction, combat action, yes/no)",
         "companion-intelligence":
           "session has AI companions and you're about to narrate or resolve a companion's action",
       };

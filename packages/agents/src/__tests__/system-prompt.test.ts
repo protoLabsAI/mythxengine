@@ -254,4 +254,71 @@ describe("buildSystemPrompt — compressed skills index", () => {
     expect(prompt).not.toContain("Skill catalog (descriptions for cross-reference)");
     expect(prompt).not.toContain("**Trigger → skill:**");
   });
+
+  // Every trigger cue the verbose pre-#907 block carried, per skill. The
+  // index compresses the wording, never the triggers: if a trim drops a
+  // cue, the agent stops reaching for that skill and nothing else fails.
+  // Kept independent of the source so the test can't drift with it.
+  const TRIGGER_CUES: Record<string, string[]> = {
+    "combat-runner": [
+      "hostile contact",
+      "ready weapons",
+      "charge",
+      "attack",
+      "draws a weapon and closes",
+      "tactical parameter",
+      "desperate position",
+      "effect=great",
+      "target",
+      "weapon",
+    ],
+    "engine-flows": [
+      "merchant",
+      "buy",
+      "sell",
+      "trade",
+      "browse goods",
+      "rest",
+      "make camp",
+      "take a breather",
+      "party HP is critical",
+      "named NPC",
+      "structured back-and-forth conversation",
+    ],
+    "image-generation": [
+      "generate_portrait",
+      "generate_item_art",
+      "new named NPC",
+      "mid-session",
+      "add_npc → portrait → showDialogue",
+    ],
+    "player-interaction": [
+      "structured question",
+      "dialogue choice",
+      "shop transaction",
+      "combat action",
+      "yes/no",
+    ],
+    "companion-intelligence": ["AI companions", "narrate", "resolve", "companion's action"],
+  };
+
+  it("keeps every trigger cue in each skill's index line", async () => {
+    const prompt = await buildSystemPrompt(base);
+    const lines = new Map(
+      [...prompt.matchAll(/^- `([a-z-]+)` — (.*)$/gm)].map((m) => [m[1], m[2]])
+    );
+
+    for (const [skill, cues] of Object.entries(TRIGGER_CUES)) {
+      const line = lines.get(skill);
+      expect(line, `skill ${skill} missing from the index`).toBeDefined();
+      for (const cue of cues) {
+        expect(line, `${skill} lost the "${cue}" cue`).toContain(cue);
+      }
+    }
+  });
+
+  it("has a cue list for every registered skill", () => {
+    // A newly registered skill needs its cues pinned here too.
+    expect(new Set(Object.keys(TRIGGER_CUES))).toEqual(new Set(listSkills().map((s) => s.name)));
+  });
 });

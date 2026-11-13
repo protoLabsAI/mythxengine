@@ -83,7 +83,27 @@ interface GameMasterVariables {
 
 ### Handle Missing Variables
 
-Our template system uses simple `{{VARIABLE}}` replacement - it doesn't support conditionals. Handle optional variables in code before calling `compileTemplate`:
+`compileTemplate` supports `{{VARIABLE}}` replacement and one kind of conditional: a `{{#if VARIABLE}}…{{/if}}` block. The block's body is kept when the variable is truthy (a non-empty string, `true`, a non-zero number) and dropped when it is missing or falsy. Conditionals resolve before variables are substituted. There is no `{{else}}` and no nesting; use sibling blocks instead, as `raw/deep-agent/tone-guidance.md` does with one `{{#if TONE_X}}` block per tone:
+
+```markdown
+{{#if TONE_GRIM}}
+## Grim
+Wounds linger. Victories cost something.
+{{/if}}
+
+{{#if TONE_HEROIC}}
+## Heroic
+Danger is real, but courage is rewarded.
+{{/if}}
+```
+
+```typescript
+compileTemplate(toneTemplate, { TONE_GRIM: tone === 'grim', TONE_HEROIC: tone === 'heroic' });
+```
+
+A template with no `{{#if}}` is returned unchanged by the conditional pass.
+
+For a value that is merely optional, prefer handling it in code before calling `compileTemplate`:
 
 ```typescript
 // Handle optional variables with defaults
