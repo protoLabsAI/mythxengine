@@ -512,7 +512,7 @@ export async function runFrameTurn(
     ...promptInputs,
     // The frame executor does not surface `dispatch_subagent`, and a
     // frame IS one narration beat. Direct mode builds the pinned slab
-    // on the purpose-built Frame GM prompt (PromptName.FrameGM) instead
+    // on the purpose-built Frame GM prompt (PromptName.FrameGm) instead
     // of the chat-era orchestration slab, whose "emit no prose, route
     // everything through dispatch_subagent" doctrine is the
     // contradiction docs/frame-loop-audit.md §3 traced the blank-turn

@@ -110,7 +110,7 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
   // prose, dispatch everything" — is replaced wholesale rather than
   // countermanded with an override block.
   const baseTemplate = await getRawPrompt(
-    directProse ? PromptName.FrameGM : PromptName.DeepAgentSystem
+    directProse ? PromptName.FrameGm : PromptName.DeepAgentSystem
   );
   let pinned = compileTemplate(baseTemplate, {
     SESSION_ID: sessionId,
@@ -118,7 +118,7 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
   });
 
   if (phase) {
-    // FrameGM already IS the gameplay prompt for the frame transport —
+    // FrameGm already IS the gameplay prompt for the frame transport —
     // phase-gameplay.md would re-import the dispatch doctrine and the
     // showDialogue/requestCombatAction tool surface frames don't have.
     const phasePrompt = directProse && phase === "gameplay" ? null : await loadPhasePrompt(phase);
@@ -152,9 +152,7 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
   // companion-driven action.
 
   if (phase === "gameplay" && opts.playMode === "auto") {
-    // No PromptName enum entry for Auto Mode yet — keep the raw string until
-    // it gets generated. Other gameplay-only prompts above use the enum.
-    const autoModePrompt = await getRawPrompt("RPG MCP Auto Mode");
+    const autoModePrompt = await getRawPrompt(PromptName.AutoMode);
     pinned += "\n\n---\n\n" + autoModePrompt;
   }
 
@@ -274,7 +272,7 @@ export async function buildPinnedSlab(opts: BuildSystemPromptOptions): Promise<s
   // joins/leaves the cache takes one miss.
   //
   // (The "Narration mode: DIRECT" override that used to sit here is
-  // gone: direct mode now loads the purpose-built FrameGM base above,
+  // gone: direct mode now loads the purpose-built FrameGm base above,
   // so there is no dispatch doctrine left to countermand.)
 
   const roster = buildPartyRoster(opts);

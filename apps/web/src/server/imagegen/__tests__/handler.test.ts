@@ -7,6 +7,7 @@ import type { BusEvent } from "../../eventBus";
 import { startImageGenHandler } from "../handler";
 import { ImageGenJobStore } from "../job-store";
 import type { MediaEntry } from "@mythxengine/storage";
+import { DEFAULT_IMAGE_GEN_SETTINGS, ImageGenSettingsSchema } from "@mythxengine/tools";
 import type { ImageGenConfig } from "@mythxengine/types";
 
 const SESSION_ID = "image-session";
@@ -821,5 +822,69 @@ describe("standalone image job lifecycle", () => {
     store.close();
     await bus.close();
     rmSync(directory, { recursive: true, force: true });
+  });
+});
+
+describe("invalid stored image settings", () => {
+  // The real failure: a stale imagegen-config.json (e.g. the retired `quality`
+  // key) makes getRuntimeImageGenConfig throw a ZodError on every read.
+  function throwingGetConfig(): () => ImageGenConfig {
+    const parsed = ImageGenSettingsSchema.safeParse({
+      ...DEFAULT_IMAGE_GEN_SETTINGS,
+      quality: "lightning",
+    });
+    if (parsed.success) throw new Error("expected the retired quality key to be rejected");
+    return () => {
+      throw parsed.error;
+    };
+  }
+
+  it("starts the handler anyway and logs the reason without any settings values", () => {
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    cleanups.push(() => consoleWarn.mockRestore());
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+
+    const { stop } = harness(fetchImpl, 1_000, async () => undefined, throwingGetConfig());
+
+    expect(stop).toBeTypeOf("function");
+    const line = consoleWarn.mock.calls
+      .map((call) => String(call[0]))
+      .find((message) => message.includes("Handler started"));
+    expect(line).toContain("image generation unconfigured");
+    expect(line).toContain("invalid image generation settings");
+    expect(line).toContain("unrecognized_keys: quality");
+    expect(line).not.toContain("lightning");
+  });
+
+  it("fails each job as INVALID_PARAMS, never GPU_ERROR or an unhandled rejection", async () => {
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    cleanups.push(() => consoleWarn.mockRestore());
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    cleanups.push(() => consoleError.mockRestore());
+    const unhandledRejection = vi.fn();
+    process.on("unhandledRejection", unhandledRejection);
+    cleanups.push(() => process.off("unhandledRejection", unhandledRejection));
+    const fetchImpl = vi.fn(async () => pngResponse()) as typeof fetch;
+    const { bus, store } = harness(fetchImpl, 1_000, async () => undefined, throwingGetConfig());
+    const terminal = waitForTerminal(bus, "stale-settings");
+
+    bus.publish("imagegen:requests", requestEvent("stale-settings"));
+
+    const event = await terminal;
+    expect(event.type).toBe("IMAGEGEN_ERROR");
+    expect(event.payload).toMatchObject({
+      requestId: "stale-settings",
+      error:
+        "Image generation settings are invalid (unrecognized_keys: quality); fix Settings → Image Gen",
+      code: "INVALID_PARAMS",
+    });
+    expect((event.payload as { code?: string }).code).not.toBe("GPU_ERROR");
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(store.get("stale-settings", SESSION_ID)?.error?.code).toBe("INVALID_PARAMS");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(unhandledRejection).not.toHaveBeenCalled();
+    expect(
+      consoleError.mock.calls.some((call) => String(call[0]).includes("Unhandled error"))
+    ).toBe(false);
   });
 });

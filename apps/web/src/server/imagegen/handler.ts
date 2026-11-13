@@ -22,7 +22,7 @@ import {
   optionalNonNegativeNumber,
   readImageDimensions,
 } from "@mythxengine/tools";
-import type { ImageGenerationProvenance } from "@mythxengine/types";
+import type { ImageGenConfig, ImageGenerationProvenance } from "@mythxengine/types";
 import { z } from "zod";
 import { type EventBusProvider, type BusEvent } from "../eventBus";
 import { DATA_DIR } from "../../lib/data-paths";
@@ -137,6 +137,24 @@ class ClassifiedImageGenError extends Error {
     super(message);
     this.name = "ClassifiedImageGenError";
   }
+}
+
+/**
+ * One-line reason for an unreadable imagegen-config.json, built from Zod issue
+ * codes and paths (or a non-Zod error's own message) — never from the stored
+ * values, so no URL or credential reaches a log line or a bus payload.
+ */
+function invalidSettingsReason(err: unknown): string {
+  if (err instanceof z.ZodError) {
+    return err.issues
+      .map((issue) => {
+        const where =
+          issue.code === "unrecognized_keys" ? issue.keys.join(", ") : issue.path.join(".");
+        return where ? `${issue.code}: ${where}` : issue.code;
+      })
+      .join("; ");
+  }
+  return err instanceof Error ? err.message : String(err);
 }
 
 /**
@@ -363,7 +381,17 @@ async function processRequest(
     // Read per request so a Settings change applies to the next job. This
     // handler speaks pixelgen's API only; an images-API-only setup has no
     // pixelgen URL and is refused here rather than sent to a guessed host.
-    const igCfg = runtime.getConfig();
+    // A stored settings file the schema rejects fails the job the same way an
+    // absent provider does — a misconfiguration, never a provider fault.
+    let igCfg: ImageGenConfig;
+    try {
+      igCfg = runtime.getConfig();
+    } catch (err) {
+      throw new ClassifiedImageGenError(
+        `Image generation settings are invalid (${invalidSettingsReason(err)}); fix Settings → Image Gen`,
+        "INVALID_PARAMS"
+      );
+    }
     if (!igCfg.pixelgenUrl) {
       throw new ClassifiedImageGenError(
         "No pixelgen server is configured (Settings → Image Gen, or PIXELGEN_URL)",
@@ -629,10 +657,19 @@ export function startImageGenHandler(
   jobStore.recoverInterrupted(now());
   jobStore.pruneTerminal(now() - JOB_RETENTION_MS);
 
-  const initial = runtime.getConfig().pixelgenUrl;
-  console.log(
-    `[ImageGen] Handler started — pixelgen ${initial ? `at ${initial}` : "not configured"} (re-read per request)`
-  );
+  // Broken stored settings turn image generation off; they must not stop the
+  // server (startImageGenHandler is on main()'s startup path). Each job
+  // re-reads the file, so fixing it in Settings recovers without a restart.
+  try {
+    const initial = runtime.getConfig().pixelgenUrl;
+    console.log(
+      `[ImageGen] Handler started — pixelgen ${initial ? `at ${initial}` : "not configured"} (re-read per request)`
+    );
+  } catch (err) {
+    console.warn(
+      `[ImageGen] Handler started — image generation unconfigured: invalid image generation settings (${invalidSettingsReason(err)})`
+    );
+  }
 
   const unsub = eventBus.subscribe("imagegen:requests", (event: BusEvent) => {
     const request = event.payload as { requestId?: string } | undefined;

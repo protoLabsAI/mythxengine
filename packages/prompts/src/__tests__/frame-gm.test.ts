@@ -25,25 +25,25 @@ const MAX_BYTES = 8192;
 
 describe("Frame GM prompt", () => {
   it("loads via getRawPrompt and matches raw/frame/gm.md exactly", async () => {
-    const prompt = await getRawPrompt(PromptName.FrameGM);
+    const prompt = await getRawPrompt(PromptName.FrameGm);
     expect(prompt.length).toBeGreaterThan(0);
     expect(prompt).toBe(readFileSync(GM_MD_PATH, "utf-8"));
   });
 
   it(`is under ${MAX_BYTES} bytes`, async () => {
-    const prompt = await getRawPrompt(PromptName.FrameGM);
+    const prompt = await getRawPrompt(PromptName.FrameGm);
     expect(Buffer.byteLength(prompt, "utf-8")).toBeLessThan(MAX_BYTES);
   });
 
   it("contains none of the banned chat-era doctrine strings", async () => {
-    const prompt = await getRawPrompt(PromptName.FrameGM);
+    const prompt = await getRawPrompt(PromptName.FrameGm);
     for (const banned of BANNED_DOCTRINE) {
       expect(prompt).not.toContain(banned);
     }
   });
 
   it("keeps the direct-narration contract and the surviving rulings", async () => {
-    const prompt = await getRawPrompt(PromptName.FrameGM);
+    const prompt = await getRawPrompt(PromptName.FrameGm);
     // One beat of second-person, present-tense prose, written directly.
     expect(prompt).toContain("2–5 sentences of second-person, present-tense prose");
     // Rulings carried over from the chat-era slab.

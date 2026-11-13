@@ -595,7 +595,7 @@ async function main() {
     console.log(`> Database: ${DB_PATH}`);
   });
 }
-void main().catch(() => {
-  console.error("[server] startup unavailable");
+void main().catch((err) => {
+  console.error("[server] fatal startup error:", err);
   process.exit(1);
 });
