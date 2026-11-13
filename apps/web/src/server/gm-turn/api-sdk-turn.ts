@@ -5,6 +5,7 @@ import {
   streamText,
   type LanguageModel,
   type ModelMessage,
+  type SystemModelMessage,
   type ToolCallPart,
 } from "ai";
 import {
@@ -73,6 +74,62 @@ function normalizeSteps(
 }
 
 /**
+ * Anthropic's one cache-write marker. Attached to the stable system block and
+ * to the trailing prompt message so the provider writes an ephemeral cache
+ * entry for everything up to that point; a matching later request reads it.
+ * Other providers ignore `providerOptions.anthropic`.
+ */
+const ANTHROPIC_CACHE_CONTROL = {
+  anthropic: { cacheControl: { type: "ephemeral" } },
+} as const satisfies ModelMessage["providerOptions"];
+
+/**
+ * Build the system prompt as two ordered blocks: the session-stable block
+ * first, carrying the cache breakpoint, then the per-turn block with none.
+ * Anthropic caches tools → system → messages in order, so the stable block
+ * must lead for its cached prefix to survive across a session's turns.
+ *
+ * The per-turn block is dropped when empty rather than sent as an empty
+ * system message. When the OAuth middleware later prepends the Claude Code
+ * identity as its own leading block, the cache breakpoint still follows it.
+ */
+function toSystemMessages(system: HostGMTurnRequest["system"]): SystemModelMessage[] {
+  const blocks: SystemModelMessage[] = [
+    { role: "system", content: system.stable, providerOptions: ANTHROPIC_CACHE_CONTROL },
+  ];
+  if (system.perTurn) {
+    blocks.push({ role: "system", content: system.perTurn });
+  }
+  return blocks;
+}
+
+/** Strip any Anthropic cache breakpoint a message is already carrying. */
+function withoutAnthropicCacheControl(message: ModelMessage): ModelMessage {
+  const anthropic = message.providerOptions?.anthropic;
+  if (!anthropic || !("cacheControl" in anthropic)) return message;
+  const { cacheControl: _dropped, ...rest } = anthropic;
+  return { ...message, providerOptions: { ...message.providerOptions, anthropic: rest } };
+}
+
+/**
+ * Move the message cache breakpoint onto the final message of the step.
+ * Clears any earlier breakpoint first so a request never exceeds Anthropic's
+ * 4-breakpoint ceiling: with the stable system block this keeps the total at
+ * exactly two. Each later step caches further down the growing transcript, so
+ * steps 2+ read the prior steps from cache instead of re-billing them.
+ */
+function withTrailingCacheBreakpoint(messages: readonly ModelMessage[]): ModelMessage[] {
+  const cleaned = messages.map(withoutAnthropicCacheControl);
+  const last = cleaned.length - 1;
+  if (last < 0) return cleaned;
+  cleaned[last] = {
+    ...cleaned[last],
+    providerOptions: { ...cleaned[last].providerOptions, ...ANTHROPIC_CACHE_CONTROL },
+  };
+  return cleaned;
+}
+
+/**
  * Bind the currently selected API model to the provider-neutral turn port.
  * Selection remains deliberately fixed to this adapter in frame/executor.ts;
  * native activation belongs to #666; the host ledger wraps this adapter.
@@ -82,6 +139,11 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
     transport: "api-sdk",
     async run(request: HostGMTurnRequest): Promise<HostGMTurnResult> {
       const messages: ModelMessage[] = request.messages;
+      // Two ordered system blocks: the session-stable block carries the
+      // Anthropic cache breakpoint, the per-turn block carries none. Reused
+      // verbatim by the narration recovery pass below so it reads the same
+      // cached prefix.
+      const system = toSystemMessages(request.system);
       const tools = toAISDKTools(request.tools, request.toolContext, request.executeTool, {
         name: "frame:tool",
         phase: "RESOLVE",
@@ -99,11 +161,11 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
 
       const result = streamText({
         model,
-        system: request.system,
+        system,
         messages,
         tools,
         stopWhen: stepCountIs(request.stepCap),
-        prepareStep: async () => ({
+        prepareStep: async ({ messages: stepMessages }) => ({
           // The provider sees only the host-selected subset for this step.
           // De-duplicate and intersect defensively so a faulty resolver cannot
           // expand the fixed turn-level allowlist.
@@ -112,6 +174,12 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
               (await request.resolveActiveToolNames()).filter((name) => allowedToolNames.has(name))
             ),
           ],
+          // Cache breakpoint on the step's last message. On step 1 it marks
+          // the current input; on later steps it walks forward over the
+          // accumulated tool transcript, so each step reads the previous
+          // ones from cache. Exactly one message breakpoint plus the stable
+          // system block = two per request, under Anthropic's max of four.
+          messages: withTrailingCacheBreakpoint(stepMessages),
         }),
         experimental_transform: channelMarkerTransform(),
         abortSignal: request.signal,
@@ -242,7 +310,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
           const followup = streamText({
             model,
             experimental_transform: channelMarkerTransform(),
-            system: request.system,
+            system,
             messages: followupMessages,
             tools,
             activeTools: [],

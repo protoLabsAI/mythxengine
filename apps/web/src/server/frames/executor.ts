@@ -538,6 +538,12 @@ export async function runFrameTurn(
     }
   }
 
+  // The "now" block is per-turn (time, location, live clock ids), so it
+  // rides in the dynamic half rather than the cached static one. Kept out
+  // of frameInstruction below, which must stay byte-stable for the session
+  // so Anthropic can cache it.
+  const nowBlock = nowLines.length > 0 ? ["Current frame state:", ...nowLines].join("\n") : "";
+
   const frameInstruction = [
     "",
     "## FRAME TURN MODE",
@@ -547,7 +553,6 @@ export async function runFrameTurn(
     "no questions like 'what do you do?' — the frame UI provides the",
     "action affordances. After your final tool call you MUST write the",
     "narration beat — never end the turn on a tool call alone.",
-    ...(nowLines.length > 0 ? ["", "Current frame state:", ...nowLines] : []),
     "",
     "Offer the player their next moves:",
     "- Call `suggest_actions` once per turn with 2-4 concrete things they",
@@ -586,6 +591,18 @@ export async function runFrameTurn(
     "  panel follows. Combat stays at its current location: while that tool",
     "  is unavailable, do not move the party to another location.",
   ].join("\n");
+
+  // The system prompt split by cache lifetime (#907). `stable` is the
+  // pinned slab plus the frame-turn instructions — both fixed for the
+  // session, so the transport puts the Anthropic cache breakpoint there and
+  // every later turn reuses that prefix. `perTurn` is the state/history
+  // snapshot plus the "now" block, which changes each turn and is never
+  // cached. They must NOT be concatenated into one block, or the whole
+  // thing would change every turn and cache nothing.
+  const stableSystem = `${staticPart}\n\n${frameInstruction}`;
+  const perTurnSystem = [dynamicPart, nowBlock].filter(Boolean).join("\n\n");
+  // The whole prompt the model actually sees, for the training corpus.
+  const fullSystemPrompt = perTurnSystem ? `${stableSystem}\n\n${perTurnSystem}` : stableSystem;
 
   // Conversation memory: replay the last FRAME_REPLAY_WINDOW played
   // frames as alternating user (stored player input) / assistant (the
@@ -694,7 +711,7 @@ export async function runFrameTurn(
     // from the path players don't use.
     trainingTurn = startTrainingTurn(ctx, {
       sessionId,
-      systemPrompt: `${staticPart}\n\n${dynamicPart}${frameInstruction}`,
+      systemPrompt: fullSystemPrompt,
       transport: "frame",
       messageCount: messages.length,
       worldPackId,
@@ -724,7 +741,7 @@ export async function runFrameTurn(
     // child spans parent to it instead of starting new root traces.
     const turnResult = await turnSpan.runInContext(() =>
       turnPort.run({
-        system: `${staticPart}\n\n${dynamicPart}${frameInstruction}`,
+        system: { stable: stableSystem, perTurn: perTurnSystem },
         messages,
         tools,
         resolveActiveToolNames,

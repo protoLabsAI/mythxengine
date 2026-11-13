@@ -426,7 +426,8 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       { turnPort, signal: abort.signal, executeTool }
     );
 
-    expect(request?.system).toContain("## FRAME TURN MODE");
+    // The frame-turn instructions live in the session-stable (cached) half.
+    expect(request?.system.stable).toContain("## FRAME TURN MODE");
     expect(request?.messages.at(-1)).toEqual({ role: "user", content: "Open the hatch" });
     expect(request?.tools.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(["start_dialogue", "suggest_actions", "load_skill"])

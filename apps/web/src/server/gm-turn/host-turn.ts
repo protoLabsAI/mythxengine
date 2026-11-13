@@ -50,8 +50,22 @@ export type HostGMTurnToolExecutor = (call: {
   execute: () => Promise<unknown>;
 }) => Promise<unknown>;
 
+/**
+ * The system prompt split into its two cache lifetimes. `stable` is fixed
+ * for the whole session (the pinned rules/templates/roster slab plus the
+ * frame-turn instructions); `perTurn` is the part that changes every turn
+ * (the session/world snapshot, history, and the "now" time/clock block).
+ * The transport caches `stable` so a session's turns reuse that prefix, and
+ * never folds `perTurn` into it — concatenating them would make the whole
+ * block change every turn and cache nothing.
+ */
+export interface HostGMTurnSystem {
+  stable: string;
+  perTurn: string;
+}
+
 export interface HostGMTurnRequest {
-  system: string;
+  system: HostGMTurnSystem;
   messages: HostGMTurnMessage[];
   /** Host-selected definitions; the transport must not expand this allowlist. */
   tools: readonly DispatchableSharedTool[];
