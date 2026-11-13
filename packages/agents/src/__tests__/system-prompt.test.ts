@@ -286,11 +286,10 @@ describe("buildSystemPrompt — compressed skills index", () => {
       "structured back-and-forth conversation",
     ],
     "image-generation": [
-      "generate_portrait",
-      "generate_item_art",
+      "new scene",
       "new named NPC",
-      "mid-session",
-      "add_npc → portrait → showDialogue",
+      "notable item",
+      "generated automatically",
     ],
     "player-interaction": [
       "structured question",
