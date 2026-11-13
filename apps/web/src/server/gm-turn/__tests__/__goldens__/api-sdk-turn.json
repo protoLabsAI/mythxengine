@@ -53,7 +53,18 @@
       "messages": [
         {
           "role": "system",
+          "providerOptions": {
+            "anthropic": {
+              "cacheControl": {
+                "type": "ephemeral"
+              }
+            }
+          },
           "content": "Fixture system prompt"
+        },
+        {
+          "role": "system",
+          "content": "Fixture per-turn state"
         },
         {
           "role": "user",
@@ -75,6 +86,13 @@
         },
         {
           "role": "user",
+          "providerOptions": {
+            "anthropic": {
+              "cacheControl": {
+                "type": "ephemeral"
+              }
+            }
+          },
           "content": [
             {
               "type": "text",
@@ -94,7 +112,18 @@
       "messages": [
         {
           "role": "system",
+          "providerOptions": {
+            "anthropic": {
+              "cacheControl": {
+                "type": "ephemeral"
+              }
+            }
+          },
           "content": "Fixture system prompt"
+        },
+        {
+          "role": "system",
+          "content": "Fixture per-turn state"
         },
         {
           "role": "user",
@@ -139,6 +168,13 @@
         },
         {
           "role": "tool",
+          "providerOptions": {
+            "anthropic": {
+              "cacheControl": {
+                "type": "ephemeral"
+              }
+            }
+          },
           "content": [
             {
               "type": "tool-result",
