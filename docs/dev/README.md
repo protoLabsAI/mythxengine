@@ -73,7 +73,7 @@ pnpm install
 pnpm build
 
 # Type check (uses tsgo for fast checking)
-pnpm tsgo --noEmit
+pnpm typecheck:fast
 
 # Run Storybook
 pnpm storybook

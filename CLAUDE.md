@@ -11,8 +11,8 @@ pnpm install
 # Build all packages
 pnpm build
 
-# Type check (uses tsgo for fast type checking)
-pnpm tsgo --noEmit
+# Type check (tsgo, per package)
+pnpm typecheck:fast
 
 # Run tests
 pnpm test
@@ -38,8 +38,10 @@ mythxengine/
 │   ├── engine/          # Pure game mechanics (RNG, dice, combat)
 │   ├── tools/           # Transport-agnostic shared tools
 │   ├── mcp-server/      # MCP server with tools and state
-│   ├── storage/         # File-based persistence managers
+│   ├── storage/         # SQLite persistence (mythx.db) + on-disk media
 │   ├── prompts/         # Agent prompts with Langfuse integration
+│   ├── agents/          # LangGraph world-generation pipeline + shared AI runtime helpers
+│   ├── rulebook/        # Structured rulebook; canonical spec of the mechanics (`lookup_rule`)
 │   └── worlds/          # World pack schemas and definitions
 ├── plugins/             # Claude Code plugins (skills, subagents)
 ├── docs/                # Documentation
@@ -83,11 +85,10 @@ harnesses; 404 on unknown id) and the frame-loop routes below.
 
 ### Frame Loop (current play surface)
 
-The play surface pivoted (2026-06-10) from the chat-stream SoloView to a
-**frame loop**: one composed retro screen per turn instead of a scrolling
-transcript. It is the only play surface: the chat SoloView and the
-`/api/chat` GM route were retired (#872, decided in #863), and every
-session routes to `/frame/[sessionId]`. New games start at `/new-game`.
+The play surface is the **frame loop**: one composed retro screen per
+turn instead of a scrolling transcript. It is the only play surface —
+every session routes to `/frame/[sessionId]`, and new games start at
+`/new-game`. There is no chat play surface or `/api/chat` GM route.
 
 Pipeline:
 
@@ -174,7 +175,7 @@ presentation model.
 - `list_characters` - List all characters in session
 - `delete_character` - Remove a character
 
-### Inventory Tools (9)
+### Inventory Tools (10)
 
 - `upgrade_inventory` - Convert a character from narrative to itemized inventory mode
 - `list_inventory` - List items, equipped status, weight, and gold
@@ -185,6 +186,7 @@ presentation model.
 - `unequip_item` - Unequip an item (stays in inventory)
 - `use_item` - Use a consumable and apply its effects
 - `transfer_item` - Move an item between characters or party inventory
+- `repair_item` - Repair a character's broken armor (charge the cost in the fiction first)
 
 ### Session Tools (9)
 
@@ -642,32 +644,11 @@ const suggestedMoves = result.outcome === "partial" || result.outcome === "failu
 
 ### Tool Organization
 
-Tools are organized by domain:
-
-```
-tools/
-├── index.ts              # Registry factory, exports all tools
-├── dice/                 # Dice rolling and tests
-├── stress/               # Push, resist, flashback, recover
-├── characters/           # Character CRUD
-├── sessions/             # Session management
-├── combat/               # Combat tracker
-├── time/                 # Game time management
-├── players/              # Multi-player support
-├── turns/                # Turn coordination
-├── clocks/               # Situation clocks + auto-tick
-├── leads/                # Lead/clue discovery
-├── relationships/        # NPC relationships
-├── gm-guidance/          # Contextual GM advice
-├── scene-framing/        # Scene pacing
-├── encounters/           # Encounter generation
-├── investigation/        # Mystery tracking
-├── portable-clues/       # Flexible clues
-├── engagement/           # Engagement hooks
-├── generation/           # World generation tools
-├── expansion/            # World expansion tools
-└── worldpack/            # World pack management
-```
+Shared tools live one directory per domain under `packages/tools/src/`
+(`dice/`, `combat/`, `inventory/`, `shop/`, `clocks/`, …), named after the
+MCP Tools sections above. Tools not yet migrated (world expansion,
+augmentation, books, parts of world-pack management) live under
+`packages/mcp-server/src/tools/`.
 
 ## React Patterns
 
@@ -820,10 +801,6 @@ which is wrong.
 
 3. **Don't go more than 2 deep.** Each level adds a rebase step;
    three levels means three force-pushes when the bottom merges.
-
-Graphite (`gt`) automates this loop via `gt sync` after a parent
-merges, but the org's plan is paid and currently expired — the
-manual rebase pattern above is what we use.
 
 > If multiple stacked PRs are in flight and the bottom one merges,
 > rebase from bottom-up — rebase the next-up branch onto `main`
