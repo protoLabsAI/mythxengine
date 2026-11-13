@@ -92,16 +92,19 @@ describe("gameplay hot set (#907 L2)", () => {
     );
   });
 
-  it.each(PHASES)("keeps the director state-tracking tools the system prompt instructs in %s", (phase) => {
-    // The system prompt instructs calling these after each beat
-    // (update_companion_state after loyalty/mood shifts; update_pacing_state
-    // in the pacing slab). Dropping either from the hot set makes the
-    // instruction dead text or a tool-call error at runtime — the #907
-    // regression this asserts against.
-    expect(getActiveToolNames(phase)).toEqual(
-      expect.arrayContaining(["update_companion_state", "update_pacing_state"])
-    );
-  });
+  it.each(PHASES)(
+    "keeps the director state-tracking tools the system prompt instructs in %s",
+    (phase) => {
+      // The system prompt instructs calling these after each beat
+      // (update_companion_state after loyalty/mood shifts; update_pacing_state
+      // in the pacing slab). Dropping either from the hot set makes the
+      // instruction dead text or a tool-call error at runtime — the #907
+      // regression this asserts against.
+      expect(getActiveToolNames(phase)).toEqual(
+        expect.arrayContaining(["update_companion_state", "update_pacing_state"])
+      );
+    }
+  );
 
   it("keeps the load-bearing phase tools the frame prompt instructs", () => {
     expect(getActiveToolNames("exploration")).toEqual(
@@ -182,7 +185,10 @@ describe("frame prompt / tool-set agreement (#907 L2)", () => {
   const DOCS: Record<string, string> = {
     "frame/gm.md": readFileSync(resolve(PROMPTS_SRC, "raw/frame/gm.md"), "utf-8"),
     "engine-flows.md": readFileSync(resolve(PROMPTS_SRC, "skills/engine-flows.md"), "utf-8"),
-    "image-generation.md": readFileSync(resolve(PROMPTS_SRC, "skills/image-generation.md"), "utf-8"),
+    "image-generation.md": readFileSync(
+      resolve(PROMPTS_SRC, "skills/image-generation.md"),
+      "utf-8"
+    ),
   };
 
   // Every tool name the shared registry ships — the universe a backticked
