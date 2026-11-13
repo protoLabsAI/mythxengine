@@ -65,7 +65,7 @@ export const modifyGoldTool = defineSharedTool({
     // Require itemized inventory
     if (!hasItemizedInventory(character)) {
       throw new Error(
-        `Character '${character.name}' is in narrative inventory mode (no itemized inventory). Narrate the change instead.`
+        `Character '${character.name}' is in narrative inventory mode (no itemized inventory). If upgrade_inventory is available, call it first; otherwise narrate the change.`
       );
     }
 
