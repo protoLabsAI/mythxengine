@@ -100,6 +100,21 @@ describe("import_world_pack", () => {
     expect(String(error)).not.toContain("PROBE-SECRET-42");
   });
 
+  it("names the path and expected type for a wrong-typed field", async () => {
+    const pack = structuredClone(await packs.get(sourceId))!;
+    // `meta.name` must be a string; a number is an invalid_type issue.
+    const wrongType = { ...pack, meta: { ...pack.meta, name: 123 as unknown as string } };
+
+    const error = await run(importPack, { pack: wrongType, packId: "wrong-type" }).catch(
+      (e: Error) => e
+    );
+
+    expect(String(error)).toMatch(/meta\.name: expected string/);
+    // zod 4 dropped issue.received; the message must not depend on it.
+    expect(String(error)).not.toMatch(/, got /);
+    expect(await packs.get("wrong-type")).toBeNull();
+  });
+
   it("keeps a relative path inside the export directory", async () => {
     await expect(run(importPack, { path: "../outside.json" })).rejects.toThrow(
       /must stay inside the export directory/
