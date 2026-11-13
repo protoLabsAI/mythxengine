@@ -101,10 +101,19 @@ function setup() {
 const swing = AttackInputSchema.parse({ sessionId: "s1", attackerId: "pc", defenderId: "thug" });
 
 describe("attack with an inventory weapon", () => {
-  it("still refuses an unarmed character, with advice the gameplay set can follow", async () => {
-    await expect(attackTool.handler(swing, setup())).rejects.toThrow(
-      /no weapons.*roll_test and damage_character/
+  it("still refuses an unarmed character, with a next step for both transports", async () => {
+    const error = await attackTool.handler(swing, setup()).then(
+      () => null,
+      (e: unknown) => (e as Error).message
     );
+    expect(error).toBeTruthy();
+    // Frame-GM hot set: roll_test + damage_character are both offered in gameplay.
+    expect(error).toMatch(/roll_test and damage_character/);
+    // MCP client with the full registry: the inventory tools arm the character (#812),
+    // so the error points there too.
+    expect(error).toContain("upgrade_inventory");
+    expect(error).toContain("add_item");
+    expect(error).toContain("equip_item");
   });
 
   it("swings a weapon armed only through the inventory tools", async () => {

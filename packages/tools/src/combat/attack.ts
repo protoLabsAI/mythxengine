@@ -397,7 +397,8 @@ export const attackTool = defineSharedTool({
       if (allWeapons.length === 0) {
         throw new Error(
           `${attacker.name} has no weapons. Pass weapons at character creation, ` +
-            `or resolve the blow with roll_test and damage_character instead.`
+            `or equip one with the inventory tools if available (upgrade_inventory, then add_item and equip_item); ` +
+            `otherwise resolve the blow with roll_test and damage_character.`
         );
       }
       const available = allWeapons.map((w, i) => `[${i}] ${w.name}`).join(", ");
