@@ -167,12 +167,17 @@ function providerToolNames(model: MockLanguageModelV3, step: number): string[] {
 }
 
 describe("runFrameTurn in a world without the FitD layer (#815)", () => {
+  // The gated stress-spend tools. flashback is gated the same way but was
+  // dropped from the per-step hot set (#907 L2), so it is never offered —
+  // only push_roll / resist_consequence ride in the exploration tool list.
   const STRESS_SPEND = ["push_roll", "resist_consequence", "flashback"];
+  const OFFERED_SPENDS = ["push_roll", "resist_consequence"];
 
   it("offers the stress-spend tools by default", async () => {
     const model = scriptedModel([{ text: "Nothing stirs." }]);
     await runFrameTurn(sessionId, { text: "Wait" });
-    expect(providerToolNames(model, 0)).toEqual(expect.arrayContaining(STRESS_SPEND));
+    expect(providerToolNames(model, 0)).toEqual(expect.arrayContaining(OFFERED_SPENDS));
+    expect(providerToolNames(model, 0)).not.toContain("flashback");
   });
 
   it("registers none of them, and asks for test-only stakes", async () => {
@@ -309,11 +314,12 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       expect(frame.shop).toBeUndefined();
       expect(frame.rest).toBeUndefined();
       expect((await projectGameFrame(sessionId))?.sceneType).toBe("combat");
-      if (scene === "rest" && combatFirst) {
-        expect(JSON.stringify(model.doStreamCalls.at(-1)?.prompt)).toContain(
-          "unavailable tool 'take_rest'"
-        );
-      }
+      // The tool list is pinned to the turn-start (exploration) phase for the
+      // whole turn, so the scene tool is offered on every step even after
+      // start_combat flips the flag — but persisted combat still wins the
+      // frame. (It used to be rejected as an "unavailable tool" once combat
+      // went active mid-turn; that per-step refresh is gone with #907 L2.)
+      expect(providerToolNames(model, model.doStreamCalls.length - 1)).not.toContain("attack");
     }
   );
 
@@ -574,7 +580,12 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     });
   });
 
-  it("refreshes exploration, combat, and postcombat tools from authoritative state", async () => {
+  it("pins the turn's tool list to the turn-start phase even when combat flips mid-turn", async () => {
+    // The turn starts in exploration (no active combat). A start_combat
+    // mid-turn flips the session's combat flag, but the provider must still
+    // see the SAME exploration tool list on every step so the tool block is
+    // byte-identical across the turn and the Anthropic tool cache survives
+    // (#907 L2). The phase change takes effect on the NEXT turn.
     const model = scriptedModel([
       { call: { name: "load_skill", input: { name: "combat-runner" } } },
       {
@@ -587,43 +598,43 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
           },
         },
       },
-      { call: { name: "end_combat", input: { sessionId: "model-made", outcome: "victory" } } },
-      { text: "The raider lowers the knife and backs into the rain." },
+      // A tool-capable step AFTER the flag flipped — still exploration-pinned.
+      { call: { name: "advance_time", input: { sessionId: "model-made", minutes: 10 } } },
+      { text: "The raider circles, blade low, as the minutes bleed away." },
     ]);
 
-    const frame = await runFrameTurn(sessionId, { text: "Drive the raider off" });
+    const frame = await runFrameTurn(sessionId, { text: "Face the raider" });
 
-    expect(providerToolNames(model, 0)).toEqual(
-      expect.arrayContaining(["start_combat", "browse_shop"])
+    // The flip genuinely happened: combat is active in storage by turn end.
+    expect(stored().combat).toMatchObject({ active: true });
+
+    // Every step advertised the identical list.
+    const perStep = [0, 1, 2, 3].map((step) => providerToolNames(model, step));
+    for (const names of perStep) expect(names).toEqual(perStep[0]);
+
+    // Pinned to exploration on every step: scene openers present, combat-only
+    // tools absent even on the steps AFTER start_combat flipped the flag, and
+    // world-gen never leaks.
+    expect(perStep[0]).toEqual(
+      expect.arrayContaining(["start_combat", "browse_shop", "take_rest", "set_party_location"])
     );
-    expect(providerToolNames(model, 0)).not.toContain("end_combat");
-    expect(providerToolNames(model, 0)).not.toContain("generate_world_images");
-    expect(providerToolNames(model, 1)).toEqual(
-      expect.arrayContaining(["start_combat", "browse_shop"])
-    );
-    expect(providerToolNames(model, 2)).toEqual(expect.arrayContaining(["attack", "end_combat"]));
-    expect(providerToolNames(model, 2)).not.toContain("browse_shop");
-    expect(providerToolNames(model, 2)).not.toContain("set_party_location");
-    expect(providerToolNames(model, 2)).not.toContain("generate_world_images");
-    expect(JSON.stringify(model.doStreamCalls[2].prompt)).toContain(
-      "Combat stays at its current location"
-    );
-    expect(providerToolNames(model, 3)).toEqual(
-      expect.arrayContaining(["start_combat", "browse_shop"])
-    );
-    expect(providerToolNames(model, 3)).toContain("set_party_location");
-    expect(providerToolNames(model, 3)).not.toContain("end_combat");
-    expect(stored().combat).toBeNull();
-    expect(frame.narration).toBe("The raider lowers the knife and backs into the rain.");
+    for (const names of perStep) {
+      expect(names).not.toContain("attack");
+      expect(names).not.toContain("end_combat");
+      expect(names).not.toContain("roll_initiative");
+      expect(names).not.toContain("generate_world_images");
+    }
+
+    expect(frame.narration).toBe("The raider circles, blade low, as the minutes bleed away.");
     expect(finished()[0].payload).toMatchObject({
       outcome: "ok",
       finishReason: "stop",
       stepCount: 4,
-      toolsUsed: ["load_skill", "start_combat", "end_combat"],
+      toolsUsed: ["load_skill", "start_combat", "advance_time"],
     });
   });
 
-  it("keeps a transition committed and reports the real failure after the refreshed step", async () => {
+  it("keeps a mid-turn transition committed and reports the real failure", async () => {
     const model = scriptedModel([
       { call: { name: "load_skill", input: { name: "combat-runner" } } },
       {
@@ -643,8 +654,14 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       "Synthetic post-transition failure"
     );
 
-    expect(providerToolNames(model, 2)).toEqual(expect.arrayContaining(["attack", "end_combat"]));
-    expect(providerToolNames(model, 2)).not.toContain("browse_shop");
+    // start_combat committed (combat is active), but the tool list stays
+    // pinned to the turn-start exploration phase — the step after the
+    // transition still never sees the combat-only tools.
+    expect(providerToolNames(model, 2)).toEqual(
+      expect.arrayContaining(["start_combat", "browse_shop"])
+    );
+    expect(providerToolNames(model, 2)).not.toContain("attack");
+    expect(providerToolNames(model, 2)).not.toContain("end_combat");
     expect(stored().combat).toMatchObject({ active: true });
     expect(stored().worldState).not.toHaveProperty("lastFrame");
     expect(finished()[0].payload).toMatchObject({ outcome: "error", finishReason: "error" });

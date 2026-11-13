@@ -625,18 +625,23 @@ export async function runFrameTurn(
   }
   messages.push({ role: "user", content: input.text });
 
-  // Register only the bounded gameplay union with the transport. Before each
-  // provider step the resolver below narrows this to the current phase after
-  // re-reading session state. A start_combat/end_combat result therefore
-  // changes the tools visible on the following step without exposing world-gen.
-  // Tools the world can't use (stress spends, say) are never registered.
+  // Register the bounded gameplay union with the transport, then pin the
+  // active subset to the turn-start phase and return that SAME list on every
+  // step. The transport calls resolveActiveToolNames before each provider step;
+  // because the list never changes mid-turn, the tool block stays byte-identical
+  // across the turn's steps and the Anthropic tool cache survives a multi-step
+  // turn (#907 lever 2 — the exploration set was ~50 tools / ~12.3K tokens, about
+  // 57% of the cached prefix). A start_combat/end_combat mid-turn no longer swaps
+  // the visible tools: the phase change takes effect on the NEXT turn, which
+  // resolves its own phase at its own turn start. The union never exposes
+  // world-gen, and tools the world can't use (stress spends, say) are never
+  // registered.
   const tools = getToolDefinitionsForPhases(allSharedTools, ["exploration", "combat"], fitd);
-  const resolveActiveToolNames = async (): Promise<string[]> => {
-    const current = await ctx.sessions.get(sessionId);
-    if (!current) throw new Error(`Session disappeared during turn: ${sessionId}`);
-    const phase: GamePhase = current.combat?.active ? "combat" : "exploration";
-    return getActiveToolDefinitions(tools, phase, fitd).map((definition) => definition.name);
-  };
+  const turnPhase: GamePhase = session.combat?.active ? "combat" : "exploration";
+  const activeToolNames = getActiveToolDefinitions(tools, turnPhase, fitd).map(
+    (definition) => definition.name
+  );
+  const resolveActiveToolNames = (): string[] => activeToolNames;
 
   // ── Streaming plumbing ───────────────────────────────────────────────
   // Narration deltas go out on the session chat channel as they arrive,
