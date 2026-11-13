@@ -5,6 +5,7 @@ import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
+import { sessionPlayHref } from "@/lib/flags";
 
 /**
  * Session status types
@@ -177,10 +178,10 @@ export function SessionCard({
     </PixelMotion>
   );
 
-  // If joinable and active, wrap in link
+  // If joinable and active, wrap in link to the frame-loop play surface
   if (joinable && status === "active" && !isFull) {
     return (
-      <Link href={`/world/default/session/${id}`} className="block">
+      <Link href={sessionPlayHref(id)} className="block">
         {content}
       </Link>
     );

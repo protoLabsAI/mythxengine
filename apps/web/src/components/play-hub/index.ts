@@ -5,7 +5,6 @@
  */
 
 export { SessionCard, SessionCardSkeleton, type SessionCardProps, type SessionStatus } from "./SessionCard";
-export { JoinCodeInput, type JoinCodeInputProps } from "./JoinCodeInput";
 export {
   ActiveSessionsList,
   ActiveSessionsHeader,
