@@ -35,7 +35,15 @@ export const NativeScheduleRequestSchema = z
     key: NativeRuntimeProfileSchema,
     role: z.enum(["verification", "gm", "player", "companion", "world-generation"]),
     operation: NativeOperationSchema,
-    budget: NativeOperationBudgetSchema.default({}),
+    // Pass the full parsed default so the schedule request resolves the same
+    // budget on zod 3 (re-parses the default) and zod 4 (uses it verbatim).
+    budget: NativeOperationBudgetSchema.default({
+      queueTimeoutMs: 60_000,
+      executionTimeoutMs: 60_000,
+      maxInputBytes: 1_048_576,
+      maxOutputBytes: 4_194_304,
+      maxToolCalls: 12,
+    }),
   })
   .strict();
 export type NativeScheduleRequest = z.input<typeof NativeScheduleRequestSchema> & {
@@ -83,7 +91,7 @@ export interface NativeTextResult {
   readonly text: string;
 }
 export interface NativeStructuredRequest<T> extends NativeTextRequest {
-  readonly schema: z.ZodType<T, z.ZodTypeDef, unknown>;
+  readonly schema: z.ZodType<T>;
 }
 export interface NativeStructuredResult<T> {
   readonly kind: "structured";
