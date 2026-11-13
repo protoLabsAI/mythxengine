@@ -58,43 +58,45 @@ describe("compileTemplate", () => {
 });
 
 describe("getAvailablePrompts", () => {
-  it("should return list of prompt names", () => {
+  // The exact surviving set after the handoff 038 §6 cleanup removed the
+  // retired chat-era deep-agent prompts (nothing loads them after #903;
+  // the frame loop is the only GM turn path, #863 §10.5). Asserting the
+  // full set — rather than listing the removed names — keeps the deleted
+  // display names out of the tree while still catching any regression
+  // that re-adds one (the length / set-equality check would break).
+  const SURVIVING_PROMPTS = [
+    "RPG MCP World Creator System",
+    "RPG MCP Seed Review",
+    "RPG MCP Game Master System",
+    "RPG MCP Action Resolution",
+    "RPG MCP Combat Narration",
+    "RPG MCP Tone Guide",
+    "RPG MCP World Generator",
+    "RPG MCP World Gen Coordinator",
+    "RPG MCP Phase Session Selection",
+    "RPG MCP Tone Guidance",
+    "RPG MCP Auto Mode",
+    "RPG MCP Frame GM",
+  ];
+
+  it("exposes exactly the surviving prompt set", () => {
     const prompts = getAvailablePrompts();
-    expect(prompts).toContain("RPG MCP World Creator System");
-    expect(prompts).toContain("RPG MCP Game Master System");
-    expect(prompts).toContain("RPG MCP Tone Guide");
-    // Deep-agent prompts
-    expect(prompts).toContain("RPG MCP Deep Agent System");
-    expect(prompts).toContain("RPG MCP Combat Resolver");
-    expect(prompts).toContain("RPG MCP World Generator");
-    expect(prompts).toContain("RPG MCP AI Player");
-    // Subagent prompts (GM Researcher removed - replaced by deterministic lookup tools)
-    expect(prompts).toContain("RPG MCP Player Researcher");
-    expect(prompts).toContain("RPG MCP Deep Roleplay");
-    // Phase-specific prompts
-    expect(prompts).toContain("RPG MCP Phase Session Selection");
-    expect(prompts).toContain("RPG MCP Phase World Creation");
-    expect(prompts).toContain("RPG MCP Phase Character Creation");
-    expect(prompts).toContain("RPG MCP Phase Gameplay");
-    expect(prompts).toContain("RPG MCP Tone Guidance");
-    // World generation agent prompts
-    expect(prompts).toContain("RPG MCP Content Generator");
-    expect(prompts).toContain("RPG MCP World Gen Coordinator");
-    // Action rendering prompt
-    expect(prompts).toContain("RPG MCP Action Rendering");
-    // Assist mode (AI collaboration)
-    expect(prompts).toContain("RPG MCP Assist Mode");
-    // Scene pacing (auto-pacing)
-    expect(prompts).toContain("RPG MCP Scene Pacing");
-    // AI player response (Image Generation, Player Interaction, Engine
-    // Flows, Companion Intelligence migrated to the skills system —
-    // see packages/prompts/src/skills/)
-    expect(prompts).toContain("RPG MCP AI Player Response");
-    // Auto-mode
-    expect(prompts).toContain("RPG MCP Auto Mode");
-    // Frame GM (the frame loop's direct-narration prompt)
-    expect(prompts).toContain("RPG MCP Frame GM");
-    expect(prompts.length).toBe(25);
+    expect(prompts.length).toBe(SURVIVING_PROMPTS.length);
+    expect([...prompts].sort()).toEqual([...SURVIVING_PROMPTS].sort());
+  });
+
+  it("enumerates the same set via the generated PromptName enum", () => {
+    expect(Object.values(PromptName).sort()).toEqual([...SURVIVING_PROMPTS].sort());
+  });
+
+  it("every advertised prompt resolves to an on-disk raw file", async () => {
+    // Guards the invariant that FILE_MAP never points at a deleted .md —
+    // a dangling path would throw here instead of at runtime.
+    const prompts = getAvailablePrompts();
+    for (const name of prompts) {
+      const body = await getRawPrompt(name);
+      expect(body.length).toBeGreaterThan(0);
+    }
   });
 });
 

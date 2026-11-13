@@ -7,9 +7,9 @@
  */
 
 export interface FileMapEntry {
-  /** Langfuse prompt name, e.g. "RPG MCP Deep Agent System" */
+  /** Langfuse prompt name, e.g. "RPG MCP Frame GM" */
   name: string;
-  /** Path under src/raw/ without the .md extension, e.g. "deep-agent/system" */
+  /** Path under src/raw/ without the .md extension, e.g. "frame/gm" */
   path: string;
 }
 

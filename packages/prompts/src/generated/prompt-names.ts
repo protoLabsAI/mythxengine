@@ -16,24 +16,11 @@ export enum PromptName {
   ActionResolution = "RPG MCP Action Resolution",
   CombatNarration = "RPG MCP Combat Narration",
   ToneGuide = "RPG MCP Tone Guide",
-  DeepAgentSystem = "RPG MCP Deep Agent System",
-  CombatResolver = "RPG MCP Combat Resolver",
   WorldGenerator = "RPG MCP World Generator",
-  AiPlayer = "RPG MCP AI Player",
-  PlayerResearcher = "RPG MCP Player Researcher",
-  DeepRoleplay = "RPG MCP Deep Roleplay",
-  PhaseSessionSelection = "RPG MCP Phase Session Selection",
-  PhaseWorldCreation = "RPG MCP Phase World Creation",
-  PhaseCharacterCreation = "RPG MCP Phase Character Creation",
-  PhaseGameplay = "RPG MCP Phase Gameplay",
-  ToneGuidance = "RPG MCP Tone Guidance",
-  ContentGenerator = "RPG MCP Content Generator",
   WorldGenCoordinator = "RPG MCP World Gen Coordinator",
-  ActionRendering = "RPG MCP Action Rendering",
-  AssistMode = "RPG MCP Assist Mode",
-  ScenePacing = "RPG MCP Scene Pacing",
+  PhaseSessionSelection = "RPG MCP Phase Session Selection",
+  ToneGuidance = "RPG MCP Tone Guidance",
   AutoMode = "RPG MCP Auto Mode",
-  AiPlayerResponse = "RPG MCP AI Player Response",
   FrameGm = "RPG MCP Frame GM",
 }
 
@@ -47,24 +34,11 @@ export type PromptNameType =
   | "RPG MCP Action Resolution"
   | "RPG MCP Combat Narration"
   | "RPG MCP Tone Guide"
-  | "RPG MCP Deep Agent System"
-  | "RPG MCP Combat Resolver"
   | "RPG MCP World Generator"
-  | "RPG MCP AI Player"
-  | "RPG MCP Player Researcher"
-  | "RPG MCP Deep Roleplay"
-  | "RPG MCP Phase Session Selection"
-  | "RPG MCP Phase World Creation"
-  | "RPG MCP Phase Character Creation"
-  | "RPG MCP Phase Gameplay"
-  | "RPG MCP Tone Guidance"
-  | "RPG MCP Content Generator"
   | "RPG MCP World Gen Coordinator"
-  | "RPG MCP Action Rendering"
-  | "RPG MCP Assist Mode"
-  | "RPG MCP Scene Pacing"
+  | "RPG MCP Phase Session Selection"
+  | "RPG MCP Tone Guidance"
   | "RPG MCP Auto Mode"
-  | "RPG MCP AI Player Response"
   | "RPG MCP Frame GM";
 
 /**
@@ -118,61 +92,19 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     labels: ["production"],
     tags: ["rpg-mcp", "shared"],
   },
-  "RPG MCP Deep Agent System": {
-    version: 1,
-    type: "text",
-    labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent"],
-  },
-  "RPG MCP Combat Resolver": {
-    version: 1,
-    type: "text",
-    labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent", "combat"],
-  },
   "RPG MCP World Generator": {
     version: 1,
     type: "text",
     labels: ["production"],
     tags: ["rpg-mcp", "deep-agent", "world-gen"],
   },
-  "RPG MCP AI Player": {
+  "RPG MCP World Gen Coordinator": {
     version: 1,
     type: "text",
     labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent", "ai-player"],
-  },
-  "RPG MCP Player Researcher": {
-    version: 1,
-    type: "text",
-    labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent", "ai-player"],
-  },
-  "RPG MCP Deep Roleplay": {
-    version: 1,
-    type: "text",
-    labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent", "roleplay"],
+    tags: ["rpg-mcp", "deep-agent", "world-gen", "coordinator"],
   },
   "RPG MCP Phase Session Selection": {
-    version: 1,
-    type: "text",
-    labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent", "phase"],
-  },
-  "RPG MCP Phase World Creation": {
-    version: 1,
-    type: "text",
-    labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent", "world-gen", "phase"],
-  },
-  "RPG MCP Phase Character Creation": {
-    version: 1,
-    type: "text",
-    labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent", "phase"],
-  },
-  "RPG MCP Phase Gameplay": {
     version: 1,
     type: "text",
     labels: ["production"],
@@ -184,47 +116,11 @@ export const PROMPT_METADATA: Record<PromptNameType, PromptInfo> = {
     labels: ["production"],
     tags: ["rpg-mcp", "deep-agent", "tone"],
   },
-  "RPG MCP Content Generator": {
-    version: 1,
-    type: "text",
-    labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent"],
-  },
-  "RPG MCP World Gen Coordinator": {
-    version: 1,
-    type: "text",
-    labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent", "world-gen", "coordinator"],
-  },
-  "RPG MCP Action Rendering": {
-    version: 1,
-    type: "text",
-    labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent"],
-  },
-  "RPG MCP Assist Mode": {
-    version: 1,
-    type: "text",
-    labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent", "assist"],
-  },
-  "RPG MCP Scene Pacing": {
-    version: 1,
-    type: "text",
-    labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent", "pacing"],
-  },
   "RPG MCP Auto Mode": {
     version: 1,
     type: "text",
     labels: ["production"],
     tags: ["rpg-mcp", "deep-agent"],
-  },
-  "RPG MCP AI Player Response": {
-    version: 1,
-    type: "text",
-    labels: ["production"],
-    tags: ["rpg-mcp", "deep-agent", "ai-player"],
   },
   "RPG MCP Frame GM": {
     version: 1,

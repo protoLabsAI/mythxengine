@@ -22,11 +22,11 @@ describe("extractFileMapEntries", () => {
   it("matches single-quoted entries", () => {
     const source = `
       const FILE_MAP: Record<string, string> = {
-        'RPG MCP Deep Agent System': resolve(__dirname, './raw/deep-agent/system.md'),
+        'RPG MCP Auto Mode': resolve(__dirname, './raw/deep-agent/auto-mode.md'),
       };
     `;
     expect(extractFileMapEntries(source)).toEqual([
-      { name: "RPG MCP Deep Agent System", path: "deep-agent/system" },
+      { name: "RPG MCP Auto Mode", path: "deep-agent/auto-mode" },
     ]);
   });
 
