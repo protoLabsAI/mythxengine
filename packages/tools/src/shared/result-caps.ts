@@ -31,16 +31,6 @@ export function capList<T>(items: readonly T[], max: number): CappedList<T> {
   return { items: items.slice(0, max), omittedCount: items.length - max };
 }
 
-/** Result of capping a free-text blob to a maximum character count. */
-export interface CappedText {
-  /** The retained text (marker included; never exceeds `maxChars`). */
-  text: string;
-  /** How many characters were dropped from the original (0 when none). */
-  omittedChars: number;
-  /** True when the text was truncated. */
-  truncated: boolean;
-}
-
 /**
  * Collapse free-text to a single-line hook of at most `maxChars`,
  * cutting at a word boundary and appending an ellipsis when it ran long.
@@ -58,27 +48,6 @@ export function oneLineHook(text: string, maxChars: number): string {
     cut = cut.slice(0, sp);
   }
   return `${cut}…`;
-}
-
-/**
- * Truncate free-text to at most `maxChars`, cutting at a line or word
- * boundary where possible and appending `marker`. The returned `text`
- * (marker included) never exceeds `maxChars`.
- */
-export function capText(text: string, maxChars: number, marker: string): CappedText {
-  if (text.length <= maxChars) {
-    return { text, omittedChars: 0, truncated: false };
-  }
-  const budget = Math.max(0, maxChars - marker.length);
-  let cut = text.slice(0, budget);
-  // Prefer a newline boundary, else a space boundary, to avoid mid-word cuts.
-  const nl = cut.lastIndexOf("\n");
-  const sp = cut.lastIndexOf(" ");
-  const boundary = nl >= budget * 0.5 ? nl : sp >= budget * 0.5 ? sp : -1;
-  if (boundary > 0) {
-    cut = cut.slice(0, boundary);
-  }
-  return { text: cut + marker, omittedChars: text.length - cut.length, truncated: true };
 }
 
 /** A single offset-addressable window of a larger text. */

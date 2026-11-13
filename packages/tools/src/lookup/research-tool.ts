@@ -181,6 +181,17 @@ export const quickResearchTool = defineSharedTool({
       includeReferences: resolveReferences,
     });
 
+    // Carry any non-default access flags so the continuation renders the
+    // exact same markdown. Both default to true, so a call made with
+    // includeSecrets=false (or resolveReferences=false) produces a shorter
+    // render; a marker that omitted the flag would resolve a different,
+    // longer record — the offset would misalign and the next page could
+    // surface GM-only text the caller excluded. Defaults are left out to
+    // keep the marker short.
+    const flagSuffix =
+      (includeSecrets === false ? ", includeSecrets=false" : "") +
+      (resolveReferences === false ? ", resolveReferences=false" : "");
+
     // Cap the markdown: the full result is re-sent on every step of the
     // turn. The marker names an exact, in-frame continuation — paging
     // quick_research itself by the entity's id + type at the next offset.
@@ -189,7 +200,7 @@ export const quickResearchTool = defineSharedTool({
       input.offset,
       MAX_RESEARCH_MARKDOWN_CHARS,
       (nextOffset, remaining) =>
-        `\n\n_[${remaining} more chars — quick_research with query="${best!.id}", entityType="${best!.type}", offset=${nextOffset}]_`
+        `\n\n_[${remaining} more chars — quick_research with query="${best!.id}", entityType="${best!.type}"${flagSuffix}, offset=${nextOffset}]_`
     );
 
     // Build alternative matches list (excluding the chosen match)

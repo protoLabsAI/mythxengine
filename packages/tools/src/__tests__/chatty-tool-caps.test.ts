@@ -390,6 +390,109 @@ describe("quick_research result cap", () => {
     expect(assembled).toContain(DESC_SENTINEL);
     expect(assembled).toContain(BIG_DESCRIPTION);
   });
+
+  // A call made with includeSecrets=false renders a shorter, player-level
+  // record (GM-only sections stripped). The continuation marker must carry
+  // includeSecrets=false so the next page resolves that same shorter render
+  // — otherwise the offset lands in the longer GM render and the page can
+  // surface GM secrets the caller excluded.
+  const SECRET_SENTINEL = "ZZZ_GM_ONLY_SECRET_SENTINEL_ZZZ";
+  const WITNESS_ID = "npc:the-sealed-witness";
+
+  function makeSecretPack() {
+    return {
+      id: PACK_ID,
+      npcs: {
+        [WITNESS_ID]: {
+          id: WITNESS_ID,
+          name: "The Sealed Witness",
+          narrativeRole: "reluctant informant",
+          attitude: "wary",
+          // ~6k chars of player-visible body — forces a first-window cut
+          // while leaving the tail reachable in a single continuation.
+          description: "The witness recalls the night in fragments. ".repeat(140),
+          personality: "guarded",
+          // GM-only: stripped at player access, so it never appears in the
+          // includeSecrets=false render at any offset.
+          secrets: [`The witness lied about the ledger — ${SECRET_SENTINEL}.`],
+        },
+      },
+    };
+  }
+
+  const MARKER_HEAD = "\n\n_[";
+
+  async function reassemble(ctx: ToolContext, includeSecrets: boolean): Promise<string> {
+    let assembled = "";
+    let offset = 0;
+    for (let guard = 0; guard < 20; guard++) {
+      const r = await quickResearchTool.handler(
+        QuickResearchInputSchema.parse({
+          worldPackId: PACK_ID,
+          query: WITNESS_ID,
+          entityType: "npc",
+          includeSecrets,
+          offset,
+        }),
+        ctx
+      );
+      if (r.truncated) {
+        assembled += r.markdown.slice(0, r.markdown.lastIndexOf(MARKER_HEAD));
+        offset = r.nextOffset as number;
+      } else {
+        assembled += r.markdown;
+        break;
+      }
+    }
+    return assembled;
+  }
+
+  it("page 2 of an includeSecrets=false call follows the flagged marker to the player render, not the GM render", async () => {
+    const session = makeSession("research-secret", { worldPackId: PACK_ID } as Partial<SessionState>);
+    const { ctx } = makeCtx(session, makeSecretPack());
+
+    // The two renders genuinely differ: the GM render carries the secret,
+    // the player render never does.
+    const playerFull = await reassemble(ctx, false);
+    const gmFull = await reassemble(ctx, true);
+    expect(gmFull).toContain(SECRET_SENTINEL);
+    expect(playerFull).not.toContain(SECRET_SENTINEL);
+    expect(gmFull).not.toBe(playerFull);
+
+    const page1 = await quickResearchTool.handler(
+      QuickResearchInputSchema.parse({
+        worldPackId: PACK_ID,
+        query: WITNESS_ID,
+        entityType: "npc",
+        includeSecrets: false,
+      }),
+      ctx
+    );
+    expect(page1.truncated).toBe(true);
+    // The marker carries the non-default flag verbatim.
+    expect(page1.markdown).toContain("includeSecrets=false");
+    const nextOffset = page1.nextOffset as number;
+
+    // Follow the marker exactly: same flag, the marker's offset.
+    const page2 = await quickResearchTool.handler(
+      QuickResearchInputSchema.parse({
+        worldPackId: PACK_ID,
+        query: WITNESS_ID,
+        entityType: "npc",
+        includeSecrets: false,
+        offset: nextOffset,
+      }),
+      ctx
+    );
+    const page2Body = page2.truncated
+      ? page2.markdown.slice(0, page2.markdown.lastIndexOf(MARKER_HEAD))
+      : page2.markdown;
+
+    // Page 2 is exactly the player render's slice at the marker's offset —
+    // never the GM render's, and never the excluded secret.
+    expect(page2Body).toBe(playerFull.slice(nextOffset, nextOffset + page2Body.length));
+    expect(page2Body).not.toContain(SECRET_SENTINEL);
+  });
 });
 
 describe("cap markers only name reachable, side-effect-free read paths", () => {
