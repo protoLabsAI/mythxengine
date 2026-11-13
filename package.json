@@ -62,7 +62,7 @@
     "vite": "^6.3.5",
     "vitest": "^4.0.18",
     "wrangler": "^4.87.0",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "packageManager": "pnpm@9.15.0",
   "engines": {
@@ -70,6 +70,7 @@
   },
   "pnpm": {
     "overrides": {
+      "zod": "^4.6.7",
       "@langchain/core": "1.2.9",
       "@langchain/langgraph": "1.4.14",
       "next@15.5.29>postcss": "^8.5.32",
@@ -93,11 +94,6 @@
       "@ag-ui/core": "0.0.42",
       "@ag-ui/encoder": "0.0.42",
       "@types/node": "22.20.1"
-    },
-    "auditConfig": {
-      "ignoreGhsas": [
-        "GHSA-mrhx-c7xc-m3w5"
-      ]
     },
     "patchedDependencies": {}
   }
