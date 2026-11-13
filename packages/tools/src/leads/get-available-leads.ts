@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { defineSharedTool, type GameTime } from "@mythxengine/types";
 import { type Lead, getSituations, getAllLeads } from "./helpers.js";
+import { capList, oneLineHook } from "../shared/result-caps.js";
 
 /**
  * Input schema for get_available_leads
@@ -24,32 +25,46 @@ export const GetAvailableLeadsInputSchema = z.object({
 export type GetAvailableLeadsInput = z.infer<typeof GetAvailableLeadsInputSchema>;
 
 /**
+ * Most leads returned in one call. The result is re-sent on every later
+ * step of a frame turn, so the list is capped to a compact page; the GM
+ * narrows the rest with the location/npc/prominence filters.
+ */
+export const MAX_AVAILABLE_LEADS = 10;
+
+/** Max characters of a lead's `information` kept as a one-line hook. */
+export const LEAD_HOOK_CHARS = 160;
+
+/** Compact, fixed-shape summary of one available lead. */
+export interface LeadSummary {
+  id: string;
+  targetSituation: {
+    id: string;
+    name: string;
+  };
+  /** One-line preview of the lead's information (full text via reveal_lead). */
+  hook: string;
+  prominence: string;
+  /** How the lead is discovered (location/npc/item/...). */
+  discoveryMethod: string;
+  /** The location/NPC/item the discovery hangs off, when any. */
+  discoverySourceId?: string;
+  requiresTest: boolean;
+}
+
+/**
  * Output type for get_available_leads
  */
 export interface GetAvailableLeadsOutput {
   message: string;
-  leads: Array<{
-    id: string;
-    targetSituation: {
-      id: string;
-      name: string;
-    };
-    information: string;
-    prominence: string;
-    discovery: {
-      method: string;
-      sourceId?: string;
-      description: string;
-      test?: {
-        ability: string;
-        difficulty: number;
-        skill?: string;
-      };
-    };
-    requiresTest: boolean;
-  }>;
+  leads: LeadSummary[];
+  /** Leads matching the filters before the display cap. */
+  availableCount: number;
+  /** How many available leads were dropped past the display cap. */
+  omittedCount: number;
   discoveredCount: number;
   totalCount: number;
+  /** Where to get the detail this summary drops. */
+  detail: string;
 }
 
 /**
@@ -132,8 +147,12 @@ export const getAvailableLeadsTool = defineSharedTool({
         message:
           "No situations found. The session needs a world pack with situations, or generated situations.",
         leads: [],
+        availableCount: 0,
+        omittedCount: 0,
         discoveredCount: 0,
         totalCount: 0,
+        detail:
+          "Full discovery text and target: reveal_lead by lead id, or get_situation with a lead's targetSituation.id.",
       };
     }
 
@@ -180,23 +199,36 @@ export const getAvailableLeadsTool = defineSharedTool({
     // Get target situation names for context
     const situationMap = new Map(situations.map((s) => [s.id, s.name]));
 
-    const leads = availableLeads.map((lead) => ({
+    // Cap the list: the full result is re-sent on every step of the turn.
+    const { items: shown, omittedCount } = capList(availableLeads, MAX_AVAILABLE_LEADS);
+
+    const leads: LeadSummary[] = shown.map((lead) => ({
       id: lead.id,
       targetSituation: {
         id: lead.targetSituationId,
         name: situationMap.get(lead.targetSituationId) || "Unknown",
       },
-      information: lead.information,
+      hook: oneLineHook(lead.information, LEAD_HOOK_CHARS),
       prominence: lead.prominence,
-      discovery: lead.discovery,
+      discoveryMethod: lead.discovery.method,
+      ...(lead.discovery.sourceId ? { discoverySourceId: lead.discovery.sourceId } : {}),
       requiresTest: !!lead.discovery.test,
     }));
 
+    const omittedNote =
+      omittedCount > 0
+        ? ` (${omittedCount} more — narrow with the location, npc, or prominence filter)`
+        : "";
+
     return {
-      message: `${leads.length} lead(s) available`,
+      message: `${leads.length} of ${availableLeads.length} lead(s) available${omittedNote}`,
       leads,
+      availableCount: availableLeads.length,
+      omittedCount,
       discoveredCount: discoveredIds.length,
       totalCount: allLeads.length,
+      detail:
+        "Full discovery text and target: reveal_lead by lead id, or get_situation with a lead's targetSituation.id.",
     };
   },
 });

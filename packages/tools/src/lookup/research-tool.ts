@@ -10,6 +10,15 @@ import { defineSharedTool } from "@mythxengine/types";
 import type { WorldContentPack } from "@mythxengine/worlds";
 import { resolveEntityLookup, searchEntities, type LookupEntityType } from "./entity-resolver.js";
 import { formatEntityAsMarkdown } from "./formatter.js";
+import { capText } from "../shared/result-caps.js";
+
+/**
+ * Max characters of formatted markdown returned by quick_research. The
+ * result is re-sent on every later step of a frame turn, so an overlong
+ * entity is truncated at a line boundary with a pointer to the typed
+ * `get_<type>` lookup for the full record.
+ */
+export const MAX_RESEARCH_MARKDOWN_CHARS = 4000;
 
 /**
  * Input schema for quick_research tool
@@ -55,6 +64,10 @@ export interface QuickResearchOutput {
   entityId?: string;
   entityName?: string;
   markdown: string;
+  /** True when `markdown` was truncated to the size cap. */
+  truncated?: boolean;
+  /** Characters dropped from `markdown` when truncated. */
+  omittedChars?: number;
   alternativeMatches?: Array<{ type: LookupEntityType; id: string; name: string }>;
   error?: string;
 }
@@ -127,11 +140,18 @@ export const quickResearchTool = defineSharedTool({
     }
 
     // Format output
-    const markdown = formatEntityAsMarkdown(lookupResult, {
+    const fullMarkdown = formatEntityAsMarkdown(lookupResult, {
       template: "full",
       accessLevel: includeSecrets ? "gm" : "player",
       includeReferences: resolveReferences,
     });
+
+    // Cap the markdown: the full result is re-sent on every step of the turn.
+    const capped = capText(
+      fullMarkdown,
+      MAX_RESEARCH_MARKDOWN_CHARS,
+      `\n\n_[truncated — full record via get_${best.type} (id: ${best.id})]_`
+    );
 
     // Build alternative matches list (excluding the best match)
     const alternativeMatches =
@@ -148,7 +168,8 @@ export const quickResearchTool = defineSharedTool({
       entityType: best.type,
       entityId: best.id,
       entityName: best.name,
-      markdown,
+      markdown: capped.text,
+      ...(capped.truncated ? { truncated: true, omittedChars: capped.omittedChars } : {}),
       alternativeMatches,
     };
   },

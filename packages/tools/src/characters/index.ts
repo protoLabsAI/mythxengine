@@ -52,6 +52,7 @@ export {
 
 export {
   listCharactersTool,
+  MAX_LISTED_CHARACTERS,
   type ListCharactersInput,
   type ListCharactersOutput,
   type CharacterSummary,
