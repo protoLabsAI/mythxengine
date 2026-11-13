@@ -1,6 +1,6 @@
 # Frame memory
 
-A frame turn replays the last eight committed beats to the GM verbatim.
+A frame turn replays the last four committed beats to the GM verbatim.
 Until #710, anything older left the GM's context for good: a long
 session forgot the choices the players had made, the leads still open
 and what NPCs had given away. The long-term memory seam already existed
@@ -23,7 +23,7 @@ recovery call.
 | System, state slab             | Session snapshot, world summary, companion states, pacing, turn-1 framing (`buildGMTurnPromptInputs` → `buildSystemPromptParts`)     | **Authoritative state**          | Rebuilt every turn |
 | System, "Story so far" slab    | Complete story pages (`StoryPageManager.listCompleteForSession`)                                                                     | Narrative summary                | Newest 16 pages    |
 | System, frame instruction      | `FRAME TURN MODE` rules plus "Current frame state": time, location id, clocks and their ids (`buildGameSnapshot`)                    | Instructions + authoritative now | Fixed              |
-| Messages                       | The last `FRAME_REPLAY_WINDOW` (8) committed frames — player input, then narration plus `[resolution: …]` — then the player's intent | Narrative, verbatim              | 8 frames           |
+| Messages                       | The last `FRAME_REPLAY_WINDOW` (4) committed frames — player input, then narration plus `[resolution: …]` — then the player's intent | Narrative, verbatim              | 4 frames           |
 | Tools                          | Phase allowlist (`getActiveTools`)                                                                                                   | —                                | —                  |
 | Recovery call (no-prose turns) | Same system and tools; the messages plus the loop's own response messages plus a "write the beat" instruction; `toolChoice: none`    | —                                | One call           |
 
@@ -62,8 +62,8 @@ running a pass after the response with `after()`, is
 route imports it. Summarizing, storing and reading pages are shared with
 chat play.
 
-**Window.** Committed frames group into pages of `FRAME_PAGE_SIZE` (8)
-turns, aligned on the turn number — turns 1–8, 9–16, … — and split
+**Window.** Committed frames group into pages of `FRAME_PAGE_SIZE` (4)
+turns, aligned on the turn number — turns 1–4, 5–8, … — and split
 where the act changes, so a page never folds two acts together. Each
 committed frame carries the `actNumber` it was played in; the executor
 opens act 1 on first play, the way the chat client does on mount.
@@ -85,19 +85,19 @@ seals before its oldest beat leaves the replay:
 
 | Turn committed | Next turn replays | Pass does                          |
 | -------------- | ----------------- | ---------------------------------- |
-| 8              | 1–8               | Nothing — turn 8 is the live frame |
-| 9              | 2–9               | Seals 1–8, writes page 1           |
-| 10             | 3–10              | Nothing new                        |
+| 4              | 1–4               | Nothing — turn 4 is the live frame |
+| 5              | 2–5               | Seals 1–4, writes page 1           |
+| 6              | 3–6               | Nothing new                        |
 
-Page 1 is written between turn 9's commit and turn 10's prompt — while
+Page 1 is written between turn 5's commit and turn 6's prompt — while
 the player reads and chooses. If they act before the summarizer answers,
-turn 10 goes without turn 1 for that one turn; turn 11 has it.
+turn 6 goes without turn 1 for that one turn; turn 7 has it.
 
 Sealing on the window's own last frame would buy a turn of slack, but
 the live frame is the one beat that can still change: a push rewrites
 its resolution today, and anything that revises the latest beat later
 would do the same. A page is never regenerated, so it waits until its
-beats are final. Pages and the replay overlap by up to seven beats for
+beats are final. Pages and the replay overlap by up to three beats for
 a few turns; overlap costs a few hundred tokens, a gap costs the story.
 
 **Claim.** A sealed window owns exactly one `story_pages` row, keyed by
@@ -168,16 +168,16 @@ columns NULL, and the chat cadence counts only its own pages.
 
 ### Bounds
 
-- Replay: 8 frames.
-- A page: at most 8 frames in, 8,000 transcript characters with an even
+- Replay: 4 frames.
+- A page: at most 4 frames in, 8,000 transcript characters with an even
   share per beat after the separators, 400 output tokens.
-- Prompt: the newest 16 complete pages (about 128 turns). Older pages stay
+- Prompt: the newest 16 complete pages (about 64 turns). Older pages stay
   in `story_pages` but leave the prompt.
 - Inference: at most two summarizer calls per committed turn; one per
-  eight turns in steady play; at most three attempts per window.
+  four turns in steady play; at most three attempts per window.
 - History: frame history keeps 100 frames. Windows are aligned on turn
   numbers, so dropping old frames cannot shift a key; a window left
-  unpaged for 92 turns loses the beats that fell off.
+  unpaged for 96 turns loses the beats that fell off.
 
 Unlike chat paging, frame paging does not pause during combat. Chat
 pages raw, tool-heavy transcripts; frame pages summarize committed prose

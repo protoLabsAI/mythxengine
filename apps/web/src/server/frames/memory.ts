@@ -55,16 +55,17 @@ import {
  * How many committed frames each turn replays verbatim as conversation
  * memory. Each contributes a user message (the stored player input) and
  * an assistant message (the narration) — 2–5 sentences per frame keeps
- * eight around 1-2K tokens. Older beats reach the GM as story pages.
+ * four around 1K tokens, re-sent on every step. Older beats reach the GM
+ * as story pages.
  */
-export const FRAME_REPLAY_WINDOW = 8;
+export const FRAME_REPLAY_WINDOW = 4;
 
 /**
  * Frame turns per story page. Must not exceed FRAME_REPLAY_WINDOW: a
  * window seals when the frame after it commits, and has to seal before
  * its oldest beat drops out of the replay.
  */
-export const FRAME_PAGE_SIZE = 8;
+export const FRAME_PAGE_SIZE = 4;
 
 /**
  * Summarizer calls one pass may make. Steady play seals one window per
