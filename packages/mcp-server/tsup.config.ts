@@ -17,7 +17,7 @@ const pkgDir = dirname(fileURLToPath(import.meta.url));
  * The workspace `@mythxengine/*` packages are NOT published to npm, so
  * they are inlined (`noExternal`). Real externals stay external and live
  * in `dependencies` so `npm install` provides them: the MCP SDK, zod,
- * zod-to-json-schema, lodash-es.
+ * lodash-es.
  *
  * `bun:sqlite` / `node:sqlite` are loaded lazily by storage's
  * connection.ts through `createRequire(import.meta.url)` — a dynamic
@@ -51,7 +51,6 @@ export default defineConfig({
   external: [
     "@modelcontextprotocol/sdk",
     "zod",
-    "zod-to-json-schema",
     "lodash-es",
     "bun:sqlite",
     "node:sqlite",
