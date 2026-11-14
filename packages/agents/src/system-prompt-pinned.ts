@@ -11,6 +11,7 @@
  */
 
 import { getRawPrompt, compileTemplate, listSkills, PromptName } from "@mythxengine/prompts";
+import { toPromptDataBlock } from "./system-prompt-snapshot.js";
 import type { BuildSystemPromptOptions, GamePhase } from "./system-prompt-types.js";
 
 async function loadPhasePrompt(phase: GamePhase): Promise<string | null> {
@@ -77,16 +78,20 @@ function buildPartyRoster(opts: BuildSystemPromptOptions): string {
   block += "## Party Roster\n\n";
   if (allPlayers.length === 1) {
     const p = allPlayers[0];
-    block += `The player's character: **${p.characterName}** (\`${p.playerId}\`).\n`;
+    block += toPromptDataBlock(
+      "Party identities",
+      `The player's character: **${p.characterName}** (\`${p.playerId}\`).\n`
+    );
   } else {
     // Mixed: human PC + AI companions. Companions are GM-controlled
     // NPCs traveling with the player; the GM narrates them.
     block += `The player's character plus AI companions traveling with them:\n\n`;
-    block += "| playerId | Character |\n";
-    block += "|----------|-----------|\n";
+    let identities = "| playerId | Character |\n";
+    identities += "|----------|-----------|\n";
     for (const p of allPlayers) {
-      block += `| \`${p.playerId}\` | ${p.characterName} |\n`;
+      identities += `| \`${p.playerId}\` | ${p.characterName} |\n`;
     }
+    block += toPromptDataBlock("Party identities", identities);
     block += `\nAI companions are NPCs you narrate alongside the player's PC.\n`;
   }
 
