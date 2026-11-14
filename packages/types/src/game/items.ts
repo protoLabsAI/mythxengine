@@ -160,9 +160,16 @@ export type ArmorItem = z.infer<typeof ArmorItemSchema>;
 /**
  * Full consumable item
  */
-export const ConsumableItemSchema = BaseItemSchema.merge(ConsumableFieldsSchema).extend({
-  type: z.literal("consumable"),
-});
+export const ConsumableItemSchema = BaseItemSchema.merge(ConsumableFieldsSchema)
+  .extend({
+    type: z.literal("consumable"),
+  })
+  // Refine the composed item: merge would discard checks on field schemas.
+  // Capacity is immutable; never infer it from remaining uses on reload.
+  .refine((item) => item.uses <= item.maxUses, {
+    path: ["maxUses"],
+    message: "maxUses must be at least uses; multi-use items require explicit capacity",
+  });
 export type ConsumableItem = z.infer<typeof ConsumableItemSchema>;
 
 /**

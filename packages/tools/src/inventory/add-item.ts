@@ -61,18 +61,24 @@ const CustomArmorSchema = z.object({
 /**
  * Custom consumable definition
  */
-const CustomConsumableSchema = z.object({
-  type: z.literal("consumable"),
-  name: z.string(),
-  description: z.string().optional().default(""),
-  uses: z.number().int().positive().optional().default(1),
-  healAmount: z.number().int().optional(),
-  effect: z.string().optional(),
-  rarity: ItemRaritySchema.optional().default("common"),
-  value: z.number().int().nonnegative().optional().default(0),
-  weight: z.number().nonnegative().optional().default(0.1),
-  stackable: z.boolean().optional().default(true),
-});
+const CustomConsumableSchema = z
+  .object({
+    type: z.literal("consumable"),
+    name: z.string(),
+    description: z.string().optional().default(""),
+    uses: z.number().int().positive().optional().default(1),
+    maxUses: z.number().int().positive().optional(),
+    healAmount: z.number().int().optional(),
+    effect: z.string().optional(),
+    rarity: ItemRaritySchema.optional().default("common"),
+    value: z.number().int().nonnegative().optional().default(0),
+    weight: z.number().nonnegative().optional().default(0.1),
+    stackable: z.boolean().optional().default(true),
+  })
+  .refine((item) => item.maxUses === undefined || item.uses <= item.maxUses, {
+    path: ["maxUses"],
+    message: "maxUses must be at least uses",
+  });
 
 /**
  * Custom simple item definition
@@ -342,7 +348,7 @@ export const addItemTool = defineSharedTool({
             ...baseItem,
             type: "consumable" as const,
             uses: custom.uses ?? 1,
-            maxUses: custom.uses ?? 1,
+            maxUses: custom.maxUses ?? custom.uses ?? 1,
             healAmount: custom.healAmount,
             effect: custom.effect,
             stackable: custom.stackable ?? true,
