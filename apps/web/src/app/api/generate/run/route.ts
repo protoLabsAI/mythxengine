@@ -112,13 +112,13 @@ function updateWorldsDoc(
     compiled?: unknown;
   }
 ) {
-  try {
-    const db = getDb(DB_PATH);
-
+  const db = getDb(DB_PATH);
+  // Keep the existence check and write atomic: a deleted row must not
+  // turn a no-op UPDATE into successful world delivery.
+  db.transaction(() => {
     const existing = getWorldMeta(db, packId);
     if (!existing) {
-      console.error(`[generate/run] Worlds doc not found: ${packId}`);
-      return;
+      throw new Error(`Worlds doc not found: ${packId}`);
     }
 
     if (data.compiled || data.status) {
@@ -127,14 +127,12 @@ function updateWorldsDoc(
         compiled: data.compiled ? JSON.stringify(data.compiled) : undefined,
       });
     }
+  })();
 
-    console.log(`[generate/run] Persisted world ${packId}:`, {
-      status: data.status,
-      hasCompiled: !!data.compiled,
-    });
-  } catch (err) {
-    console.error(`[generate/run] Failed to update world ${packId}:`, err);
-  }
+  console.log(`[generate/run] Persisted world ${packId}:`, {
+    status: data.status,
+    hasCompiled: !!data.compiled,
+  });
 }
 
 /**
@@ -311,9 +309,18 @@ async function runWorldGenerationInner(
       error: "Internal server error",
       errorId,
     });
-    updateWorldsDoc(packId, {
-      status: "generating", // Keep as generating so user can retry
-    });
+    try {
+      updateWorldsDoc(packId, {
+        status: "generating", // Keep as generating so user can retry
+      });
+    } catch (statusError) {
+      // Recovery is best-effort; retain the primary error and correlation id.
+      console.error(
+        `[generate/run] Failed to persist recovery status for ${packId}`,
+        errorId,
+        statusError
+      );
+    }
   } finally {
     // Clean up progress publisher for this packId
     unregisterProgressPublisher(packId);

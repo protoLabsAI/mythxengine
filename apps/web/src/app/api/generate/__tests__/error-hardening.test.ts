@@ -30,7 +30,7 @@ const h = vi.hoisted(() => ({
   getDb: vi.fn(() => ({ transaction: (fn: () => void) => fn })),
   createWorldStub: vi.fn(),
   worldExists: vi.fn(() => true),
-  getWorldMeta: vi.fn(() => ({ id: "pack-1" })),
+  getWorldMeta: vi.fn<() => { id: string } | null>(() => ({ id: "pack-1" })),
   updateWorldGeneration: vi.fn(),
   // @mythxengine/license-store
   countQuotaConsumed: vi.fn(() => 0),
@@ -45,7 +45,14 @@ const h = vi.hoisted(() => ({
   // @/server/eventBus
   publish: vi.fn(),
   // @mythxengine/agents
-  workflowInvoke: vi.fn(async () => ({ phase: "error", error: "boom" })),
+  workflowInvoke: vi.fn<
+    () => Promise<{
+      phase: string;
+      error?: string;
+      worldPack?: { meta: { name: string; contentCounts: Record<string, number> } };
+    }>
+  >(async () => ({ phase: "error", error: "boom" })),
+  bakeImages: vi.fn(async () => ({ generated: 0, cached: 0, failed: 0 })),
   registerProgressPublisher: vi.fn(),
   unregisterProgressPublisher: vi.fn(),
 }));
@@ -91,7 +98,7 @@ vi.mock("@mythxengine/agents", () => ({
 
 vi.mock("@mythxengine/tools", () => ({
   generateWorldImagesTool: {
-    handler: vi.fn(async () => ({ generated: 0, cached: 0, failed: 0 })),
+    handler: h.bakeImages,
   },
 }));
 
@@ -121,9 +128,10 @@ function unparseableRequest(url: string): Request {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  // Re-seat the default (happy-path) implementations clearAllMocks wiped.
+  vi.resetAllMocks();
+  // Re-seat the default implementations after resetting each boundary.
   h.getDb.mockImplementation(() => ({ transaction: (fn: () => void) => fn }));
+  h.bakeImages.mockResolvedValue({ generated: 0, cached: 0, failed: 0 });
   h.worldExists.mockImplementation(() => true);
   h.getWorldMeta.mockImplementation(() => ({ id: "pack-1" }));
   h.countQuotaConsumed.mockImplementation(() => 0);
@@ -174,7 +182,8 @@ describe("/api/generate/start", () => {
     // Raw detail is kept in the server log, correlated by the errorId.
     const loggedWithError = (console.error as unknown as ReturnType<typeof vi.fn>).mock.calls.some(
       (args: unknown[]) =>
-        args.includes(body.errorId) && args.some((a) => a instanceof Error && a.message === SECRET_MESSAGE)
+        args.includes(body.errorId) &&
+        args.some((a) => a instanceof Error && a.message === SECRET_MESSAGE)
     );
     expect(loggedWithError).toBe(true);
   });
@@ -229,9 +238,7 @@ describe("/api/generate/run", () => {
 
     // Wait for the detached workflow run to reach its error publish.
     await vi.waitFor(() => {
-      const errorCall = h.publish.mock.calls.find(
-        ([, event]) => event?.payload?.phase === "error"
-      );
+      const errorCall = h.publish.mock.calls.find(([, event]) => event?.payload?.phase === "error");
       expect(errorCall).toBeTruthy();
     });
 
@@ -245,6 +252,134 @@ describe("/api/generate/run", () => {
     const serialized = JSON.stringify(payload);
     expect(serialized).not.toContain("SQLITE_CANTOPEN");
     expect(serialized).not.toContain("/secret/path");
+  });
+
+  describe("compiled-world persistence", () => {
+    const packId = "pack-persistence";
+    const worldPack = { meta: { name: "Drowned Harbor", contentCounts: { locations: 1 } } };
+    const makeRequest = () =>
+      jsonRequest("http://localhost/api/generate/run", {
+        packId,
+        campaignSeed: "a drowned harbor town",
+      });
+
+    beforeEach(() => {
+      vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+      h.workflowInvoke.mockResolvedValue({ phase: "complete", worldPack });
+    });
+
+    async function runToCleanup() {
+      expect((await runPOST(makeRequest())).status).toBe(202);
+      await vi.waitFor(() => {
+        expect(h.unregisterProgressPublisher).toHaveBeenCalledWith(packId);
+      });
+    }
+
+    function expectGenericFailure(primaryError: Error) {
+      const errors = h.publish.mock.calls.filter(([, event]) => event.payload.phase === "error");
+      expect(errors).toHaveLength(1);
+      const payload = errors[0]![1].payload;
+      expect(payload).toMatchObject({
+        message: "Generation failed",
+        error: "Internal server error",
+        errorId: expect.any(String),
+      });
+      expect(payload.errorId).toMatch(/^[0-9a-f-]{36}$/);
+      expect(JSON.stringify(h.publish.mock.calls)).not.toContain("SQLITE");
+      expect(JSON.stringify(h.publish.mock.calls)).not.toContain("/secret/path");
+      expect(console.error).toHaveBeenCalledWith(
+        `[generate/run] Error in workflow ${packId}`,
+        payload.errorId,
+        primaryError
+      );
+      expect(h.publish.mock.calls.map(([, event]) => event.payload.phase)).toEqual([
+        "seed",
+        "error",
+      ]);
+      expect(h.bakeImages).not.toHaveBeenCalled();
+      return payload.errorId;
+    }
+
+    it.each([false, true])(
+      "reports a compiled-write failure and permits retry (recovery write fails: %s)",
+      async (recoveryFails) => {
+        const primaryError = new Error(SECRET_MESSAGE);
+        const secondaryError = new Error("SQLITE_BUSY /secret/path/recovery");
+        h.updateWorldGeneration.mockImplementationOnce(() => {
+          throw primaryError;
+        });
+        if (recoveryFails) {
+          h.updateWorldGeneration.mockImplementationOnce(() => {
+            throw secondaryError;
+          });
+        }
+
+        await runToCleanup();
+        const errorId = expectGenericFailure(primaryError);
+        expect(h.updateWorldGeneration).toHaveBeenNthCalledWith(1, expect.anything(), packId, {
+          status: "draft",
+          compiled: JSON.stringify(worldPack),
+        });
+        expect(h.updateWorldGeneration).toHaveBeenNthCalledWith(2, expect.anything(), packId, {
+          status: "generating",
+          compiled: undefined,
+        });
+        if (recoveryFails) {
+          expect(console.error).toHaveBeenCalledWith(
+            `[generate/run] Failed to persist recovery status for ${packId}`,
+            errorId,
+            secondaryError
+          );
+        }
+        expect(console.error).not.toHaveBeenCalledWith(
+          "[generate/run] Background error:",
+          expect.anything()
+        );
+
+        // Cleanup also releases the per-pack guard; the same inputs can retry.
+        h.unregisterProgressPublisher.mockClear();
+        await runToCleanup();
+        expect(h.workflowInvoke).toHaveBeenCalledTimes(2);
+        expect(h.publish.mock.calls.at(-1)?.[1].payload.phase).toBe("complete");
+      }
+    );
+
+    it("does not complete when the durable row disappeared after request validation", async () => {
+      h.getWorldMeta.mockReturnValue(null);
+      await runToCleanup();
+      expectGenericFailure(new Error(`Worlds doc not found: ${packId}`));
+      expect(h.updateWorldGeneration).not.toHaveBeenCalled();
+    });
+
+    it.each([false, true])(
+      "completes after saving the draft (image bake fails: %s)",
+      async (bakeFails) => {
+        h.bakeImages.mockImplementationOnce(async () => {
+          if (bakeFails) throw new Error("Image provider unavailable");
+          return { generated: 1, cached: 0, failed: 0 };
+        });
+        await runToCleanup();
+        expect(h.bakeImages).toHaveBeenCalledTimes(1);
+        expect(h.updateWorldGeneration).toHaveBeenCalledTimes(1);
+        expect(h.updateWorldGeneration).toHaveBeenCalledWith(expect.anything(), packId, {
+          status: "draft",
+          compiled: JSON.stringify(worldPack),
+        });
+        expect(h.updateWorldGeneration.mock.invocationCallOrder[0]).toBeLessThan(
+          h.bakeImages.mock.invocationCallOrder[0]!
+        );
+        expect(h.publish.mock.calls.map(([, event]) => event.payload.phase)).toEqual([
+          "seed",
+          "imagebake",
+          "complete",
+        ]);
+        expect(h.publish.mock.calls.at(-1)?.[1].payload).toMatchObject({
+          progress: 100,
+          name: worldPack.meta.name,
+          contentCounts: worldPack.meta.contentCounts,
+        });
+      }
+    );
   });
 
   it("rejects a concurrent duplicate /run for the same packId with 409", async () => {
