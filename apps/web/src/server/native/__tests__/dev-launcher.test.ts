@@ -275,7 +275,11 @@ describe.skipIf(process.platform === "win32")("synthetic owned subprocess (never
   it("executes the real entry without a TTY and refuses before app launch", async () => {
     const child = spawn(process.execPath, ["--import=tsx", "scripts/dev-native.ts"], {
       cwd: process.cwd(),
-      env: { NODE_ENV: "test" },
+      // NODE_NO_WARNINGS keeps the child's stderr to the entry's explicit guard
+      // message: on newer Node (24+), `--import=tsx` emits a DEP0205 deprecation
+      // warning to stderr that is absent on Node 22. The guard message is a
+      // direct process.stderr.write and is unaffected.
+      env: { NODE_ENV: "test", NODE_NO_WARNINGS: "1" },
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";
@@ -290,9 +294,16 @@ describe.skipIf(process.platform === "win32")("synthetic owned subprocess (never
       child.once("error", reject);
       child.once("close", resolve);
     });
+    // The child inherits the runner's Node (process.execPath), and the entry
+    // checks the Node major before the TTY guard. Mirror that order so the
+    // subprocess test asserts the message the runner's Node actually produces.
+    const expectedStderr =
+      process.versions.node.split(".")[0] === "22"
+        ? "Native dev requires an interactive stdin and stderr terminal.\n"
+        : "Native dev requires Node 22 on macOS or Linux.\n";
     expect(exit).toBe(1);
     expect(stdout).toBe("");
-    expect(stderr).toBe("Native dev requires an interactive stdin and stderr terminal.\n");
+    expect(stderr).toBe(expectedStderr);
   });
   it.each(["normal", "duplicate", "wrong-pid", "exit", "hang"])(
     "owns %s child until close",
