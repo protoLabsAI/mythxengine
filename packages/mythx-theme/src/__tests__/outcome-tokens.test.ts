@@ -16,8 +16,11 @@ import {
   generateUtilityCSS,
   generateFullStylesheet,
   resolveOutcomeColors,
+  resolveOutcomeForegroundColors,
   OUTCOME_CSS_VARS,
+  OUTCOME_FOREGROUND_CSS_VARS,
 } from "../generator/css-generator.js";
+import { OutcomeColorOverridesSchema } from "../config/theme-config.js";
 import { themeRegistry } from "../registry/index.js";
 import type { ColorSchemeColors, OutcomeColors } from "../config/theme-config.js";
 
@@ -203,6 +206,126 @@ describe("outcome-tier contrast pins (≥3:1 on the badge background)", () => {
     // …and must actually clear 3:1 on the badge background.
     const ratio = badgeContrast(resolved[tier], colors.background.primary, mixPct);
     expect(ratio).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("on-tier foreground tokens (filled outcome banners, ≥4.5:1)", () => {
+  const presets = Object.values(themeRegistry);
+  const schemes = ["dark", "light"] as const;
+
+  it("covers all 8 built-in presets", () => {
+    expect(presets).toHaveLength(8);
+  });
+
+  it.each(presets.flatMap((p) => schemes.map((s) => [p.name, s, p] as const)))(
+    "%s/%s: every tier color vs. its foreground reaches ≥4.5:1",
+    (_name, scheme, theme) => {
+      const colors =
+        scheme === "dark" ? theme.colors.dark : (theme.colors.light ?? theme.colors.dark);
+      const tiers = resolveOutcomeColors(colors);
+      const foregrounds = resolveOutcomeForegroundColors(colors);
+      const vars = generateCSSVariables(theme, scheme);
+      for (const tier of TIER_KEYS) {
+        const ratio = contrastRatio(hexToRgbTuple(tiers[tier]), hexToRgbTuple(foregrounds[tier]));
+        expect(ratio, `${tier} ${tiers[tier]} on ${foregrounds[tier]}`).toBeGreaterThanOrEqual(4.5);
+        expect(vars[OUTCOME_FOREGROUND_CSS_VARS[tier]]).toBe(foregrounds[tier]);
+      }
+    }
+  );
+
+  const base: ColorSchemeColors = {
+    primary: { 500: "#111111" },
+    accent: { 500: "#222222" },
+    success: { 500: "#00aa00" },
+    error: { 500: "#aa0000" },
+    warning: { 500: "#ffdd00" },
+    // Short-hex pure black/white: tie with the #000000/#ffffff candidates,
+    // so the preset's own values must be the ones picked.
+    background: { primary: "#000" },
+    foreground: { primary: "#fff" },
+  };
+
+  it("derives the highest-contrast candidate (foreground, background, black, white)", () => {
+    // Bright yellow takes the dark scheme background; dark red takes the
+    // light scheme foreground (ties prefer the preset's own colors).
+    expect(resolveOutcomeForegroundColors(base)).toEqual({
+      criticalSuccess: "#000",
+      success: "#000",
+      partial: "#000",
+      failure: "#fff",
+      criticalFailure: "#fff",
+    });
+    // Pure black/white beat a muddy scheme pair.
+    const muddy: ColorSchemeColors = {
+      ...base,
+      background: { primary: "#555555" },
+      foreground: { primary: "#777777" },
+    };
+    expect(resolveOutcomeForegroundColors(muddy).criticalSuccess).toBe("#000000");
+    expect(resolveOutcomeForegroundColors(muddy).failure).toBe("#ffffff");
+  });
+
+  it("an explicit per-tier foreground override wins over the derivation", () => {
+    const pinned: ColorSchemeColors = {
+      ...base,
+      outcome: { foreground: { failure: "#123456" } },
+    };
+    const resolved = resolveOutcomeForegroundColors(pinned);
+    expect(resolved.failure).toBe("#123456");
+    // unpinned tiers keep deriving
+    expect(resolved.criticalFailure).toBe("#fff");
+    expect(resolved.success).toBe("#000");
+    // tier colors are unaffected by a foreground pin
+    expect(resolveOutcomeColors(pinned)).toEqual(resolveOutcomeColors(base));
+    const theme = { ...themeRegistry["deep-dungeon"] };
+    const vars = generateCSSVariables(
+      { ...theme, colors: { ...theme.colors, dark: pinned } },
+      "dark"
+    );
+    expect(vars["--outcome-failure-foreground"]).toBe("#123456");
+    const css = generateThemeCSS({ ...theme, colors: { ...theme.colors, dark: pinned } }, "dark");
+    expect(css).toContain("--outcome-failure-foreground: #123456;");
+  });
+
+  it("falls back to the scheme foreground when a tier color isn't hex", () => {
+    const rgbTier: ColorSchemeColors = { ...base, outcome: { failure: "rgb(10, 20, 30)" } };
+    expect(resolveOutcomeForegroundColors(rgbTier).failure).toBe("#fff");
+  });
+
+  describe("OutcomeColorOverridesSchema", () => {
+    it("accepts optional per-tier foreground overrides", () => {
+      expect(
+        OutcomeColorOverridesSchema.parse({
+          failure: "#ff0000",
+          foreground: { failure: "#ffffff", criticalSuccess: "#000000" },
+        })
+      ).toEqual({
+        failure: "#ff0000",
+        foreground: { failure: "#ffffff", criticalSuccess: "#000000" },
+      });
+      expect(OutcomeColorOverridesSchema.parse({})).toEqual({});
+      expect(OutcomeColorOverridesSchema.parse({ foreground: {} })).toEqual({ foreground: {} });
+    });
+
+    it("stays strict: unknown keys are rejected at both levels", () => {
+      expect(OutcomeColorOverridesSchema.safeParse({ crit: "#fff" }).success).toBe(false);
+      expect(OutcomeColorOverridesSchema.safeParse({ foreground: { crit: "#fff" } }).success).toBe(
+        false
+      );
+      expect(OutcomeColorOverridesSchema.safeParse({ foreground: { failure: 1 } }).success).toBe(
+        false
+      );
+    });
+
+    it("every built-in preset's outcome block parses", () => {
+      for (const theme of presets) {
+        for (const colors of [theme.colors.dark, theme.colors.light]) {
+          if (colors?.outcome) {
+            expect(OutcomeColorOverridesSchema.safeParse(colors.outcome).success).toBe(true);
+          }
+        }
+      }
+    });
   });
 });
 

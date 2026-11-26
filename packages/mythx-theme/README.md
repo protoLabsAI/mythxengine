@@ -250,7 +250,7 @@ Every preset emits a consistent token surface:
 --duration-slow: 400ms;
 ```
 
-Outcome-tier tokens are emitted for every preset: explicit per-preset values via `colors.<scheme>.outcome` (a _partial_ block — pinned tiers win, unpinned tiers derive), otherwise derived from the preset's status colors (crit-gold ← warning, success ← success, partial ← warning, failure/crit-failure ← error). Built-in presets pin the tiers whose derived color fell below 3:1 contrast on the 20%-mix badge background (guarded by unit tests). `resolveOutcomeColors(colors)` exposes the resolved palette programmatically.
+Outcome-tier tokens are emitted for every preset: explicit per-preset values via `colors.<scheme>.outcome` (a _partial_ block — pinned tiers win, unpinned tiers derive), otherwise derived from the preset's status colors (crit-gold ← warning, success ← success, partial ← warning, failure/crit-failure ← error). Built-in presets pin the tiers whose derived color fell below 3:1 contrast on the 20%-mix badge background (guarded by unit tests). `resolveOutcomeColors(colors)` exposes the resolved palette programmatically. Each tier also ships an on-tier text token, `--outcome-<tier>-foreground` (`OUTCOME_FOREGROUND_CSS_VARS`), for text on a filled tier color: the highest-WCAG-contrast pick among the scheme foreground, scheme background, black and white (always ≥4.5:1), or a pinned `colors.<scheme>.outcome.foreground.<tier>`. `resolveOutcomeForegroundColors(colors)` exposes it.
 
 ### Programmatic CSS
 

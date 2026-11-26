@@ -61,6 +61,104 @@ export const OUTCOME_CSS_VARS = {
 } as const satisfies Record<keyof OutcomeColors, string>;
 
 /**
+ * CSS custom-property names for the text color that sits ON a filled
+ * outcome-tier color (filled banners). Same keys as `OUTCOME_CSS_VARS`.
+ */
+export const OUTCOME_FOREGROUND_CSS_VARS = {
+  criticalSuccess: "--outcome-critical-success-foreground",
+  success: "--outcome-success-foreground",
+  partial: "--outcome-partial-foreground",
+  failure: "--outcome-failure-foreground",
+  criticalFailure: "--outcome-critical-failure-foreground",
+} as const satisfies Record<keyof OutcomeColors, string>;
+
+type RgbTuple = [number, number, number];
+
+/** Parse `#rgb` / `#rrggbb`; null for anything else (rgb(), names, …). */
+function parseHexColor(value: string): RgbTuple | null {
+  const short = /^#?([a-f\d])([a-f\d])([a-f\d])$/i.exec(value);
+  if (short) {
+    return [
+      parseInt(short[1] + short[1], 16),
+      parseInt(short[2] + short[2], 16),
+      parseInt(short[3] + short[3], 16),
+    ];
+  }
+  const long = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(value);
+  if (!long) return null;
+  return [parseInt(long[1], 16), parseInt(long[2], 16), parseInt(long[3], 16)];
+}
+
+function relativeLuminance([r, g, b]: RgbTuple): number {
+  const channel = (value: number) => {
+    const c = value / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+function contrastRatio(a: RgbTuple, b: RgbTuple): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  const [hi, lo] = la > lb ? [la, lb] : [lb, la];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * Pick the candidate with the highest WCAG contrast against `tierColor`:
+ * the scheme foreground, the scheme background, `#000000`, `#ffffff`
+ * (ties keep the earlier candidate, so the preset's own colors are
+ * preferred). Because max(contrast vs black, contrast vs white) ≥ 4.58:1
+ * for every color, the pick always clears 4.5:1.
+ *
+ * A tier color that isn't hex (e.g. a user-supplied `rgb()` value) can't
+ * be measured here; it falls back to the scheme foreground, else black.
+ */
+function deriveOnTierForeground(tierColor: string, colors: ColorSchemeColors): string {
+  const fallback = colors.foreground?.primary ?? "#000000";
+  const tier = parseHexColor(tierColor);
+  if (!tier) return fallback;
+  const candidates = [
+    colors.foreground?.primary,
+    colors.background.primary,
+    "#000000",
+    "#ffffff",
+  ].filter((c): c is string => c !== undefined);
+  let best = "#000000";
+  let bestRatio = -1;
+  for (const candidate of candidates) {
+    const rgb = parseHexColor(candidate);
+    if (!rgb) continue;
+    const ratio = contrastRatio(tier, rgb);
+    if (ratio > bestRatio) {
+      best = candidate;
+      bestRatio = ratio;
+    }
+  }
+  return best;
+}
+
+/**
+ * Resolve the text color for content on each filled outcome-tier color.
+ * An explicit `colors.<scheme>.outcome.foreground.<tier>` wins; otherwise
+ * the highest-contrast candidate is derived against the resolved tier
+ * color (see `deriveOnTierForeground`).
+ */
+export function resolveOutcomeForegroundColors(colors: ColorSchemeColors): OutcomeColors {
+  const tiers = resolveOutcomeColors(colors);
+  const pinned = colors.outcome?.foreground;
+  const pick = (tier: keyof OutcomeColors) =>
+    pinned?.[tier] ?? deriveOnTierForeground(tiers[tier], colors);
+  return {
+    criticalSuccess: pick("criticalSuccess"),
+    success: pick("success"),
+    partial: pick("partial"),
+    failure: pick("failure"),
+    criticalFailure: pick("criticalFailure"),
+  };
+}
+
+/**
  * Generate CSS custom properties from a theme config
  */
 export function generateThemeCSS(
@@ -162,8 +260,10 @@ export function generateThemeCSS(
   // explicit per-preset values when configured, otherwise derived from the
   // status colors above — see resolveOutcomeColors().
   const outcome = resolveOutcomeColors(colors);
+  const outcomeForeground = resolveOutcomeForegroundColors(colors);
   (Object.keys(OUTCOME_CSS_VARS) as Array<keyof OutcomeColors>).forEach((tier) => {
     lines.push(`  ${OUTCOME_CSS_VARS[tier]}: ${outcome[tier]};`);
+    lines.push(`  ${OUTCOME_FOREGROUND_CSS_VARS[tier]}: ${outcomeForeground[tier]};`);
   });
 
   // Clearance levels (for Paranoia)
@@ -623,8 +723,10 @@ export function generateCSSVariables(
 
   // Outcome-tier tokens — kept in sync with the line-based path above.
   const outcome = resolveOutcomeColors(colors);
+  const outcomeForeground = resolveOutcomeForegroundColors(colors);
   (Object.keys(OUTCOME_CSS_VARS) as Array<keyof OutcomeColors>).forEach((tier) => {
     vars[OUTCOME_CSS_VARS[tier]] = outcome[tier];
+    vars[OUTCOME_FOREGROUND_CSS_VARS[tier]] = outcomeForeground[tier];
   });
 
   // Theme metadata
