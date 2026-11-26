@@ -150,6 +150,31 @@ it("delivers a curated-only action once with its displayed turn", async () => {
   await act(async () => pending.resolve(response({ frame: frame(3) })));
 });
 
+it("acknowledges a submitted action synchronously, before the turn request settles", async () => {
+  const pending = deferred<Response>();
+  const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Promise<Response>>(
+    () => pending.promise
+  );
+  mockServer(
+    frame(2, {
+      allowFreeText: false,
+      actions: [{ id: "look", label: "Inspect", kind: "custom", disabled: false }],
+    }),
+    submit
+  );
+  render(<FramePlayPage />);
+  const action = await screen.findByRole("button", { name: "Inspect" });
+  expect(screen.queryByText("THE GM CONSIDERS YOUR MOVE")).toBeNull();
+  // fireEvent flushes the click's synchronous state updates; nothing has
+  // been awaited, so the pips and the echo come from the submit handler
+  // itself — not from the fetch resolving.
+  fireEvent.click(action);
+  expect(screen.getByText("THE GM CONSIDERS YOUR MOVE")).toBeInTheDocument();
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(/> Inspect/)).toBeInTheDocument();
+  await act(async () => pending.resolve(response({ frame: frame(3) })));
+});
+
 it("shows the durable queue position for its own request", async () => {
   const pending = deferred<Response>();
   const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Promise<Response>>(

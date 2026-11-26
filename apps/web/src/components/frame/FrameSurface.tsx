@@ -225,6 +225,29 @@ function SceneViewport({
   );
 }
 
+/**
+ * How long the stream may go without a new character before the turn reads
+ * as "still working" again. Client-side presentation only — tune by play.
+ */
+export const STREAM_IDLE_MS = 600;
+
+/**
+ * True once `text` has not changed for {@link STREAM_IDLE_MS}. A change
+ * reads as active in the same render that delivers it — no extra pass.
+ */
+function useStreamIdle(text: string, streaming: boolean): boolean {
+  const [idleText, setIdleText] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!streaming) {
+      setIdleText(null);
+      return;
+    }
+    const id = setTimeout(() => setIdleText(text), STREAM_IDLE_MS);
+    return () => clearTimeout(id);
+  }, [text, streaming]);
+  return streaming && idleText === text;
+}
+
 export function FrameSurface({
   frame,
   targetEnemyId,
@@ -259,6 +282,11 @@ export function FrameSurface({
     4,
     streaming || !instantNarration
   );
+  // Pips show for the whole turn, not only before the first prose: once
+  // the stream goes quiet (the GM is in a tool step between beats) they
+  // come back, and they stay away only while prose is visibly arriving.
+  const streamIdle = useStreamIdle(streamingText ?? "", streaming);
+  const proseArriving = streaming && (!streamIdle || !tw.done);
   const disabled = busy || controlsDisabled;
 
   React.useEffect(() => {
@@ -473,7 +501,7 @@ export function FrameSurface({
               />
             )}
 
-            {busy && !streaming && <ThinkingIndicator label={busyLabel} />}
+            {busy && !proseArriving && <ThinkingIndicator label={busyLabel} />}
           </div>
         </Frame>
       </div>
