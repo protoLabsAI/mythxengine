@@ -171,7 +171,7 @@ export function PushOverlay({
           onClick={onPush}
           className={`flex-1 border-pixel p-2 font-pixel text-[9px] uppercase tracking-widest disabled:opacity-40 ${
             traumaCertain
-              ? "border-[var(--error)] bg-[var(--error)] text-black"
+              ? "border-[var(--outcome-failure)] bg-[var(--outcome-failure)] text-[var(--outcome-failure-foreground)]"
               : "border-[var(--accent)] bg-[var(--primary)] text-[var(--primary-foreground)]"
           }`}
         >

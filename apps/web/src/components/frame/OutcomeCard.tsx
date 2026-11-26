@@ -12,25 +12,26 @@
  * (`OUTCOME_TIERS` banner labels, `--outcome-*` theme tokens with the
  * status-color fallbacks this file used to hardcode); the stakes row is
  * GlyphKit's `StakesChips`. The banner treatment itself (filled
- * crit/success, outlined partial/failure, black crit-failure) stays
+ * crit/success with the on-tier `--outcome-<tier>-foreground` text,
+ * outlined partial/failure, crit-failure on the page background) stays
  * local — it's this card's presentation, not a shared primitive.
  */
 
 import { OUTCOME_TIERS, StakesChips } from "@mythxengine/glyphkit";
 import type { FrameResolution, FrameStressCosts } from "@mythxengine/types";
 
-/** Banner styles per tier: crit-gold / green / amber / red / black. */
+/** Banner styles per tier: crit-gold / green / amber / red / red-on-background. */
 const TIER_STYLE: Record<FrameResolution["tier"], string> = {
   critical_success:
-    "border-[var(--outcome-critical-success,var(--warning))] bg-[var(--outcome-critical-success,var(--warning))] text-black",
+    "border-[var(--outcome-critical-success,var(--warning))] bg-[var(--outcome-critical-success,var(--warning))] text-[var(--outcome-critical-success-foreground)]",
   success:
-    "border-[var(--outcome-success,var(--success))] bg-[var(--outcome-success,var(--success))] text-black",
+    "border-[var(--outcome-success,var(--success))] bg-[var(--outcome-success,var(--success))] text-[var(--outcome-success-foreground)]",
   partial:
     "border-[var(--outcome-partial,var(--warning))] bg-[var(--surface)] text-[var(--outcome-partial,var(--warning))]",
   failure:
     "border-[var(--outcome-failure,var(--error))] bg-[var(--surface)] text-[var(--outcome-failure,var(--error))]",
   critical_failure:
-    "border-[var(--outcome-critical-failure,var(--error))] bg-black text-[var(--outcome-critical-failure,var(--error))]",
+    "border-[var(--outcome-critical-failure,var(--error))] bg-[var(--background)] text-[var(--outcome-critical-failure,var(--error))]",
 };
 
 function Chip({ className, children }: { className?: string; children: React.ReactNode }) {
@@ -104,7 +105,7 @@ export function OutcomeCard({
             </Chip>
           )}
           {pushed?.traumaGained && (
-            <Chip className="border-[var(--error)] bg-[var(--error)] text-black">
+            <Chip className="border-[var(--outcome-failure)] bg-[var(--outcome-failure)] text-[var(--outcome-failure-foreground)]">
               TRAUMA — {pushed.traumaGained}
             </Chip>
           )}
@@ -121,7 +122,9 @@ export function OutcomeCard({
             is a decision; an unlabelled button is not. */}
         {resistable && (
           <div className="flex flex-wrap items-center gap-1">
-            <Chip className="border-[var(--error)] bg-[var(--error)] text-black">RESIST?</Chip>
+            <Chip className="border-[var(--outcome-failure)] bg-[var(--outcome-failure)] text-[var(--outcome-failure-foreground)]">
+              RESIST?
+            </Chip>
             <span className="text-[11px] leading-snug text-[var(--foreground)]">
               {resistable.severity}
             </span>
