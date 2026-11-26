@@ -197,4 +197,25 @@ describe("PixelSegmentBar preview under reduced motion", () => {
     expect(preview.style.border).toContain("var(--error)");
     expect(preview.dataset.motionAnimate).toBeUndefined();
   });
+
+  it("passes no variant-key animate target to filled/empty segments either", () => {
+    reducedMotion.value = true;
+    const { segments } = renderBar({ value: 3, max: 8, preview: 2 });
+    const plain = segments.filter((s) => s.dataset.preview !== "true");
+    expect(plain).toHaveLength(6);
+    for (const s of plain) {
+      expect(s.dataset.motionAnimate).toBeUndefined();
+      expect(s.dataset.motionVariants).toBeUndefined();
+    }
+    // Filled/empty still reads from the static style, not the animation.
+    expect(segments[0]!.style.backgroundColor).toBe("currentcolor");
+    expect(segments[7]!.style.backgroundColor).toBe("transparent");
+  });
+
+  it("does the same for a bar without preview", () => {
+    reducedMotion.value = true;
+    const { segments } = renderBar({ value: 3, max: 8 });
+    expect(segments).toHaveLength(8);
+    for (const s of segments) expect(s.dataset.motionAnimate).toBeUndefined();
+  });
 });

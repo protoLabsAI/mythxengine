@@ -5,6 +5,8 @@ import {
   generateUtilityCSS,
   generateFullStylesheet,
   generateCSSVariables,
+  OUTCOME_CSS_VARS,
+  OUTCOME_FOREGROUND_CSS_VARS,
 } from "../generator/css-generator.js";
 import { themeRegistry } from "../registry/theme-registry.js";
 
@@ -92,6 +94,35 @@ describe("generateCSSVariables", () => {
     expect(Object.keys(vars).length).toBeGreaterThan(10);
     for (const key of Object.keys(vars)) {
       expect(key.startsWith("--")).toBe(true);
+    }
+  });
+});
+
+describe("outcome-tier foreground tokens", () => {
+  const presets = Object.values(themeRegistry);
+  const schemes = ["dark", "light"] as const;
+
+  it.each(presets.flatMap((p) => schemes.map((s) => [p.name, s, p] as const)))(
+    "%s/%s emits all 5 --outcome-<tier>-foreground vars from both generator paths",
+    (_name, scheme, preset) => {
+      const css = generateThemeCSS(preset, scheme);
+      const vars = generateCSSVariables(preset, scheme);
+      const fgVars = Object.values(OUTCOME_FOREGROUND_CSS_VARS);
+      expect(fgVars).toHaveLength(5);
+      for (const varName of fgVars) {
+        const value = vars[varName];
+        // runtime (vars-object) path
+        expect(value).toMatch(/^#[0-9a-fA-F]{3,6}$/);
+        // line-based path emits the same value
+        expect(css).toContain(`${varName}: ${value};`);
+      }
+    }
+  );
+
+  it("uses the same keys as OUTCOME_CSS_VARS, suffixed -foreground", () => {
+    expect(Object.keys(OUTCOME_FOREGROUND_CSS_VARS)).toEqual(Object.keys(OUTCOME_CSS_VARS));
+    for (const key of Object.keys(OUTCOME_CSS_VARS) as Array<keyof typeof OUTCOME_CSS_VARS>) {
+      expect(OUTCOME_FOREGROUND_CSS_VARS[key]).toBe(`${OUTCOME_CSS_VARS[key]}-foreground`);
     }
   });
 });

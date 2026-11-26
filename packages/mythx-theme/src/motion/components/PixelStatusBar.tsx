@@ -259,7 +259,7 @@ export function PixelSegmentBar({
       <motion.div
         key={index}
         variants={shouldReduceMotion ? undefined : statusBarVariantPresets.segment}
-        animate={filled ? "filled" : "empty"}
+        animate={shouldReduceMotion ? undefined : filled ? "filled" : "empty"}
         style={{
           width: "16px",
           height: "16px",
