@@ -95,8 +95,14 @@ export function capTextWindow(
   }
   const nextOffset = start + cut.length;
   const remaining = full.length - nextOffset;
+  const marker = makeMarker(nextOffset, remaining);
+  // When the marker alone fills the cap, budget is 0, so no content was
+  // emitted (nextOffset === start) and the marker itself is clamped to
+  // keep the maxChars promise. Otherwise cut + marker already fits.
+  const text =
+    reserved >= maxChars ? (cut + marker).slice(0, Math.max(0, maxChars)) : cut + marker;
   return {
-    text: cut + makeMarker(nextOffset, remaining),
+    text,
     omittedChars: remaining,
     truncated: true,
     nextOffset,

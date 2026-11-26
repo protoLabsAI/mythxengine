@@ -48,6 +48,7 @@ import {
   MAX_RESEARCH_MARKDOWN_CHARS,
 } from "../lookup/research-tool.js";
 import { resolveEntityLookup } from "../lookup/entity-resolver.js";
+import { capTextWindow } from "../shared/result-caps.js";
 
 // Stated serialized-size caps (chars). Comfortably under each tool's
 // pre-cap output while leaving headroom for worst-case hooks/ids.
@@ -643,5 +644,54 @@ describe("entity-resolver id lookup safety", () => {
     const result = resolveEntityLookup(safetyPack, { type: "monster", id: "goblin" });
     expect(result.found).toBe(true);
     expect((result.entity as { name: string }).name).toBe("Goblin");
+  });
+});
+
+describe("capTextWindow never exceeds maxChars", () => {
+  const marker = (n: number, r: number) => `\n…[${r} more chars, offset=${n}]`;
+  const full = "x".repeat(100);
+  const markerLen = marker(full.length, full.length).length;
+
+  it("clamps to maxChars when the marker alone is wider than the cap", () => {
+    const w = capTextWindow(full, 0, 10, marker);
+    expect(w.text.length).toBeLessThanOrEqual(10);
+    expect(w.truncated).toBe(true);
+    // No content fit, so paging must resume exactly where it started.
+    expect(w.nextOffset).toBe(0);
+    expect(w.omittedChars).toBe(100);
+  });
+
+  it("holds for every cap, and nextOffset counts only emitted content", () => {
+    const caps = [0, 1, 5, markerLen - 1, markerLen, markerLen + 1, markerLen + 20, 99, 100, 500];
+    for (const offset of [0, 37]) {
+      for (const maxChars of caps) {
+        const w = capTextWindow(full, offset, maxChars, marker);
+        expect(w.text.length, `maxChars=${maxChars} offset=${offset}`).toBeLessThanOrEqual(
+          maxChars
+        );
+        if (!w.truncated) {
+          expect(w.text).toBe(full.slice(offset));
+          expect(w.omittedChars).toBe(0);
+          expect(w.nextOffset).toBeUndefined();
+          continue;
+        }
+        const next = w.nextOffset ?? -1;
+        const emitted = next - offset;
+        expect(emitted).toBeGreaterThanOrEqual(0);
+        // The emitted content is exactly the prefix of the window up to nextOffset.
+        expect(w.text.startsWith(full.slice(offset, next))).toBe(true);
+        expect(w.omittedChars).toBe(full.length - next);
+        if (maxChars <= markerLen) {
+          expect(next).toBe(offset);
+        }
+      }
+    }
+  });
+
+  it("leaves normal caps unchanged (content plus full marker)", () => {
+    const w = capTextWindow(full, 0, 60, marker);
+    const next = w.nextOffset ?? -1;
+    expect(next).toBe(60 - markerLen);
+    expect(w.text).toBe(full.slice(0, next) + marker(next, 100 - next));
   });
 });
