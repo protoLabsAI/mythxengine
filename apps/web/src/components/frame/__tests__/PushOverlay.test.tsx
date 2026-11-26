@@ -104,6 +104,23 @@ describe("PushOverlay", () => {
     expect(screen.getByText(/trauma is certain/i)).toBeDefined();
   });
 
+  it("fills the trauma-certain push button with the failure tier and its on-tier text", () => {
+    render(
+      <PushOverlay
+        resolution={resolution}
+        actor={actor(8)}
+        costs={costs}
+        onPush={vi.fn()}
+        onAccept={vi.fn()}
+      />
+    );
+
+    const push = screen.getByRole("button", { name: /PUSH \(2 STRESS\)/ });
+    expect(push).toHaveClass("bg-[var(--outcome-failure)]");
+    expect(push).toHaveClass("text-[var(--outcome-failure-foreground)]");
+    expect(push.className).not.toMatch(/text-black|bg-black/);
+  });
+
   it("is honest when no bonus can change the tier", () => {
     render(
       <PushOverlay
