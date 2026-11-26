@@ -14,7 +14,6 @@ import { z } from "zod";
 import {
   defineSharedTool,
   DIFFICULTY,
-  type Character,
   type Modifier,
   type Position,
   type EffectLevel,
@@ -33,6 +32,7 @@ import {
   type RulesContext,
 } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
+import { matchSessionCharacter, resolveSessionCharacter } from "../shared/resolve-character.js";
 import { emitStressChanged, emitTestResolved } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
 import { describeStressGain, gainStress, type StressGain } from "../stress/penalty.js";
@@ -245,14 +245,12 @@ export const rollTestTool = defineSharedTool({
       return { allow: false, reason: `Session not found: ${input.sessionId}.` };
     }
     const characters = session.characters ?? {};
-    if (characters[input.characterId]) return { allow: true };
-    const lookup = input.characterId.trim().toLowerCase();
-    const matches = Object.values(characters).filter((c) => c.name.toLowerCase() === lookup);
-    if (matches.length === 1) return { allow: true };
-    if (matches.length > 1) {
+    const match = matchSessionCharacter(characters, input.characterId);
+    if (match.kind === "found") return { allow: true };
+    if (match.kind === "ambiguous") {
       return {
         allow: false,
-        reason: `Ambiguous character "${input.characterId}" — matches ${matches.length} characters. Pass the UUID instead.`,
+        reason: `Ambiguous character "${input.characterId}" — matches ${match.count} characters. Pass the UUID instead.`,
       };
     }
     const available = Object.values(characters)
@@ -276,20 +274,7 @@ export const rollTestTool = defineSharedTool({
     // is consistent enough that hard-failing wastes a turn round-trip
     // and the agent keeps re-trying with the same wrong arg.
     const characters = session.characters ?? {};
-    let character: Character | undefined = characters[input.characterId];
-    if (!character) {
-      const lookup = input.characterId.trim().toLowerCase();
-      const matches = Object.values(characters).filter((c) => c.name.toLowerCase() === lookup);
-      if (matches.length > 1) {
-        throw new Error(
-          `Ambiguous character name "${input.characterId}" matches ${matches.length} characters; pass the character UUID instead.`
-        );
-      }
-      character = matches[0];
-    }
-    if (!character) {
-      throw new Error(`Character not found: ${input.characterId}`);
-    }
+    const character = resolveSessionCharacter(characters, input.characterId);
 
     // Load rules context for the session — needed both to resolve the
     // difficulty target (worlds may replace/override the EASY/STANDARD/…
