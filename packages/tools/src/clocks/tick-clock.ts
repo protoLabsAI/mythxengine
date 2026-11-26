@@ -46,6 +46,12 @@ export interface TickClockOutput {
   stagesRemaining?: number;
   doom: string;
   flagsSet: string[];
+  /**
+   * The stage's `consequences.removeFlags`, cleared from session.flags by
+   * this tick. Same semantics as auto-tick's `ClockTickResult.flagsRemoved`
+   * (the declared list, absent when the stage removes none).
+   */
+  flagsRemoved?: string[];
   clockRemoved?: boolean;
   finalStage?: {
     name: string;
@@ -182,6 +188,7 @@ export const tickClockTool = defineSharedTool({
           narrative: consequences.narrative,
         },
         flagsSet: consequences.setFlags || [],
+        flagsRemoved: consequences.removeFlags,
         clockRemoved: true,
       };
     }
@@ -242,6 +249,7 @@ export const tickClockTool = defineSharedTool({
       stagesRemaining: clock.totalStages - clock.currentStage - 1,
       doom: clock.doom,
       flagsSet: consequences.setFlags || [],
+      flagsRemoved: consequences.removeFlags,
     };
   },
 });
