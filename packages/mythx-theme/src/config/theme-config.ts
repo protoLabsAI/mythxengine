@@ -84,9 +84,20 @@ export type OutcomeColors = z.infer<typeof OutcomeColorsSchema>;
  * Per-preset outcome overrides — a partial `OutcomeColors`. Presets pin
  * only the tiers whose derived color fails contrast against the 20%-mix
  * badge background (see `resolveOutcomeColors`); unpinned tiers keep
- * deriving from the status colors.
+ * deriving from the status colors. The optional `foreground` block pins
+ * the on-tier text color per tier. Strict: unknown keys are rejected.
  */
-export const OutcomeColorOverridesSchema = OutcomeColorsSchema.partial();
+export const OutcomeColorOverridesSchema = OutcomeColorsSchema.partial()
+  .extend({
+    /**
+     * Per-tier text color for content sitting ON a filled tier color
+     * (filled outcome banners). Unpinned tiers derive the highest-contrast
+     * candidate among the scheme foreground, scheme background, black and
+     * white (see `resolveOutcomeForegroundColors`); a pinned value wins.
+     */
+    foreground: OutcomeColorsSchema.partial().strict().optional(),
+  })
+  .strict();
 
 export type OutcomeColorOverrides = z.infer<typeof OutcomeColorOverridesSchema>;
 
