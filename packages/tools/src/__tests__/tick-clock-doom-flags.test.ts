@@ -135,4 +135,51 @@ describe("tick_clock — doom branch flag consequences (#941)", () => {
     expect(flags).toContain("a");
     expect(flags).not.toContain("b");
   });
+
+  it("reports the removed flags on the doom result (#947)", async () => {
+    const session = makeSession("s1", {
+      flags: ["b"],
+      activeClocks: [makeDoomClock()],
+    });
+    const { ctx, sessions } = makeCtx(session);
+
+    const result = await tickClockTool.handler(
+      TickClockInputSchema.parse({ sessionId: "s1", clockId: "c1" }),
+      ctx
+    );
+
+    expect(result.clockRemoved).toBe(true);
+    expect(result.flagsSet).toEqual(["a"]);
+    expect(result.flagsRemoved).toEqual(["b"]);
+    expect(sessions.get("s1")?.flags ?? []).not.toContain("b");
+  });
+
+  it("reports the removed flags when a non-doom stage advance clears flags", async () => {
+    const clock = makeDoomClock({ currentStage: 0 });
+    clock.stages[1].consequences = { removeFlags: ["b"] };
+    const session = makeSession("s1", { flags: ["b", "keep"], activeClocks: [clock] });
+    const { ctx, sessions } = makeCtx(session);
+
+    const result = await tickClockTool.handler(
+      TickClockInputSchema.parse({ sessionId: "s1", clockId: "c1" }),
+      ctx
+    );
+
+    expect(result.clockRemoved).toBeUndefined();
+    expect(result.flagsRemoved).toEqual(["b"]);
+    expect(sessions.get("s1")?.flags).toEqual(["keep"]);
+  });
+
+  it("omits flagsRemoved when the stage removes no flags", async () => {
+    const clock = makeDoomClock({ currentStage: 0 });
+    const session = makeSession("s1", { flags: ["b"], activeClocks: [clock] });
+    const { ctx } = makeCtx(session);
+
+    const result = await tickClockTool.handler(
+      TickClockInputSchema.parse({ sessionId: "s1", clockId: "c1" }),
+      ctx
+    );
+
+    expect(result.flagsRemoved).toBeUndefined();
+  });
 });
