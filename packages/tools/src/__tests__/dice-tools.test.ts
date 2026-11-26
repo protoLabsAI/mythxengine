@@ -423,4 +423,38 @@ describe("rollCustomTestTool", () => {
       )
     ).rejects.toThrow("Custom test not found");
   });
+
+  // Resolution happens before the test lookup, so reaching "Custom test not
+  // found" means the character resolved.
+  it("resolves the character by display name in any case, like roll_test", async () => {
+    const { ctx, sessions } = createMockContext();
+    sessions.set("test-session", createMockSession("test-session"));
+
+    await expect(
+      rollCustomTestTool.handler(
+        { sessionId: "test-session", characterId: "  tEsT hErO ", testId: "nonexistent_test" },
+        ctx
+      )
+    ).rejects.toThrow("Custom test not found");
+  });
+
+  it("refuses an ambiguous name and an unknown character", async () => {
+    const { ctx, sessions } = createMockContext();
+    const session = createMockSession("test-session");
+    session.characters["hero-2"] = createMockCharacter("hero-2", "Test Hero");
+    sessions.set("test-session", session);
+
+    await expect(
+      rollCustomTestTool.handler(
+        { sessionId: "test-session", characterId: "test hero", testId: "nonexistent_test" },
+        ctx
+      )
+    ).rejects.toThrow('Ambiguous character name "test hero" matches 2 characters');
+    await expect(
+      rollCustomTestTool.handler(
+        { sessionId: "test-session", characterId: "__proto__", testId: "nonexistent_test" },
+        ctx
+      )
+    ).rejects.toThrow("Character not found: __proto__");
+  });
 });

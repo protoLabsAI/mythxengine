@@ -13,6 +13,7 @@ import {
   type RulesContext,
 } from "@mythxengine/engine";
 import { EventTypes } from "../events/channels.js";
+import { resolveSessionCharacter } from "../shared/resolve-character.js";
 import { emitCustomTestResolved } from "../events/emitters.js";
 import { emitCharacterUpdatedFor } from "../events/character-state.js";
 import { applyOutcomeEffects, type AppliedEffect } from "../custom-tests/apply-effects.js";
@@ -73,10 +74,8 @@ export const rollCustomTestTool = defineSharedTool({
       throw new Error(`Session not found: ${input.sessionId}`);
     }
 
-    const character = session.characters[input.characterId];
-    if (!character) {
-      throw new Error(`Character not found: ${input.characterId}`);
-    }
+    // Accepts the UUID or the character's display name (any case), like roll_test
+    const character = resolveSessionCharacter(session.characters ?? {}, input.characterId);
 
     // Load rules context for the session
     const rules = (await ctx.getRules(session)) as RulesContext;
