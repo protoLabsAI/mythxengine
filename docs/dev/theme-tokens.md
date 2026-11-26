@@ -58,6 +58,78 @@ Each color supports shades 50-950:
 | `--surface-elevated` | Raised elements | `#1e1e28` |
 | `--surface-overlay` | Modal overlay | `rgba(10, 10, 12, 0.9)` |
 
+## Outcome Tier Colors
+
+The five-tier resolution vocabulary (`critical_success` … `critical_failure`)
+has two tokens per tier, emitted by the generator for every preset and color
+scheme. The names are exported as constants from
+`packages/mythx-theme/src/generator/css-generator.ts` — use
+`OUTCOME_CSS_VARS[tier]` / `OUTCOME_FOREGROUND_CSS_VARS[tier]` rather than
+typing the names by hand.
+
+### Tier fill colors (`OUTCOME_CSS_VARS`)
+
+| Variable | Tier | Derived from (when not pinned) |
+|----------|------|--------------------------------|
+| `--outcome-critical-success` | Critical success | `warning-500`, else `accent-500` |
+| `--outcome-success` | Success | `success-500`, else `accent-500` |
+| `--outcome-partial` | Partial | `warning-500`, else `accent-500` |
+| `--outcome-failure` | Failure | `error-500`, else `primary-500` |
+| `--outcome-critical-failure` | Critical failure | `error-500`, else `primary-500` |
+
+Resolved by `resolveOutcomeColors()`. Built-in presets pin only the tiers whose
+derived color fails 3:1 contrast against the 20%-mix badge background.
+
+### On-tier text colors (`OUTCOME_FOREGROUND_CSS_VARS`)
+
+The text color for content sitting **on** a filled tier color (filled outcome
+banners). Every value clears 4.5:1 contrast against its tier fill.
+
+| Variable | Sits on |
+|----------|---------|
+| `--outcome-critical-success-foreground` | `--outcome-critical-success` |
+| `--outcome-success-foreground` | `--outcome-success` |
+| `--outcome-partial-foreground` | `--outcome-partial` |
+| `--outcome-failure-foreground` | `--outcome-failure` |
+| `--outcome-critical-failure-foreground` | `--outcome-critical-failure` |
+
+**Derivation** (`resolveOutcomeForegroundColors()`): for each tier, the
+generator measures WCAG contrast between the resolved tier fill and four
+candidates, in order — the scheme's `foreground.primary`, the scheme's
+`background.primary`, `#000000`, `#ffffff` — and picks the highest. Ties keep
+the earlier candidate, so a preset's own colors win over pure black/white.
+Since every color has at least 4.58:1 against black or white, the pick always
+clears 4.5:1. A tier fill that isn't hex (e.g. an `rgb()` value) can't be
+measured, so it falls back to the scheme foreground, else black.
+
+**Override:** a preset can pin any tier's on-tier color in
+`colors.<scheme>.outcome.foreground` (the `foreground` block of
+`OutcomeColorOverridesSchema`). The block is partial and strict: pinned
+tiers win, the others keep deriving, and unknown keys are rejected.
+
+```ts
+colors: {
+  dark: {
+    // ...
+    outcome: {
+      partial: "#…",                    // pin a tier fill
+      foreground: { partial: "#…" },    // pin the text on that fill
+    },
+  },
+},
+```
+
+```css
+.outcome-banner--partial {
+  background: var(--outcome-partial);
+  color: var(--outcome-partial-foreground);
+}
+```
+
+The **2 Foundation/Theme/Color Palette → Outcome Tiers** story renders each
+fill with its banner word in the matching foreground token; switch presets in
+the toolbar to check contrast per preset.
+
 ## Paranoia Clearance Colors
 
 Only available in `alpha-complex` theme:
