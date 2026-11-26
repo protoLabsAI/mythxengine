@@ -14,7 +14,7 @@ import React from "react";
 import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FrameStressCosts, GameFrame } from "@mythxengine/types";
-import { FrameSurface, type FrameTurnNav } from "../FrameSurface";
+import { FrameSurface, STREAM_IDLE_MS, type FrameTurnNav } from "../FrameSurface";
 
 /** The default rules' stress costs, as projection stamps them. */
 const defaultCosts: FrameStressCosts = {
@@ -263,6 +263,87 @@ describe("FrameSurface", () => {
     input.focus();
     fireEvent.keyDown(window, { key: "ArrowLeft" });
     expect(onPrev).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("FrameSurface — thinking pips across the whole turn (#863 Phase 1)", () => {
+  const pips = () => screen.queryByText("THE GM CONSIDERS YOUR MOVE");
+  /** Long enough for the typewriter to finish revealing `text`. */
+  const revealMs = (text: string) => 24 * Math.ceil(text.length / 4) + 100;
+
+  it("(a) shows the pips and the player's echo the moment the turn goes busy", () => {
+    vi.useFakeTimers();
+    render(
+      <FrameSurface frame={baseFrame} busy instantNarration pendingPlayerLine="pick the lock" />
+    );
+    expect(pips()).not.toBeNull();
+    expect(screen.getByText(/> pick the lock/, { exact: false })).toBeDefined();
+  });
+
+  it("(b) hides the pips while prose is arriving", () => {
+    vi.useFakeTimers();
+    const first = "The tumblers give";
+    const { rerender } = render(
+      <FrameSurface frame={baseFrame} busy streamingText={first} pendingPlayerLine="pick it" />
+    );
+    expect(pips()).toBeNull();
+
+    // A new chunk inside the idle window keeps them hidden.
+    act(() => {
+      vi.advanceTimersByTime(STREAM_IDLE_MS - 100);
+    });
+    const more = `${first} one by one`;
+    rerender(
+      <FrameSurface frame={baseFrame} busy streamingText={more} pendingPlayerLine="pick it" />
+    );
+    expect(pips()).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(STREAM_IDLE_MS - 100);
+    });
+    rerender(
+      <FrameSurface
+        frame={baseFrame}
+        busy
+        streamingText={`${more}, and`}
+        pendingPlayerLine="pick it"
+      />
+    );
+    expect(pips()).toBeNull();
+  });
+
+  it("(c) brings the pips back once the stream goes quiet while the turn still runs", () => {
+    vi.useFakeTimers();
+    const beat = "The lock clicks open.";
+    const { rerender } = render(<FrameSurface frame={baseFrame} busy streamingText={beat} />);
+    expect(pips()).toBeNull();
+
+    // The GM is in a tool step between beats: nothing new arrives.
+    act(() => {
+      vi.advanceTimersByTime(Math.max(STREAM_IDLE_MS, revealMs(beat)) + 50);
+    });
+    expect(pips()).not.toBeNull();
+    // The streamed prose stays on screen beside them.
+    expect(screen.getByText(/The lock clicks open\./, { exact: false })).toBeDefined();
+
+    // The next beat's prose hides them again, at once.
+    rerender(
+      <FrameSurface frame={baseFrame} busy streamingText={`${beat} A guard turns the corner.`} />
+    );
+    expect(pips()).toBeNull();
+  });
+
+  it("(d) shows no pips once the turn is no longer busy", () => {
+    vi.useFakeTimers();
+    const beat = "The lock clicks open.";
+    const { rerender } = render(<FrameSurface frame={baseFrame} busy streamingText={beat} />);
+    rerender(<FrameSurface frame={{ ...baseFrame, narration: beat }} />);
+    act(() => {
+      vi.advanceTimersByTime(Math.max(STREAM_IDLE_MS, revealMs(beat)) + 50);
+    });
+    expect(pips()).toBeNull();
+
+    rerender(<FrameSurface frame={baseFrame} busy={false} instantNarration />);
+    expect(pips()).toBeNull();
   });
 });
 
