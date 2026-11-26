@@ -18,6 +18,7 @@ export {
   type PixelStatusBarProps,
   type PixelHealthBarProps,
   type PixelSegmentBarProps,
+  type PixelSegmentRenderProps,
 } from "./PixelStatusBar.js";
 export {
   PixelIcon,
