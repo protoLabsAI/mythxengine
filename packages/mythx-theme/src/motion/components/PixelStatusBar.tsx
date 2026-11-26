@@ -3,7 +3,7 @@
  */
 
 import React from "react";
-import { motion, type HTMLMotionProps } from "framer-motion";
+import { motion, type HTMLMotionProps, type Variants } from "framer-motion";
 import {
   fillVariants,
   damageVariants,
@@ -12,6 +12,7 @@ import {
   type StatusBarVariantPreset,
 } from "../variants/status-bar.js";
 import { useReducedMotion } from "../hooks/useReducedMotion.js";
+import { pixelEasing, pixelDurations } from "../core/pixel-easing.js";
 
 /**
  * Props for PixelStatusBar component
@@ -155,6 +156,27 @@ export function PixelHealthBar({
 }
 
 /**
+ * Props passed to a custom `PixelSegmentBar` segment renderer
+ */
+export interface PixelSegmentRenderProps {
+  /** Segment is within `value` */
+  filled: boolean;
+  /** Segment index (0-based) */
+  index: number;
+  /**
+   * Segment is one of the `preview` segments directly after `value` — the
+   * ones a pending cost (a push, a resist) is about to fill.
+   */
+  preview: boolean;
+  /**
+   * The preview runs past `max` (value + preview > max). True on every
+   * preview segment when set, so a renderer can paint them all as the
+   * overflow ("trauma certain") state.
+   */
+  previewOverflow: boolean;
+}
+
+/**
  * PixelSegmentBar - Discrete segment-based bar (like hearts in Zelda)
  */
 export interface PixelSegmentBarProps {
@@ -162,17 +184,40 @@ export interface PixelSegmentBarProps {
   value: number;
   /** Maximum value (total segments) */
   max: number;
+  /**
+   * Cost preview: the next `preview` segments after `value` render in an
+   * "about to fill" style. When value + preview exceeds `max`, the bar sets
+   * `data-preview-overflow="true"` and every preview segment renders in
+   * `--error`. Omit (or pass 0) for a plain bar.
+   */
+  preview?: number;
   /** Segment render function */
-  renderSegment?: (props: { filled: boolean; index: number }) => React.ReactNode;
+  renderSegment?: (props: PixelSegmentRenderProps) => React.ReactNode;
   /** Gap between segments */
   gap?: number;
   /** Additional class name */
   className?: string;
 }
 
+/**
+ * Stepped flash for preview segments — two hard steps, no tweening, so it
+ * reads as a retro blink rather than a fade.
+ */
+const segmentPreviewVariants: Variants = {
+  preview: {
+    opacity: [1, 0.35, 1],
+    transition: {
+      duration: pixelDurations.slow * 2,
+      ease: pixelEasing.retro2,
+      repeat: Infinity,
+    },
+  },
+};
+
 export function PixelSegmentBar({
   value,
   max,
+  preview,
   renderSegment,
   gap = 4,
   className,
@@ -181,21 +226,49 @@ export function PixelSegmentBar({
   // Clamp max to non-negative to prevent Array.from errors
   const safeMax = Math.max(0, max);
   const safeValue = Math.max(0, Math.min(value, safeMax));
-  const segments = Array.from({ length: safeMax }, (_, i) => i < safeValue);
+  const safePreview =
+    preview !== undefined && Number.isFinite(preview) ? Math.max(0, Math.floor(preview)) : 0;
+  const hasPreview = safePreview > 0;
+  const previewOverflow = hasPreview && safeValue + safePreview > safeMax;
+  const previewEnd = Math.min(safeMax, safeValue + safePreview);
+  const segments = Array.from({ length: safeMax }, (_, i) => ({
+    filled: i < safeValue,
+    preview: i >= safeValue && i < previewEnd,
+  }));
 
-  const defaultSegment = ({ filled, index }: { filled: boolean; index: number }) => (
-    <motion.div
-      key={index}
-      variants={shouldReduceMotion ? undefined : statusBarVariantPresets.segment}
-      animate={filled ? "filled" : "empty"}
-      style={{
-        width: "16px",
-        height: "16px",
-        backgroundColor: filled ? "currentColor" : "transparent",
-        border: "2px solid currentColor",
-      }}
-    />
-  );
+  const defaultSegment = ({ filled, index, preview: isPreview }: PixelSegmentRenderProps) => {
+    if (isPreview) {
+      const previewColor = previewOverflow ? "var(--error)" : "var(--warning)";
+      return (
+        <motion.div
+          key={index}
+          data-preview="true"
+          variants={shouldReduceMotion ? undefined : segmentPreviewVariants}
+          animate={shouldReduceMotion ? undefined : "preview"}
+          style={{
+            width: "16px",
+            height: "16px",
+            backgroundColor: "transparent",
+            border: `2px dashed ${previewColor}`,
+            color: previewColor,
+          }}
+        />
+      );
+    }
+    return (
+      <motion.div
+        key={index}
+        variants={shouldReduceMotion ? undefined : statusBarVariantPresets.segment}
+        animate={filled ? "filled" : "empty"}
+        style={{
+          width: "16px",
+          height: "16px",
+          backgroundColor: filled ? "currentColor" : "transparent",
+          border: "2px solid currentColor",
+        }}
+      />
+    );
+  };
 
   return (
     <div
@@ -204,12 +277,20 @@ export function PixelSegmentBar({
         display: "flex",
         gap: `${gap}px`,
       }}
+      {...(hasPreview && {
+        "data-preview-count": String(safePreview),
+        "data-preview-overflow": String(previewOverflow),
+      })}
     >
-      {segments.map((filled, index) =>
-        renderSegment
-          ? renderSegment({ filled, index })
-          : defaultSegment({ filled, index })
-      )}
+      {segments.map(({ filled, preview: isPreview }, index) => {
+        const segmentProps: PixelSegmentRenderProps = {
+          filled,
+          index,
+          preview: isPreview,
+          previewOverflow: isPreview && previewOverflow,
+        };
+        return renderSegment ? renderSegment(segmentProps) : defaultSegment(segmentProps);
+      })}
     </div>
   );
 }

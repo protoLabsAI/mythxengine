@@ -276,6 +276,127 @@ export const SegmentedHealth: Story = {
 };
 
 /**
+ * Cost preview — a push/resist's stress cost marked on the actor's own
+ * stress bar. The `preview` segments after `value` flash in `--warning`
+ * (stepped, two hard frames). The bar root carries `data-preview-count`
+ * and `data-preview-overflow`.
+ */
+export const CostPreview: Story = {
+  render: () => {
+    const [cost, setCost] = useState(2);
+    return (
+      <div>
+        <div style={labelStyle}>STRESS 3/8 · PUSH COSTS {cost}</div>
+        <div style={{ color: "var(--foreground)", marginBottom: "16px" }}>
+          <PixelSegmentBar value={3} max={8} preview={cost} gap={2} />
+        </div>
+        <div style={{ display: "flex", gap: "8px" }}>
+          {[1, 2, 3].map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => setCost(n)}
+              style={{
+                padding: "8px 12px",
+                fontFamily: "var(--font-pixel)",
+                fontSize: "10px",
+                border: "4px solid var(--foreground)",
+                backgroundColor: cost === n ? "var(--primary)" : "var(--surface)",
+                cursor: "pointer",
+              }}
+            >
+              +{n}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  },
+};
+
+/**
+ * Cost preview past max — value + preview > max. Every preview segment is
+ * painted `--error` and the bar sets `data-preview-overflow="true"`, so the
+ * app can label the choice "trauma certain".
+ */
+export const CostPreviewOverflow: Story = {
+  render: () => (
+    <div>
+      <div style={{ ...labelStyle, color: "var(--error)" }}>
+        STRESS 7/8 · RESIST COSTS 3 · TRAUMA CERTAIN
+      </div>
+      <div style={{ color: "var(--foreground)" }}>
+        <PixelSegmentBar value={7} max={8} preview={3} gap={2} />
+      </div>
+    </div>
+  ),
+};
+
+/**
+ * Cost preview under prefers-reduced-motion. The preview is static (no
+ * flash) — dashed outline only. Shown here with a custom `renderSegment`,
+ * which receives `preview` / `previewOverflow` to style the segment
+ * itself; turn on reduced motion in your OS to see the default segments
+ * stop flashing in the stories above.
+ */
+export const CostPreviewReducedMotion: Story = {
+  render: () => (
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      <div>
+        <div style={labelStyle}>STRESS 4/8 · PUSH COSTS 2 (STATIC)</div>
+        <PixelSegmentBar
+          value={4}
+          max={8}
+          preview={2}
+          gap={2}
+          renderSegment={({ filled, index, preview, previewOverflow }) => (
+            <div
+              key={index}
+              style={{
+                width: "16px",
+                height: "16px",
+                backgroundColor: filled ? "var(--foreground)" : "transparent",
+                border: `2px ${preview ? "dashed" : "solid"} ${
+                  previewOverflow
+                    ? "var(--error)"
+                    : preview
+                      ? "var(--warning)"
+                      : "var(--foreground)"
+                }`,
+              }}
+            />
+          )}
+        />
+      </div>
+      <div>
+        <div style={{ ...labelStyle, color: "var(--error)" }}>
+          STRESS 7/8 · RESIST COSTS 2 · TRAUMA CERTAIN (STATIC)
+        </div>
+        <PixelSegmentBar
+          value={7}
+          max={8}
+          preview={2}
+          gap={2}
+          renderSegment={({ filled, index, preview, previewOverflow }) => (
+            <div
+              key={index}
+              style={{
+                width: "16px",
+                height: "16px",
+                backgroundColor: filled ? "var(--foreground)" : "transparent",
+                border: `2px ${preview ? "dashed" : "solid"} ${
+                  previewOverflow ? "var(--error)" : "var(--foreground)"
+                }`,
+              }}
+            />
+          )}
+        />
+      </div>
+    </div>
+  ),
+};
+
+/**
  * Animated progress loading
  */
 export const LoadingProgress: Story = {
