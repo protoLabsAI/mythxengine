@@ -17,8 +17,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { PixelDialog, PixelButton } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { PixelButton } from "@mythxengine/glyphkit/motion";
+import { Dialog, Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { useConfigReady } from "@/hooks/use-config-ready";
 import { useSettingsHotkey } from "./SettingsHotkeyProvider";
@@ -62,31 +62,21 @@ export function ConfigSetupGate({ requires, children }: ConfigSetupGateProps) {
   const copy = COPY[requires];
 
   return (
-    <PixelDialog
+    <Dialog
       open
       aria-label={copy.title}
-      variant="scale"
+      size="md"
+      variant="primary"
+      motion="scale"
       // Don't allow overlay-click to dismiss — the page underneath
       // is unmounted so dismissing would just leave the user
       // staring at an empty viewport. Force them to choose.
       closeOnOverlayClick={false}
+      // A no-op close keeps Escape owned by this dialog (the trap
+      // consumes it) without dismissing — same forced choice. Dialog
+      // centres itself, so no consumer positioning is needed.
       onClose={() => {}}
-      // PixelDialog's internal style is `position: fixed` with no
-      // offsets, so the consumer has to position it. Mirror the
-      // PixelAlert pattern (top/left 50% + translate(-50%)) to
-      // center on the viewport — without this the modal anchors
-      // top-left.
-      style={{
-        top: "50%",
-        left: "50%",
-        transform: "translate(-50%, -50%)",
-        width: "min(90vw, 28rem)",
-      }}
-      className={cn(
-        "p-6",
-        "bg-[var(--surface)] border-2 border-[var(--accent)]",
-        "shadow-[4px_4px_0_#000] rounded-none"
-      )}
+      className="p-6"
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-start gap-3">
@@ -143,6 +133,6 @@ export function ConfigSetupGate({ requires, children }: ConfigSetupGateProps) {
           </PixelButton>
         </div>
       </div>
-    </PixelDialog>
+    </Dialog>
   );
 }

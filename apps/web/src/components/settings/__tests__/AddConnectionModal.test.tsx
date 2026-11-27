@@ -32,7 +32,7 @@ beforeEach(() => {
       randomUUID: () => "test-uuid-1234",
     } as Crypto);
   }
-  // PixelDialog uses useReducedMotion which reads window.matchMedia. jsdom
+  // GlyphKit Dialog uses useReducedMotion which reads window.matchMedia. jsdom
   // doesn't ship one — stub a minimal MediaQueryList that always reports
   // "doesn't match" so the dialog mounts cleanly.
   if (typeof window !== "undefined" && !window.matchMedia) {
