@@ -64,11 +64,34 @@ function isRendered(element: HTMLElement, container: HTMLElement): boolean {
  */
 const trapStack: object[] = [];
 
+/** Current trap-stack depth. Internal (not re-exported from the package index); for tests. */
+export function getTrapStackDepth(): number {
+  return trapStack.length;
+}
+
+/**
+ * One activation of a trap: its stack token and the element to restore
+ * focus to. A session outlives container re-binds — it starts when the
+ * trap first binds while active and ends only when `active` turns false
+ * (or the owner unmounts).
+ */
+interface TrapSession {
+  token: object;
+  previouslyFocused: HTMLElement | null;
+}
+
 /**
  * Trap Tab/Shift+Tab inside `containerRef` while `active` AND topmost on
  * the trap stack; focuses `initialFocusRef` (or the first focusable
  * element) on activation and restores focus to the previously focused
  * element on deactivation.
+ *
+ * If the container element is replaced while the trap stays active (a
+ * keyed remount, for example), the trap re-binds to the new element: the
+ * listeners closing over the old node are removed, focus moves into the
+ * new container, and the activation's stack token and restore target are
+ * kept, so the eventual deactivation still returns focus to the element
+ * focused before the trap first activated.
  */
 export function useFocusTrap(
   containerRef: React.RefObject<HTMLElement | null>,
@@ -81,15 +104,55 @@ export function useFocusTrap(
   const onEscapeRef = React.useRef(onEscape);
   onEscapeRef.current = onEscape;
 
+  const sessionRef = React.useRef<TrapSession | null>(null);
+
+  // The binding currently attached: the element its listeners close over
+  // and how to detach them. A ref object never changes identity but the
+  // element it points at can (a keyed remount), so the binding effect
+  // below compares elements itself instead of relying on deps.
+  const bindingRef = React.useRef<{ element: HTMLElement; detach: () => void } | null>(null);
+
+  // Session lifetime — tied to `active` only. Its cleanup is the single
+  // place that leaves the trap stack and restores focus, so a container
+  // re-bind (handled by the binding effect) does neither. It also detaches
+  // the live binding, so deactivation and unmount leave no listeners.
   React.useEffect(() => {
     if (!active) return;
-    const container = containerRef.current;
+    return () => {
+      bindingRef.current?.detach();
+      bindingRef.current = null;
+      const session = sessionRef.current;
+      sessionRef.current = null;
+      if (!session) return;
+      // Remove by identity (not pop) — traps may deactivate out of order.
+      const index = trapStack.indexOf(session.token);
+      if (index !== -1) trapStack.splice(index, 1);
+      session.previouslyFocused?.focus?.();
+    };
+  }, [active]);
+
+  // Binding — runs after every commit (no deps) and re-binds only when the
+  // container ELEMENT differs from the bound one. It binds in the same
+  // commit that activates the trap, so initial focus still lands before
+  // any effect the caller declares after this hook (DecisionPanel's
+  // error-refocus relies on that order).
+  React.useEffect(() => {
+    const container = active ? containerRef.current : null;
+    if (bindingRef.current?.element === container) return;
+    bindingRef.current?.detach();
+    bindingRef.current = null;
     if (!container) return;
 
-    const token = {};
-    trapStack.push(token);
-
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    let session = sessionRef.current;
+    if (!session) {
+      session = {
+        token: {},
+        previouslyFocused: document.activeElement as HTMLElement | null,
+      };
+      sessionRef.current = session;
+      trapStack.push(session.token);
+    }
+    const { token } = session;
 
     const getFocusable = () =>
       Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
@@ -142,14 +205,16 @@ export function useFocusTrap(
 
     document.addEventListener("keydown", handleTab, true);
     document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("keydown", handleTab, true);
-      document.removeEventListener("keydown", handleEscape);
-      // Remove by identity (not pop) — traps may deactivate out of order.
-      const index = trapStack.indexOf(token);
-      if (index !== -1) trapStack.splice(index, 1);
-      previouslyFocused?.focus?.();
+    bindingRef.current = {
+      element: container,
+      detach: () => {
+        document.removeEventListener("keydown", handleTab, true);
+        document.removeEventListener("keydown", handleEscape);
+      },
     };
-    // Depends on `active` only — the refs are stable containers.
-  }, [active]);
+    // No deps on purpose: `active` and the current element of
+    // `containerRef` are compared against `bindingRef` above, so an
+    // unchanged trap is a no-op and a replaced element detaches and
+    // re-binds. `initialFocusRef` and `onEscapeRef` are read through refs.
+  });
 }
