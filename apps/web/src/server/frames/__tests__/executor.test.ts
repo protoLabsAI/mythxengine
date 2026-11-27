@@ -131,6 +131,9 @@ beforeEach(async () => {
   vi.clearAllMocks();
   sessionId = `executor-${++counter}`;
   const session = createEmptySession(sessionId, "Executor fixture");
+  // Fixed seed: createEmptySession seeds from Date.now(), which made the
+  // "failed extreme roll" tests flake on a natural 20 (#999).
+  session.rng = { seed: 1, cursor: 0 };
   session.characters.hero = {
     id: "hero",
     name: "Marlowe",
