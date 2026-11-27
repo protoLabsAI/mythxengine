@@ -77,6 +77,7 @@ import type { FrameTurnResult, StoredTurnBeats } from "./turn-result";
 import {
   FrameStreamEventTypes,
   frameChatChannel,
+  type FrameBeatCommittedPayload,
   type FrameNarrationDeltaPayload,
   type FrameTurnFinishedPayload,
   type FrameTurnStartedPayload,
@@ -729,6 +730,57 @@ export async function runFrameTurn(
     }
   };
 
+  // ── Live outcome beats (#863 Phase 1, S1b) ──────────────────────────
+  // Each roll's outcome beat goes out the moment its roll returns, instead
+  // of only at commit. The live index is the committed beat's index
+  // (`${frame.id}-b${index}`): the same resolutionsOf parse, over the same
+  // results, in the same call order. Calls in one step can settle out of
+  // order, so each roll's publish waits for the roll started before it —
+  // the chain is extended synchronously, in invocation (= call) order. An
+  // errored envelope yields no resolution and takes no index; a throwing
+  // tool publishes nothing and rethrows unchanged.
+  const liveParty = snapshot?.characters;
+  const rollUnder = isRollUnder(rules);
+  let beatIndex = 0;
+  let beatChain: Promise<void> = Promise.resolve();
+  const publishOutcomeBeats = (toolName: string, result: unknown): void => {
+    let resolutions: FrameResolution[];
+    try {
+      resolutions = resolutionsOf([{ toolName, output: result }], liveParty, fitd, rollUnder);
+    } catch (err) {
+      console.warn(`[frame-executor] could not parse a live ${toolName} outcome:`, err);
+      return;
+    }
+    for (const resolution of resolutions) {
+      publishStreamEvent<FrameBeatCommittedPayload>(FrameStreamEventTypes.BEAT_COMMITTED, {
+        requestId,
+        turnToken,
+        turn,
+        index: beatIndex++,
+        resolution,
+      });
+    }
+  };
+  const executeTool: HostGMTurnToolExecutor = async (call) => {
+    const run = options.executeTool ? options.executeTool(call) : call.execute();
+    const toolName = call.tool.name;
+    if (toolName !== "roll_test" && toolName !== "attack") return run;
+    const prior = beatChain;
+    const published = run.then(
+      async (result) => {
+        await prior;
+        publishOutcomeBeats(toolName, result);
+      },
+      async () => {
+        await prior;
+      }
+    );
+    beatChain = published;
+    const result = await run;
+    await published;
+    return result;
+  };
+
   let pendingDelta = "";
   let lastFlushAt = 0;
   let flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -818,7 +870,7 @@ export async function runFrameTurn(
         tools,
         resolveActiveToolNames,
         toolContext: ctx,
-        executeTool: options.executeTool,
+        executeTool,
         signal: options.signal,
         stepCap: FRAME_GM_STEP_CAP,
         stream: { delta: queueDelta, flush: flushDelta },
