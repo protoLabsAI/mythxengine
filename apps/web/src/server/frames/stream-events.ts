@@ -168,6 +168,7 @@ export function isFrameNarrationDeltaPayload(p: unknown): p is FrameNarrationDel
   return (
     typeof p === "object" &&
     p !== null &&
+    typeof (p as FrameNarrationDeltaPayload).requestId === "string" &&
     typeof (p as FrameNarrationDeltaPayload).turnToken === "string" &&
     typeof (p as FrameNarrationDeltaPayload).delta === "string"
   );

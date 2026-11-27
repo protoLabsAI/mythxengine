@@ -271,13 +271,22 @@ function resistableFor(
  * roll_test / attack result, in call order (#863 Phase 1). Each becomes
  * an outcome beat; errored envelopes (no outcome or roll) are skipped.
  */
-export function resolutionsOf(
-  results: ToolResultLike[],
-  party?: Array<{ id: string; name: string }>,
-  fitd: FitdConfig = BASE_FITD,
-  rollUnder = false
-): FrameResolution[] {
-  const resolutions: FrameResolution[] = [];
+interface RollEntry {
+  /** Position of the roll in the turn's results. */
+  index: number;
+  toolName: string;
+  env: ResolutionEnvelopeLike & {
+    outcome: FrameResolution["tier"];
+    result: { roll: { natural: number; total: number } };
+  };
+}
+
+/**
+ * The turn's usable rolls, in call order: roll_test / attack results whose
+ * envelope carries an outcome and a roll. Each becomes one outcome beat.
+ */
+function rollEntriesOf(results: ToolResultLike[]): RollEntry[] {
+  const entries: RollEntry[] = [];
   for (let i = 0; i < results.length; i++) {
     const { toolName } = results[i];
     if (toolName !== "roll_test" && toolName !== "attack") continue;
@@ -287,6 +296,42 @@ export function resolutionsOf(
     if (!env?.outcome || typeof roll?.natural !== "number" || typeof roll?.total !== "number") {
       continue;
     }
+    entries.push({ index: i, toolName, env: env as RollEntry["env"] });
+  }
+  return entries;
+}
+
+/**
+ * Whether a roll's RESIST offer can still change as the turn goes on: a
+ * failed roll by a party member whose harm has not landed yet. Its
+ * resolution is only final once that harm lands or the turn ends, because
+ * `resistableFor` reads the results after it (#988).
+ */
+function awaitsLaterHarm(
+  results: ToolResultLike[],
+  entry: RollEntry,
+  party: Array<{ id: string; name: string }> | undefined,
+  fitd: FitdConfig
+): boolean {
+  if (!fitd.stressSpends) return false;
+  const { outcome } = entry.env;
+  if (outcome !== "partial" && outcome !== "failure" && outcome !== "critical_failure") {
+    return false;
+  }
+  const actorName = (party ?? []).find((c) => c.id === entry.env.result.characterId)?.name;
+  if (!actorName) return false;
+  return resistableOf(results.slice(entry.index + 1), actorName) === undefined;
+}
+
+export function resolutionsOf(
+  results: ToolResultLike[],
+  party?: Array<{ id: string; name: string }>,
+  fitd: FitdConfig = BASE_FITD,
+  rollUnder = false
+): FrameResolution[] {
+  const resolutions: FrameResolution[] = [];
+  for (const { index: i, toolName, env } of rollEntriesOf(results)) {
+    const roll = env.result.roll;
 
     const testLabel =
       toolName === "roll_test"
@@ -731,54 +776,68 @@ export async function runFrameTurn(
   };
 
   // ── Live outcome beats (#863 Phase 1, S1b) ──────────────────────────
-  // Each roll's outcome beat goes out the moment its roll returns, instead
-  // of only at commit. The live index is the committed beat's index
+  // Each roll's outcome beat goes out as soon as its resolution is final,
+  // instead of only at commit. The live index is the committed beat's index
   // (`${frame.id}-b${index}`): the same resolutionsOf parse, over the same
-  // results, in the same call order. Calls in one step can settle out of
-  // order, so each roll's publish waits for the roll started before it —
-  // the chain is extended synchronously, in invocation (= call) order. An
-  // errored envelope yields no resolution and takes no index; a throwing
-  // tool publishes nothing and rethrows unchanged.
+  // results, in the same call order. Every tool call takes a slot in call
+  // (= invocation) order; beats are parsed from the settled prefix of those
+  // slots, so a call that settles early waits for the ones started before
+  // it. A failed roll whose RESIST offer depends on harm later in the turn
+  // (#988) holds its beat, and every beat after it, until that harm lands;
+  // whatever is still held at commit goes out from the committed parse,
+  // before FRAME_TURN_FINISHED. An errored envelope yields no resolution
+  // and takes no index; a throwing tool settles with nothing and rethrows
+  // unchanged.
   const liveParty = snapshot?.characters;
   const rollUnder = isRollUnder(rules);
+  const liveSlots: Array<ToolResultLike | null | undefined> = [];
   let beatIndex = 0;
-  let beatChain: Promise<void> = Promise.resolve();
-  const publishOutcomeBeats = (toolName: string, result: unknown): void => {
+  const publishBeat = (resolution: FrameResolution): void => {
+    publishStreamEvent<FrameBeatCommittedPayload>(FrameStreamEventTypes.BEAT_COMMITTED, {
+      requestId,
+      turnToken,
+      turn,
+      index: beatIndex++,
+      resolution,
+    });
+  };
+  const publishSettledBeats = (): void => {
+    const firstPending = liveSlots.indexOf(undefined);
+    const settled = (firstPending === -1 ? liveSlots : liveSlots.slice(0, firstPending)).filter(
+      (slot): slot is ToolResultLike => slot != null
+    );
+    let entries: RollEntry[];
     let resolutions: FrameResolution[];
     try {
-      resolutions = resolutionsOf([{ toolName, output: result }], liveParty, fitd, rollUnder);
+      entries = rollEntriesOf(settled);
+      resolutions = resolutionsOf(settled, liveParty, fitd, rollUnder);
     } catch (err) {
-      console.warn(`[frame-executor] could not parse a live ${toolName} outcome:`, err);
+      console.warn("[frame-executor] could not parse a live outcome:", err);
       return;
     }
-    for (const resolution of resolutions) {
-      publishStreamEvent<FrameBeatCommittedPayload>(FrameStreamEventTypes.BEAT_COMMITTED, {
-        requestId,
-        turnToken,
-        turn,
-        index: beatIndex++,
-        resolution,
-      });
+    while (beatIndex < resolutions.length) {
+      if (awaitsLaterHarm(settled, entries[beatIndex], liveParty, fitd)) return;
+      publishBeat(resolutions[beatIndex]);
     }
+  };
+  /** At commit: every beat still held goes out, from the committed parse. */
+  const publishRemainingBeats = (committed: FrameResolution[]): void => {
+    while (beatIndex < committed.length) publishBeat(committed[beatIndex]);
   };
   const executeTool: HostGMTurnToolExecutor = async (call) => {
     const run = options.executeTool ? options.executeTool(call) : call.execute();
     const toolName = call.tool.name;
-    if (toolName !== "roll_test" && toolName !== "attack") return run;
-    const prior = beatChain;
-    const published = run.then(
-      async (result) => {
-        await prior;
-        publishOutcomeBeats(toolName, result);
-      },
-      async () => {
-        await prior;
-      }
-    );
-    beatChain = published;
-    const result = await run;
-    await published;
-    return result;
+    const slot = liveSlots.push(undefined) - 1;
+    try {
+      const result = await run;
+      liveSlots[slot] = { toolName, output: result };
+      return result;
+    } catch (err) {
+      liveSlots[slot] = null;
+      throw err;
+    } finally {
+      publishSettledBeats();
+    }
   };
 
   let pendingDelta = "";
@@ -1070,6 +1129,8 @@ export async function runFrameTurn(
     });
     endChildSpan(commitSpan, "ok");
     commitSpan = null;
+    // Beats held for a RESIST offer that could still change are final now.
+    publishRemainingBeats(resolutions);
     const msToFrame = performance.now() - turnStartedAt;
 
     // Only now that the frame is stored. The outcome is written onto the

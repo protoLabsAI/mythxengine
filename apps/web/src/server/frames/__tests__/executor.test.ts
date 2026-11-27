@@ -895,6 +895,58 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       });
     });
 
+    it("holds a failed roll's beat until its harm lands, so the live RESIST offer matches the commit (#988)", async () => {
+      // The default world spends stress. The extreme roll fails, the harm
+      // lands on the same actor afterwards, and the actor rolls again.
+      const harm: ScriptStep = {
+        call: { name: "damage_character", input: { sessionId, characterId: "hero", amount: 2 } },
+      };
+      scriptedModel([
+        loadCombat(),
+        roll("extreme"),
+        harm,
+        roll("easy"),
+        { text: "The pick snaps." },
+      ]);
+      const { frame, beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
+
+      const outcomes = beats.filter((b) => b.beatKind === "outcome");
+      expect(outcomes).toHaveLength(2);
+      expect(["partial", "failure", "critical_failure"]).toContain(outcomes[0].resolution?.tier);
+      expect(outcomes[0].resolution?.resistable).toEqual({ severity: "2 harm", damage: 2 });
+
+      const live = beatEvents();
+      expect(live.map((event) => event.payload.index)).toEqual([0, 1]);
+      live.forEach((event, index) => {
+        expect(event.payload.resolution).toEqual(
+          beats.find((b) => b.id === `${frame.id}-b${index}`)?.resolution
+        );
+      });
+      const types = streamTypes();
+      const finishedAt = types.indexOf("FRAME_TURN_FINISHED");
+      types.forEach((type, i) => {
+        if (type === "FRAME_BEAT_COMMITTED") expect(i).toBeLessThan(finishedAt);
+      });
+    });
+
+    it("publishes a failed roll's beat at turn end when it is followed only by another roll by the same actor (#988)", async () => {
+      scriptedModel([roll("extreme"), roll("extreme"), { text: "Two tries, both wide." }]);
+      const { frame, beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
+
+      const committed = beats.filter((b) => b.beatKind === "outcome");
+      expect(committed).toHaveLength(2);
+      const live = beatEvents();
+      expect(live.map((event) => event.payload.index)).toEqual([0, 1]);
+      live.forEach((event, index) => {
+        expect(event.payload.resolution).toEqual(
+          beats.find((b) => b.id === `${frame.id}-b${index}`)?.resolution
+        );
+      });
+      const types = streamTypes();
+      const finishedAt = types.indexOf("FRAME_TURN_FINISHED");
+      expect(types.lastIndexOf("FRAME_BEAT_COMMITTED")).toBeLessThan(finishedAt);
+    });
+
     it("publishes nothing for a turn without a roll", async () => {
       scriptedModel([{ text: "The corridor is quiet." }]);
       await runFrameTurn(sessionId, { text: "Listen" });
