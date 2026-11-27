@@ -67,12 +67,25 @@ function normalizeValue(value: unknown): unknown {
   return value;
 }
 
-/** Replace the fixture's session id so goldens do not pin a counter. */
+/**
+ * Replace the fixture's session id so goldens do not pin a counter: whole
+ * string values equal to the id, and the id segment of an event channel
+ * (`session:<id>:chat`). Other strings that merely contain the id are kept.
+ */
 function withoutSessionId(value: unknown, sessionId: string): unknown {
-  const json = JSON.stringify(value)
-    .split(JSON.stringify(sessionId).slice(1, -1))
-    .join("<session>");
-  return JSON.parse(json);
+  if (value === sessionId) return "<session>";
+  if (typeof value === "string" && value.startsWith(`session:${sessionId}:`)) {
+    return `session:<session>:${value.slice(`session:${sessionId}:`.length)}`;
+  }
+  if (Array.isArray(value)) return value.map((inner) => withoutSessionId(inner, sessionId));
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
+      out[key] = withoutSessionId(inner, sessionId);
+    }
+    return out;
+  }
+  return value;
 }
 
 export function normalizeFrame(frame: unknown, sessionId: string): unknown {

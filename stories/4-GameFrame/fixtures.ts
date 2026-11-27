@@ -5,7 +5,7 @@
  * scene art standing in for imagegen output.
  */
 
-import type { GameFrame } from "@mythxengine/types";
+import type { CharacterSnapshot, FrameAwaiting, GameFrame } from "@mythxengine/types";
 
 // Mulberry32 — same family as the engine's RNG, keeps art stable.
 function mulberry32(seed: number) {
@@ -373,3 +373,178 @@ export const ALL_FRAMES: Record<string, GameFrame> = {
   shop: SHOP_FRAME,
   rest: REST_FRAME,
 };
+
+// ------------------------------------------------ pending decisions (#863)
+
+/** Bram (stress 3/9): the actor for the calm decisions. */
+export const DECISION_ACTOR: CharacterSnapshot = PARTY[0];
+
+/** Wren at 8/9 stress: any 2-stress spend breaks her. */
+export const DECISION_ACTOR_FRAYED: CharacterSnapshot = {
+  ...PARTY[1],
+  stress: { current: 8, max: 9 },
+};
+
+export const AWAITING_STAKES: FrameAwaiting = {
+  kind: "stakes_confirm",
+  decisionId: "dec-stakes-1",
+  actorId: "pc-1",
+  attempt: "Pry the grate before the bell finishes",
+  stakes: { position: "risky", effect: "standard", ability: "MIGHT", difficulty: "hard" },
+  testLabel: "MIGHT · DC 14",
+  traumaCertain: false,
+};
+
+export const AWAITING_PUSH: FrameAwaiting = {
+  kind: "push",
+  decisionId: "dec-push-1",
+  actorId: "pc-1",
+  bonusDice: 1,
+  stressCost: 2,
+  bestReachableTier: "success",
+  bestReachOdds: 0.5,
+  traumaCertain: false,
+};
+
+export const AWAITING_PUSH_TRAUMA: FrameAwaiting = {
+  ...AWAITING_PUSH,
+  decisionId: "dec-push-2",
+  actorId: "pc-2",
+  traumaCertain: true,
+};
+
+/** Already at the best tier the bonus can reach: the push buys nothing. */
+export const AWAITING_PUSH_CANNOT_IMPROVE: FrameAwaiting = {
+  ...AWAITING_PUSH,
+  decisionId: "dec-push-3",
+  bestReachableTier: "partial",
+  bestReachOdds: 1,
+};
+
+export const AWAITING_RESIST: FrameAwaiting = {
+  kind: "resist",
+  decisionId: "dec-resist-1",
+  actorId: "pc-1",
+  severity: "severe",
+  stressMin: 1,
+  stressMax: 3,
+  traumaCertain: false,
+};
+
+export const AWAITING_BARGAIN: FrameAwaiting = {
+  kind: "bargain",
+  decisionId: "dec-bargain-1",
+  actorId: "pc-1",
+  offer: "The grate gives, but the noise carries down to whatever rings the bell.",
+  cost: { stress: 1, clockId: "c1", clockTicks: 1 },
+};
+
+// ------------------------------------------------ beat reel (#863 Phase 1)
+
+/** Shared envelope of turn 14's beats: same scene, same HUD, one beat each. */
+const beatBase = {
+  ...base,
+  turn: 14,
+  actNumber: 2,
+  sceneType: "exploration" as const,
+  location: "The Sunken Stair — Undercroft",
+  image: {
+    url: SCENES.corridor,
+    status: "ready" as const,
+    caption: "A drowned stairwell descends into amber lamplight.",
+  },
+  playerInput: "Pry the grate before the bell finishes",
+  actions: [],
+};
+
+/** STAKES: the confirmed attempt, its position, effect and test. */
+export const BEAT_STAKES: GameFrame = {
+  ...beatBase,
+  id: "frame-14-beat-1",
+  beatKind: "stakes",
+  narration: "",
+  awaiting: AWAITING_STAKES,
+};
+
+/** First roll: Kez holds the lantern steady — a clean success. */
+export const BEAT_OUTCOME_LANTERN: GameFrame = {
+  ...beatBase,
+  id: "frame-14-beat-2",
+  beatKind: "outcome",
+  narration: "",
+  resolution: {
+    tier: "success",
+    summary: "Kez braces the lantern on the rail; the light holds.",
+    testLabel: "FINESSE · DC 10",
+    roll: { natural: 14, total: 16, margin: 6 },
+    position: "controlled",
+    effect: "standard",
+    gmMoves: [],
+    clocksTicked: [],
+    pushAvailable: false,
+    actorId: "pc-3",
+  },
+};
+
+/** Bram's pry: partial on the first throw. */
+const GRATE_RESOLUTION: NonNullable<GameFrame["resolution"]> = {
+  tier: "partial",
+  summary: "The grate bends but the lock holds; the scrape echoes downward.",
+  testLabel: "MIGHT · DC 14",
+  roll: { natural: 9, total: 12, margin: -2 },
+  position: "risky",
+  effect: "standard",
+  gmMoves: [{ id: "tick_clock", label: "Tick a clock" }],
+  clocksTicked: [],
+  pushAvailable: true,
+  actorId: "pc-1",
+};
+
+/** Second roll: Bram's pry lands partial, and the turn pauses on a push. */
+export const BEAT_OUTCOME_GRATE: GameFrame = {
+  ...beatBase,
+  id: "frame-14-beat-3",
+  beatKind: "outcome",
+  narration: "",
+  resolution: GRATE_RESOLUTION,
+  awaiting: AWAITING_PUSH,
+};
+
+/** NARRATE: prose against the final result. */
+export const BEAT_NARRATION: GameFrame = {
+  ...beatBase,
+  id: "frame-14-beat-5",
+  beatKind: "narration",
+  narration:
+    "Iron screams, then gives. Bram drops the bent grate into the silt and the bell below misses a beat — as if something heard. Kez lowers the lantern into the opening: rungs, slick with black water, going down further than the light can follow.",
+  actions: [
+    { id: "b1", label: "Climb down first", kind: "move", disabled: false },
+    { id: "b2", label: "Drop the lantern to look", kind: "custom", disabled: false },
+    { id: "b3", label: "Listen to the bell", kind: "custom", disabled: false },
+  ],
+};
+
+/**
+ * The whole turn, stacked: stakes → two outcomes (the second paused on a
+ * push) → prose. The push collapses to its one-line form under the beat
+ * that asked it, once the player has answered (`STACKED_TURN_CHOICES`).
+ */
+export const STACKED_TURN_BEATS: GameFrame[] = [
+  BEAT_STAKES,
+  BEAT_OUTCOME_LANTERN,
+  BEAT_OUTCOME_GRATE,
+  BEAT_NARRATION,
+];
+
+/** The player pushed the grate roll. */
+export const STACKED_TURN_CHOICES: Record<string, "commit" | "decline"> = {
+  [AWAITING_PUSH.decisionId]: "commit",
+};
+
+/** Mid-turn: the dice and the push are done and the prose is still streaming. */
+export const STREAMING_TURN_BEATS: GameFrame[] = STACKED_TURN_BEATS.slice(0, 3);
+export const STREAMING_TEXT =
+  "Iron screams, then gives. Bram drops the bent grate into the silt and the bell below";
+
+/** Paused on the push: the panel docks in the action bar, the reel holds still. */
+export const AWAITING_TURN_BEATS: GameFrame[] = STACKED_TURN_BEATS.slice(0, 3);
