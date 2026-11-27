@@ -29,6 +29,7 @@ Claude CLI/Codex onboarding defaults, ordered backlog, and end-to-end acceptance
 - **[Host-owned GM Turn Port](./host-gm-turn-port.md)** - Provider-neutral frame turn boundary with characterized API parity
 - **[Frame Gameplay Reliability](./frame-gameplay-reliability.md)** - Stable shop item identity and final-state scene precedence
 - **[Frame Phase Tool Policy](./frame-phase-tools.md)** - Refresh exploration and combat tools from authoritative state between provider steps
+- **[Beat Pipeline](./beat-pipeline.md)** - #863 Phase 1 server plan: live outcome beats, persisted DECIDE pauses, phased RESOLVE/NARRATE
 - **[Frame Turn Contract](./frame-turn-contract.md)** - Real executor fixtures, skill prerequisites, and truthful termination metadata
 - **[Frame Scenario Goldens](./frame-scenario-goldens.md)** - Multi-turn production-loop transcripts: frame, state, history, events
 - **[Frame Memory](./frame-memory.md)** - What enters each GM call; beats beyond the replay window become story pages, once each
