@@ -3,8 +3,7 @@
 import { sessionPlayHref } from "@/lib/flags";
 import { useReducer, useCallback, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { Button, Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { AppShell, AppBar } from "@/components/layouts";
 import { PixelWindow } from "@/components/fantasy";
@@ -415,34 +414,23 @@ export default function NewSoloClient() {
           {/* Navigation Footer */}
           <PixelWindow variant="simple" className="flex-shrink-0">
             <div className="flex items-center justify-between p-2">
-              <PixelButton
+              <Button
                 onClick={handleBack}
                 disabled={state.step === 1 || state.isSubmitting}
-                className={cn(
-                  "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
-                  "border-2 rounded-none",
-                  "inline-flex items-center gap-2",
-                  state.step === 1
-                    ? "bg-(--surface) text-(--foreground-muted) border-(--foreground-muted)/30 cursor-not-allowed"
-                    : "bg-(--surface) text-(--foreground) border-(--foreground-muted)/30 hover:border-(--foreground-muted)"
-                )}
+                variant="secondary"
+                pixelFont
+                className="gap-2"
               >
                 <Icon name="ui-arrow-left" size="xs" aria-hidden />
                 Back
-              </PixelButton>
+              </Button>
 
               {isLastStep ? (
-                <PixelButton
+                <Button
                   onClick={handleSubmit}
                   disabled={state.isSubmitting}
-                  className={cn(
-                    "px-6 py-2 font-pixel text-[length:var(--typo-body)]",
-                    "bg-(--success) text-(--success-foreground)",
-                    "border-2 border-(--success)",
-                    "rounded-none",
-                    "inline-flex items-center gap-2",
-                    state.isSubmitting && "opacity-70 cursor-not-allowed"
-                  )}
+                  pixelFont
+                  className="gap-2 bg-(--success) text-(--success-foreground)"
                 >
                   {state.isSubmitting ? (
                     <>
@@ -455,23 +443,12 @@ export default function NewSoloClient() {
                       Start Adventure
                     </>
                   )}
-                </PixelButton>
+                </Button>
               ) : (
-                <PixelButton
-                  onClick={handleNext}
-                  disabled={!canContinue}
-                  className={cn(
-                    "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
-                    "border-2 rounded-none",
-                    "inline-flex items-center gap-2",
-                    canContinue
-                      ? "bg-(--primary) text-(--primary-foreground) border-(--primary)"
-                      : "bg-(--surface) text-(--foreground-muted) border-(--foreground-muted)/30 cursor-not-allowed"
-                  )}
-                >
+                <Button onClick={handleNext} disabled={!canContinue} pixelFont className="gap-2">
                   Next
                   <Icon name="ui-arrow-right" size="xs" aria-hidden />
-                </PixelButton>
+                </Button>
               )}
             </div>
           </PixelWindow>
