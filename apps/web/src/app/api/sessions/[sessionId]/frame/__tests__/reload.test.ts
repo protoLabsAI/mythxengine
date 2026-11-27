@@ -217,3 +217,73 @@ describe("reloading before scene art settled", () => {
     ]);
   });
 });
+
+describe("history beats (#863 Phase 1)", () => {
+  /** Reads GET /frame/history's full body. */
+  async function history(): Promise<{ frames: GameFrame[]; beats: Record<string, GameFrame[]> }> {
+    const res = await getHistory(
+      new Request(`http://localhost/api/sessions/${sessionId}/frame/history`),
+      { params: Promise.resolve({ sessionId }) }
+    );
+    expect(res.status).toBe(200);
+    return (await res.json()) as { frames: GameFrame[]; beats: Record<string, GameFrame[]> };
+  }
+
+  function beat(turn: number, id: string, overrides: Partial<GameFrame> = {}): GameFrame {
+    return { ...frameAt(turn), id, beatKind: "outcome", ...overrides };
+  }
+
+  async function storeBeats(turnBeats: Record<string, unknown>): Promise<void> {
+    await getSessionManager().mutate(sessionId, (state) => {
+      state.worldState = { ...state.worldState, turnBeats };
+    });
+  }
+
+  it("returns a turn's stored beats in order, and a turn without beats as its frame alone", async () => {
+    await storeFrame(frameAt(1));
+    const narration: GameFrame = { ...frameAt(2), beatKind: "narration" };
+    await storeFrame(narration);
+    await storeBeats({ "2": [beat(2, "beat-2a"), beat(2, "beat-2b"), narration] });
+
+    const { frames, beats } = await history();
+    expect(frames.map((f) => f.id)).toEqual(["frame-1", "frame-2"]);
+    expect(Object.keys(beats).sort()).toEqual(["1", "2"]);
+    expect(beats["1"]).toEqual([frames[0]]);
+    expect(beats["2"]!.map((b) => b.id)).toEqual(["beat-2a", "beat-2b", "frame-2"]);
+  });
+
+  it("serves no beat with art pending", async () => {
+    const pending = { url: null, status: "pending" as const };
+    const frame: GameFrame = { ...frameAt(1), image: pending };
+    await storeFrame(frame);
+    await storeBeats({ "1": [beat(1, "beat-1a", { image: pending }), frame] });
+
+    const { frames, beats } = await history();
+    expect(frames.map((f) => f.image)).toEqual([NONE]);
+    expect(beats["1"]!.map((b) => b.image)).toEqual([NONE, NONE]);
+  });
+
+  it("serves a turn whose stored beats are invalid as its frame alone, with a warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await storeFrame(frameAt(1));
+      await storeFrame(frameAt(2));
+      await storeBeats({ "1": [{ id: "broken" }], "2": [] });
+
+      const { frames, beats } = await history();
+      expect(beats["1"]).toEqual([frames[0]]);
+      expect(beats["2"]).toEqual([frames[1]]);
+      expect(warn).toHaveBeenCalledTimes(2);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("leaves frames unchanged by stored beats", async () => {
+    await storeFrame(frameAt(1));
+    await storeFrame(frameAt(2));
+    const before = (await history()).frames;
+    await storeBeats({ "2": [beat(2, "beat-2a"), frameAt(2)] });
+    expect((await history()).frames).toEqual(before);
+  });
+});

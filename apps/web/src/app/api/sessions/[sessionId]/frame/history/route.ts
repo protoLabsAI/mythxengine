@@ -9,10 +9,17 @@ import { withoutPendingArt } from "@/lib/frame-art";
  * invalid entries are skipped (a bad entry is a bug at the writer, not
  * something for the page to tolerate). A frame is never served with its
  * art `pending` (see `withoutPendingArt`). 404 unknown session.
+ *
+ * Alongside `frames`, `beats` maps each served frame's turn (as a JSON
+ * key) to the beats that turn committed (worldState.turnBeats, #863
+ * Phase 1), for per-beat paging. Each turn's beats are validated with
+ * FrameTurnBeatsSchema; a turn with none stored, or whose stored beats
+ * fail validation, gets its narration frame alone. Beats never serve
+ * art `pending` either.
  */
 
 import { NextResponse } from "next/server";
-import { GameFrameSchema, type GameFrame } from "@mythxengine/types";
+import { FrameTurnBeatsSchema, GameFrameSchema, type GameFrame } from "@mythxengine/types";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 
 export async function GET(
@@ -40,5 +47,29 @@ export async function GET(
     }
   }
 
-  return NextResponse.json({ frames });
+  const storedBeats =
+    worldState.turnBeats &&
+    typeof worldState.turnBeats === "object" &&
+    !Array.isArray(worldState.turnBeats)
+      ? (worldState.turnBeats as Record<string, unknown>)
+      : {};
+  const beats: Record<string, GameFrame[]> = {};
+  for (const frame of frames) {
+    const key = String(frame.turn);
+    if (!Object.hasOwn(storedBeats, key)) {
+      beats[key] = [frame];
+      continue;
+    }
+    const parsed = FrameTurnBeatsSchema.safeParse({ turn: frame.turn, beats: storedBeats[key] });
+    if (parsed.success) {
+      beats[key] = parsed.data.beats.map(withoutPendingArt);
+    } else {
+      console.warn(
+        `[/frame/history] serving frame alone for invalid stored beats of turn ${key} for ${sessionId}`
+      );
+      beats[key] = [frame];
+    }
+  }
+
+  return NextResponse.json({ frames, beats });
 }
