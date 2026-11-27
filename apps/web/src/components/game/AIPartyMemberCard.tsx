@@ -1,7 +1,6 @@
 "use client";
 
-import { PixelCard } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { Card, Icon } from "@mythxengine/glyphkit";
 import type { CharacterSnapshot } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
@@ -60,15 +59,13 @@ export function AIPartyMemberCard({
   const isDead = hp <= 0;
 
   return (
-    <PixelCard
+    <Card
       variant={onClick ? "selectable" : "default"}
       onClick={onClick}
       className={cn(
-        "p-2 rounded-none",
-        pixelSurface,
+        "p-2",
         isCurrentTurn && "ring-2 ring-[var(--warning)]/50",
         isDead && "opacity-50 grayscale",
-        onClick && "cursor-pointer",
         className
       )}
     >
@@ -121,7 +118,7 @@ export function AIPartyMemberCard({
           {currentAction}
         </p>
       )}
-    </PixelCard>
+    </Card>
   );
 }
 

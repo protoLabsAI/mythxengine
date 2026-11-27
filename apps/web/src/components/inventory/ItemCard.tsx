@@ -3,7 +3,7 @@
 import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
-import { PixelCard } from "@mythxengine/glyphkit/motion";
+import { Card } from "@mythxengine/glyphkit";
 import type {
   Item,
   ItemRarity,
@@ -184,12 +184,12 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
   // Compact variant - single line
   if (variant === "compact") {
     return (
-      <PixelCard
+      <Card
         ref={ref}
         variant="selectable"
         selected={isSelected}
         onClick={onClick}
-        className={cn("p-2 rounded-none", pixelSurface, onClick && "cursor-pointer", className)}
+        className={cn("p-2", className)}
         style={{ borderColor: rarityColors[rarity] }}
       >
         <div className="flex items-center gap-2">
@@ -218,18 +218,18 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
             </span>
           )}
         </div>
-      </PixelCard>
+      </Card>
     );
   }
 
   // Detailed variant - full info
   return (
-    <PixelCard
+    <Card
       ref={ref}
       variant="selectable"
       selected={isSelected}
       onClick={onClick}
-      className={cn("p-3 rounded-none", pixelSurface, onClick && "cursor-pointer", className)}
+      className={cn("p-3", className)}
       style={{ borderColor: rarityColors[rarity] }}
     >
       {/* Header */}
@@ -371,7 +371,7 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
           </span>
         )}
       </div>
-    </PixelCard>
+    </Card>
   );
 });
 
