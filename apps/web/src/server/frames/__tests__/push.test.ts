@@ -219,6 +219,69 @@ describe("runFramePush", () => {
     expect(sessions.get("s1")).toEqual(before);
   });
 
+  it("replaces the pushed frame's narration beat in the turn's stored beats", async () => {
+    const frame = makeFrame();
+    const outcome = { ...frame, id: "frame-3-abc-b0", beatKind: "outcome" as const };
+    const session = makeSession(frame);
+    session.worldState.turnBeats = { [frame.turn]: [outcome, frame] };
+    const { ctx, sessions } = makeCtx(session);
+
+    const updated = await runFramePush("s1", "frame-3-abc", ctx);
+
+    const beats = (sessions.get("s1")!.worldState.turnBeats as Record<string, GameFrame[]>)[
+      String(frame.turn)
+    ];
+    expect(beats).toEqual([
+      { ...outcome, resolution: updated.resolution, party: updated.party },
+      updated,
+    ]);
+  });
+
+  it("upgrades only the pushed roll's outcome beat in a two-roll turn", async () => {
+    const frame = makeFrame();
+    const firstOutcome: GameFrame = {
+      ...frame,
+      id: "frame-3-abc-b0",
+      beatKind: "outcome",
+      narration: "",
+      resolution: {
+        ...frame.resolution!,
+        tier: "success",
+        summary: "Marlowe succeeded at GRIT",
+        roll: { natural: 15, total: 17, margin: 3 },
+        gmMoves: [],
+        pushAvailable: false,
+      },
+    };
+    const lastOutcome: GameFrame = {
+      ...frame,
+      id: "frame-3-abc-b1",
+      beatKind: "outcome",
+      narration: "",
+    };
+    const narration: GameFrame = { ...frame, beatKind: "narration" };
+    const session = makeSession(narration);
+    session.worldState.turnBeats = { [frame.turn]: [firstOutcome, lastOutcome, narration] };
+    const { ctx, sessions } = makeCtx(session);
+
+    const updated = await runFramePush("s1", "frame-3-abc", ctx);
+
+    const history = sessions.get("s1")!.worldState.frameHistory as GameFrame[];
+    const beats = (sessions.get("s1")!.worldState.turnBeats as Record<string, GameFrame[]>)[
+      String(frame.turn)
+    ];
+    expect(beats).toHaveLength(3);
+    expect(beats[0]).toEqual(firstOutcome);
+    expect(beats[1].id).toBe("frame-3-abc-b1");
+    expect(beats[1].beatKind).toBe("outcome");
+    expect(beats[1].resolution).toEqual(updated.resolution);
+    expect(beats[1].resolution).toEqual(history[history.length - 1].resolution);
+    expect(beats[1].resolution?.pushAvailable).toBe(false);
+    expect(beats[1].resolution?.pushed).toBeDefined();
+    expect(beats[1].resolution?.roll.total).not.toBe(frame.resolution!.roll.total);
+    expect(beats[2]).toEqual(updated);
+  });
+
   it("upgrades the persisted resolution and records the push cost", async () => {
     const frame = makeFrame();
     const session = makeSession(frame);

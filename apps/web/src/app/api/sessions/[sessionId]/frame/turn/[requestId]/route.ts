@@ -1,6 +1,6 @@
 /** Safe, non-cacheable recovery view of one durable frame-turn request. */
 import { NextResponse } from "next/server";
-import { GameFrameSchema } from "@mythxengine/types";
+import { FrameTurnResultSchema } from "@/server/frames/turn-result";
 import { getFrameTurnRequestManager } from "@/lib/sqlite-tool-context";
 
 const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
@@ -19,8 +19,9 @@ export async function GET(
   }
 
   const { request, queuePosition } = inspected;
-  const completedFrame =
-    request.status === "completed" ? GameFrameSchema.safeParse(request.frame) : null;
+  // The ledger stores the turn's whole result: its frame and its beats.
+  const completed =
+    request.status === "completed" ? FrameTurnResultSchema.safeParse(request.frame) : null;
   const outcome =
     request.status === "completed"
       ? "committed"
@@ -41,8 +42,8 @@ export async function GET(
       effectsMayHaveCommitted: request.effectsMayHaveCommitted,
       updatedAt: request.updatedAt,
       ...(queuePosition === undefined ? {} : { queuePosition }),
-      ...(completedFrame?.success && completedFrame.data.sessionId === sessionId
-        ? { frame: completedFrame.data }
+      ...(completed?.success && completed.data.frame.sessionId === sessionId
+        ? { frame: completed.data.frame, beats: completed.data.beats }
         : {}),
     },
     { headers: NO_STORE }

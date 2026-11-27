@@ -22,6 +22,7 @@ import {
 } from "@mythxengine/tools";
 import type { GameFrame, ToolContext } from "@mythxengine/types";
 import { createSqliteToolContext } from "../../lib/sqlite-tool-context";
+import type { StoredTurnBeats } from "./turn-result";
 
 /** Error with the HTTP status the route should surface. */
 export class FramePushError extends Error {
@@ -169,7 +170,20 @@ export async function runFramePush(
     // Replace the stored copy of this frame (it is always the newest
     // history entry — pushes only apply to the live frame).
     const frameHistory = history.map((f) => (f.id === upgraded.id ? upgraded : f));
-    fresh.worldState = { ...freshWorld, lastFrame: upgraded, frameHistory };
+    // And in the turn's stored beats: the narration beat is this frame, and
+    // the pushed roll is the turn's last outcome beat (the narration frame
+    // carries the last resolution), so both take the upgraded resolution.
+    const storedBeats = freshWorld.turnBeats as StoredTurnBeats | undefined;
+    const turnKey = String(upgraded.turn);
+    const turnBeats = storedBeats?.[turnKey]
+      ? { ...storedBeats, [turnKey]: withPushedBeats(storedBeats[turnKey], upgraded) }
+      : storedBeats;
+    fresh.worldState = {
+      ...freshWorld,
+      lastFrame: upgraded,
+      frameHistory,
+      ...(turnBeats ? { turnBeats } : {}),
+    };
   });
   if (!committed) {
     throw new FramePushError(`Session disappeared during push: ${sessionId}`, 404);
@@ -179,4 +193,23 @@ export async function runFramePush(
   return withoutPendingArt(
     (committed.worldState as Record<string, unknown>).lastFrame as GameFrame
   );
+}
+
+/**
+ * Apply a push to one turn's stored beats: swap in the upgraded narration
+ * frame, and give the last outcome beat (the pushed roll) the upgraded
+ * resolution. Earlier outcome beats are untouched.
+ */
+function withPushedBeats(beats: GameFrame[], upgraded: GameFrame): GameFrame[] {
+  let lastOutcome = -1;
+  beats.forEach((beat, index) => {
+    if (beat.beatKind === "outcome") lastOutcome = index;
+  });
+  return beats.map((beat, index) => {
+    if (beat.id === upgraded.id) return upgraded;
+    if (index === lastOutcome && upgraded.resolution) {
+      return { ...beat, resolution: upgraded.resolution, party: upgraded.party };
+    }
+    return beat;
+  });
 }

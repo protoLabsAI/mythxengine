@@ -38,7 +38,13 @@ import type {
   FrameShop,
   GameFrame,
 } from "@mythxengine/types";
-import { BASE_FITD, GM_MOVE_DESCRIPTIONS, type FitdConfig, type GMMove } from "@mythxengine/types";
+import {
+  BASE_FITD,
+  FrameTurnBeatsSchema,
+  GM_MOVE_DESCRIPTIONS,
+  type FitdConfig,
+  type GMMove,
+} from "@mythxengine/types";
 import { getFitd, isRollUnder, type RulesContext } from "@mythxengine/engine";
 import { getEventBus, createEvent } from "../eventBus";
 import { getModel } from "../../lib/ai-provider";
@@ -67,6 +73,7 @@ import type {
 import { FRAME_REPLAY_WINDOW } from "./memory";
 import { projectGameFrame } from "./project";
 import { requestSceneArt } from "./scene-art";
+import type { FrameTurnResult, StoredTurnBeats } from "./turn-result";
 import {
   FrameStreamEventTypes,
   frameChatChannel,
@@ -258,13 +265,19 @@ function resistableFor(
   return undefined;
 }
 
-export function resolutionOf(
+/**
+ * Every roll the turn made, projected onto a FrameResolution — one per
+ * roll_test / attack result, in call order (#863 Phase 1). Each becomes
+ * an outcome beat; errored envelopes (no outcome or roll) are skipped.
+ */
+export function resolutionsOf(
   results: ToolResultLike[],
   party?: Array<{ id: string; name: string }>,
   fitd: FitdConfig = BASE_FITD,
   rollUnder = false
-): FrameResolution | undefined {
-  for (let i = results.length - 1; i >= 0; i--) {
+): FrameResolution[] {
+  const resolutions: FrameResolution[] = [];
+  for (let i = 0; i < results.length; i++) {
     const { toolName } = results[i];
     if (toolName !== "roll_test" && toolName !== "attack") continue;
 
@@ -290,7 +303,7 @@ export function resolutionOf(
             .join(" · ") || undefined
         : [env.result?.weapon, env.result?.defender].filter(Boolean).join(" vs ") || undefined;
 
-    return {
+    resolutions.push({
       tier: env.outcome,
       summary: env.summary ?? "",
       testLabel,
@@ -328,9 +341,52 @@ export function resolutionOf(
       actorId: env.result?.characterId,
       // RESIST spends stress, so only worlds with stress spends offer it
       ...((fitd.stressSpends && resistableFor(results, i, env, toolName, party)) || {}),
-    };
+    });
   }
-  return undefined;
+  return resolutions;
+}
+
+/**
+ * The beats one turn commits, in order: an outcome beat per roll, then the
+ * narration beat (the turn's frame itself). Outcome beats share the frame's
+ * scene — party, clocks, location, image — and carry no prose of their own.
+ */
+export function turnBeatsOf(frame: GameFrame, resolutions: FrameResolution[]): GameFrame[] {
+  const outcomes = resolutions.map(
+    (resolution, n): GameFrame => ({
+      ...frame,
+      id: `${frame.id}-b${n}`,
+      image: { ...frame.image },
+      narration: "",
+      beatKind: "outcome",
+      resolution,
+    })
+  );
+  return [...outcomes, frame];
+}
+
+/**
+ * worldState.turnBeats with this turn's beats written in, holding beats for
+ * exactly the turns still in frameHistory — a turn that aged out of the
+ * history (FRAME_HISTORY_CAP) drops its beats with it.
+ */
+export function capTurnBeats(
+  stored: unknown,
+  frameHistory: GameFrame[],
+  turn: number,
+  beats: GameFrame[]
+): StoredTurnBeats {
+  const prior: StoredTurnBeats =
+    stored && typeof stored === "object" && !Array.isArray(stored)
+      ? (stored as StoredTurnBeats)
+      : {};
+  const kept = new Set(frameHistory.map((f) => String(f.turn)));
+  const next: StoredTurnBeats = {};
+  for (const [key, value] of Object.entries(prior)) {
+    if (kept.has(key)) next[key] = value;
+  }
+  if (kept.has(String(turn))) next[String(turn)] = beats;
+  return next;
 }
 
 /** Combat's fallback verbs, framed with stakes only in worlds that use them. */
@@ -390,7 +446,8 @@ async function openActiveAct(sessionId: string): Promise<number | undefined> {
 }
 
 /**
- * Run one GM turn for the session and return the next frame.
+ * Run one GM turn for the session and return the next frame with the beats
+ * it committed (one outcome beat per roll, then the narration beat).
  * Throws on unknown session ("Session not found: …") and on credential
  * resolution failures (surface as 503 in the route).
  */
@@ -398,7 +455,7 @@ export async function runFrameTurn(
   sessionId: string,
   input: FrameTurnInput,
   options: FrameTurnOptions = {}
-): Promise<GameFrame> {
+): Promise<FrameTurnResult> {
   // Player-facing timings (#873): both frame.ms_* turn-span attributes
   // anchor here, the moment the turn starts executing.
   const turnStartedAt = performance.now();
@@ -860,9 +917,12 @@ export async function runFrameTurn(
       }
     }
 
-    const resolution = resolutionOf(results, frame.party, fitd, isRollUnder(rules));
-    if (resolution) {
-      frame.resolution = resolution;
+    // Every roll is its own outcome beat; the narration beat (this frame)
+    // keeps the last one so a client that reads only `frame` still shows it.
+    const resolutions = resolutionsOf(results, frame.party, fitd, isRollUnder(rules));
+    const lastResolution = resolutions.at(-1);
+    if (lastResolution) {
+      frame.resolution = lastResolution;
     }
 
     frame.narration = narration || "The moment passes in silence.";
@@ -928,6 +988,14 @@ export async function runFrameTurn(
     // written. mutate() re-reads and re-appends if anything landed
     // meanwhile, which keeps a concurrent writer's beat in the history
     // instead of overwriting it.
+    // Built after requestSceneArt so every beat carries the slot it settled
+    // on (`pending` included — scene art resolves the turn's beats with it).
+    frame.beatKind = "narration";
+    const { beats } = FrameTurnBeatsSchema.parse({
+      turn,
+      beats: turnBeatsOf(frame, resolutions),
+    });
+
     commitSpan = turnSpan.runInContext(() =>
       startChildSpan("frame:commit", { "frame.phase": "OFFER" })
     );
@@ -939,7 +1007,14 @@ export async function runFrameTurn(
       const frameHistory = [...priorHistory.filter((f) => f.id !== frame.id), frame].slice(
         -FRAME_HISTORY_CAP
       );
-      current.worldState = { ...currentWorld, frameTurn: turn, lastFrame: frame, frameHistory };
+      const turnBeats = capTurnBeats(currentWorld.turnBeats, frameHistory, turn, beats);
+      current.worldState = {
+        ...currentWorld,
+        frameTurn: turn,
+        lastFrame: frame,
+        frameHistory,
+        turnBeats,
+      };
     });
     endChildSpan(commitSpan, "ok");
     commitSpan = null;
@@ -984,7 +1059,7 @@ export async function runFrameTurn(
       setTraceIO(turnSpan.span, { output: frame.narration });
       endChatTurnSpan(turnSpan.span, "ok");
     }
-    return frame;
+    return { frame, beats };
   } catch (err) {
     // Stop any pending delta flush, then close the stream marker so
     // subscribers don't wait on a turn that already failed (the POST

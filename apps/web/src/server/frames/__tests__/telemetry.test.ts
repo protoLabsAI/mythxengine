@@ -183,7 +183,7 @@ describe("runFrameTurn child telemetry through the production executor", () => {
       { text: "The quay falls quiet." },
     ]);
 
-    const frame = await runFrameTurn(sessionId, { text: "Look around" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Look around" });
 
     expect(frame.narration).toBe("The quay falls quiet.");
     const [turn] = spansByName("chat:turn");
@@ -218,7 +218,7 @@ describe("runFrameTurn child telemetry through the production executor", () => {
       { text: "The quay falls quiet." },
     ]);
 
-    const frame = await runFrameTurn(sessionId, { text: "Look around" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Look around" });
 
     expect(frame.narration).toBe("The quay falls quiet.");
     const [turn] = spansByName("chat:turn");
@@ -277,7 +277,7 @@ describe("runFrameTurn OFFER telemetry and player-facing timings (#873 part 2)",
       {},
     ]);
 
-    const frame = await runFrameTurn(sessionId, { text: "Look around" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Look around" });
 
     expect(frame.narration).toBe("The moment passes in silence.");
     const [turn] = spansByName("chat:turn");
@@ -431,7 +431,7 @@ describe("runFrameTurn turn and tool I/O (#863 phase 0, part 2)", () => {
       { text: "The quay falls quiet." },
     ]);
 
-    const frame = await runFrameTurn(sessionId, { text: "Look around" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Look around" });
 
     // The turn itself is unaffected: structure, timing and status still
     // export — only prompt/response content stays home.

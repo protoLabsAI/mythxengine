@@ -21,6 +21,7 @@ import {
 } from "@mythxengine/agents/provider-failures";
 import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { runFrameTurn } from "@/server/frames/executor";
+import { FrameTurnResultSchema, type FrameTurnResult } from "@/server/frames/turn-result";
 import { scheduleFrameMemory } from "@/server/frames/schedule-memory";
 import { getFrameTurnRequestManager, getSessionManager } from "@/lib/sqlite-tool-context";
 import { assertFrameTurn, FrameRequestError, withFrameMutation } from "@/server/frames/admission";
@@ -106,9 +107,12 @@ export async function POST(
     });
     if (registration.kind === "duplicate") {
       const previous = registration.request;
-      if (previous.status === "completed" && previous.frame) {
+      const replay =
+        previous.status === "completed" ? FrameTurnResultSchema.safeParse(previous.frame) : null;
+      if (replay?.success) {
+        const { frame, beats } = replay.data;
         return NextResponse.json(
-          { frame: previous.frame, requestId, replayed: true },
+          { frame, beats, requestId, replayed: true },
           { headers: { "x-frame-request-replayed": "true" } }
         );
       }
@@ -191,9 +195,9 @@ export async function POST(
         }, 15_000);
         heartbeat.unref?.();
         try {
-          let frame;
+          let result;
           try {
-            frame = await withFrameMutation(sessionId, async () => {
+            result = await withFrameMutation(sessionId, async () => {
               assertFrameTurn(await getSessionManager().get(sessionId), expectedTurn);
               executionBegan = true;
               return runFrameTurn(
@@ -221,9 +225,11 @@ export async function POST(
             throw error;
           }
 
-          await ledger.complete(requestId, ownerToken, frame);
+          const { frame, beats } = result;
+          // The ledger keeps the whole result so a replay returns the beats too.
+          await ledger.complete(requestId, ownerToken, { frame, beats } satisfies FrameTurnResult);
           scheduleFrameMemory(sessionId);
-          return NextResponse.json({ frame, requestId });
+          return NextResponse.json({ frame, beats, requestId });
         } finally {
           clearInterval(heartbeat);
         }

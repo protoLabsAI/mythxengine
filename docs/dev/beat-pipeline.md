@@ -11,15 +11,22 @@ card br-197).
 
 - One GM tool loop per turn through the host turn port
   (`apps/web/src/server/gm-turn/host-turn.ts:98`, `runFrameTurn` at
-  `apps/web/src/server/frames/executor.ts:397`). Prose and tool calls share steps.
-- `resolutionOf` keeps only the **last** `roll_test` or `attack` result
-  (`executor.ts:261-267`), so a multi-roll turn shows one card.
-- The player sees nothing mechanical until the turn commits (`executor.ts:934-942`); only prose
+  `apps/web/src/server/frames/executor.ts:454`). Prose and tool calls share steps.
+- `resolutionsOf` (`executor.ts:273`) returns one resolution per `roll_test` or `attack` result,
+  in call order. `runFrameTurn` builds the turn's beats with `turnBeatsOf` (`executor.ts:354`):
+  an outcome beat per roll, then the narration beat (the turn's frame), which keeps the **last**
+  resolution so a client that reads only `frame` still shows a card (`executor.ts:920-925`,
+  `:993-997`). The commit `mutate` writes them to `worldState.turnBeats`, keyed by turn and
+  capped to the turns still in `frameHistory` by `capTurnBeats` (`executor.ts:373`,
+  `:1002-1018`). The turn route responds `{ frame, beats, requestId }` and the ledger stores
+  the same, so a replay returns beats too (`frame/turn/route.ts:115`, `:230-232`).
+- The player sees nothing mechanical until the turn commits (`executor.ts:1002-1018`); only prose
   deltas stream (`FRAME_NARRATION_DELTA`, `stream-events.ts:20-27`).
 - Push is a separate request after the turn (`apps/web/src/server/frames/push.ts:44`) that
   rewrites `lastFrame` and its `frameHistory` entry (`push.ts`, the `mutate` near line 110).
 - Every tool call already goes through one host-owned executor
-  (`createLedgerToolExecutor`, `request-ledger.ts:19`, passed at `executor.ts:764`). That is the
+  (`createLedgerToolExecutor`, `request-ledger.ts:19`, passed from the turn route at
+  `frame/turn/route.ts:209`). That is the
   seam for live beats: the host sees each roll result the moment it returns.
 
 ## Decisions
@@ -31,7 +38,7 @@ card br-197).
    beats for per-beat paging.
 2. **Outcome beats are published from the tool executor**, not parsed from the finished
    transcript. When a `roll_test` or `attack` result returns, the host builds the outcome beat
-   with the same envelope parsing `resolutionOf` uses and publishes `FRAME_BEAT_COMMITTED`. The
+   with the same envelope parsing `resolutionsOf` uses and publishes `FRAME_BEAT_COMMITTED`. The
    committed turn's `beats[]` is the same list, so the live view and the reload view match.
 3. **A pause is a persisted turn state, not a held request.** When a turn reaches DECIDE, the
    host saves `worldState.pendingTurn = { turn, phase: "decide", awaiting, beats, toolResults }`,
