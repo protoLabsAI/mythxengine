@@ -34,10 +34,6 @@ import {
   type DialogProps,
 } from "./Dialog.js";
 import { Button } from "./Button.js";
-// Focus containment lives in the shared internal focus-trap module (one
-// trap stack for every modal surface — AlertDialog and Dialog's opt-in
-// `trapFocus` compose when stacked).
-import { useFocusTrap } from "./focus-trap.js";
 
 export interface AlertDialogProps {
   /** Controlled open state. */
@@ -90,7 +86,6 @@ export function AlertDialog({
 }: AlertDialogProps) {
   const titleId = React.useId();
   const descriptionId = React.useId();
-  const surfaceRef = React.useRef<HTMLDivElement | null>(null);
   const cancelRef = React.useRef<HTMLButtonElement | null>(null);
   const confirmRef = React.useRef<HTMLButtonElement | null>(null);
 
@@ -104,14 +99,13 @@ export function AlertDialog({
     onOpenChange?.(false);
   };
 
-  // Initial focus lands on the least-destructive action (cancel when
-  // present, confirm otherwise) per the APG alertdialog pattern.
-  useFocusTrap(surfaceRef, open, cancelLabel !== null ? cancelRef : confirmRef);
-
   return (
     <Dialog
-      ref={surfaceRef}
       open={open}
+      // Dialog owns the focus trap; initial focus lands on the
+      // least-destructive action (cancel when present, confirm otherwise)
+      // per the APG alertdialog pattern.
+      initialFocusRef={cancelLabel !== null ? cancelRef : confirmRef}
       onClose={handleCancel}
       closeOnEscape={closeOnEscape}
       closeOnOverlayClick={closeOnOverlayClick}

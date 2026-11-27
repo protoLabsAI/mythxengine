@@ -702,30 +702,50 @@ describe("Combobox — abandoned-edit blur semantics", () => {
   });
 });
 
-describe("Dialog — opt-in trapFocus", () => {
-  it("default (no trapFocus): Tab escapes the dialog — back-compat", async () => {
-    const user = userEvent.setup();
-    render(
-      <>
-        <Dialog open aria-label="Plain dialog">
-          <button>inside</button>
-        </Dialog>
-        <button>outside</button>
-      </>
-    );
-    screen.getByRole("button", { name: "inside" }).focus();
-    await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "outside" }));
-  });
-
-  it("trapFocus: initial focus lands inside, Tab wraps at both ends, close restores focus", async () => {
+describe("Dialog — always traps focus", () => {
+  it("default Dialog: Tab stays inside at both ends, close restores focus to the opener", async () => {
     const user = userEvent.setup();
     function Harness() {
       const [open, setOpen] = React.useState(false);
       return (
         <>
           <button onClick={() => setOpen(true)}>opener</button>
-          <Dialog open={open} onClose={() => setOpen(false)} trapFocus aria-label="Trapped dialog">
+          <Dialog open={open} onClose={() => setOpen(false)} aria-label="Plain dialog">
+            <button>inside first</button>
+            <button>inside last</button>
+          </Dialog>
+          <button>outside</button>
+        </>
+      );
+    }
+    render(<Harness />);
+    const opener = screen.getByRole("button", { name: "opener" });
+    await user.click(opener);
+    const first = screen.getByRole("button", { name: "inside first" });
+    const last = screen.getByRole("button", { name: "inside last" });
+    const outside = screen.getByRole("button", { name: "outside" });
+
+    last.focus();
+    await user.tab(); // forward from the last control wraps, never escapes
+    expect(document.activeElement).toBe(first);
+    expect(document.activeElement).not.toBe(outside);
+    await user.tab({ shift: true }); // backward from the first control wraps
+    expect(document.activeElement).toBe(last);
+    expect(document.activeElement).not.toBe(opener);
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Plain dialog" })).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("initial focus lands inside, Tab wraps at both ends, close restores focus", async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>opener</button>
+          <Dialog open={open} onClose={() => setOpen(false)} aria-label="Trapped dialog">
             <button>first</button>
             <button>last</button>
           </Dialog>

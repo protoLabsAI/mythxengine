@@ -106,7 +106,6 @@ export function PushOverlay({
   return (
     <Dialog
       open
-      trapFocus
       motion="none"
       closeOnEscape={false}
       closeOnOverlayClick={false}

@@ -2,8 +2,8 @@
  * focus-trap — internal shared focus containment for modal surfaces.
  *
  * One module-level trap stack coordinates every active trap in the app:
- * `AlertDialog` (always trapped, per the APG alertdialog pattern) and
- * `Dialog` (opt-in via `trapFocus`, used by `CommandDialog`) register on
+ * every `Dialog` (always trapped while open — including `AlertDialog` and
+ * `CommandDialog`, which compose it) and any docked surface register on
  * the SAME stack, so stacked modal surfaces compose — only the topmost
  * trap owns Tab, lower traps suspend while covered and resume when the
  * traps above them deactivate. Without the shared stack, a Dialog over an

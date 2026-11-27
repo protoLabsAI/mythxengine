@@ -5,10 +5,10 @@
  * and shadcn-style subcomponents (DialogHeader/Title/Description/Body/Footer/Close).
  * Falls back to a plain div when reduced motion is requested or `motion="none"`.
  *
- * Focus containment is opt-in via `trapFocus` (default false — existing
- * consumers keep managing focus themselves): while open, Tab/Shift+Tab
- * cycle inside the dialog and focus returns to the previously focused
- * element on close. The trap shares the module-level trap stack with
+ * A modal dialog always contains focus: while open, Tab/Shift+Tab cycle
+ * inside the dialog (initial focus lands on `initialFocusRef` or the first
+ * focusable element) and focus returns to the previously focused element
+ * on close. The trap shares the module-level trap stack with
  * `AlertDialog`, so stacked modal surfaces compose (topmost owns Tab).
  *
  * @example
@@ -109,14 +109,13 @@ export interface DialogProps
   /** Close on Escape key (default true). */
   closeOnEscape?: boolean;
   /**
-   * Trap Tab/Shift+Tab inside the dialog while open, focus the first
-   * focusable element on open, and return focus to the previously focused
-   * element on close. Default false — opt-in for backwards compatibility
-   * with existing consumers that manage focus themselves. Shares the
-   * module-level trap stack with `AlertDialog`, so stacked modal surfaces
-   * compose (the topmost trap owns Tab; lower traps suspend and resume).
+   * Element to focus when the dialog opens. Defaults to the first
+   * focusable element inside the dialog. The dialog always traps
+   * Tab/Shift+Tab while open and returns focus to the previously focused
+   * element on close; the trap shares the module-level trap stack, so
+   * stacked modal surfaces compose (the topmost trap owns Tab).
    */
-  trapFocus?: boolean;
+  initialFocusRef?: React.RefObject<HTMLElement | null>;
   /** Accessible label. Required if no DialogTitle is rendered. */
   "aria-label"?: string;
   /** ID of an element that labels the dialog (typically a DialogTitle). */
@@ -136,7 +135,7 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
       showOverlay = true,
       closeOnOverlayClick = true,
       closeOnEscape = true,
-      trapFocus = false,
+      initialFocusRef,
       className,
       children,
       ...props
@@ -159,7 +158,7 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
       },
       [ref]
     );
-    useFocusTrap(surfaceRef, open && trapFocus);
+    useFocusTrap(surfaceRef, open, initialFocusRef);
 
     React.useEffect(() => {
       if (!open || !closeOnEscape || !onClose) return;
