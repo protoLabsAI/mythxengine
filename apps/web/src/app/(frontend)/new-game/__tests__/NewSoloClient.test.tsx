@@ -120,4 +120,22 @@ describe("NewSoloClient — AppShell + AppBar migration", () => {
     // Step 1 (world selection) is the initial state.
     expect(screen.getAllByTestId("step-world-selection").length).toBeGreaterThan(0);
   });
+
+  it("footer nav uses GlyphKit Buttons: non-submitting, Back/Next disabled on step 1 (#998)", async () => {
+    const { default: NewSoloClient } = await import("../NewSoloClient");
+    const { SettingsProviders } = await import("../../SettingsProviders");
+    render(
+      <SettingsProviders>
+        <NewSoloClient />
+      </SettingsProviders>
+    );
+
+    const back = screen.getAllByRole("button", { name: /back/i })[0];
+    const next = screen.getAllByRole("button", { name: /next/i })[0];
+    expect(back).toHaveAttribute("type", "button");
+    expect(next).toHaveAttribute("type", "button");
+    // Step 1 has nowhere to go back to, and no world is chosen yet.
+    expect(back).toBeDisabled();
+    expect(next).toBeDisabled();
+  });
 });

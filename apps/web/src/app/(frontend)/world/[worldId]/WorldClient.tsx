@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { Button, Icon } from "@mythxengine/glyphkit";
 import { AppShell, AppBar } from "@/components/layouts";
 import { sessionPlayHref } from "@/lib/flags";
 import dynamic from "next/dynamic";
@@ -101,15 +100,16 @@ export default function WorldClient() {
           <>
             {exists && sessions.length > 0 && <SessionsMenu sessions={sessions} />}
             {exists && (
-              <PixelButton
+              <Button
                 onClick={handleNewSession}
                 disabled={loading}
                 variant="pixel"
-                className="px-3 py-1.5 font-pixel text-[length:var(--typo-body)]"
+                size="sm"
+                pixelFont
               >
                 <Icon name="ui-play" size="xs" className="mr-1.5" />
                 Start Session
-              </PixelButton>
+              </Button>
             )}
           </>
         }
@@ -145,13 +145,9 @@ function WorldNotReady({ error, onCreate }: { error: string | null; onCreate: ()
         <p className="text-[length:var(--typo-label)] text-(--foreground-muted) mb-4">
           {error ?? "This world pack has not been created yet."}
         </p>
-        <PixelButton
-          onClick={onCreate}
-          variant="pixel"
-          className="px-4 py-2 font-pixel text-[length:var(--typo-heading)]"
-        >
+        <Button onClick={onCreate} variant="pixel" pixelFont>
           Create a New World
-        </PixelButton>
+        </Button>
       </div>
     </div>
   );

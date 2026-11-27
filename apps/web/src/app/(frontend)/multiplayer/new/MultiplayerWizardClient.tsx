@@ -11,8 +11,7 @@
 import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { Button, Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { GameViewport, ScreenFrame } from "@/components/layouts";
@@ -110,16 +109,11 @@ export default function MultiplayerWizardClient() {
 
           <PixelWindow variant="simple" className="flex-shrink-0">
             <div className="flex items-center justify-end p-2">
-              <PixelButton
+              <Button
                 onClick={handleSubmit}
                 disabled={!worldId || isSubmitting}
-                className={cn(
-                  "px-6 py-2 font-pixel text-[length:var(--typo-body)]",
-                  "border-2 rounded-none inline-flex items-center gap-2",
-                  worldId && !isSubmitting
-                    ? "bg-[var(--success)] text-[var(--success-foreground)] border-[var(--success)]"
-                    : "bg-[var(--surface)] text-[var(--foreground-muted)] border-[var(--foreground-muted)]/30 cursor-not-allowed"
-                )}
+                pixelFont
+                className="gap-2 bg-[var(--success)] text-[var(--success-foreground)]"
               >
                 {isSubmitting ? (
                   <>
@@ -132,7 +126,7 @@ export default function MultiplayerWizardClient() {
                     Create Lobby
                   </>
                 )}
-              </PixelButton>
+              </Button>
             </div>
           </PixelWindow>
         </div>

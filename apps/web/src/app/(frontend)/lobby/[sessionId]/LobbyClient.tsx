@@ -2,8 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter, notFound } from "next/navigation";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
-import { Icon, Spinner } from "@mythxengine/glyphkit";
+import { Button, Icon, Spinner } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { GameViewport, ScreenFrame } from "@/components/layouts";
@@ -367,34 +366,29 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
           )}
           <div className="flex items-center gap-3 ml-auto">
             {!isHost && (
-              <PixelButton
+              <Button
                 onClick={handleReady}
+                variant={myReady ? "default" : "secondary"}
+                pixelFont
+                aria-pressed={myReady}
                 className={cn(
-                  "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
-                  "border-2 rounded-none inline-flex items-center gap-2",
-                  myReady
-                    ? "bg-[var(--success)] text-[var(--success-foreground)] border-[var(--success)]"
-                    : "bg-[var(--surface)] text-[var(--foreground)] border-[var(--foreground-muted)]/30"
+                  "gap-2",
+                  myReady && "bg-[var(--success)] text-[var(--success-foreground)]"
                 )}
               >
                 {myReady ? "✓ Ready" : "Ready Up"}
-              </PixelButton>
+              </Button>
             )}
             {isHost && (
-              <PixelButton
+              <Button
                 onClick={handleStart}
                 disabled={!canStart || starting}
-                className={cn(
-                  "px-6 py-2 font-pixel text-[length:var(--typo-body)]",
-                  "border-2 rounded-none inline-flex items-center gap-2",
-                  canStart && !starting
-                    ? "bg-[var(--success)] text-[var(--success-foreground)] border-[var(--success)]"
-                    : "bg-[var(--surface)] text-[var(--foreground-muted)] border-[var(--foreground-muted)]/30 cursor-not-allowed"
-                )}
+                pixelFont
+                className="gap-2 bg-[var(--success)] text-[var(--success-foreground)]"
               >
                 <Icon name="ui-play" size="xs" aria-hidden />
                 {starting ? "Starting..." : "Start Adventure"}
-              </PixelButton>
+              </Button>
             )}
           </div>
         </div>
