@@ -139,9 +139,9 @@ Interactive primitives follow the WAI-ARIA authoring patterns (roving
 tabindex + arrow keys on `RadioGroup`/`ToggleGroup`/`PixelTabs` and across
 `Accordion` headers / `Menubar` items / menu items, `role="switch"` on
 `Switch`, `aria-pressed` on `Toggle`, keyboard-operable dismiss on
-`Chip`/`Alert`, focus trap + focus return on `AlertDialog` (and opt-in on
-`Dialog` via `trapFocus` — one shared trap stack, so stacked modals
-compose; `CommandDialog` uses it),
+`Chip`/`Alert`, focus trap + focus return on `AlertDialog` and `Dialog`
+(`Dialog` always traps while open and shares the `AlertDialog` trap stack,
+so stacked modals compose; `CommandDialog` inherits it),
 `aria-current="page"` on `Breadcrumb`/`Pagination`, and the editable
 combobox pattern on `Combobox`/`Command` — `aria-activedescendant`
 visual cursor, DOM focus stays in the input).
@@ -205,9 +205,9 @@ Tab — each is a single tab stop, and Tab (or any focus departure) closes
 the Combobox popup and reverts an abandoned draft to the selected
 option's label (value untouched, no `onValueChange`; Escape instead keeps
 the draft when closing, per the APG close-then-clear ladder).
-`CommandDialog` is modal and **does** trap Tab: it sets `Dialog`'s opt-in
-`trapFocus` prop (default false; shares the `AlertDialog` trap stack so
-stacked modals compose) and returns focus to the opener on close.
+`CommandDialog` is modal and **does** trap Tab: it renders a `Dialog`,
+which always traps focus while open (sharing the `AlertDialog` trap stack
+so stacked modals compose) and returns focus to the opener on close.
 Positioning is the `Popover` model (no portal — string `placement`, popup
 rendered next to the input), so the same containing-block caveats apply.
 

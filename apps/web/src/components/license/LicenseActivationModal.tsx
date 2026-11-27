@@ -287,14 +287,14 @@ function SuccessPanel({ info, onClose }: { info: ActivatedInfo; onClose: () => v
       <div
         className={cn(
           "px-3 py-3 border-2",
-          "border-[var(--success,#3fa64a)]/50 bg-[var(--success,#3fa64a)]/10",
+          "border-[var(--success)]/50 bg-[var(--success)]/10",
           "text-[var(--foreground)]"
         )}
       >
         <div
           className={cn(
             "font-pixel uppercase tracking-wider text-[10px] mb-1",
-            "text-[var(--success,#3fa64a)]"
+            "text-[var(--success)]"
           )}
         >
           ✦ Activated

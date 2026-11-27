@@ -1,7 +1,14 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Icon } from "@mythxengine/glyphkit";
+import {
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Icon,
+} from "@mythxengine/glyphkit";
 import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
@@ -49,15 +56,11 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
     }
   }, [open]);
 
-  // Esc to close.
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy) onClose();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open, busy, onClose]);
+  // Overlay click, Escape and the close buttons are all no-ops while a
+  // create is in flight — the dialog can't be dismissed mid-submit.
+  const handleClose = useCallback(() => {
+    if (!busy) onClose();
+  }, [busy, onClose]);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -86,133 +89,129 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
     [name, tagline, tier, busy, onCreated]
   );
 
-  if (!open) return null;
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      closeOnOverlayClick={!busy}
+      closeOnEscape={!busy}
       aria-labelledby="create-world-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !busy) onClose();
-      }}
+      className={cn(pixelSurface, "rounded-none")}
     >
-      <form
-        onSubmit={handleSubmit}
-        className={cn(pixelSurface, "rounded-none p-6 w-full max-w-md")}
-      >
-        <div className="flex items-center justify-between mb-4 pb-3 border-b-2 border-(--accent)/40">
-          <h2
+      <form onSubmit={handleSubmit} className="flex flex-col min-h-0">
+        <DialogHeader className="flex-row items-center justify-between px-6 pt-6 pb-3 border-b-2 border-(--accent)/40">
+          <DialogTitle
             id="create-world-title"
-            className="font-pixel text-[length:var(--typo-heading)] text-(--accent) uppercase tracking-wider"
+            className="text-[length:var(--typo-heading)] font-normal leading-normal text-(--accent) uppercase tracking-wider"
           >
             New World
-          </h2>
+          </DialogTitle>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             disabled={busy}
             className="p-1 hover:bg-(--foreground-muted)/10 rounded-none disabled:opacity-50"
             aria-label="Close"
           >
             <Icon name="ui-x" size="sm" className="text-(--foreground-muted)" />
           </button>
-        </div>
+        </DialogHeader>
 
-        <div className="space-y-4">
-          <div>
-            <label
-              htmlFor="create-world-name"
-              className="block font-pixel text-[9px] uppercase text-(--foreground-muted) tracking-wider mb-1"
-            >
-              Name
-            </label>
-            <input
-              ref={nameInputRef}
-              id="create-world-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              minLength={1}
-              maxLength={100}
-              disabled={busy}
-              placeholder="e.g. The Ravensbridge Chronicles"
-              className={cn(
-                "w-full px-2 py-1.5 bg-(--surface) border-2 border-(--foreground-muted)/30",
-                "font-pixel text-[length:var(--typo-body)] text-(--foreground)",
-                "rounded-none focus:outline-none focus:border-(--primary)/60",
-                "disabled:opacity-50"
-              )}
-            />
-          </div>
+        <DialogBody className="px-6 pt-4 pb-0">
+          <div className="space-y-4">
+            <div>
+              <label
+                htmlFor="create-world-name"
+                className="block font-pixel text-[9px] uppercase text-(--foreground-muted) tracking-wider mb-1"
+              >
+                Name
+              </label>
+              <input
+                ref={nameInputRef}
+                id="create-world-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                minLength={1}
+                maxLength={100}
+                disabled={busy}
+                placeholder="e.g. The Ravensbridge Chronicles"
+                className={cn(
+                  "w-full px-2 py-1.5 bg-(--surface) border-2 border-(--foreground-muted)/30",
+                  "font-pixel text-[length:var(--typo-body)] text-(--foreground)",
+                  "rounded-none focus:outline-none focus:border-(--primary)/60",
+                  "disabled:opacity-50"
+                )}
+              />
+            </div>
 
-          <div>
-            <label
-              htmlFor="create-world-tagline"
-              className="block font-pixel text-[9px] uppercase text-(--foreground-muted) tracking-wider mb-1"
-            >
-              Tagline <span className="opacity-50">(optional)</span>
-            </label>
-            <input
-              id="create-world-tagline"
-              type="text"
-              value={tagline}
-              onChange={(e) => setTagline(e.target.value)}
-              maxLength={200}
-              disabled={busy}
-              placeholder="A one-line hook for the world"
-              className={cn(
-                "w-full px-2 py-1.5 bg-(--surface) border-2 border-(--foreground-muted)/30",
-                "font-pixel text-[length:var(--typo-body)] text-(--foreground)",
-                "rounded-none focus:outline-none focus:border-(--primary)/60",
-                "disabled:opacity-50"
-              )}
-            />
-          </div>
+            <div>
+              <label
+                htmlFor="create-world-tagline"
+                className="block font-pixel text-[9px] uppercase text-(--foreground-muted) tracking-wider mb-1"
+              >
+                Tagline <span className="opacity-50">(optional)</span>
+              </label>
+              <input
+                id="create-world-tagline"
+                type="text"
+                value={tagline}
+                onChange={(e) => setTagline(e.target.value)}
+                maxLength={200}
+                disabled={busy}
+                placeholder="A one-line hook for the world"
+                className={cn(
+                  "w-full px-2 py-1.5 bg-(--surface) border-2 border-(--foreground-muted)/30",
+                  "font-pixel text-[length:var(--typo-body)] text-(--foreground)",
+                  "rounded-none focus:outline-none focus:border-(--primary)/60",
+                  "disabled:opacity-50"
+                )}
+              />
+            </div>
 
-          <div>
-            <span className="block font-pixel text-[9px] uppercase text-(--foreground-muted) tracking-wider mb-1">
-              Size
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              {TIERS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setTier(opt.value)}
-                  disabled={busy}
-                  className={cn(
-                    "px-2 py-2 border-2 rounded-none text-left",
-                    "font-pixel text-[length:var(--typo-body)]",
-                    "disabled:opacity-50",
-                    tier === opt.value
-                      ? "border-(--primary) bg-(--primary)/10 text-(--primary)"
-                      : "border-(--foreground-muted)/30 text-(--foreground-muted) hover:border-(--foreground-muted)/60"
-                  )}
-                >
-                  <span className="block uppercase">{opt.label}</span>
-                  <span className="block text-[8px] opacity-70 mt-0.5">{opt.hint}</span>
-                </button>
-              ))}
+            <div>
+              <span className="block font-pixel text-[9px] uppercase text-(--foreground-muted) tracking-wider mb-1">
+                Size
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {TIERS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setTier(opt.value)}
+                    disabled={busy}
+                    className={cn(
+                      "px-2 py-2 border-2 rounded-none text-left",
+                      "font-pixel text-[length:var(--typo-body)]",
+                      "disabled:opacity-50",
+                      tier === opt.value
+                        ? "border-(--primary) bg-(--primary)/10 text-(--primary)"
+                        : "border-(--foreground-muted)/30 text-(--foreground-muted) hover:border-(--foreground-muted)/60"
+                    )}
+                  >
+                    <span className="block uppercase">{opt.label}</span>
+                    <span className="block text-[8px] opacity-70 mt-0.5">{opt.hint}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
 
-        {error && (
-          <div
-            role="alert"
-            aria-live="assertive"
-            className="mt-4 p-2 bg-(--destructive)/10 border border-(--destructive)/30 rounded-none"
-          >
-            <p className="font-pixel text-[9px] text-(--destructive)">{error}</p>
-          </div>
-        )}
+          {error && (
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="mt-4 p-2 bg-(--destructive)/10 border border-(--destructive)/30 rounded-none"
+            >
+              <p className="font-pixel text-[9px] text-(--destructive)">{error}</p>
+            </div>
+          )}
+        </DialogBody>
 
-        <div className="flex items-center justify-end gap-2 mt-5 pt-4 border-t border-(--foreground-muted)/20">
+        <DialogFooter className="mx-6 mt-5 px-0 pt-4 pb-6 border-t border-(--foreground-muted)/20">
           <PixelButton
-            onClick={onClose}
+            onClick={handleClose}
             type="button"
             disabled={busy}
             variant="pixel"
@@ -228,8 +227,8 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
           >
             {busy ? "Creating..." : "Create World"}
           </PixelButton>
-        </div>
+        </DialogFooter>
       </form>
-    </div>
+    </Dialog>
   );
 }

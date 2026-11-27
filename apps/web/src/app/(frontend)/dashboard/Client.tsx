@@ -11,8 +11,8 @@ import { typo } from "@/lib/styles";
 import { formatRelativeTime } from "@/lib/date-utils";
 import { PixelWindow } from "@/components/fantasy";
 import { AppShell, AppBar } from "@/components/layouts";
-import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@mythxengine/glyphkit";
+import { ScrollArea } from "@mythxengine/glyphkit";
 import { SessionCardSkeleton, type SessionData, type SessionStatus } from "@/components/play-hub";
 import { sessionPlayHref } from "@/lib/flags";
 

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, Suspense } from "react";
 import { ImageGenTestConnected, ImageGenErrorBoundary } from "@/components/imagegen";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
-import { Button } from "@/components/ui/button";
+import { Button } from "@mythxengine/glyphkit";
 import {
   createStandaloneImageGenSessionId,
   isStandaloneImageGenSessionId,

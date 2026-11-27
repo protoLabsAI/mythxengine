@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { PixelDialog } from "@mythxengine/glyphkit/motion";
 import { Icon, Spinner } from "@mythxengine/glyphkit";
-import { Button } from "@/components/ui/button";
+import { Button } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import type { EntityType } from "@/lib/world-entities";
 import { isImageBearingType } from "./image-bearing-types";

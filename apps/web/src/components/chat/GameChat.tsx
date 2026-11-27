@@ -3,9 +3,9 @@
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@mythxengine/glyphkit";
+import { Input } from "@mythxengine/glyphkit";
+import { Button } from "@mythxengine/glyphkit";
 import { TurnIndicator } from "@/components/game/TurnIndicator";
 import type { TurnSnapshot } from "@/server/game-loop/turns";
 

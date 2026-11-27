@@ -31,9 +31,9 @@ import {
   type TierName,
 } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
-import { Select } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { Select } from "@mythxengine/glyphkit";
+import { Button } from "@mythxengine/glyphkit";
+import { Label } from "@mythxengine/glyphkit";
 import { SettingsSection } from "../SettingsSection";
 
 // Display metadata is the only thing this UI owns — the tier id list and

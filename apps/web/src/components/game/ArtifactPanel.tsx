@@ -33,7 +33,7 @@ import type { UIMessage } from "ai";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
 import { ImageCard } from "@/components/game-events/ImageCard";
 import { DiceRollCard } from "@/components/game-events/DiceRollCard";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea } from "@mythxengine/glyphkit";
 import { useArtifactState } from "@/hooks/useArtifactState";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useLocationScene } from "@/hooks/useLocationScene";

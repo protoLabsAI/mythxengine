@@ -4,7 +4,7 @@ import * as React from "react";
 import { useImageGen } from "@/hooks/useImageGen";
 import { ImageGenTest } from "./ImageGenTest";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
-import { Button } from "@/components/ui/button";
+import { Button } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 
 export interface ImageGenTestConnectedProps {

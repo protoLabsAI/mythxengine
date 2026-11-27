@@ -17,10 +17,10 @@ import type {
   OAuthSource,
 } from "@mythxengine/agents/config";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
+import { Button } from "@mythxengine/glyphkit";
+import { Input } from "@mythxengine/glyphkit";
+import { Select } from "@mythxengine/glyphkit";
+import { Label } from "@mythxengine/glyphkit";
 import { CONNECTION_PRESETS, CUSTOM_PRESET_ID, findPreset } from "./connection-presets";
 
 const KIND_OPTIONS: Array<{ value: ConnectionKind; label: string; hint: string }> = [

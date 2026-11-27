@@ -3,9 +3,9 @@
 import * as React from "react";
 import { PixelDialog } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { PixelTabs, PixelTabPanel } from "@/components/ui/pixel-tabs";
+import { Button } from "@mythxengine/glyphkit";
+import { ScrollArea } from "@mythxengine/glyphkit";
+import { PixelTabs, PixelTabPanel } from "@mythxengine/glyphkit";
 import { DisplayTab, type DisplaySettings, defaultDisplaySettings } from "./tabs/DisplayTab";
 import { AudioTab, type AudioSettings, defaultAudioSettings } from "./tabs/AudioTab";
 import { SessionTab, type SessionInfo } from "./tabs/SessionTab";

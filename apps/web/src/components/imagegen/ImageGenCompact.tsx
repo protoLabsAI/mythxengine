@@ -4,11 +4,11 @@ import * as React from "react";
 import { Spinner } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
-import { PixelSlider } from "@/components/ui/pixel-slider";
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { PixelSlider } from "@mythxengine/glyphkit";
+import { Button } from "@mythxengine/glyphkit";
+import { Select } from "@mythxengine/glyphkit";
+import { Textarea } from "@mythxengine/glyphkit";
+import { ScrollArea } from "@mythxengine/glyphkit";
 import type {
   ImageGenProgress,
   ImageGenResult,

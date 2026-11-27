@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { GameViewport, ScreenFrame } from "@/components/layouts";
 import { PixelWindow } from "@/components/fantasy";
-import { ScrollArea } from "@/components/ui";
+import { ScrollArea } from "@mythxengine/glyphkit";
 import { WorldSelectionStep } from "@/components/solo-wizard";
 
 export default function MultiplayerWizardClient() {
