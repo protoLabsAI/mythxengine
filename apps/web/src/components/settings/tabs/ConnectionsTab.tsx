@@ -12,7 +12,7 @@
 import * as React from "react";
 import type { Connection, ConnectionHealth, ConnectionKind } from "@mythxengine/agents/config";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button } from "@mythxengine/glyphkit";
 import { SettingsSection } from "../SettingsSection";
 
 const KIND_LABEL: Record<ConnectionKind, string> = {

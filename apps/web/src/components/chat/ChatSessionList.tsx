@@ -3,8 +3,8 @@
 import React from "react";
 import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@mythxengine/glyphkit";
+import { Button } from "@mythxengine/glyphkit";
 import type { ChatSession } from "@/stores/chat-store";
 
 // ---- Types ----------------------------------------------------------------

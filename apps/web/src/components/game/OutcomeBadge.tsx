@@ -1,26 +1,13 @@
 "use client";
 
 /**
- * Outcome badge — the five-tier outcome vocabulary now lives in GlyphKit
- * (`OutcomeBadge`, `OUTCOME_TIERS`, `isSuccessful`, `isPartialOrBetter`),
- * reading the `--outcome-*` theme tokens with the status-color fallbacks
- * this file used to hardcode. Re-exported here so existing
- * `@/components/game/OutcomeBadge` imports keep working.
- *
- * Position/Effect badges remain local: GlyphKit ships `StakesChips` for
- * the position/effect readout, but that's a different presentation
- * (lowercase text chips) than these labeled, tinted badges.
+ * Position and Effect badges: labeled, tinted badges for the stakes readout.
+ * The five-tier outcome badge itself lives in GlyphKit (`OutcomeBadge`);
+ * GlyphKit's `StakesChips` is a different presentation (lowercase text chips).
  */
 
 import { cn } from "@/lib/utils";
 import type { Position, EffectLevel } from "@mythxengine/types";
-
-export {
-  OutcomeBadge,
-  isSuccessful,
-  isPartialOrBetter,
-  type OutcomeBadgeProps,
-} from "@mythxengine/glyphkit";
 
 /**
  * Props for PositionBadge component

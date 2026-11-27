@@ -3,7 +3,7 @@
 import React, { useState, FormEvent, KeyboardEvent } from "react";
 import { PixelButton, PixelMotion, PixelSpinner } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
-import { Textarea } from "@/components/ui/textarea";
+import { Textarea } from "@mythxengine/glyphkit";
 
 interface GenerateInputProps {
   onSubmit: (value: string) => void;

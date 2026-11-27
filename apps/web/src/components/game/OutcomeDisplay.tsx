@@ -1,8 +1,10 @@
 "use client";
 
-import { PixelMotion, PixelCard } from "@mythxengine/glyphkit/motion";
+import { Card, CardContent } from "@mythxengine/glyphkit";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
-import { OutcomeBadge, PositionBadge, EffectBadge, isSuccessful } from "./OutcomeBadge";
+import { OutcomeBadge, isSuccessful } from "@mythxengine/glyphkit";
+import { PositionBadge, EffectBadge } from "./OutcomeBadge";
 import { GMMovesSuggestion } from "./GMMovesSuggestion";
 import { DiceRollInline } from "./DiceDisplay";
 import type { OutcomeType, Position, EffectLevel, GMMove } from "@mythxengine/types";
@@ -209,7 +211,11 @@ export function OutcomeDisplay({
   );
 
   if (variant === "expanded") {
-    return <PixelCard className={cn("p-4", className)}>{cardContent}</PixelCard>;
+    return (
+      <Card variant="default" className={className}>
+        <CardContent>{cardContent}</CardContent>
+      </Card>
+    );
   }
 
   // Default variant - border colors are semantic (success/failure indication)

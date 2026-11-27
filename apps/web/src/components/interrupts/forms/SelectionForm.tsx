@@ -2,8 +2,8 @@
 
 import { useState, useRef, useCallback } from "react";
 import type { InterruptFormProps, SelectionOption } from "../types";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Input } from "@mythxengine/glyphkit";
+import { Button } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 
 /**

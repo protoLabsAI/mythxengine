@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
-import { Button } from "@/components/ui/button";
+import { Button } from "@mythxengine/glyphkit";
 import { PresenceIndicatorWithLabel } from "@/components/multiplayer/PresenceIndicator";
 import { usePlayerPresence } from "@/hooks/use-player-presence";
 import { PCControlPanel } from "@/components/multiplayer/PCControlPanel";

@@ -2,9 +2,9 @@
 
 import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
+import { Badge } from "@mythxengine/glyphkit";
+import { Label } from "@mythxengine/glyphkit";
+import { Separator } from "@mythxengine/glyphkit";
 import type { TurnSnapshot, TurnOrderEntry } from "@/server/game-loop/turns";
 
 // ============================================================================

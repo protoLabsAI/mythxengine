@@ -17,8 +17,8 @@ import { isTextUIPart } from "ai";
 import ReactMarkdown from "react-markdown";
 import { useEventBusContext } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Input } from "@mythxengine/glyphkit";
+import { Button } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 
 // ============================================================================
