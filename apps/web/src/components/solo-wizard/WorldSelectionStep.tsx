@@ -3,8 +3,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { z } from "zod";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { Button, Icon } from "@mythxengine/glyphkit";
 import { getGenreIconId } from "@mythxengine/glyphkit/icons";
 import { cn } from "@/lib/utils";
 import { flags } from "@/lib/flags";
@@ -83,7 +82,8 @@ function SelectableWorldCard({
   const genreIconId = getGenreIconId(world.genre);
 
   return (
-    <PixelButton
+    <button
+      type="button"
       onClick={onClick}
       className={cn(
         pixelSurface,
@@ -142,7 +142,7 @@ function SelectableWorldCard({
           </div>
         )}
       </div>
-    </PixelButton>
+    </button>
   );
 }
 
@@ -304,17 +304,9 @@ export function WorldSelectionStep({
           <p className="font-pixel text-[length:var(--typo-heading)] text-(--destructive) mb-4">
             {error}
           </p>
-          <PixelButton
-            onClick={handleRetry}
-            className={cn(
-              "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
-              "bg-(--primary) text-(--primary-foreground)",
-              "border-2 border-(--primary)",
-              "rounded-none"
-            )}
-          >
+          <Button onClick={handleRetry} pixelFont>
             Retry
-          </PixelButton>
+          </Button>
         </div>
       )}
 

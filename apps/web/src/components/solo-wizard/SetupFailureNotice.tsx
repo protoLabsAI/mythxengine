@@ -1,7 +1,6 @@
 "use client";
 
-import { PixelButton } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { Button, Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { describeSoloSetupFailure, type SoloSetupFailure } from "./setup";
@@ -46,17 +45,10 @@ export function SetupFailureNotice({
           <p className="text-[length:var(--typo-body)] text-(--foreground)">{copy.detail}</p>
           <p className="text-[length:var(--typo-body)] text-(--foreground-muted)">{copy.kept}</p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <PixelButton
-              onClick={onRetry}
-              className={cn(
-                "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
-                "bg-(--primary) text-(--primary-foreground) border-2 border-(--primary)",
-                "rounded-none inline-flex items-center gap-2"
-              )}
-            >
+            <Button onClick={onRetry} pixelFont className="gap-2">
               <Icon name="ui-refresh" size="xs" aria-hidden />
               Try again
-            </PixelButton>
+            </Button>
             <span className="font-mono text-[length:var(--typo-caption)] text-(--foreground-muted)">
               {copy.diagnostic}
             </span>
