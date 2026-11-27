@@ -26,6 +26,16 @@
  *   --archetype <id>    Player archetype. Default: the world's first.
  *   --json              Also print one JSON line per turn + summary.
  *
+ * ─── Live timing ──────────────────────────────────────────────────
+ *
+ * Before the first turn the driver opens the frame page's WebSocket
+ * (/ws/game/:sessionId, the session cookie on the upgrade) and records,
+ * per turn, when the first live outcome beat (FRAME_BEAT_COMMITTED) and
+ * the first prose delta (FRAME_NARRATION_DELTA) arrived for that turn's
+ * requestId(s), measured from the turn's first POST. If the socket can't
+ * connect the run still plays; those fields are null and one warning is
+ * printed.
+ *
  * ─── Exit codes ────────────────────────────────────────────────────
  *
  *   0  all N turns committed
@@ -37,7 +47,7 @@ import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Agent } from "undici";
+import { Agent, WebSocket } from "undici";
 import { z } from "zod";
 import { GameFrameSchema, type GameFrame } from "@mythxengine/types";
 
@@ -90,6 +100,16 @@ export const MAX_STATUS_POLLS = 600;
 export const QUEUE_FULL_MAX_ATTEMPTS = 5;
 export const QUEUE_FULL_RETRY_BASE_MS = 2_000;
 export const QUEUE_FULL_RETRY_MAX_MS = 60_000;
+
+/** How long the live-event socket may take to open before the run goes on without it. */
+export const SOCKET_CONNECT_TIMEOUT_MS = 5_000;
+
+/**
+ * The two live event types the driver times — mirrors
+ * `FrameStreamEventTypes` in apps/web/src/server/frames/stream-events.ts.
+ */
+export const BEAT_COMMITTED_EVENT = "FRAME_BEAT_COMMITTED";
+export const NARRATION_DELTA_EVENT = "FRAME_NARRATION_DELTA";
 
 /** Upper bound on `--turns` — a typo should not become an all-night run. */
 export const MAX_TURNS = 10_000;
@@ -311,7 +331,22 @@ export interface TurnRecord {
   frameTurn: number | null;
   narrationLength: number | null;
   input: string;
+  /**
+   * Ms from the turn's first POST to its first live FRAME_BEAT_COMMITTED;
+   * null when none arrived (or the live socket never connected).
+   */
+  firstBeatMs: number | null;
+  /** Ms from the turn's first POST to its first FRAME_NARRATION_DELTA; null when none arrived. */
+  firstNarrationMs: number | null;
+  /** Live FRAME_BEAT_COMMITTED events for this turn; null when the live socket never connected. */
+  beatCount: number | null;
 }
+
+/** The live-timing fields of a turn record. */
+export type LiveTurnTiming = Pick<TurnRecord, "firstBeatMs" | "firstNarrationMs" | "beatCount">;
+
+/** A turn's record before its live timing is attached. */
+type BaseTurnRecord = Omit<TurnRecord, keyof LiveTurnTiming>;
 
 /** Nearest-rank percentile over an unsorted sample; null when empty. */
 export function percentile(values: readonly number[], p: number): number | null {
@@ -330,6 +365,14 @@ export interface RunSummary {
   /** p50/p90 of committed turns' wall-clock ms; null with no committed turn. */
   p50Ms: number | null;
   p90Ms: number | null;
+  /** p50/p90 of committed turns' non-null firstBeatMs; null when none. */
+  p50FirstBeatMs: number | null;
+  p90FirstBeatMs: number | null;
+  /** p50/p90 of committed turns' non-null firstNarrationMs; null when none. */
+  p50FirstNarrationMs: number | null;
+  p90FirstNarrationMs: number | null;
+  /** Committed turns with at least one live outcome beat. */
+  turnsWithBeats: number;
   /** ISO window of the run, for the latency report (br-3kh.1). */
   startedAt: string;
   endedAt: string;
@@ -347,6 +390,10 @@ export function summarize(
 ): RunSummary {
   const committed = records.filter((r) => r.outcome === "ok");
   const times = committed.map((r) => r.ms);
+  const firstBeats = committed.flatMap((r) => (r.firstBeatMs === null ? [] : [r.firstBeatMs]));
+  const firstNarrations = committed.flatMap((r) =>
+    r.firstNarrationMs === null ? [] : [r.firstNarrationMs]
+  );
   return {
     sessionId: meta.sessionId,
     world: meta.world,
@@ -355,6 +402,11 @@ export function summarize(
     turnsFailed: records.length - committed.length,
     p50Ms: percentile(times, 50),
     p90Ms: percentile(times, 90),
+    p50FirstBeatMs: percentile(firstBeats, 50),
+    p90FirstBeatMs: percentile(firstBeats, 90),
+    p50FirstNarrationMs: percentile(firstNarrations, 50),
+    p90FirstNarrationMs: percentile(firstNarrations, 90),
+    turnsWithBeats: committed.filter((r) => (r.beatCount ?? 0) > 0).length,
     startedAt: meta.startedAt,
     endedAt: meta.endedAt,
   };
@@ -381,18 +433,40 @@ export function formatTurnLine(record: TurnRecord, total: number): string {
   return (
     `[${n}/${total}] ${status.padEnd(3)} ${record.outcome.padEnd(6)} ${String(record.ms).padStart(7)}ms` +
     `  frame.turn=${record.frameTurn ?? "-"}  narration=${record.narrationLength ?? "-"}ch` +
+    `  first-beat=${record.firstBeatMs === null ? "-" : `${record.firstBeatMs}ms`}` +
+    `  first-prose=${record.firstNarrationMs === null ? "-" : `${record.firstNarrationMs}ms`}` +
     `${flags.length > 0 ? `  (${flags.join(", ")})` : ""}  "${input}"${error}`
   );
 }
 
 // ─── Transport ──────────────────────────────────────────────────────
 
-/** Injectable I/O so the loop is testable with a scripted fetch. */
+/** An open live-event socket; the driver only ever closes it. */
+export interface DriverSocket {
+  close: () => void;
+}
+
+/**
+ * Open a WebSocket to `url`. Resolves once it is open, rejects when it
+ * can't connect. `onMessage` receives each text frame as it arrives;
+ * `onDisconnect` fires once if the socket closes or errors after it opened.
+ */
+export type OpenSocket = (
+  url: string,
+  init: {
+    headers: Record<string, string>;
+    onMessage: (data: string) => void;
+    onDisconnect: () => void;
+  }
+) => Promise<DriverSocket>;
+
+/** Injectable I/O so the loop is testable with a scripted fetch and socket. */
 export interface DriverTransport {
   fetch: typeof fetch;
   randomUUID: () => string;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
+  openSocket: OpenSocket;
 }
 
 /** A setup or frame-read failure that should stop the run (exit 1). */
@@ -565,6 +639,104 @@ const RequestStatusSchema = z.object({
   frame: z.unknown().optional(),
 });
 
+/**
+ * The bus-event envelope the game socket forwards (`BusEvent`, as
+ * EventBusContext reads it). Only `type` and the payload's `requestId`
+ * matter here; anything else that rides the socket is ignored.
+ */
+const LiveEventSchema = z.object({
+  type: z.string(),
+  payload: z.object({ requestId: z.string() }),
+});
+
+/** `${baseUrl}/ws/game/${sessionId}`, ws:// from http:// and wss:// from https://. */
+export function gameSocketUrl(baseUrl: string, sessionId: string): string {
+  const url = new URL(`${baseUrl}/ws/game/${encodeURIComponent(sessionId)}`);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return url.toString();
+}
+
+/**
+ * Times live FRAME_BEAT_COMMITTED / FRAME_NARRATION_DELTA events against
+ * the turn in flight. A turn may POST more than once (stale retry,
+ * queue-full resend), each with its own requestId — events for any of
+ * them count; events for any other requestId are ignored.
+ */
+export class LiveTurnTimer {
+  private connected = false;
+  private disconnected = false;
+  private turn: {
+    t0: number;
+    requestIds: Set<string>;
+    firstBeatMs: number | null;
+    firstNarrationMs: number | null;
+    beatCount: number;
+  } | null = null;
+
+  constructor(private readonly now: () => number) {}
+
+  markConnected(): void {
+    this.connected = true;
+  }
+
+  /**
+   * The socket dropped after opening. Events can no longer be seen, so
+   * every turn from here on — including the one in flight — is unknown
+   * (all null), not a measured zero.
+   */
+  markDisconnected(): void {
+    this.disconnected = true;
+  }
+
+  startTurn(t0: number): void {
+    this.turn = {
+      t0,
+      requestIds: new Set(),
+      firstBeatMs: null,
+      firstNarrationMs: null,
+      beatCount: 0,
+    };
+  }
+
+  addRequest(requestId: string): void {
+    this.turn?.requestIds.add(requestId);
+  }
+
+  /** Feed one raw socket message. Unparseable or unrelated messages are ignored. */
+  handle(data: string): void {
+    const turn = this.turn;
+    if (turn === null) return;
+    let raw: unknown;
+    try {
+      raw = JSON.parse(data);
+    } catch {
+      return;
+    }
+    const event = LiveEventSchema.safeParse(raw);
+    if (!event.success || !turn.requestIds.has(event.data.payload.requestId)) return;
+    if (event.data.type === BEAT_COMMITTED_EVENT) {
+      turn.beatCount++;
+      turn.firstBeatMs ??= this.now() - turn.t0;
+    } else if (event.data.type === NARRATION_DELTA_EVENT) {
+      turn.firstNarrationMs ??= this.now() - turn.t0;
+    }
+  }
+
+  /** The finished turn's timing; all null when the socket isn't (or stopped being) connected. */
+  finishTurn(): LiveTurnTiming {
+    const turn = this.turn;
+    this.turn = null;
+    if (!this.connected || this.disconnected || turn === null) {
+      return { firstBeatMs: null, firstNarrationMs: null, beatCount: null };
+    }
+    return {
+      firstBeatMs: turn.firstBeatMs,
+      firstNarrationMs: turn.firstNarrationMs,
+      beatCount: turn.beatCount,
+    };
+  }
+}
+
 export interface TurnLoopOptions {
   baseUrl: string;
   sessionId: string;
@@ -573,6 +745,8 @@ export interface TurnLoopOptions {
   cookie: string | null;
   emitLine?: (line: string) => void;
   emitJson?: (record: TurnRecord) => void;
+  /** One-off warnings (the live socket failing to connect). */
+  emitWarning?: (message: string) => void;
 }
 
 export interface TurnLoopResult {
@@ -622,7 +796,7 @@ function committedRecord(
   ctx: TurnOutcomeContext,
   frame: GameFrame,
   opts: { status: number | null; replayed: boolean; queuedResolved: boolean }
-): TurnRecord {
+): BaseTurnRecord {
   return {
     turn: ctx.turn,
     status: opts.status,
@@ -644,7 +818,7 @@ function failedRecord(
   t: DriverTransport,
   ctx: TurnOutcomeContext,
   opts: { status: number | null; code: string; error: string; queuedResolved?: boolean }
-): TurnRecord {
+): BaseTurnRecord {
   return {
     turn: ctx.turn,
     status: opts.status,
@@ -676,7 +850,7 @@ async function settleByStatus(
   ctx: TurnOutcomeContext,
   requestId: string,
   firstDelayMs: number
-): Promise<TurnRecord> {
+): Promise<BaseTurnRecord> {
   const url = `${opts.baseUrl}/api/sessions/${opts.sessionId}/frame/turn/${requestId}`;
   for (let poll = 0; poll < MAX_STATUS_POLLS; poll++) {
     await t.sleep(poll === 0 ? firstDelayMs : STATUS_POLL_INTERVAL_MS);
@@ -739,8 +913,9 @@ async function playTurn(
   opts: TurnLoopOptions,
   turn: number,
   text: string,
-  initialExpectedTurn: number
-): Promise<TurnRecord> {
+  initialExpectedTurn: number,
+  live: LiveTurnTimer
+): Promise<BaseTurnRecord> {
   const ctx: TurnOutcomeContext = {
     turn,
     input: text,
@@ -748,9 +923,11 @@ async function playTurn(
     staleRetried: false,
     queueFullRetries: 0,
   };
+  live.startTurn(ctx.t0);
   let expectedTurn = initialExpectedTurn;
   for (;;) {
     const requestId = t.randomUUID();
+    live.addRequest(requestId);
     let response: Response;
     let body: unknown;
     try {
@@ -833,25 +1010,51 @@ async function playTurn(
  */
 export async function runTurns(t: DriverTransport, opts: TurnLoopOptions): Promise<TurnLoopResult> {
   const startedAt = new Date(t.now()).toISOString();
-  const current = await getFrame(t, opts);
-  const opening = current.turn === 0 && current.narration === "";
-  const texts = planTurnTexts(opening, opts.inputs, opts.turns);
-  let expectedTurn = current.turn;
-
-  const records: TurnRecord[] = [];
-  let stoppedEarly = false;
-  for (let i = 0; i < texts.length; i++) {
-    const record = await playTurn(t, opts, i + 1, texts[i], expectedTurn);
-    records.push(record);
-    opts.emitLine?.(formatTurnLine(record, opts.turns));
-    opts.emitJson?.(record);
-    if (record.outcome !== "ok" || record.frameTurn === null) {
-      stoppedEarly = true;
-      break;
-    }
-    expectedTurn = record.frameTurn;
+  const live = new LiveTurnTimer(t.now);
+  const socketUrl = gameSocketUrl(opts.baseUrl, opts.sessionId);
+  let socket: DriverSocket | null = null;
+  try {
+    socket = await t.openSocket(socketUrl, {
+      headers: opts.cookie === null ? {} : { Cookie: opts.cookie },
+      onMessage: (data) => live.handle(data),
+      onDisconnect: () => {
+        live.markDisconnected();
+        opts.emitWarning?.(
+          `live event socket ${socketUrl} disconnected — firstBeatMs/firstNarrationMs/beatCount will be null from here on`
+        );
+      },
+    });
+    live.markConnected();
+  } catch (err) {
+    opts.emitWarning?.(
+      `live event socket ${socketUrl} did not connect (${err instanceof Error ? err.message : String(err)}) — firstBeatMs/firstNarrationMs/beatCount will be null`
+    );
   }
-  return { records, stoppedEarly, startedAt, endedAt: new Date(t.now()).toISOString() };
+
+  try {
+    const current = await getFrame(t, opts);
+    const opening = current.turn === 0 && current.narration === "";
+    const texts = planTurnTexts(opening, opts.inputs, opts.turns);
+    let expectedTurn = current.turn;
+
+    const records: TurnRecord[] = [];
+    let stoppedEarly = false;
+    for (let i = 0; i < texts.length; i++) {
+      const base = await playTurn(t, opts, i + 1, texts[i], expectedTurn, live);
+      const record: TurnRecord = { ...base, ...live.finishTurn() };
+      records.push(record);
+      opts.emitLine?.(formatTurnLine(record, opts.turns));
+      opts.emitJson?.(record);
+      if (record.outcome !== "ok" || record.frameTurn === null) {
+        stoppedEarly = true;
+        break;
+      }
+      expectedTurn = record.frameTurn;
+    }
+    return { records, stoppedEarly, startedAt, endedAt: new Date(t.now()).toISOString() };
+  } finally {
+    socket?.close();
+  }
 }
 
 // ─── CLI entry ──────────────────────────────────────────────────────
@@ -868,8 +1071,58 @@ function realTransport(): DriverTransport {
     randomUUID: () => randomUUID(),
     now: () => Date.now(),
     sleep: (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms)),
+    openSocket: openUndiciSocket,
   };
 }
+
+/** The real socket: undici's WebSocket, which can carry the session cookie on the upgrade. */
+const openUndiciSocket: OpenSocket = (url, init) =>
+  new Promise<DriverSocket>((resolveOpen, rejectOpen) => {
+    let settled = false;
+    let opened = false;
+    let closing = false;
+    let disconnected = false;
+    const ws = new WebSocket(url, { headers: init.headers });
+    const timer = setTimeout(() => {
+      fail(new Error(`timed out after ${SOCKET_CONNECT_TIMEOUT_MS}ms`));
+    }, SOCKET_CONNECT_TIMEOUT_MS);
+    function fail(err: Error): void {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      ws.close();
+      rejectOpen(err);
+    }
+    ws.addEventListener("open", () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      opened = true;
+      resolveOpen({
+        close: () => {
+          closing = true;
+          ws.close();
+        },
+      });
+    });
+    // After open, a close or error the driver didn't ask for is a drop.
+    function dropped(): void {
+      if (!opened || closing || disconnected) return;
+      disconnected = true;
+      init.onDisconnect();
+    }
+    ws.addEventListener("error", () => {
+      dropped();
+      fail(new Error("connection failed"));
+    });
+    ws.addEventListener("close", () => {
+      dropped();
+      fail(new Error("closed before opening"));
+    });
+    ws.addEventListener("message", (event) => {
+      if (typeof event.data === "string") init.onMessage(event.data);
+    });
+  });
 
 function printSummary(summary: RunSummary, json: boolean): void {
   console.log("\n── frame-turn-driver summary ──");
@@ -878,7 +1131,13 @@ function printSummary(summary: RunSummary, json: boolean): void {
   console.log(
     `turns:    ${summary.turnsOk} ok, ${summary.turnsFailed} failed (${summary.turnsRequested} requested)`
   );
-  console.log(`latency:  p50=${summary.p50Ms ?? "-"}ms  p90=${summary.p90Ms ?? "-"}ms`);
+  const ms = (v: number | null) => (v === null ? "-" : `${v}ms`);
+  console.log(
+    `latency:  p50=${ms(summary.p50Ms)}  p90=${ms(summary.p90Ms)}` +
+      `  first-beat p50=${ms(summary.p50FirstBeatMs)} p90=${ms(summary.p90FirstBeatMs)}` +
+      `  first-prose p50=${ms(summary.p50FirstNarrationMs)} p90=${ms(summary.p90FirstNarrationMs)}` +
+      `  beats in ${summary.turnsWithBeats}/${summary.turnsOk} turns`
+  );
   console.log(`window:   ${summary.startedAt} → ${summary.endedAt}`);
   if (json) console.log(JSON.stringify({ summary }));
 }
@@ -932,6 +1191,7 @@ export async function main(argv: string[]): Promise<number> {
       cookie: setup.cookie,
       emitLine: (line) => console.log(line),
       emitJson: cli.json ? (record) => console.log(JSON.stringify(record)) : undefined,
+      emitWarning: (message) => console.warn(`[frame-driver] warning: ${message}`),
     });
   } catch (err) {
     console.error(`[frame-driver] run failed: ${err instanceof Error ? err.message : String(err)}`);

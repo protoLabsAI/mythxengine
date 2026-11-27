@@ -80,16 +80,17 @@ function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
       const next = script[step++];
       if (!next) throw new Error("Unexpected extra model step");
       const parts: StreamPart[] = [{ type: "stream-start", warnings: [] }];
+      // Text streams before an error, so a step can fail mid-prose.
+      if (next.text) {
+        parts.push(
+          { type: "text-start", id: "text" },
+          { type: "text-delta", id: "text", delta: next.text },
+          { type: "text-end", id: "text" }
+        );
+      }
       if (next.error) {
         parts.push({ type: "error", error: next.error });
       } else {
-        if (next.text) {
-          parts.push(
-            { type: "text-start", id: "text" },
-            { type: "text-delta", id: "text", delta: next.text },
-            { type: "text-end", id: "text" }
-          );
-        }
         if (next.call) {
           parts.push({
             type: "tool-call",
@@ -759,7 +760,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     });
     expect(finished()[0].payload).toMatchObject({
       outcome: "capped",
-      finishReason: "tool-calls",
+      finishReason: "stop",
       stepCount: 12,
       toolsUsed: ["load_skill", ...Array(10).fill("add_note"), "start_combat"],
     });
@@ -800,10 +801,28 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     expect(model.doStreamCalls[12].toolChoice).toEqual({ type: "none" });
     expect(finished()[0].payload).toMatchObject({
       outcome: "capped",
-      finishReason: "tool-calls",
+      finishReason: "stop",
       stepCount: 12,
       toolsUsed: Array(12).fill("add_note"),
     });
+  });
+
+  it("fails the turn and commits nothing when NARRATE errors after streaming prose", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    scriptedModel([
+      { call: { name: "add_note", input: { sessionId, content: "Already committed" } } },
+      {},
+      { text: "The lantern gutters as", error: new Error("Synthetic NARRATE failure") },
+    ]);
+    await expect(runFrameTurn(sessionId, { text: "Make a note" })).rejects.toThrow(
+      "Synthetic NARRATE failure"
+    );
+    // The partial prose is never stored as the turn's narration, and the
+    // canned fallback line is never committed in its place.
+    expect(stored().worldState).not.toHaveProperty("lastFrame");
+    expect(stored().worldState).not.toHaveProperty("frameHistory");
+    expect(finished()[0].payload).toMatchObject({ outcome: "error", finishReason: "error" });
+    vi.mocked(console.warn).mockRestore();
   });
 
   it("does not append a frame on model failure, without pretending to roll back tools", async () => {
@@ -1106,11 +1125,8 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
   });
 
   it("reports a provider length stop without claiming a normal stop", async () => {
-    // RESOLVE runs out of tokens mid-thought; NARRATE still writes the beat.
-    scriptedModel([
-      { text: "I should check the", finishReason: "length" },
-      { text: "You walk on." },
-    ]);
+    // NARRATE runs out of tokens mid-sentence: the turn reports "length".
+    scriptedModel([{}, { text: "You walk on, and the", finishReason: "length" }]);
     await runFrameTurn(sessionId, { text: "Walk onward" });
     expect(finished()[0].payload).toMatchObject({
       finishReason: "length",

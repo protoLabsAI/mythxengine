@@ -325,17 +325,23 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
         if (followupError !== undefined) throw toStreamError(followupError);
         request.signal?.throwIfAborted();
         narration = (await followup.text).trim();
+        // The turn's finish reason is NARRATE's: a NARRATE cut off at the
+        // token limit reports "length". `outcome` still records a RESOLVE
+        // that hit the step cap.
+        finishReason = await followup.finishReason;
+        narrateSpan.setAttribute("frame.finish_reason", finishReason);
         endChildSpan(narrateSpan, "ok");
       } catch (err) {
         endChildSpan(narrateSpan, err);
-        if (request.signal?.aborted) {
-          request.stream.flush();
-          throw err;
+        request.stream.flush();
+        // A failed NARRATE fails the turn, aborted or not. Partial prose may
+        // already have streamed, so committing a fallback line would leave
+        // the stored narration disagreeing with what the player saw; the
+        // turn fails and can be retried instead.
+        if (!request.signal?.aborted) {
+          console.warn("[api-sdk-turn] NARRATE call failed:", err);
         }
-        // A failed NARRATE is not a failed turn: the rolls already landed.
-        // The executor commits its fallback line instead.
-        console.warn("[api-sdk-turn] NARRATE call failed:", err);
-        narration = "";
+        throw err;
       }
       request.stream.flush();
 

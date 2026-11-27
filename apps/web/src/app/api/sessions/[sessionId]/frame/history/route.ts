@@ -20,6 +20,11 @@ import { withoutPendingArt } from "@/lib/frame-art";
  * The caller must hold this session's identity cookie (`requireSession`):
  * 401 otherwise, checked before the session lookup so an unauthenticated
  * caller cannot probe which session ids exist.
+ *
+ * Every response (200, 401, 404, 500) is `Cache-Control: no-store` like
+ * the sibling frame routes: history changes every turn, so a cached copy
+ * would page through a stale past. An unexpected failure is logged with
+ * the `sessionId` and returned as a JSON 500.
  */
 
 import { NextResponse } from "next/server";
@@ -27,19 +32,39 @@ import { FrameTurnBeatsSchema, GameFrameSchema, type GameFrame } from "@mythxeng
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
 import { requireSession } from "@/lib/session-auth";
 
+const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const { sessionId } = await params;
 
+  try {
+    return await readHistory(request, sessionId);
+  } catch (error) {
+    console.error("[/frame/history] failed to read frame history", {
+      sessionId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return NextResponse.json(
+      { error: "Failed to read frame history" },
+      { status: 500, headers: NO_STORE }
+    );
+  }
+}
+
+async function readHistory(request: Request, sessionId: string): Promise<Response> {
   const auth = await requireSession(request, sessionId);
-  if ("response" in auth) return auth.response;
+  if ("response" in auth) {
+    auth.response.headers.set("Cache-Control", NO_STORE["Cache-Control"]);
+    return auth.response;
+  }
 
   const ctx = createSqliteToolContext();
   const session = await ctx.sessions.get(sessionId);
   if (!session) {
-    return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    return NextResponse.json({ error: "Session not found" }, { status: 404, headers: NO_STORE });
   }
 
   const worldState = (session.worldState ?? {}) as Record<string, unknown>;
@@ -79,5 +104,5 @@ export async function GET(
     }
   }
 
-  return NextResponse.json({ frames, beats });
+  return NextResponse.json({ frames, beats }, { headers: NO_STORE });
 }

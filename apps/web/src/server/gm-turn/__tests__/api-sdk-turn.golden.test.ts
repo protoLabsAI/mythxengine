@@ -46,6 +46,7 @@ interface ScriptStep {
   text?: string;
   call?: { id: string; name: string; input: Record<string, unknown> };
   error?: unknown;
+  finishReason?: "stop" | "length";
 }
 
 function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
@@ -55,14 +56,16 @@ function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
       const next = script[index++];
       if (!next) throw new Error("Unexpected extra model step");
       const parts: StreamPart[] = [{ type: "stream-start", warnings: [] }];
-      if (next.error !== undefined) {
-        parts.push({ type: "error", error: next.error });
-      } else if (next.text) {
+      // Text streams before an error, so a step can fail mid-prose.
+      if (next.text) {
         parts.push(
           { type: "text-start", id: "text" },
           { type: "text-delta", id: "text", delta: next.text },
           { type: "text-end", id: "text" }
         );
+      }
+      if (next.error !== undefined) {
+        parts.push({ type: "error", error: next.error });
       }
       if (next.call) {
         parts.push({
@@ -75,8 +78,8 @@ function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
       parts.push({
         type: "finish",
         finishReason: {
-          unified: next.call ? "tool-calls" : "stop",
-          raw: next.call ? "tool_calls" : "stop",
+          unified: next.call ? "tool-calls" : (next.finishReason ?? "stop"),
+          raw: next.call ? "tool_calls" : (next.finishReason ?? "stop"),
         },
         usage: {
           inputTokens: { total: 5, noCache: 5, cacheRead: 0, cacheWrite: 0 },
@@ -230,7 +233,7 @@ describe("API SDK host GM-turn port", () => {
 
     expect(result).toMatchObject({
       outcome: "capped",
-      finishReason: "tool-calls",
+      finishReason: "stop",
       narration: "Two brass counters settle on the table.",
       toolsUsed: ["host_echo", "host_echo"],
     });
@@ -290,14 +293,50 @@ describe("API SDK host GM-turn port", () => {
     expect(narrateCall.prompt.some((message) => message.role === "tool")).toBe(true);
   });
 
-  it("returns empty narration with a warning when NARRATE fails and nothing aborted", async () => {
+  it("rejects the turn when NARRATE errors after streaming a delta", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const model = scriptedModel([
       { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
       {},
-      { error: new Error("Synthetic NARRATE failure") },
+      { text: "The ledger", error: new Error("Synthetic NARRATE failure") },
     ]);
+    const streamed: string[] = [];
     let flushes = 0;
+
+    await expect(
+      createApiSdkGMTurnPort(model).run({
+        system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
+        messages: [{ role: "user", content: "Count them" }],
+        tools: [echoTool],
+        resolveActiveToolNames: () => ["host_echo"],
+        toolContext: { sessionId: "session-owned" } as ToolContext,
+        stepCap: 4,
+        stream: {
+          delta: (chunk) => streamed.push(chunk),
+          flush: () => {
+            flushes += 1;
+          },
+        },
+      })
+    ).rejects.toThrow("Synthetic NARRATE failure");
+
+    // The partial prose did reach the client; the port rejects rather than
+    // returning a narration (empty or otherwise) the host would commit.
+    expect(streamed.join("")).toBe("The ledger");
+    expect(flushes).toBe(1);
+    expect(warn).toHaveBeenCalledWith(
+      "[api-sdk-turn] NARRATE call failed:",
+      expect.objectContaining({ message: "Synthetic NARRATE failure" })
+    );
+    warn.mockRestore();
+  });
+
+  it("reports NARRATE's finish reason, so a NARRATE cut off at the token limit is 'length'", async () => {
+    const model = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
+      {},
+      { text: "The ledger snaps shut and", finishReason: "length" },
+    ]);
 
     const result = await createApiSdkGMTurnPort(model).run({
       system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
@@ -306,21 +345,33 @@ describe("API SDK host GM-turn port", () => {
       resolveActiveToolNames: () => ["host_echo"],
       toolContext: { sessionId: "session-owned" } as ToolContext,
       stepCap: 4,
-      stream: {
-        delta: () => {},
-        flush: () => {
-          flushes += 1;
-        },
-      },
+      stream: { delta: () => {}, flush: () => {} },
     });
 
-    expect(result).toMatchObject({ narration: "", outcome: "ok", toolsUsed: ["host_echo"] });
-    expect(flushes).toBe(1);
-    expect(warn).toHaveBeenCalledWith(
-      "[api-sdk-turn] NARRATE call failed:",
-      expect.objectContaining({ message: "Synthetic NARRATE failure" })
-    );
-    warn.mockRestore();
+    expect(result).toMatchObject({
+      finishReason: "length",
+      outcome: "ok",
+      narration: "The ledger snaps shut and",
+    });
+  });
+
+  it("keeps outcome 'capped' when RESOLVE hits the cap and NARRATE stops at the token limit", async () => {
+    const model = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
+      { text: "Two brass", finishReason: "length" },
+    ]);
+
+    const result = await createApiSdkGMTurnPort(model).run({
+      system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
+      messages: [{ role: "user", content: "Count them" }],
+      tools: [echoTool],
+      resolveActiveToolNames: () => ["host_echo"],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stepCap: 1,
+      stream: { delta: () => {}, flush: () => {} },
+    });
+
+    expect(result).toMatchObject({ outcome: "capped", finishReason: "length" });
   });
 
   it("propagates a provider stream error after flushing buffered output", async () => {
@@ -430,9 +481,10 @@ describe("GM-turn child telemetry", () => {
     expect(narrate).toHaveLength(1);
     expect(narrate[0].attributes["frame.phase"]).toBe("NARRATE");
     expect(narrate[0].status.code).toBe(SpanStatusCode.OK);
-    // NARRATE starts only after RESOLVE has ended.
+    // NARRATE starts only after RESOLVE has ended. OTel hrTime carries
+    // sub-millisecond float error, so compare with a 1 ms tolerance.
     const endMs = (t: [number, number]) => t[0] * 1e3 + t[1] / 1e6;
-    expect(endMs(narrate[0].startTime)).toBeGreaterThanOrEqual(endMs(resolve[0].endTime));
+    expect(endMs(narrate[0].startTime)).toBeGreaterThanOrEqual(endMs(resolve[0].endTime) - 1);
 
     // Children parent to the active chat:turn context.
     const parent = spans.find((span) => span.name === "chat:turn");
@@ -508,17 +560,18 @@ describe("GM-turn child telemetry", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const model = scriptedModel([{}, { error: new Error("Synthetic NARRATE failure") }]);
 
-    const result = await createApiSdkGMTurnPort(model).run({
-      system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
-      messages: [{ role: "user", content: "Open the ledger" }],
-      tools: [echoTool],
-      resolveActiveToolNames: () => ["host_echo"],
-      toolContext: { sessionId: "session-owned" } as ToolContext,
-      stepCap: 2,
-      stream: { delta: () => {}, flush: () => {} },
-    });
+    await expect(
+      createApiSdkGMTurnPort(model).run({
+        system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
+        messages: [{ role: "user", content: "Open the ledger" }],
+        tools: [echoTool],
+        resolveActiveToolNames: () => ["host_echo"],
+        toolContext: { sessionId: "session-owned" } as ToolContext,
+        stepCap: 2,
+        stream: { delta: () => {}, flush: () => {} },
+      })
+    ).rejects.toThrow("Synthetic NARRATE failure");
 
-    expect(result.narration).toBe("");
     const spans = spanExporter.getFinishedSpans();
     const [resolve] = spans.filter((span) => span.name === "frame:resolve");
     expect(resolve.status.code).toBe(SpanStatusCode.OK);
