@@ -14,13 +14,17 @@
  * deltas never hit the training DB.
  *
  * This module is dependency-free on purpose: the client page imports
- * the constants/types/guards directly.
+ * the constants/types/guards directly. The one import is type-only and
+ * erased at build time.
  */
+
+import type { FrameResolution } from "@mythxengine/types";
 
 export const FrameStreamEventTypes = {
   TURN_QUEUED: "FRAME_TURN_QUEUED",
   TURN_STARTED: "FRAME_TURN_STARTED",
   NARRATION_DELTA: "FRAME_NARRATION_DELTA",
+  BEAT_COMMITTED: "FRAME_BEAT_COMMITTED",
   TURN_FINISHED: "FRAME_TURN_FINISHED",
   IMAGE_READY: "FRAME_IMAGE_READY",
   IMAGE_UNAVAILABLE: "FRAME_IMAGE_UNAVAILABLE",
@@ -52,6 +56,24 @@ export interface FrameNarrationDeltaPayload {
    * never reaches them in the first place.
    */
   delta: string;
+}
+
+/**
+ * One roll's outcome beat, published the moment the roll returns (#863
+ * Phase 1, S1b) — before the turn commits, so the mechanical result lands
+ * while the GM is still narrating. A live preview like the deltas: the
+ * POST's committed `beats` stay authoritative.
+ */
+export interface FrameBeatCommittedPayload {
+  requestId: string;
+  turnToken: string;
+  turn: number;
+  /**
+   * 0-based, in call order. Matches the committed outcome beat whose id is
+   * `${frame.id}-b${index}`.
+   */
+  index: number;
+  resolution: FrameResolution;
 }
 
 export interface FrameTurnFinishedPayload {
@@ -126,6 +148,19 @@ export function isFrameTurnFinishedPayload(p: unknown): p is FrameTurnFinishedPa
     typeof (p as FrameTurnFinishedPayload).turn === "number" &&
     ((p as FrameTurnFinishedPayload).status === "ok" ||
       (p as FrameTurnFinishedPayload).status === "error")
+  );
+}
+
+export function isFrameBeatCommittedPayload(p: unknown): p is FrameBeatCommittedPayload {
+  return (
+    typeof p === "object" &&
+    p !== null &&
+    typeof (p as FrameBeatCommittedPayload).requestId === "string" &&
+    typeof (p as FrameBeatCommittedPayload).turnToken === "string" &&
+    typeof (p as FrameBeatCommittedPayload).turn === "number" &&
+    typeof (p as FrameBeatCommittedPayload).index === "number" &&
+    typeof (p as FrameBeatCommittedPayload).resolution === "object" &&
+    (p as FrameBeatCommittedPayload).resolution !== null
   );
 }
 
