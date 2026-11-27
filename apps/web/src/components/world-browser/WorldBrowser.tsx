@@ -3,8 +3,8 @@
 import { resolveWorldImage } from "@mythxengine/worlds";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useLocalStorage } from "@uidotdev/usehooks";
-import { Icon } from "@mythxengine/glyphkit";
-import { PixelButton, PixelSpinner } from "@mythxengine/glyphkit/motion";
+import { Button, Icon } from "@mythxengine/glyphkit";
+import { PixelSpinner } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface, typo } from "@/lib/styles";
 import { EntityEditor } from "./EntityEditor";
@@ -1094,13 +1094,14 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                 Failed to Load
               </p>
               <p className="text-[10px] text-(--foreground-muted) mb-3">{error}</p>
-              <PixelButton
+              <Button
                 onClick={handleRefresh}
                 variant="pixel"
-                className="px-3 py-1.5 font-pixel text-[9px]"
+                size="sm"
+                className="font-pixel text-[9px]"
               >
                 Retry
-              </PixelButton>
+              </Button>
             </div>
           )}
 
@@ -1173,15 +1174,16 @@ export function WorldBrowser({ worldId, worldName: _worldName }: WorldBrowserPro
                   : `No ${activeTypeInfo?.label.toLowerCase()} yet`}
               </p>
               {!search && !readOnly && (
-                <PixelButton
+                <Button
                   onClick={() => requestNavigation(handleAddNew)}
                   disabled={actionPending}
                   variant="pixel"
-                  className="mt-4 px-3 py-1.5 font-pixel text-[9px]"
+                  size="sm"
+                  className="mt-4 font-pixel text-[9px]"
                 >
                   <Icon name="ui-plus" size="xs" className="mr-1" />
                   Add First {activeTypeInfo?.label.slice(0, -1) ?? "Entity"}
-                </PixelButton>
+                </Button>
               )}
             </div>
           )}

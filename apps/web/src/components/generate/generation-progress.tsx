@@ -1,13 +1,8 @@
 "use client";
 
 import React from "react";
-import {
-  PixelMotion,
-  PixelButton,
-  PixelStatusBar,
-  PixelSpinner,
-  PixelIcon,
-} from "@mythxengine/glyphkit/motion";
+import { PixelMotion, PixelStatusBar, PixelSpinner, PixelIcon } from "@mythxengine/glyphkit/motion";
+import { Button } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import type { GenerationStatus } from "@/types/generation";
 
@@ -64,13 +59,14 @@ export function GenerationProgress({ status }: GenerationProgressProps) {
         )}
 
         <div className="text-center">
-          <PixelButton
-            variant="pixel"
+          <Button
+            variant="destructive"
+            motion="pixel"
             onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-[var(--error)] text-[length:var(--typo-heading)] font-pixel"
+            className="font-pixel text-[length:var(--typo-heading)]"
           >
             Try Again
-          </PixelButton>
+          </Button>
         </div>
       </PixelMotion>
     );
