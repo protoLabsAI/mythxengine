@@ -5,7 +5,7 @@ import { Spinner } from "@mythxengine/glyphkit";
 import { useImageGen } from "@/hooks/useImageGen";
 import { ImageGenCompact } from "@/components/imagegen";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
-import { Button } from "@/components/ui/button";
+import { Button } from "@mythxengine/glyphkit";
 import { AppShell, AppBar } from "@/components/layouts";
 import { ConfigSetupGate } from "@/components/settings";
 import {

@@ -5,9 +5,9 @@ import { z } from "zod";
 import { cn } from "@/lib/utils";
 import { OutcomeDisplay } from "./OutcomeDisplay";
 import { useEventBusContext } from "@/contexts/EventBusContext";
-import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
+import { Label } from "@mythxengine/glyphkit";
+import { ScrollArea } from "@mythxengine/glyphkit";
+import { Separator } from "@mythxengine/glyphkit";
 
 /**
  * Mode for filtering outcomes

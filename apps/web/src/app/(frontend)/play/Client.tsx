@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";
 import { AppShell, AppBar } from "@/components/layouts";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea } from "@mythxengine/glyphkit";
 import { sessionPlayHref } from "@/lib/flags";
 
 // ─── API Schemas ────────────────────────────────────────────────────────────

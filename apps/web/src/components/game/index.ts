@@ -19,14 +19,6 @@ export {
   type ConditionListProps,
 } from "./ConditionBadge";
 
-// Character cards
-export {
-  CharacterCard,
-  CharacterCardList,
-  type CharacterCardProps,
-  type CharacterCardListProps,
-} from "./CharacterCard";
-
 // Combat tracker
 export { CombatStatus, CombatStatusCompact, type CombatStatusProps } from "./CombatStatus";
 
@@ -53,13 +45,9 @@ export {
 
 // Outcome display (three-tier resolution)
 export {
-  OutcomeBadge,
   PositionBadge,
   EffectBadge,
   PositionEffectBadge,
-  isSuccessful,
-  isPartialOrBetter,
-  type OutcomeBadgeProps,
   type PositionBadgeProps,
   type EffectBadgeProps,
   type PositionEffectBadgeProps,

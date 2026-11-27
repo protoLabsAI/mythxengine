@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@mythxengine/glyphkit";
 import type { TurnSnapshot } from "@/server/game-loop/turns";
 
 // ============================================================================

@@ -10,7 +10,7 @@ import { isPaid } from "@mythxengine/license-kit/status";
 import { cn } from "@/lib/utils";
 import { PixelWindow } from "@/components/fantasy";
 import { AppShell, AppBar } from "@/components/layouts";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea } from "@mythxengine/glyphkit";
 import { useLicense } from "@/hooks/useLicense";
 import { UpsellModal } from "@/components/license";
 import {

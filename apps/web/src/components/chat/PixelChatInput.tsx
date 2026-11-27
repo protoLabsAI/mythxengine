@@ -7,8 +7,8 @@ interface InputProps {
   onSend: (message: string) => Promise<void>;
   onStop: () => void;
 }
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Input } from "@mythxengine/glyphkit";
+import { Button } from "@mythxengine/glyphkit";
 
 /**
  * Custom GlyphKit-themed chat input.

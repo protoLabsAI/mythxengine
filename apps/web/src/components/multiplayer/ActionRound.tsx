@@ -5,8 +5,8 @@ import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { typo, pixelSurface } from "@/lib/styles";
 import { useEventBusContext } from "@/contexts/EventBusContext";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Input } from "@mythxengine/glyphkit";
+import { Button } from "@mythxengine/glyphkit";
 import { EventTypes } from "@/server/eventBus/types";
 import type { BusEvent } from "@/server/eventBus/types";
 

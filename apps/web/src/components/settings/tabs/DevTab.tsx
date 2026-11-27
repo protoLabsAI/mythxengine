@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { PixelCheckbox } from "@/components/ui/pixel-checkbox";
+import { PixelCheckbox } from "@mythxengine/glyphkit";
 import { SettingsSection } from "../SettingsSection";
 import { SettingsRow } from "../SettingsRow";
 import { defaultDevSettings, type DevSettings } from "@/contexts/SettingsContext";

@@ -6,7 +6,7 @@ import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
-import { Input } from "@/components/ui/input";
+import { Input } from "@mythxengine/glyphkit";
 import type { ArchetypeData, PartyMember, PlaystyleOption } from "./types";
 
 /**

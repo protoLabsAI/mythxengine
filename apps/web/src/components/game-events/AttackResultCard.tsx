@@ -2,7 +2,7 @@
 
 import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { HPBar } from "@/components/game/HPBar";
-import { OutcomeBadge } from "@/components/game/OutcomeBadge";
+import { OutcomeBadge } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import type { OutcomeType } from "@mythxengine/types";
 

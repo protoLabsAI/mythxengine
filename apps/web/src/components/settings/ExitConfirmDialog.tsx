@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { PixelDialog } from "@mythxengine/glyphkit/motion";
-import { Button } from "@/components/ui/button";
+import { Button } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 
 export interface ExitConfirmDialogProps {

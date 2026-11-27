@@ -2,7 +2,7 @@
 
 import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
-import { Label } from "@/components/ui/label";
+import { Label } from "@mythxengine/glyphkit";
 import type { Position, EffectLevel } from "@mythxengine/types";
 
 /**

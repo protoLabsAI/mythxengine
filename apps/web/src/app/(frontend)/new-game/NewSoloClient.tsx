@@ -8,7 +8,7 @@ import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { AppShell, AppBar } from "@/components/layouts";
 import { PixelWindow } from "@/components/fantasy";
-import { ScrollArea } from "@/components/ui";
+import { ScrollArea } from "@mythxengine/glyphkit";
 import { ConfigSetupGate } from "@/components/settings";
 import {
   WizardProgress,
