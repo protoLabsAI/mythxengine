@@ -13,7 +13,10 @@ import { channelMarkerTransform } from "../../lib/chat/channel-marker-filter";
 import { getTelemetryConfig } from "../../lib/langfuse";
 import { toAISDKTools } from "../../lib/tool-adapter";
 import type {
+  HostGMNarrateRequest,
+  HostGMNarrateResult,
   HostGMTurnPort,
+  HostGMTurnStreamSink,
   HostGMTurnRequest,
   HostGMTurnResult,
   HostGMTurnStep,
@@ -275,77 +278,125 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
       resolveSpan.setAttribute("frame.outcome", outcome);
       endChildSpan(resolveSpan, "ok");
 
+      // ── DECIDE ───────────────────────────────────────────────────────
+      // A turn that ends RESOLVE on a decision stops here: NARRATE waits for
+      // the player's answer and runs later through `narrate` below.
+      if (request.pauseAfterResolve?.(steps)) {
+        request.stream.flush();
+        return { steps, narration: "", finishReason, outcome, toolsUsed, paused: true };
+      }
+
       // ── NARRATE ──────────────────────────────────────────────────────
       // Runs every turn, capped ones included. The provider-specific
       // response transcript stays inside this adapter; the host only sees
       // canonical messages, normalized steps and final prose.
-      let visibleStreamed = false;
-      const emitNarration = (chunk: string): void => {
-        let text = chunk;
-        if (!visibleStreamed) {
-          text = text.replace(/^\s+/, "");
-          if (!text) return;
-          visibleStreamed = true;
-        }
-        request.stream.delta(text);
-      };
-
-      let narration = "";
-      const narrateSpan = startChildSpan("frame:narrate", { "frame.phase": "NARRATE" });
-      try {
-        // An abort that landed during RESOLVE ends the turn here, not in a
-        // NARRATE call that would only be cancelled.
-        request.signal?.throwIfAborted();
-        const followupMessages: ModelMessage[] = [
-          ...messages,
-          ...response.messages,
-          { role: "user", content: NARRATE_PROMPT },
-        ];
-        const followup = streamText({
-          model,
-          experimental_transform: channelMarkerTransform(),
-          system,
-          // The breakpoint walks onto the NARRATE prompt, the same way it
-          // walks forward over RESOLVE's steps (still two markers total).
-          // Caveat: Anthropic caches tools → system → messages, and NARRATE
-          // advertises no tools, so its prefix cannot match RESOLVE's tool
-          // block; the marker caches NARRATE's own prefix for a retry.
-          messages: withTrailingCacheBreakpoint(followupMessages),
-          tools,
-          activeTools: [],
-          toolChoice: "none",
-          abortSignal: request.signal,
-          ...getTelemetryConfig("frame-narrate", telemetryMetadata),
-        });
-        let followupError: unknown;
-        for await (const part of followup.fullStream) {
-          if (part.type === "text-delta") emitNarration(part.text);
-          else if (part.type === "error") followupError = part.error;
-        }
-        if (followupError !== undefined) throw toStreamError(followupError);
-        request.signal?.throwIfAborted();
-        narration = (await followup.text).trim();
-        // The turn's finish reason is NARRATE's: a NARRATE cut off at the
-        // token limit reports "length". `outcome` still records a RESOLVE
-        // that hit the step cap.
-        finishReason = await followup.finishReason;
-        narrateSpan.setAttribute("frame.finish_reason", finishReason);
-        endChildSpan(narrateSpan, "ok");
-      } catch (err) {
-        endChildSpan(narrateSpan, err);
-        request.stream.flush();
-        // A failed NARRATE fails the turn, aborted or not. Partial prose may
-        // already have streamed, so committing a fallback line would leave
-        // the stored narration disagreeing with what the player saw; the
-        // turn fails and can be retried instead.
-        if (!request.signal?.aborted) {
-          console.warn("[api-sdk-turn] NARRATE call failed:", err);
-        }
-        throw err;
-      }
-      request.stream.flush();
+      const narrated = await narrateOver(model, {
+        system,
+        messages: [...messages, ...response.messages],
+        tools,
+        signal: request.signal,
+        stream: request.stream,
+        telemetryMetadata,
+      });
+      const narration = narrated.narration;
+      finishReason = narrated.finishReason;
 
       return { steps, narration, finishReason, outcome, toolsUsed };
     },
+
+    async narrate(request: HostGMNarrateRequest): Promise<HostGMNarrateResult> {
+      return narrateOver(model, {
+        system: toSystemMessages(request.system),
+        messages: request.messages,
+        signal: request.signal,
+        stream: request.stream,
+        telemetryMetadata: { sessionId: request.toolContext.sessionId, turn: request.turn },
+      });
+    },
   };
+}
+
+/**
+ * NARRATE — one tool-disabled call over `messages` plus
+ * {@link NARRATE_PROMPT}, streaming its prose through `stream`. A turn runs
+ * it right after RESOLVE (with the RESOLVE transcript), and a turn resumed
+ * after a DECIDE pause runs it alone (with the results in canonical form).
+ */
+async function narrateOver(
+  model: LanguageModel,
+  input: {
+    system: SystemModelMessage[];
+    messages: ModelMessage[];
+    /** RESOLVE's registered tools, kept so NARRATE's request shape matches. */
+    tools?: ReturnType<typeof toAISDKTools>;
+    signal?: AbortSignal;
+    stream: HostGMTurnStreamSink;
+    telemetryMetadata: { sessionId?: string; turn?: number };
+  }
+): Promise<HostGMNarrateResult> {
+  let visibleStreamed = false;
+  const emitNarration = (chunk: string): void => {
+    let text = chunk;
+    if (!visibleStreamed) {
+      text = text.replace(/^\s+/, "");
+      if (!text) return;
+      visibleStreamed = true;
+    }
+    input.stream.delta(text);
+  };
+
+  let narration = "";
+  let finishReason: string;
+  const narrateSpan = startChildSpan("frame:narrate", { "frame.phase": "NARRATE" });
+  try {
+    // An abort that landed during RESOLVE ends the turn here, not in a
+    // NARRATE call that would only be cancelled.
+    input.signal?.throwIfAborted();
+    const followupMessages: ModelMessage[] = [
+      ...input.messages,
+      { role: "user", content: NARRATE_PROMPT },
+    ];
+    const followup = streamText({
+      model,
+      experimental_transform: channelMarkerTransform(),
+      system: input.system,
+      // The breakpoint walks onto the NARRATE prompt, the same way it
+      // walks forward over RESOLVE's steps (still two markers total).
+      // Caveat: Anthropic caches tools → system → messages, and NARRATE
+      // advertises no tools, so its prefix cannot match RESOLVE's tool
+      // block; the marker caches NARRATE's own prefix for a retry.
+      messages: withTrailingCacheBreakpoint(followupMessages),
+      ...(input.tools ? { tools: input.tools, activeTools: [] } : {}),
+      toolChoice: "none",
+      abortSignal: input.signal,
+      ...getTelemetryConfig("frame-narrate", input.telemetryMetadata),
+    });
+    let followupError: unknown;
+    for await (const part of followup.fullStream) {
+      if (part.type === "text-delta") emitNarration(part.text);
+      else if (part.type === "error") followupError = part.error;
+    }
+    if (followupError !== undefined) throw toStreamError(followupError);
+    input.signal?.throwIfAborted();
+    narration = (await followup.text).trim();
+    // The turn's finish reason is NARRATE's: a NARRATE cut off at the
+    // token limit reports "length". `outcome` still records a RESOLVE
+    // that hit the step cap.
+    finishReason = await followup.finishReason;
+    narrateSpan.setAttribute("frame.finish_reason", finishReason);
+    endChildSpan(narrateSpan, "ok");
+  } catch (err) {
+    endChildSpan(narrateSpan, err);
+    input.stream.flush();
+    // A failed NARRATE fails the turn, aborted or not. Partial prose may
+    // already have streamed, so committing a fallback line would leave
+    // the stored narration disagreeing with what the player saw; the
+    // turn fails and can be retried instead.
+    if (!input.signal?.aborted) {
+      console.warn("[api-sdk-turn] NARRATE call failed:", err);
+    }
+    throw err;
+  }
+  input.stream.flush();
+  return { narration, finishReason };
 }

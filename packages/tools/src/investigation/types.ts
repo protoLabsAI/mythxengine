@@ -90,6 +90,8 @@ export interface Investigation {
  */
 export interface InvestigationSession {
   worldState: {
+    // The open world-state bag: other keys (e.g. pendingTurn) ride along.
+    [key: string]: unknown;
     investigations?: Investigation[];
   };
   flags: string[];

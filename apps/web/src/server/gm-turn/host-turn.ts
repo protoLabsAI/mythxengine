@@ -85,6 +85,12 @@ export interface HostGMTurnRequest {
   stream: HostGMTurnStreamSink;
   /** Frame turn number — telemetry metadata only, never prompt content. */
   turn?: number;
+  /**
+   * Called once RESOLVE ends, with its steps. Returning true pauses the turn
+   * at DECIDE (#863 Phase 1, S3): NARRATE does not run, and the result comes
+   * back with `paused: true` and no narration. Absent: NARRATE always runs.
+   */
+  pauseAfterResolve?(steps: readonly HostGMTurnStep[]): boolean;
 }
 
 export interface HostGMTurnResult {
@@ -93,9 +99,34 @@ export interface HostGMTurnResult {
   finishReason: string;
   outcome: "ok" | "capped";
   toolsUsed: string[];
+  /** RESOLVE ended on a decision (`pauseAfterResolve`); NARRATE did not run. */
+  paused?: boolean;
+}
+
+/**
+ * NARRATE on its own, for a turn resumed after a DECIDE pause. The RESOLVE
+ * transcript is gone by then, so `messages` carries the turn's results in
+ * canonical form; the transport appends its narration prompt and streams
+ * the prose through `stream`, with tools disabled.
+ */
+export interface HostGMNarrateRequest {
+  system: HostGMTurnSystem;
+  messages: HostGMTurnMessage[];
+  /** Trusted host context; read for telemetry metadata only. */
+  toolContext: ToolContext;
+  signal?: AbortSignal;
+  stream: HostGMTurnStreamSink;
+  turn?: number;
+}
+
+export interface HostGMNarrateResult {
+  narration: string;
+  finishReason: string;
 }
 
 export interface HostGMTurnPort {
   readonly transport: "api-sdk" | "native";
   run(request: HostGMTurnRequest): Promise<HostGMTurnResult>;
+  /** NARRATE-only call that resumes a paused turn. Required to resume one. */
+  narrate?(request: HostGMNarrateRequest): Promise<HostGMNarrateResult>;
 }

@@ -5,7 +5,11 @@ export class FrameRequestError extends Error {
   constructor(
     message: string,
     public readonly status: 404 | 409,
-    public readonly code: "FRAME_BUSY" | "FRAME_STALE" | "SESSION_NOT_FOUND"
+    public readonly code:
+      | "FRAME_BUSY"
+      | "FRAME_STALE"
+      | "FRAME_DECISION_PENDING"
+      | "SESSION_NOT_FOUND"
   ) {
     super(message);
     this.name = "FrameRequestError";
@@ -44,6 +48,15 @@ export function assertFrameTurn(session: SessionState | null, expectedTurn: numb
       "The current frame has changed. Reload before acting.",
       409,
       "FRAME_STALE"
+    );
+  }
+  // A turn paused at DECIDE owns the next turn number until the player
+  // answers it; a new turn would play over it (#863 Phase 1, S3).
+  if (session.worldState?.pendingTurn) {
+    throw new FrameRequestError(
+      "A decision is waiting on the current turn. Answer it before acting.",
+      409,
+      "FRAME_DECISION_PENDING"
     );
   }
 }
