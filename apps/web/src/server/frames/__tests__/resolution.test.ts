@@ -1,13 +1,16 @@
 /**
- * resolutionOf tests — projecting the turn's roll_test / attack
- * envelope onto GameFrame.resolution (frame-feel-report §(b)2). The
+ * resolutionsOf tests — projecting each of the turn's roll_test / attack
+ * envelopes onto a FrameResolution (one outcome beat each) (frame-feel-report §(b)2). The
  * envelope already carries the whole beat (tier, GM moves, clock
  * ticks, push gate); these verify the projection is faithful and
  * defensive about errored tool outputs (#549).
  */
 
 import { describe, it, expect } from "vitest";
-import { combatActions, resolutionOf, type ToolResultLike } from "../executor";
+import { combatActions, resolutionsOf, type ToolResultLike } from "../executor";
+
+/** The single-roll cases below read the turn's one (last) resolution. */
+const resolutionOf = (...args: Parameters<typeof resolutionsOf>) => resolutionsOf(...args).at(-1);
 
 function rollTestEnvelope(overrides: Record<string, unknown> = {}) {
   return {
@@ -47,7 +50,7 @@ function rollTestEnvelope(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe("resolutionOf in a roll-under world", () => {
+describe("resolutionsOf in a roll-under world", () => {
   it("labels the target as a target, not a DC", () => {
     // `difficulty` there is the number the roll must come in under
     // (ability + skill + modifiers), not a difficulty class (#781)
@@ -65,7 +68,7 @@ describe("resolutionOf in a roll-under world", () => {
   });
 });
 
-describe("resolutionOf", () => {
+describe("resolutionsOf", () => {
   it("projects a roll_test envelope: tier, stakes, GM moves, clock ticks, push gate", () => {
     const results: ToolResultLike[] = [{ toolName: "roll_test", output: rollTestEnvelope() }];
 
@@ -152,35 +155,35 @@ describe("resolutionOf", () => {
     expect(res?.pushAvailable).toBe(false);
   });
 
-  it("uses the LAST resolution of the turn", () => {
+  it("returns one resolution per roll, in call order", () => {
     const results: ToolResultLike[] = [
       { toolName: "roll_test", output: rollTestEnvelope({ outcome: "failure" }) },
       { toolName: "add_note", output: { ok: true } },
       { toolName: "roll_test", output: rollTestEnvelope({ outcome: "success" }) },
     ];
 
-    expect(resolutionOf(results)?.tier).toBe("success");
+    expect(resolutionsOf(results).map((r) => r.tier)).toEqual(["failure", "success"]);
   });
 
-  it("skips errored/malformed envelopes and falls back to an earlier valid one", () => {
+  it("skips errored/malformed envelopes and keeps the valid ones", () => {
     const results: ToolResultLike[] = [
       { toolName: "roll_test", output: rollTestEnvelope() },
       { toolName: "roll_test", output: { error: "Character not found: kez" } },
     ];
 
-    expect(resolutionOf(results)?.tier).toBe("failure");
+    expect(resolutionsOf(results).map((r) => r.tier)).toEqual(["failure"]);
   });
 
-  it("returns undefined when the turn rolled no dice", () => {
+  it("returns no resolutions when the turn rolled no dice", () => {
     const results: ToolResultLike[] = [
       { toolName: "start_dialogue", output: { npcName: "Bookkeeper" } },
     ];
 
-    expect(resolutionOf(results)).toBeUndefined();
+    expect(resolutionsOf(results)).toEqual([]);
   });
 });
 
-describe("resolutionOf — the RESIST window (#578)", () => {
+describe("resolutionsOf — the RESIST window (#578)", () => {
   const party = [
     { id: "char:marlowe", name: "Marlowe Kane" },
     { id: "char:kez", name: "Kez" },
@@ -299,7 +302,7 @@ describe("resolutionOf — the RESIST window (#578)", () => {
   });
 });
 
-describe("resolutionOf — worlds without parts of the FitD layer (#789)", () => {
+describe("resolutionsOf — worlds without parts of the FitD layer (#789)", () => {
   const party = [{ id: "char:marlowe", name: "Marlowe Kane" }];
   const fitd = (off: Record<string, boolean>) => ({
     positionEffect: true,

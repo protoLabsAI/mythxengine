@@ -80,8 +80,8 @@ export function normalizeFrame(frame: unknown, sessionId: string): unknown {
 }
 
 /**
- * The persisted session, minus the two fields that restate the frame and
- * the history captured alongside them. Keeping the full blob here would
+ * The persisted session, minus the fields that restate the frame and the
+ * history captured alongside them (lastFrame, frameHistory, turnBeats). Keeping the full blob here would
  * triple the golden and make every narration edit a three-way diff.
  */
 export function normalizeState(state: unknown, sessionId: string): unknown {
@@ -91,10 +91,25 @@ export function normalizeState(state: unknown, sessionId: string): unknown {
   const history = Array.isArray(world.frameHistory)
     ? (world.frameHistory as Array<{ id: string }>)
     : [];
+  // Each turn's beats restate its frame too: keep only their ids and kinds.
+  const turnBeats = (world.turnBeats ?? {}) as Record<
+    string,
+    Array<{ id: string; beatKind?: string }>
+  >;
   clone.worldState = {
     ...world,
     lastFrame: lastFrame?.id ?? null,
     frameHistory: `${history.length} frame(s)`,
+    turnBeats: Object.fromEntries(
+      Object.entries(turnBeats).map(([turn, beats]) => [
+        turn,
+        // Beat ids are the frame id plus `-b<n>`; drop the frame id's nonce.
+        beats.map(
+          (beat) =>
+            `${beat.id.replace(/^(frame-\d+)-[0-9a-f]{8}/, "$1")} (${beat.beatKind ?? "no kind"})`
+        ),
+      ])
+    ),
   };
   return normalizeValue(withoutSessionId(clone, sessionId));
 }

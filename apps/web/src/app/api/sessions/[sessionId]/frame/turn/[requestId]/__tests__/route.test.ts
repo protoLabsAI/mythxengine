@@ -64,17 +64,26 @@ describe("frame request recovery status", () => {
     expect(JSON.stringify(json)).not.toMatch(/secret|inputHash|ownerToken|errorMessage|errorCode/i);
   });
 
-  it("includes only a schema-valid completed frame", async () => {
-    mocks.inspect.mockResolvedValue({ request: record("completed", { frame }) });
+  it("includes only a schema-valid completed frame and its beats", async () => {
+    const beats = [{ ...frame, id: "frame-4-b0", beatKind: "outcome", narration: "" }, frame];
+    mocks.inspect.mockResolvedValue({ request: record("completed", { frame: { frame, beats } }) });
     const valid = await GET(new Request("http://localhost/status"), params());
-    expect(await valid.json()).toMatchObject({ outcome: "committed", frame });
+    expect(await valid.json()).toMatchObject({ outcome: "committed", frame, beats });
 
-    mocks.inspect.mockResolvedValue({ request: record("completed", { frame: { turn: 4 } }) });
+    mocks.inspect.mockResolvedValue({
+      request: record("completed", { frame: { frame: { turn: 4 }, beats } }),
+    });
     const invalid = await GET(new Request("http://localhost/status"), params());
     expect(await invalid.json()).not.toHaveProperty("frame");
 
+    // A bare frame is not a turn result: the ledger stores frame + beats.
+    mocks.inspect.mockResolvedValue({ request: record("completed", { frame }) });
+    const bare = await GET(new Request("http://localhost/status"), params());
+    expect(await bare.json()).not.toHaveProperty("frame");
+
+    const foreignFrame = { ...frame, sessionId: "another-session" };
     mocks.inspect.mockResolvedValue({
-      request: record("completed", { frame: { ...frame, sessionId: "another-session" } }),
+      request: record("completed", { frame: { frame: foreignFrame, beats: [foreignFrame] } }),
     });
     const foreign = await GET(new Request("http://localhost/status"), params());
     expect(await foreign.json()).not.toHaveProperty("frame");

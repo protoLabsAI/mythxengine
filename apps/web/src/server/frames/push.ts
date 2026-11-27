@@ -22,6 +22,7 @@ import {
 } from "@mythxengine/tools";
 import type { GameFrame, ToolContext } from "@mythxengine/types";
 import { createSqliteToolContext } from "../../lib/sqlite-tool-context";
+import type { StoredTurnBeats } from "./turn-result";
 
 /** Error with the HTTP status the route should surface. */
 export class FramePushError extends Error {
@@ -169,7 +170,23 @@ export async function runFramePush(
     // Replace the stored copy of this frame (it is always the newest
     // history entry — pushes only apply to the live frame).
     const frameHistory = history.map((f) => (f.id === upgraded.id ? upgraded : f));
-    fresh.worldState = { ...freshWorld, lastFrame: upgraded, frameHistory };
+    // And its narration beat in the turn's stored beats.
+    const storedBeats = freshWorld.turnBeats as StoredTurnBeats | undefined;
+    const turnKey = String(upgraded.turn);
+    const turnBeats = storedBeats?.[turnKey]
+      ? {
+          ...storedBeats,
+          [turnKey]: storedBeats[turnKey].map((beat) =>
+            beat.id === upgraded.id ? upgraded : beat
+          ),
+        }
+      : storedBeats;
+    fresh.worldState = {
+      ...freshWorld,
+      lastFrame: upgraded,
+      frameHistory,
+      ...(turnBeats ? { turnBeats } : {}),
+    };
   });
   if (!committed) {
     throw new FramePushError(`Session disappeared during push: ${sessionId}`, 404);

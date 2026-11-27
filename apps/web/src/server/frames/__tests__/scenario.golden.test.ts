@@ -234,7 +234,7 @@ beforeAll(async () => {
   transcript = [];
   for (const [index, beat] of SCENARIO.entries()) {
     fixture.publish.mockClear();
-    const frame = await runFrameTurn(SESSION_ID, { text: beat.intent });
+    const { frame } = await runFrameTurn(SESSION_ID, { text: beat.intent });
     const state = stored();
     transcript.push({
       turn: index + 1,

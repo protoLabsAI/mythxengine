@@ -44,6 +44,7 @@ import { SCENE_ART_GENERATION_TIMEOUT_MS } from "@/lib/frame-art";
 
 import { generateSceneImageTool, type ToolContext } from "@mythxengine/tools";
 import type { GameFrame } from "@mythxengine/types";
+import type { StoredTurnBeats } from "./turn-result";
 import { getEventBus, createEvent } from "../eventBus";
 import {
   FrameStreamEventTypes,
@@ -279,6 +280,20 @@ async function storeOutcome(
     if (world.lastFrame) world.lastFrame = resolve(world.lastFrame as GameFrame);
     if (Array.isArray(world.frameHistory)) {
       world.frameHistory = (world.frameHistory as GameFrame[]).map(resolve);
+    }
+    // A turn's beats share its scene, so its outcome beats settle with the
+    // narration beat that waited on the art.
+    if (world.turnBeats && typeof world.turnBeats === "object") {
+      world.turnBeats = Object.fromEntries(
+        Object.entries(world.turnBeats as StoredTurnBeats).map(([turn, beats]) => [
+          turn,
+          beats.some((beat) => frameIds.includes(beat.id))
+            ? beats.map((beat) =>
+                beat.image.status === "pending" ? { ...beat, image: { ...image } } : beat
+              )
+            : beats,
+        ])
+      );
     }
     session.worldState = world;
   });

@@ -219,6 +219,21 @@ describe("runFramePush", () => {
     expect(sessions.get("s1")).toEqual(before);
   });
 
+  it("replaces the pushed frame's narration beat in the turn's stored beats", async () => {
+    const frame = makeFrame();
+    const outcome = { ...frame, id: "frame-3-abc-b0", beatKind: "outcome" as const };
+    const session = makeSession(frame);
+    session.worldState.turnBeats = { [frame.turn]: [outcome, frame] };
+    const { ctx, sessions } = makeCtx(session);
+
+    const updated = await runFramePush("s1", "frame-3-abc", ctx);
+
+    const beats = (sessions.get("s1")!.worldState.turnBeats as Record<string, GameFrame[]>)[
+      String(frame.turn)
+    ];
+    expect(beats).toEqual([outcome, updated]);
+  });
+
   it("upgrades the persisted resolution and records the push cost", async () => {
     const frame = makeFrame();
     const session = makeSession(frame);

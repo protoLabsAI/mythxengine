@@ -162,6 +162,24 @@ function finished() {
     .filter((event) => event.type === "CHAT_TURN_FINISHED");
 }
 
+function frameTemplate(turn: number) {
+  return {
+    id: `frame-${turn}-fixture`,
+    sessionId,
+    turn,
+    sceneType: "exploration" as const,
+    location: null,
+    image: { url: null, status: "none" as const },
+    narration: `Beat ${turn}.`,
+    playerInput: `Intent ${turn}`,
+    party: [],
+    clocks: [],
+    actions: [],
+    allowFreeText: true,
+    hints: [],
+  };
+}
+
 function providerToolNames(model: MockLanguageModelV3, step: number): string[] {
   return model.doStreamCalls[step]?.tools?.map((tool) => tool.name) ?? [];
 }
@@ -254,7 +272,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       },
       { text: "The trader displays a coil of rope." },
     ]);
-    const frame = await runFrameTurn(sessionId, { text: "Browse wares" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Browse wares" });
     expect(frame.sceneType).toBe("shop");
     const item = frame.shop!.items[0];
     expect(item.id).toBe("hemp-rope");
@@ -302,7 +320,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
         ...calls,
         { text: "The bandit attacks." },
       ]);
-      const frame = await runFrameTurn(sessionId, { text: "Continue" });
+      const { frame } = await runFrameTurn(sessionId, { text: "Continue" });
       expect(stored().combat?.active).toBe(true);
       expect(frame.sceneType).toBe("combat");
       expect(frame.combat?.enemies).toEqual([expect.objectContaining({ id: "bandit" })]);
@@ -327,7 +345,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     ["shop", "rest"],
   ])("shows the last successful noncombat scene: %s then %s", async (first, last) => {
     scriptedModel([loadFlows(), sceneCall(first), sceneCall(last), { text: "You continue." }]);
-    const frame = await runFrameTurn(sessionId, { text: "Continue" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Continue" });
     expect(frame.sceneType).toBe(last);
     expect(frame[first as "dialogue" | "shop" | "rest"]).toBeUndefined();
   });
@@ -343,14 +361,14 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
         { call: { name: "end_combat", input: { sessionId, outcome: "victory" } } },
         { text: "The fight is over." },
       ]);
-      const frame = await runFrameTurn(sessionId, { text: "Resolve the encounter" });
+      const { frame } = await runFrameTurn(sessionId, { text: "Resolve the encounter" });
       expect(stored().combat).toBeNull();
       expect(frame.sceneType).toBe("exploration");
       expect(frame.combat).toBeUndefined();
       expect((await projectGameFrame(sessionId))?.sceneType).toBe("exploration");
       if (next) {
         scriptedModel([loadFlows(), sceneCall(next), { text: "You continue." }]);
-        const following = await runFrameTurn(sessionId, { text: "Continue" });
+        const { frame: following } = await runFrameTurn(sessionId, { text: "Continue" });
         expect(following.sceneType).toBe(next);
         expect(following.combat).toBeUndefined();
         expect((await projectGameFrame(sessionId))?.sceneType).toBe(next);
@@ -360,7 +378,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
 
   it("does not restore a stale combat band after combat ends outside the frame turn", async () => {
     scriptedModel([loadCombat(), startCombat(), { text: "The bandit attacks." }]);
-    const frame = await runFrameTurn(sessionId, { text: "Fight" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Fight" });
     await endCombatTool.handler({ sessionId, outcome: "fled" }, createSqliteToolContext());
     const refreshed = await projectGameFrame(sessionId);
     expect(refreshed?.id).toBe(frame.id);
@@ -423,7 +441,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
 
     const abort = new AbortController();
     const executeTool = vi.fn();
-    const frame = await runFrameTurn(
+    const { frame } = await runFrameTurn(
       sessionId,
       { text: "Open the hatch" },
       { turnPort, signal: abort.signal, executeTool }
@@ -513,7 +531,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       { text: "Rain finds the holes in the roof." },
     ]);
 
-    const frame = await runFrameTurn(sessionId, { text: "Look around" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Look around" });
 
     expect(frame.narration).toBe("Rain finds the holes in the roof.");
     expect(frame.narration).not.toContain("Let me look up");
@@ -535,7 +553,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       { text: "Salt wind off the harbor, and the gulls have gone quiet." },
     ]);
 
-    const frame = await runFrameTurn(sessionId, { text: "Begin" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Begin" });
 
     expect(frame.narration).toBe("Salt wind off the harbor, and the gulls have gone quiet.");
     expect(frame.narration).not.toMatch(/let me|Now the/i);
@@ -552,7 +570,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       { call: damage },
       { text: "You take two damage from the trap." },
     ]);
-    const frame = await runFrameTurn(sessionId, { text: "Cross the trap" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Cross the trap" });
     expect(stored().characters.hero.hp.current).toBe(5);
     expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain(
       "Load the `combat-runner` skill first"
@@ -598,7 +616,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       { text: "The dust settles over the fallen raider." }, // step 5 — exploration again
     ]);
 
-    const frame = await runFrameTurn(sessionId, { text: "Face the raider" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Face the raider" });
 
     const perStep = [0, 1, 2, 3, 4, 5].map((step) => providerToolNames(model, step));
 
@@ -704,7 +722,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       { text: "The warden bars the gate and draws steel." },
     ]);
 
-    const frame = await runFrameTurn(sessionId, { text: "Challenge the warden" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Challenge the warden" });
 
     expect(providerToolNames(model, 11)).toContain("start_combat");
     expect(model.doStreamCalls[12]?.toolChoice).toEqual({ type: "none" });
@@ -738,7 +756,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     });
     scriptedModel([{ text: "The fog lifts off the quay." }]);
 
-    const frame = await runFrameTurn(sessionId, { text: "Look around" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Look around" });
 
     expect(storedAtStart).toMatchObject({ id: frame.id, image: { status: "pending" } });
   });
@@ -750,7 +768,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       })),
       { text: "You finish recording the evidence." },
     ]);
-    const frame = await runFrameTurn(sessionId, { text: "Record the evidence" });
+    const { frame } = await runFrameTurn(sessionId, { text: "Record the evidence" });
     expect(frame.narration).toBe("You finish recording the evidence.");
     expect(stored().notes).toHaveLength(12);
     expect(model.doStreamCalls).toHaveLength(13);
@@ -778,6 +796,91 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     expect(finished()[0].payload).toMatchObject({ outcome: "error", finishReason: "error" });
   });
 
+  it("commits one outcome beat per roll, in call order, then the narration beat", async () => {
+    const roll = (difficulty: "easy" | "extreme") => ({
+      call: {
+        name: "roll_test",
+        input: { sessionId, characterId: "hero", ability: "WIT", difficulty },
+      },
+    });
+    scriptedModel([roll("easy"), roll("extreme"), { text: "Two tries at the lock." }]);
+    const { frame, beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
+
+    expect(beats.map((b) => b.beatKind)).toEqual(["outcome", "outcome", "narration"]);
+    expect(beats.map((b) => b.id)).toEqual([`${frame.id}-b0`, `${frame.id}-b1`, frame.id]);
+    expect(beats[2]).toEqual(frame);
+    // Call order: the easy roll's DC first, the extreme roll's second.
+    expect(beats.map((b) => b.resolution?.testLabel)).toEqual([
+      "WIT · DC 8",
+      "WIT · DC 20",
+      "WIT · DC 20",
+    ]);
+    // The narration beat keeps the last roll, so a frame-only client still shows it.
+    expect(frame.resolution).toEqual(beats[1].resolution);
+    for (const outcome of beats.slice(0, 2)) {
+      expect(outcome).toMatchObject({
+        narration: "",
+        turn: frame.turn,
+        sessionId,
+        party: frame.party,
+        clocks: frame.clocks,
+        location: frame.location,
+        image: frame.image,
+      });
+    }
+    expect(stored().worldState).toMatchObject({
+      frameHistory: [frame],
+      turnBeats: { [frame.turn]: beats },
+    });
+  });
+
+  it("commits a single narration beat for a turn without a roll", async () => {
+    scriptedModel([{ text: "The corridor is quiet." }]);
+    const { frame, beats } = await runFrameTurn(sessionId, { text: "Listen" });
+
+    expect(beats).toEqual([frame]);
+    expect(frame.beatKind).toBe("narration");
+    expect(frame.resolution).toBeUndefined();
+    expect(stored().worldState).toMatchObject({ turnBeats: { [frame.turn]: [frame] } });
+  });
+
+  it("keeps turnBeats to exactly the turns still in frameHistory", async () => {
+    // A history at the cap (100), with beats for every stored turn plus one
+    // already orphaned. The next turn pushes turn 1 out of the history.
+    const ctx = createSqliteToolContext();
+    await ctx.sessions.mutate(sessionId, (current) => {
+      const history = Array.from({ length: 100 }, (_, i) => ({
+        ...frameTemplate(i + 1),
+        beatKind: "narration" as const,
+      }));
+      const turnBeats: Record<string, unknown[]> = { "0": [frameTemplate(0)] };
+      for (const f of history) turnBeats[String(f.turn)] = [f];
+      current.worldState = {
+        ...(current.worldState ?? {}),
+        frameTurn: 100,
+        lastFrame: history.at(-1),
+        frameHistory: history,
+        turnBeats,
+      };
+    });
+
+    scriptedModel([{ text: "The hundred-and-first beat." }]);
+    const { frame } = await runFrameTurn(sessionId, { text: "Go on" });
+
+    const world = stored().worldState as {
+      frameHistory: Array<{ turn: number }>;
+      turnBeats: Record<string, unknown>;
+    };
+    expect(frame.turn).toBe(101);
+    expect(world.frameHistory).toHaveLength(100);
+    expect(Object.keys(world.turnBeats).sort()).toEqual(
+      world.frameHistory.map((f) => String(f.turn)).sort()
+    );
+    expect(world.turnBeats).not.toHaveProperty("1");
+    expect(world.turnBeats).not.toHaveProperty("0");
+    expect(world.turnBeats["101"]).toEqual([frame]);
+  });
+
   it("reports a provider length stop without claiming a normal stop", async () => {
     scriptedModel([{ text: "You reach the", finishReason: "length" }]);
     await runFrameTurn(sessionId, { text: "Walk onward" });
@@ -793,12 +896,12 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       { call: { name: "load_skill", input: { name: "combat-runner" } } },
       { text: "You inspect the pressure plate." },
     ]);
-    const first = await runFrameTurn(sessionId, { text: "Inspect the trap" });
+    const { frame: first } = await runFrameTurn(sessionId, { text: "Inspect the trap" });
     const secondModel = scriptedModel([
       { call: { name: "damage_character", input: { sessionId, characterId: "hero", amount: 2 } } },
       { text: "You hold back." },
     ]);
-    const second = await runFrameTurn(sessionId, { text: "Cross cautiously" });
+    const { frame: second } = await runFrameTurn(sessionId, { text: "Cross cautiously" });
     expect(stored().characters.hero.hp.current).toBe(7);
     expect(JSON.stringify(secondModel.doStreamCalls[0].prompt)).toContain(first.narration);
     expect(JSON.stringify(secondModel.doStreamCalls[0].prompt)).toContain("Inspect the trap");

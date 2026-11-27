@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createEmptySession } from "@mythxengine/types";
+import { createEmptySession, type GameFrame } from "@mythxengine/types";
 import { FrameRequestError, withFrameMutation } from "../admission";
 
 const mocks = vi.hoisted(() => ({
@@ -71,13 +71,34 @@ function request(body: unknown, signal?: AbortSignal): Request {
 const params = (sessionId = "s1") => ({ params: Promise.resolve({ sessionId }) });
 const intent = { text: "Look around", expectedTurn: 3 };
 
+function gameFrame(id: string, turn: number, extra: Partial<GameFrame> = {}): GameFrame {
+  return {
+    id,
+    sessionId: "s1",
+    turn,
+    sceneType: "exploration",
+    location: "Harbor",
+    image: { status: "none", url: null },
+    narration: "",
+    party: [],
+    clocks: [],
+    actions: [],
+    hints: [],
+    allowFreeText: true,
+    ...extra,
+  };
+}
+
+const nextFrame = gameFrame("next-frame", 4, { beatKind: "narration", narration: "Gulls." });
+const nextBeats = [gameFrame("next-frame-b0", 4, { beatKind: "outcome" }), nextFrame];
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.get.mockImplementation(async (id: string) => ({
     ...createEmptySession(id, "Test"),
     worldState: { frameTurn: 3 },
   }));
-  mocks.turn.mockResolvedValue({ id: "next-frame", turn: 4 });
+  mocks.turn.mockResolvedValue({ frame: nextFrame, beats: nextBeats });
   mocks.push.mockImplementation(
     async (
       _sessionId: string,
@@ -110,7 +131,7 @@ beforeEach(() => {
 describe("frame mutation HTTP admission", () => {
   it("excludes another turn and a push while one turn owns the session", async () => {
     const started = deferred<void>();
-    const finish = deferred<{ id: string; turn: number }>();
+    const finish = deferred<{ frame: GameFrame; beats: GameFrame[] }>();
     mocks.turn.mockImplementationOnce(() => {
       started.resolve();
       return finish.promise;
@@ -132,7 +153,7 @@ describe("frame mutation HTTP admission", () => {
       expect(mocks.push).not.toHaveBeenCalled();
       expect((await turn(request(intent), params("s2"))).status).toBe(200);
     } finally {
-      finish.resolve({ id: "next-frame", turn: 4 });
+      finish.resolve({ frame: nextFrame, beats: nextBeats });
       expect((await first).status).toBe(200);
     }
     mocks.get.mockImplementation(async (id: string) => ({
@@ -194,16 +215,38 @@ describe("frame mutation HTTP admission", () => {
     );
   });
 
+  it("responds with the turn's beats and stores them in the ledger", async () => {
+    const response = await turn(request(intent), params());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      frame: nextFrame,
+      beats: nextBeats,
+      requestId: expect.any(String),
+    });
+    expect(mocks.complete).toHaveBeenCalledExactlyOnceWith(expect.any(String), expect.any(String), {
+      frame: nextFrame,
+      beats: nextBeats,
+    });
+  });
+
   it("replays a completed request response without executing or scheduling twice", async () => {
-    const completedFrame = { id: "already-committed", turn: 4 };
+    const completedFrame = gameFrame("already-committed", 4, { beatKind: "narration" });
+    const completedBeats = [
+      gameFrame("already-committed-b0", 4, { beatKind: "outcome" }),
+      completedFrame,
+    ];
     mocks.register.mockResolvedValueOnce({
       kind: "duplicate",
-      request: { status: "completed", frame: completedFrame },
+      request: { status: "completed", frame: { frame: completedFrame, beats: completedBeats } },
     });
     const response = await turn(request(intent), params());
     expect(response.status).toBe(200);
     expect(response.headers.get("x-frame-request-replayed")).toBe("true");
-    expect(await response.json()).toMatchObject({ frame: completedFrame, replayed: true });
+    expect(await response.json()).toMatchObject({
+      frame: completedFrame,
+      beats: completedBeats,
+      replayed: true,
+    });
     expect(mocks.turn).not.toHaveBeenCalled();
     expect(mocks.remember).not.toHaveBeenCalled();
   });

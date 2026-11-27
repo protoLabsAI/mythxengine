@@ -247,6 +247,34 @@ describe("requestSceneArt — every pending slot resolves", () => {
     expect(published(FrameStreamEventTypes.IMAGE_UNAVAILABLE)).toEqual([]);
   });
 
+  it("settles the turn's outcome beats with the narration beat that waited", async () => {
+    mocks.handler.mockResolvedValue({ imageUrl: "/stair.png" });
+    const target = makeFrame("frame-7", { beatKind: "narration" });
+    const request = requestSceneArt(ctx(), target, {
+      sessionId: SESSION,
+      worldPackId: "pack",
+      locationId: "loc-stair",
+    });
+    const outcome = { ...target, id: "frame-7-b0", beatKind: "outcome" as const, narration: "" };
+    const other = makeFrame("frame-6", { turn: 6, image: { url: null, status: "pending" } });
+    await storeFrame(target);
+    await sessions.mutate(SESSION, (state) => {
+      state.worldState = {
+        ...state.worldState,
+        turnBeats: { "6": [other], "7": [outcome, target] },
+      };
+    });
+    request?.start();
+    await settle();
+
+    const raw = JSON.parse(getSessionState(db, SESSION)!) as SessionState;
+    const turnBeats = raw.worldState.turnBeats as Record<string, GameFrame[]>;
+    const ready = { url: "/stair.png", status: "ready" };
+    expect(turnBeats["7"].map((beat) => beat.image)).toEqual([ready, ready]);
+    // Another turn's beats are not this generation's to settle.
+    expect(turnBeats["6"][0].image).toEqual({ url: null, status: "pending" });
+  });
+
   it("resolves to none when the generator throws, in storage and on the bus", async () => {
     mocks.handler.mockRejectedValue(new Error("pixelgen unreachable"));
     const frame = makeFrame("frame-7");

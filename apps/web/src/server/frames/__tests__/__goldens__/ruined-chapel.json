@@ -55,7 +55,8 @@
       "allowFreeText": true,
       "hints": [],
       "playerInput": "Look around the ruined chapel",
-      "actNumber": 1
+      "actNumber": 1,
+      "beatKind": "narration"
     },
     "state": {
       "metadata": {
@@ -128,7 +129,12 @@
       "worldState": {
         "frameTurn": 1,
         "lastFrame": "frame-1",
-        "frameHistory": "1 frame(s)"
+        "frameHistory": "1 frame(s)",
+        "turnBeats": {
+          "1": [
+            "frame-1 (narration)"
+          ]
+        }
       },
       "gameTime": {
         "day": 1,
@@ -253,7 +259,8 @@
       "allowFreeText": true,
       "hints": [],
       "playerInput": "Attack the thing behind the altar",
-      "actNumber": 1
+      "actNumber": 1,
+      "beatKind": "narration"
     },
     "state": {
       "metadata": {
@@ -326,7 +333,15 @@
       "worldState": {
         "frameTurn": 2,
         "lastFrame": "frame-2",
-        "frameHistory": "2 frame(s)"
+        "frameHistory": "2 frame(s)",
+        "turnBeats": {
+          "1": [
+            "frame-1 (narration)"
+          ],
+          "2": [
+            "frame-2 (narration)"
+          ]
+        }
       },
       "gameTime": {
         "day": 1,
@@ -476,7 +491,8 @@
       "allowFreeText": true,
       "hints": [],
       "playerInput": "Search the altar",
-      "actNumber": 1
+      "actNumber": 1,
+      "beatKind": "narration"
     },
     "state": {
       "metadata": {
@@ -549,7 +565,18 @@
       "worldState": {
         "frameTurn": 3,
         "lastFrame": "frame-3",
-        "frameHistory": "3 frame(s)"
+        "frameHistory": "3 frame(s)",
+        "turnBeats": {
+          "1": [
+            "frame-1 (narration)"
+          ],
+          "2": [
+            "frame-2 (narration)"
+          ],
+          "3": [
+            "frame-3 (narration)"
+          ]
+        }
       },
       "gameTime": {
         "day": 1,
@@ -690,7 +717,8 @@
       "allowFreeText": true,
       "hints": [],
       "playerInput": "Pocket another handful",
-      "actNumber": 1
+      "actNumber": 1,
+      "beatKind": "narration"
     },
     "state": {
       "metadata": {
@@ -763,7 +791,21 @@
       "worldState": {
         "frameTurn": 4,
         "lastFrame": "frame-4",
-        "frameHistory": "4 frame(s)"
+        "frameHistory": "4 frame(s)",
+        "turnBeats": {
+          "1": [
+            "frame-1 (narration)"
+          ],
+          "2": [
+            "frame-2 (narration)"
+          ],
+          "3": [
+            "frame-3 (narration)"
+          ],
+          "4": [
+            "frame-4 (narration)"
+          ]
+        }
       },
       "gameTime": {
         "day": 1,
