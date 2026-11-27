@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { issueSessionToken, SESSION_COOKIE_NAME } from "../../../lib/session-token";
 import { createEmptySession, type GameFrame } from "@mythxengine/types";
 import { closeSqliteConnections } from "@mythxengine/storage";
 import { resolveWorldImage, resolveWorldImages } from "@mythxengine/worlds";
@@ -164,7 +165,7 @@ describe("accepted image reads through real world/session storage", () => {
         await manager.promotePending(worldId, subject.singular, subject.id, subject.role);
       expect(await currentImages()).toEqual(expected("accepted"));
       expect(await currentImages()).toEqual(expected("accepted")); // Independent refetch/reload.
-      const history = await historyGET(new Request("http://test/history"), {
+      const history = await historyGET(await sessionRequest("http://test/history", sessionId), {
         params: Promise.resolve({ sessionId }),
       });
       const { frames } = (await history.json()) as { frames: GameFrame[] };
@@ -180,9 +181,12 @@ describe("accepted image reads through real world/session storage", () => {
       for (const subject of subjects)
         await manager.promotePending(worldId, subject.singular, subject.id, subject.role);
       expect(await currentImages()).toEqual(expected("replacement"));
-      const historyAfterReplacement = await historyGET(new Request("http://test/history"), {
-        params: Promise.resolve({ sessionId }),
-      });
+      const historyAfterReplacement = await historyGET(
+        await sessionRequest("http://test/history", sessionId),
+        {
+          params: Promise.resolve({ sessionId }),
+        }
+      );
       const afterReplacement = (await historyAfterReplacement.json()) as { frames: GameFrame[] };
       expect(afterReplacement.frames[0].image).toEqual(original.image);
     }
@@ -309,3 +313,14 @@ it("the location sourcebook uses the same scene-first and portrait fallback poli
   );
   expect(fallback).toContain('src="/portrait.png"');
 });
+
+/** A request carrying `sessionId`'s identity cookie — GET /frame/history requires one. */
+async function sessionRequest(url: string, sessionId: string): Promise<Request> {
+  const token = await issueSessionToken({
+    sessionId,
+    playerId: "player-1",
+    isHost: true,
+    role: "pc",
+  });
+  return new Request(url, { headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` } });
+}

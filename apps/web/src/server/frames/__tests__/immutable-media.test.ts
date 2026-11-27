@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { issueSessionToken, SESSION_COOKIE_NAME } from "../../../lib/session-token";
 import { createEmptySession, type GameFrame } from "@mythxengine/types";
 import { closeSqliteConnections, FileMediaManager } from "@mythxengine/storage";
 import { generateSceneImageTool, generateWorldImagesTool } from "@mythxengine/tools";
@@ -104,7 +105,7 @@ async function remember(url: string) {
   await getSessionManager().save(session);
 }
 async function readRemembered() {
-  const response = await historyGET(new Request("http://test/history"), {
+  const response = await historyGET(await sessionRequest("http://test/history", sessionId), {
     params: Promise.resolve({ sessionId }),
   });
   const { frames } = (await response.json()) as { frames: GameFrame[] };
@@ -286,3 +287,14 @@ describe("immutable image URLs through real generation, SQLite history, and HTTP
     }
   );
 });
+
+/** A request carrying `sessionId`'s identity cookie — GET /frame/history requires one. */
+async function sessionRequest(url: string, sessionId: string): Promise<Request> {
+  const token = await issueSessionToken({
+    sessionId,
+    playerId: "player-1",
+    isHost: true,
+    role: "pc",
+  });
+  return new Request(url, { headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` } });
+}
