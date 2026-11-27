@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState, FormEvent, KeyboardEvent } from "react";
-import { PixelButton, PixelMotion, PixelSpinner } from "@mythxengine/glyphkit/motion";
+import { PixelMotion, PixelSpinner } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
-import { Textarea } from "@mythxengine/glyphkit";
+import { Button, Textarea } from "@mythxengine/glyphkit";
 
 interface GenerateInputProps {
   onSubmit: (value: string) => void;
@@ -60,16 +60,12 @@ export function GenerateInput({
             disabled && "opacity-60 cursor-not-allowed"
           )}
         />
-        <PixelButton
+        <Button
           type="submit"
-          variant="pixel"
+          variant="default"
+          pixelFont
           disabled={disabled || !value.trim()}
-          className={cn(
-            "w-full px-4 py-2",
-            "bg-[var(--primary)] text-white font-pixel text-[10px] font-medium",
-            "disabled:opacity-50 disabled:cursor-not-allowed",
-            "flex items-center justify-center gap-2"
-          )}
+          className="w-full gap-2"
         >
           {disabled ? (
             <>
@@ -82,7 +78,7 @@ export function GenerateInput({
               Generate World
             </>
           )}
-        </PixelButton>
+        </Button>
       </form>
     </PixelMotion>
   );

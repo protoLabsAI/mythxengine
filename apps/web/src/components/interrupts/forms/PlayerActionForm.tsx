@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
+import { Button } from "@mythxengine/glyphkit";
 import type { InterruptFormProps } from "../types";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
@@ -109,22 +109,12 @@ export function PlayerActionForm({ onSubmit, onCancel }: InterruptFormProps) {
 
       {/* Buttons */}
       <div className="flex gap-2 justify-end">
-        <PixelButton
-          type="button"
-          variant="ghost"
-          onClick={onCancel}
-          className={cn("px-3 py-1", typo.bodyPixel)}
-        >
+        <Button type="button" variant="ghost" size="sm" pixelFont onClick={onCancel}>
           Cancel
-        </PixelButton>
-        <PixelButton
-          type="submit"
-          variant="pixel"
-          disabled={!action.trim()}
-          className={cn("px-3 py-1 bg-[var(--primary)] text-white", typo.bodyPixel)}
-        >
+        </Button>
+        <Button type="submit" variant="default" size="sm" pixelFont disabled={!action.trim()}>
           Submit Action
-        </PixelButton>
+        </Button>
       </div>
     </form>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { PixelButton } from "@mythxengine/glyphkit/motion";
+import { Button } from "@mythxengine/glyphkit";
 import type { InterruptFormProps } from "../types";
 
 /**
@@ -26,30 +26,28 @@ export function ConfirmationForm({ interrupt, onSubmit, onCancel }: InterruptFor
 
       {/* Buttons */}
       <div className="flex gap-3 justify-center">
-        <PixelButton
+        <Button
           type="button"
-          variant={defaultAnswer ? "ghost" : "pixel"}
+          variant={defaultAnswer ? "ghost" : "destructive"}
+          size="lg"
           onClick={handleNo}
-          className={
-            defaultAnswer
-              ? "px-6 py-3 text-[var(--foreground-secondary)]"
-              : "px-6 py-3 bg-[var(--error)] text-[var(--foreground)]"
-          }
+          className={defaultAnswer ? "text-[var(--foreground-secondary)]" : undefined}
         >
           No
-        </PixelButton>
-        <PixelButton
+        </Button>
+        <Button
           type="button"
-          variant={defaultAnswer ? "pixel" : "ghost"}
+          variant={defaultAnswer ? "default" : "ghost"}
+          size="lg"
           onClick={handleYes}
           className={
             defaultAnswer
-              ? "px-6 py-3 bg-[var(--success)] text-[var(--foreground)]"
-              : "px-6 py-3 text-[var(--foreground-secondary)]"
+              ? "bg-[var(--success)] text-[var(--foreground)]"
+              : "text-[var(--foreground-secondary)]"
           }
         >
           Yes
-        </PixelButton>
+        </Button>
       </div>
 
       {/* Cancel hint */}
