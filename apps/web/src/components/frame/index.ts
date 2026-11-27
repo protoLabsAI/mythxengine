@@ -8,6 +8,7 @@ export { FrameSurface, type FrameSurfaceProps, type FrameTurnNav } from "./Frame
 export { OutcomeCard } from "./OutcomeCard";
 export { PushOverlay, type PushOverlayProps } from "./PushOverlay";
 export { DecisionPanel, type DecisionPanelProps } from "./DecisionPanel";
+export { BeatReel, type BeatReelProps, type BeatDecisionChoice } from "./BeatReel";
 export { ParserInput, type ParserSubmission } from "./ParserInput";
 export { PartyPanel } from "./PartyPanel";
 export { WorldPanel } from "./WorldPanel";
