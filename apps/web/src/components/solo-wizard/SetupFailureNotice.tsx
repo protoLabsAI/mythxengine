@@ -45,7 +45,7 @@ export function SetupFailureNotice({
           <p className="text-[length:var(--typo-body)] text-(--foreground)">{copy.detail}</p>
           <p className="text-[length:var(--typo-body)] text-(--foreground-muted)">{copy.kept}</p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <Button onClick={onRetry} pixelFont className="gap-2">
+            <Button variant="default" pixelFont onClick={onRetry} className="gap-2">
               <Icon name="ui-refresh" size="xs" aria-hidden />
               Try again
             </Button>

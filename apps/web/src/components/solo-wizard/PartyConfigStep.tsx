@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { z } from "zod";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
@@ -141,7 +140,8 @@ function MiniArchetypeCard({
   onClick: () => void;
 }) {
   return (
-    <PixelButton
+    <button
+      type="button"
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
       className={cn(
@@ -172,7 +172,7 @@ function MiniArchetypeCard({
           />
         )}
       </div>
-    </PixelButton>
+    </button>
   );
 }
 

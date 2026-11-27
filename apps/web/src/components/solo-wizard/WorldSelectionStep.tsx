@@ -304,7 +304,7 @@ export function WorldSelectionStep({
           <p className="font-pixel text-[length:var(--typo-heading)] text-(--destructive) mb-4">
             {error}
           </p>
-          <Button onClick={handleRetry} pixelFont>
+          <Button variant="default" pixelFont onClick={handleRetry}>
             Retry
           </Button>
         </div>
