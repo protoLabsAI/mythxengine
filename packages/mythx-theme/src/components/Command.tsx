@@ -8,8 +8,8 @@
  * items, Enter runs the active item's `onSelect`, matched substrings are
  * highlighted, per-item `shortcut` renders as a `Kbd` cap. The INLINE
  * palette never traps Tab — it is one tab stop and focus moves on
- * naturally. `CommandDialog` is modal and DOES trap Tab (via the Dialog
- * `trapFocus` prop), returning focus to the opener on close.
+ * naturally. `CommandDialog` is modal and DOES trap Tab (every `Dialog`
+ * traps focus while open), returning focus to the opener on close.
  *
  * Escape layering (G2 convention — topmost layer consumes exclusively):
  * while filtering, Escape CLEARS the query and stops propagation; with
@@ -381,7 +381,7 @@ export interface CommandDialogProps extends Omit<
 /**
  * CommandDialog — `Command` composed inside the existing `Dialog`.
  *
- * Modal, unlike the inline palette: the Dialog `trapFocus` prop keeps
+ * Modal, unlike the inline palette: the Dialog's focus trap keeps
  * Tab/Shift+Tab cycling inside the dialog (the trap's initial focus lands
  * on the palette input — the first focusable element) and returns focus
  * to the previously focused element on close. The trap shares the stack
@@ -408,7 +408,6 @@ export function CommandDialog({
       onClose={onClose}
       size="lg"
       variant="primary"
-      trapFocus
       aria-label={ariaLabel}
       className={cn("p-0", dialogClassName)}
     >

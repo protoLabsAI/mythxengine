@@ -95,7 +95,6 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
       onClose={handleClose}
       closeOnOverlayClick={!busy}
       closeOnEscape={!busy}
-      trapFocus
       aria-labelledby="create-world-title"
       className={cn(pixelSurface, "rounded-none")}
     >

@@ -17,6 +17,7 @@ import { Combobox, type ComboboxOption } from "../components/Combobox.js";
 import { Command, CommandDialog, type CommandItem } from "../components/Command.js";
 import { Dialog } from "../components/Dialog.js";
 import { AlertDialog } from "../components/AlertDialog.js";
+import { Popover } from "../components/Popover.js";
 
 afterEach(cleanup);
 
@@ -702,30 +703,50 @@ describe("Combobox — abandoned-edit blur semantics", () => {
   });
 });
 
-describe("Dialog — opt-in trapFocus", () => {
-  it("default (no trapFocus): Tab escapes the dialog — back-compat", async () => {
-    const user = userEvent.setup();
-    render(
-      <>
-        <Dialog open aria-label="Plain dialog">
-          <button>inside</button>
-        </Dialog>
-        <button>outside</button>
-      </>
-    );
-    screen.getByRole("button", { name: "inside" }).focus();
-    await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "outside" }));
-  });
-
-  it("trapFocus: initial focus lands inside, Tab wraps at both ends, close restores focus", async () => {
+describe("Dialog — always traps focus", () => {
+  it("default Dialog: Tab stays inside at both ends, close restores focus to the opener", async () => {
     const user = userEvent.setup();
     function Harness() {
       const [open, setOpen] = React.useState(false);
       return (
         <>
           <button onClick={() => setOpen(true)}>opener</button>
-          <Dialog open={open} onClose={() => setOpen(false)} trapFocus aria-label="Trapped dialog">
+          <Dialog open={open} onClose={() => setOpen(false)} aria-label="Plain dialog">
+            <button>inside first</button>
+            <button>inside last</button>
+          </Dialog>
+          <button>outside</button>
+        </>
+      );
+    }
+    render(<Harness />);
+    const opener = screen.getByRole("button", { name: "opener" });
+    await user.click(opener);
+    const first = screen.getByRole("button", { name: "inside first" });
+    const last = screen.getByRole("button", { name: "inside last" });
+    const outside = screen.getByRole("button", { name: "outside" });
+
+    last.focus();
+    await user.tab(); // forward from the last control wraps, never escapes
+    expect(document.activeElement).toBe(first);
+    expect(document.activeElement).not.toBe(outside);
+    await user.tab({ shift: true }); // backward from the first control wraps
+    expect(document.activeElement).toBe(last);
+    expect(document.activeElement).not.toBe(opener);
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Plain dialog" })).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("initial focus lands inside, Tab wraps at both ends, close restores focus", async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>opener</button>
+          <Dialog open={open} onClose={() => setOpen(false)} aria-label="Trapped dialog">
             <button>first</button>
             <button>last</button>
           </Dialog>
@@ -749,6 +770,74 @@ describe("Dialog — opt-in trapFocus", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Trapped dialog" })).toBeNull();
     expect(document.activeElement).toBe(opener); // focus returned
+  });
+});
+
+describe("Dialog — Escape closes only the topmost of stacked Dialogs", () => {
+  it("one Escape over two open Dialogs calls only the top Dialog's onClose", () => {
+    const onCloseBottom = vi.fn();
+    const onCloseTop = vi.fn();
+    render(
+      <>
+        <Dialog open onClose={onCloseBottom} aria-label="Bottom dialog">
+          <button>bottom action</button>
+        </Dialog>
+        <Dialog open onClose={onCloseTop} aria-label="Top dialog">
+          <button>top action</button>
+        </Dialog>
+      </>
+    );
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "top action" }));
+
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    expect(onCloseTop).toHaveBeenCalledTimes(1);
+    expect(onCloseBottom).not.toHaveBeenCalled();
+  });
+
+  it("closeOnEscape={false} on the top Dialog swallows Escape without closing the one beneath", () => {
+    const onCloseBottom = vi.fn();
+    const onCloseTop = vi.fn();
+    render(
+      <>
+        <Dialog open onClose={onCloseBottom} aria-label="Bottom dialog">
+          <button>bottom action</button>
+        </Dialog>
+        <Dialog open closeOnEscape={false} onClose={onCloseTop} aria-label="Top dialog">
+          <button>top action</button>
+        </Dialog>
+      </>
+    );
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    expect(onCloseTop).not.toHaveBeenCalled();
+    expect(onCloseBottom).not.toHaveBeenCalled();
+  });
+});
+
+describe("Popover in a Dialog — Escape closes only the Popover", () => {
+  it("with focus outside the popover, Escape #1 closes the popover, Escape #2 the dialog", async () => {
+    const user = userEvent.setup();
+    const onCloseDialog = vi.fn();
+    function Harness() {
+      const [popoverOpen, setPopoverOpen] = React.useState(true);
+      return (
+        <Dialog open onClose={onCloseDialog} aria-label="Host dialog">
+          <button>elsewhere</button>
+          <Popover open={popoverOpen} onOpenChange={setPopoverOpen} trigger={<button>more</button>}>
+            popover body
+          </Popover>
+        </Dialog>
+      );
+    }
+    render(<Harness />);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "elsewhere" }));
+    expect(screen.getByText("popover body")).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText("popover body")).toBeNull();
+    expect(onCloseDialog).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
+    expect(onCloseDialog).toHaveBeenCalledTimes(1);
   });
 });
 

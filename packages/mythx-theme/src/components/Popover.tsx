@@ -75,6 +75,7 @@ export function Popover({
   const popoverId = React.useId();
   const popoverRef = React.useRef<HTMLDivElement | null>(null);
   const triggerRef = React.useRef<HTMLElement | null>(null);
+  const wrapperRef = React.useRef<HTMLSpanElement | null>(null);
 
   React.useEffect(() => {
     if (!open) return;
@@ -88,24 +89,38 @@ export function Popover({
       onOpenChange(false);
     };
 
+    // Escape with focus OUTSIDE the popover (body, or another control in a
+    // host Dialog). Capture phase so it runs before a host Dialog's
+    // focus-trap Escape (document, bubble) and consumes the press
+    // exclusively: the popover is the topmost layer. Escape from inside
+    // the popover is handled by the wrapper's React onKeyDown instead, so
+    // controls inside it (a Combobox, a menu) still get first refusal.
     const handleEscape = (e: KeyboardEvent) => {
-      if (closeOnEscape && e.key === "Escape") {
-        // Consume exclusively: the popover is the topmost layer, so a
-        // host Dialog (window keydown, bubble phase — fires after this
-        // document listener) must not also close on the same keypress.
-        e.preventDefault();
-        e.stopPropagation();
-        onOpenChange(false);
-      }
+      if (!closeOnEscape || e.key !== "Escape") return;
+      const target = e.target as Node | null;
+      if (target && wrapperRef.current?.contains(target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onOpenChange(false);
     };
 
     document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
+    document.addEventListener("keydown", handleEscape, true);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
+      document.removeEventListener("keydown", handleEscape, true);
     };
   }, [open, closeOnOutsideClick, closeOnEscape, onOpenChange]);
+
+  // Escape from inside the popover (trigger or content). React's
+  // stopPropagation stops the native event at the root, before a host
+  // Dialog's document-level focus-trap Escape, so only the popover closes.
+  const handleWrapperKeyDown = (e: React.KeyboardEvent) => {
+    if (!open || !closeOnEscape || e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    onOpenChange(false);
+  };
 
   const child = React.Children.only(trigger) as React.ReactElement<Record<string, unknown>>;
   const triggerEl = React.cloneElement(child, {
@@ -126,7 +141,7 @@ export function Popover({
   });
 
   return (
-    <span className="relative inline-flex">
+    <span ref={wrapperRef} className="relative inline-flex" onKeyDown={handleWrapperKeyDown}>
       {triggerEl}
       {open && (
         <div
