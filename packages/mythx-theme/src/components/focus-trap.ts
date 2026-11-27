@@ -10,8 +10,9 @@
  * AlertDialog (or vice versa) would each grab Tab in a document-capture
  * listener and fight.
  *
- * Intentionally not exported from the package index — internal plumbing
- * (same posture as listbox-core).
+ * `useFocusTrap` is exported from the package index so docked surfaces
+ * (not only modals) can join the same stack; the stack itself stays
+ * internal.
  */
 
 "use client";

@@ -203,3 +203,7 @@ export { GrainVignette, type GrainVignetteProps } from "./GrainVignette.js";
 // Re-homed for domain primitives: framer-free matchMedia hook (also exported
 // from /motion for backwards compatibility).
 export { useReducedMotion, getReducedMotionPreference } from "../motion/hooks/useReducedMotion.js";
+// The shared modal focus trap (one stack with Dialog/AlertDialog), exported
+// so docked non-modal surfaces (the frame's DecisionPanel) contain Tab on the
+// same stack instead of growing a second trap.
+export { useFocusTrap } from "./focus-trap.js";
