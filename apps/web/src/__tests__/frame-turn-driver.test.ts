@@ -20,9 +20,11 @@ import {
   percentile,
   planTurnTexts,
   queueFullDelayMs,
+  gameSocketUrl,
   runTurns,
   summarize,
   type DriverTransport,
+  type OpenSocket,
   type TurnRecord,
 } from "../../../../scripts/frame-turn-driver";
 
@@ -86,6 +88,8 @@ function fakeTransport(
     sleep: async (ms: number) => {
       sleeps.push(ms);
     },
+    // A connected socket that never emits — live fields read 0/null.
+    openSocket: async () => ({ close: () => {} }),
     sleeps,
   };
 }
@@ -585,6 +589,9 @@ describe("summary", () => {
       frameTurn: turn,
       narrationLength: 100,
       input: "go",
+      firstBeatMs: null,
+      firstNarrationMs: null,
+      beatCount: 0,
     };
   }
 
@@ -624,6 +631,11 @@ describe("summary", () => {
       turnsFailed: 1,
       p50Ms: 500,
       p90Ms: 900,
+      p50FirstBeatMs: null,
+      p90FirstBeatMs: null,
+      p50FirstNarrationMs: null,
+      p90FirstNarrationMs: null,
+      turnsWithBeats: 0,
       startedAt: "2026-11-12T10:00:00.000Z",
       endedAt: "2026-11-12T10:12:34.567Z",
     });
@@ -635,5 +647,198 @@ describe("summary", () => {
     expect(exitCodeForRun(3, records)).toBe(1);
     expect(exitCodeForRun(2, [records[0], { ...records[1], outcome: "failed" }])).toBe(1);
     expect(exitCodeForRun(0, [])).toBe(0);
+  });
+});
+
+// ─── Live timing: first outcome beat / first prose delta (#863 S2) ──
+
+describe("live turn timing", () => {
+  function busEvent(type: string, requestId: string): string {
+    return JSON.stringify({
+      id: `${type}-${requestId}`,
+      type,
+      channel: "session:sess-1:chat",
+      timestamp: 0,
+      source: { type: "system", id: "frame-executor" },
+      payload: { requestId, turnToken: "tok", delta: "x", index: 0, turn: 1 },
+    });
+  }
+
+  /**
+   * A frame server with a hand-set clock and a fake socket. `onPost`
+   * runs while the POST is in flight and may move the clock and push
+   * socket messages before the response returns.
+   */
+  function liveServer(opts: {
+    onPost: (ctx: {
+      requestId: string;
+      setClock: (ms: number) => void;
+      emit: (data: string) => void;
+    }) => void;
+    socketFails?: boolean;
+  }) {
+    let clock = 10_000;
+    let onMessage: ((data: string) => void) | null = null;
+    const sockets: Array<{ url: string; headers: Record<string, string>; closed: boolean }> = [];
+    const warnings: string[] = [];
+    const openSocket: OpenSocket = async (url, init) => {
+      if (opts.socketFails) throw new Error("ECONNREFUSED");
+      const socket = { url, headers: init.headers, closed: false };
+      sockets.push(socket);
+      onMessage = init.onMessage;
+      return { close: () => (socket.closed = true) };
+    };
+    let uuid = 0;
+    const transport: DriverTransport = {
+      fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (init?.method === "POST" && url.endsWith("/frame/turn")) {
+          const post = JSON.parse(String(init.body)) as RecordedPost;
+          opts.onPost({
+            requestId: post.requestId,
+            setClock: (ms) => (clock = 10_000 + ms),
+            emit: (data) => onMessage?.(data),
+          });
+          return jsonResponse(200, { frame: frameFixture(post.expectedTurn + 1, "Prose.") });
+        }
+        if (url.endsWith("/frame")) {
+          return jsonResponse(200, { frame: frameFixture(3, "Earlier.") });
+        }
+        throw new Error(`unexpected request: ${url}`);
+      }) as typeof fetch,
+      randomUUID: () => `uuid-${++uuid}`,
+      now: () => clock,
+      sleep: async () => {},
+      openSocket,
+    };
+    return { transport, sockets, warnings };
+  }
+
+  it("records ms from the POST to the first beat and first prose delta, and the beat count", async () => {
+    const { transport, sockets, warnings } = liveServer({
+      onPost: ({ requestId, setClock, emit }) => {
+        setClock(1_500);
+        emit(busEvent("FRAME_BEAT_COMMITTED", requestId));
+        setClock(3_000);
+        emit(busEvent("FRAME_NARRATION_DELTA", requestId));
+        setClock(3_400);
+        emit(busEvent("FRAME_NARRATION_DELTA", requestId));
+        setClock(4_000);
+      },
+    });
+    const result = await runTurns(transport, {
+      ...loopOptions(1, ["go"]),
+      cookie: "mythx-session=abc",
+      emitWarning: (m) => warnings.push(m),
+    });
+
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]).toMatchObject({
+      outcome: "ok",
+      ms: 4_000,
+      firstBeatMs: 1_500,
+      firstNarrationMs: 3_000,
+      beatCount: 1,
+    });
+    expect(warnings).toEqual([]);
+    expect(sockets).toEqual([
+      {
+        url: "ws://driver.test/ws/game/sess-1",
+        headers: { Cookie: "mythx-session=abc" },
+        closed: true,
+      },
+    ]);
+  });
+
+  it("ignores events for a different requestId and messages that don't parse", async () => {
+    const { transport } = liveServer({
+      onPost: ({ setClock, emit }) => {
+        setClock(1_000);
+        emit(busEvent("FRAME_BEAT_COMMITTED", "someone-elses-turn"));
+        emit(busEvent("FRAME_NARRATION_DELTA", "someone-elses-turn"));
+        emit("not json");
+        emit(JSON.stringify({ type: "FRAME_BEAT_COMMITTED", payload: {} }));
+        setClock(2_000);
+      },
+    });
+    const result = await runTurns(transport, loopOptions(1, ["go"]));
+
+    expect(result.records[0]).toMatchObject({
+      outcome: "ok",
+      firstBeatMs: null,
+      firstNarrationMs: null,
+      beatCount: 0,
+    });
+  });
+
+  it("a socket that fails to connect leaves the live fields null, warns once, and the run completes", async () => {
+    const { transport, warnings } = liveServer({
+      socketFails: true,
+      onPost: ({ setClock }) => setClock(2_000),
+    });
+    const result = await runTurns(transport, {
+      ...loopOptions(2, ["go"]),
+      emitWarning: (m) => warnings.push(m),
+    });
+
+    expect(result.stoppedEarly).toBe(false);
+    expect(result.records).toHaveLength(2);
+    for (const record of result.records) {
+      expect(record).toMatchObject({
+        outcome: "ok",
+        status: 200,
+        firstBeatMs: null,
+        firstNarrationMs: null,
+        beatCount: null,
+      });
+    }
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("ECONNREFUSED");
+  });
+
+  it("builds ws:// from http:// and wss:// from https://", () => {
+    expect(gameSocketUrl("http://localhost:3105", "s-1")).toBe("ws://localhost:3105/ws/game/s-1");
+    expect(gameSocketUrl("https://mythx.test", "s-1")).toBe("wss://mythx.test/ws/game/s-1");
+  });
+
+  it("summarizes p50/p90 of each over non-null values and counts turns with a beat", () => {
+    const base: TurnRecord = {
+      turn: 1,
+      status: 200,
+      outcome: "ok",
+      code: null,
+      error: null,
+      replayed: false,
+      queuedResolved: false,
+      staleRetried: false,
+      queueFullRetries: 0,
+      ms: 5_000,
+      frameTurn: 1,
+      narrationLength: 10,
+      input: "go",
+      firstBeatMs: null,
+      firstNarrationMs: null,
+      beatCount: 0,
+    };
+    const records: TurnRecord[] = [
+      { ...base, turn: 1, firstBeatMs: 1_500, firstNarrationMs: 3_000, beatCount: 1 },
+      { ...base, turn: 2, firstBeatMs: 900, firstNarrationMs: 2_000, beatCount: 2 },
+      { ...base, turn: 3, firstNarrationMs: 1_000 },
+      { ...base, turn: 4, beatCount: null },
+    ];
+    const summary = summarize(records, {
+      sessionId: "sess-1",
+      world: "w",
+      turnsRequested: 4,
+      startedAt: "2026-11-12T10:00:00.000Z",
+      endedAt: "2026-11-12T10:01:00.000Z",
+    });
+    expect(summary).toMatchObject({
+      p50FirstBeatMs: 900,
+      p90FirstBeatMs: 1_500,
+      p50FirstNarrationMs: 2_000,
+      p90FirstNarrationMs: 3_000,
+      turnsWithBeats: 2,
+    });
   });
 });
