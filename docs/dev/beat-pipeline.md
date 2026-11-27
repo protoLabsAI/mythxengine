@@ -40,6 +40,9 @@ card br-197).
    transcript. When a `roll_test` or `attack` result returns, the host builds the outcome beat
    with the same envelope parsing `resolutionsOf` uses and publishes `FRAME_BEAT_COMMITTED`. The
    committed turn's `beats[]` is the same list, so the live view and the reload view match.
+   A failed roll whose RESIST offer depends on harm later in the turn holds its beat (and every
+   beat after it, to keep index order) until that harm lands or the turn commits; held beats
+   go out from the committed parse before `FRAME_TURN_FINISHED` (#988).
 3. **A pause is a persisted turn state, not a held request.** When a turn reaches DECIDE, the
    host saves `worldState.pendingTurn = { turn, phase: "decide", awaiting, beats, toolResults }`,
    settles the ledger request as completed with the beats so far (the last carries `awaiting`),
