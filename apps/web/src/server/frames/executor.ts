@@ -37,10 +37,13 @@ import type {
   FrameRest,
   FrameShop,
   GameFrame,
+  PendingTurn,
+  SessionState,
 } from "@mythxengine/types";
 import {
   BASE_FITD,
   FrameTurnBeatsSchema,
+  PendingTurnSchema,
   GM_MOVE_DESCRIPTIONS,
   type FitdConfig,
   type GMMove,
@@ -70,6 +73,7 @@ import type {
   HostGMTurnStep,
   HostGMTurnToolExecutor,
 } from "../gm-turn/host-turn";
+import { awaitingFor, decisionKindOf } from "./decide";
 import { FRAME_REPLAY_WINDOW } from "./memory";
 import { projectGameFrame } from "./project";
 import { requestSceneArt } from "./scene-art";
@@ -107,7 +111,20 @@ export interface FrameTurnOptions {
   writeFence?: SessionWriteFence;
   /** Durable HTTP request identity used to correlate stream events. */
   requestId?: string;
+  /**
+   * Pause at DECIDE (#863 Phase 1, S3): when RESOLVE ends on a roll that
+   * offers a push or resist, skip NARRATE and save the turn as
+   * `worldState.pendingTurn` for `resumePendingTurn`. Off by default — the
+   * turn route turns it on together with the decision route that resumes it.
+   */
+  pauseForDecisions?: boolean;
 }
+
+/** What resuming a paused turn needs beyond the turn's own options. */
+export type ResumePendingTurnOptions = Pick<
+  FrameTurnOptions,
+  "turnPort" | "signal" | "writeFence" | "requestId"
+>;
 
 export interface ToolResultLike {
   toolName: string;
@@ -168,6 +185,11 @@ function resistableOf(
     }
   }
   return undefined;
+}
+
+/** A tool result as worldState.pendingTurn keeps it: the output, verbatim. */
+function pendingToolResultOf(result: ToolResultLike): PendingTurn["toolResults"][number] {
+  return { toolName: result.toolName, output: result.output ?? result.result };
 }
 
 function resultsOf(steps: HostGMTurnStep[]): ToolResultLike[] {
@@ -492,100 +514,125 @@ async function openActiveAct(sessionId: string): Promise<number | undefined> {
 }
 
 /**
- * Run one GM turn for the session and return the next frame with the beats
- * it committed (one outcome beat per roll, then the narration beat).
- * Throws on unknown session ("Session not found: …") and on credential
- * resolution failures (surface as 503 in the route).
+ * Lay the turn's scene bands (dialogue, shop, rest) onto the projected frame.
  */
-export async function runFrameTurn(
-  sessionId: string,
-  input: FrameTurnInput,
-  options: FrameTurnOptions = {}
-): Promise<FrameTurnResult> {
-  // Player-facing timings (#873): both frame.ms_* turn-span attributes
-  // anchor here, the moment the turn starts executing.
-  const turnStartedAt = performance.now();
-
-  // `sessionId` on the context: the AI SDK tool adapter overrides every
-  // tool input's sessionId with it (kills fabricated placeholder ids),
-  // and the onSessionStart hook requires it.
-  // Frame memory replays prose, not loaded skill bodies. Start each turn with
-  // no satisfied prerequisites; load_skill's postTool admits same-turn retries.
-  const unfencedCtx = createSqliteToolContext();
-  const ctx = {
-    ...createSqliteToolContext({ writeFence: options.writeFence }),
-    sessionId,
-    abortSignal: options.signal,
-    loadedSkills: new Set<string>(),
+function applySceneBands(frame: GameFrame, results: ToolResultLike[]): void {
+  // Persisted combat is authoritative even when this turn also produced
+  // dialogue, shop, or rest output. Otherwise replay successful scene
+  // changes in tool order, so an earlier band cannot hide a later one.
+  const clearSceneBands = () => {
+    delete frame.dialogue;
+    delete frame.shop;
+    delete frame.rest;
+    frame.sceneType = "exploration";
   };
-  let session = await ctx.sessions.get(sessionId);
-  if (!session) {
-    throw new Error(`Session not found: ${sessionId}`);
-  }
+  for (const result of frame.combat ? [] : results) {
+    const combatStart = outputOf<{ outcome?: string }>([result], "start_combat");
+    const combatEnd = outputOf<{ outcome?: string }>([result], "end_combat");
+    if (
+      combatStart?.outcome === "combat_started" ||
+      (combatEnd && ["victory", "defeat", "fled"].includes(combatEnd.outcome ?? ""))
+    ) {
+      clearSceneBands();
+    }
+    const dialogueOut = outputOf<{
+      npcId: string;
+      npcName: string;
+      greeting: string;
+      responses: string[];
+      portrait?: string;
+    }>([result], "start_dialogue");
+    if (dialogueOut && Array.isArray(dialogueOut.responses)) {
+      const dialogue: FrameDialogue = {
+        npcId: dialogueOut.npcId,
+        npcName: dialogueOut.npcName,
+        npcPortraitUrl: dialogueOut.portrait ?? null,
+        text: dialogueOut.greeting,
+        responses: dialogueOut.responses.map((text, i) => ({ id: `r${i + 1}`, text })),
+      };
+      clearSceneBands();
+      frame.dialogue = dialogue;
+      frame.sceneType = "dialogue";
+    }
 
-  const worldPackId = session.worldPackId ?? undefined;
-  // Which parts of the FitD layer this world uses: the prompt, the
-  // resolution card and the fallback actions follow it
-  const rules = (await ctx.getRules(session)) as RulesContext;
-  const fitd = getFitd(rules);
+    const shopOut = outputOf<BrowseShopOutput>([result], "browse_shop");
+    if (shopOut && Array.isArray(shopOut.items)) {
+      const shop: FrameShop = {
+        shopName: shopOut.shopName,
+        keeperName: shopOut.shopkeeperName ?? "Shopkeeper",
+        keeperPortraitUrl: null,
+        playerGold: shopOut.playerGold,
+        flavor: "",
+        items: shopOut.items.map((it) => ({
+          id: it.itemId,
+          name: it.name,
+          price: it.price ?? 0,
+          rarity: (it.rarity ?? "common") as FrameShop["items"][number]["rarity"],
+          blurb: it.description ?? "",
+        })),
+      };
+      clearSceneBands();
+      frame.shop = shop;
+      frame.sceneType = "shop";
+    }
 
-  // Deterministic `onSessionStart` lifecycle hook — the same hook the
-  // chat route runs on turn 1. It is the ONLY thing that ever sets
-  // `currentLocationId`, primes active-situation clocks, and yields the
-  // turn-1 framing context + scene card. The frame path used to skip it
-  // entirely → location "Unknown", empty clocks, no pack art
-  // (frame-loop audit 2026-06-10, gap #1). Guard: skip the call once
-  // the lifecycle flag is committed — the hook itself is idempotent
-  // (re-firing returns `{ ran: false }` without writing); the flag
-  // check just avoids redundant per-turn work.
-  let framingContext: FramingContext | null = null;
-  let openingSceneCard: FrameSceneOutput | null = null;
-  const lifecycleCompleted = Boolean(
-    (session.worldState as { lifecycle?: { onSessionStart?: { completedAt?: string } } } | null)
-      ?.lifecycle?.onSessionStart?.completedAt
-  );
-  if (worldPackId && !lifecycleCompleted) {
-    try {
-      const hookResult = await runOnSessionStart(ctx, { worldPackId });
-      if (hookResult.ran) {
-        const ran = hookResult as OnSessionStartRanResult;
-        framingContext = ran.framingContext;
-        openingSceneCard = ran.sceneCard;
-        console.log(
-          `[frame-executor:onSessionStart] session=${sessionId} ran=true location=${ran.currentLocationId} resolvedFrom=${ran.resolvedFrom} clocks=${ran.startedClocks.length}`
-        );
-        // Refresh so the prompt snapshot + projection see the
-        // deterministic state (currentLocationId, activeClocks).
-        const refreshed = await ctx.sessions.get(sessionId);
-        if (refreshed) session = refreshed;
-      } else {
-        console.log(
-          `[frame-executor:onSessionStart] session=${sessionId} ran=false reason=${hookResult.reason}`
-        );
-      }
-    } catch (err) {
-      // Don't let a hook failure break the turn — log and continue
-      // with the pre-hook state (mirrors the chat route's handling).
-      console.error(
-        "[frame-executor:onSessionStart] hook threw, continuing with pre-hook state",
-        err
-      );
+    const restOut = outputOf<{ summary: string }>([result], "take_rest");
+    if (restOut && typeof restOut.summary === "string") {
+      const rest: FrameRest = {
+        haven: frame.location ?? "Camp",
+        options: [],
+        campEvent: restOut.summary,
+      };
+      clearSceneBands();
+      frame.rest = rest;
+      frame.sceneType = "rest";
     }
   }
+}
 
-  // Frame play takes part in the act system the way chat does: the active
-  // act is opened on first play (the chat client does it on mount via
-  // GET /acts/active). The beat committed below is stamped with it, which
-  // is what lets frame memory page beats without folding two acts into
-  // one story page (./memory.ts). Best effort: see openActiveAct.
-  const actNumber = await openActiveAct(sessionId);
+/** The frame's action bar: GM-curated actions, or combat's fallback verbs. */
+function applyActions(frame: GameFrame, results: ToolResultLike[], fitd: FitdConfig): void {
+  // GM-curated affordances (#577 producer half). The executor used to
+  // fill `actions` with a static per-scene-type list, so outside combat
+  // the player got free text and nothing else. A `suggest_actions` call
+  // wins over the static list; combat still falls back to its verbs so a
+  // turn that forgets to curate is never actionless.
+  const curated = outputOf<{ actions?: GameFrame["actions"] }>(results, "suggest_actions");
+  if (curated?.actions?.length) {
+    frame.actions = curated.actions;
+  } else if (frame.sceneType === "combat" && frame.actions.length === 0) {
+    frame.actions = combatActions(fitd);
+  }
+}
 
-  // Monotonic frame counter, persisted in the session's worldState bag.
-  const worldState = (session.worldState ?? {}) as Record<string, unknown>;
-  const turn = (typeof worldState.frameTurn === "number" ? worldState.frameTurn : 0) + 1;
+/** The fenced tool context one frame turn runs its tools and writes under. */
+type FrameToolContext = ReturnType<typeof createSqliteToolContext> & { sessionId: string };
 
-  const turnPort = options.turnPort ?? createApiSdkGMTurnPort(getModel(undefined, "orchestrator"));
-
+/**
+ * The frame GM's system prompt, split by cache lifetime (#907), plus the
+ * game snapshot it was built from. Shared by a fresh turn and a resumed one,
+ * so NARRATE after a DECIDE pause reads the same prompt RESOLVE did.
+ */
+async function frameSystemPrompt({
+  sessionId,
+  session,
+  ctx,
+  worldPackId,
+  fitd,
+  framingContext,
+}: {
+  sessionId: string;
+  session: SessionState;
+  ctx: FrameToolContext;
+  worldPackId: string | undefined;
+  fitd: FitdConfig;
+  framingContext: FramingContext | null;
+}): Promise<{
+  stableSystem: string;
+  perTurnSystem: string;
+  fullSystemPrompt: string;
+  snapshot: ReturnType<typeof buildGameSnapshot>;
+}> {
   // ── Prompt kit (mirrors /api/chat's assembly) ───────────────────────
   // Without these the dynamic prompt slab renders empty and the GM is
   // blind to party/time/location/clocks/world — while the gameplay
@@ -707,6 +754,14 @@ export async function runFrameTurn(
   // The whole prompt the model actually sees, for the training corpus.
   const fullSystemPrompt = perTurnSystem ? `${stableSystem}\n\n${perTurnSystem}` : stableSystem;
 
+  return { stableSystem, perTurnSystem, fullSystemPrompt, snapshot };
+}
+
+/**
+ * Conversation memory: the played frames in the replay window as alternating
+ * user / assistant messages. The caller appends the current input.
+ */
+function frameMemoryMessages(worldState: Record<string, unknown>): HostGMTurnMessage[] {
   // Conversation memory: replay the last FRAME_REPLAY_WINDOW played
   // frames as alternating user (stored player input) / assistant (the
   // frame's narration) turns, then the current input. Without this the
@@ -726,6 +781,114 @@ export async function runFrameTurn(
     const resolutionNote = past.resolution ? `\n\n[resolution: ${past.resolution.summary}]` : "";
     messages.push({ role: "assistant", content: `${past.narration}${resolutionNote}` });
   }
+  return messages;
+}
+
+/**
+ * Run one GM turn for the session and return the next frame with the beats
+ * it committed (one outcome beat per roll, then the narration beat).
+ * Throws on unknown session ("Session not found: …") and on credential
+ * resolution failures (surface as 503 in the route).
+ */
+export async function runFrameTurn(
+  sessionId: string,
+  input: FrameTurnInput,
+  options: FrameTurnOptions = {}
+): Promise<FrameTurnResult> {
+  // Player-facing timings (#873): both frame.ms_* turn-span attributes
+  // anchor here, the moment the turn starts executing.
+  const turnStartedAt = performance.now();
+
+  // `sessionId` on the context: the AI SDK tool adapter overrides every
+  // tool input's sessionId with it (kills fabricated placeholder ids),
+  // and the onSessionStart hook requires it.
+  // Frame memory replays prose, not loaded skill bodies. Start each turn with
+  // no satisfied prerequisites; load_skill's postTool admits same-turn retries.
+  const unfencedCtx = createSqliteToolContext();
+  const ctx = {
+    ...createSqliteToolContext({ writeFence: options.writeFence }),
+    sessionId,
+    abortSignal: options.signal,
+    loadedSkills: new Set<string>(),
+  };
+  let session = await ctx.sessions.get(sessionId);
+  if (!session) {
+    throw new Error(`Session not found: ${sessionId}`);
+  }
+
+  const worldPackId = session.worldPackId ?? undefined;
+  // Which parts of the FitD layer this world uses: the prompt, the
+  // resolution card and the fallback actions follow it
+  const rules = (await ctx.getRules(session)) as RulesContext;
+  const fitd = getFitd(rules);
+
+  // Deterministic `onSessionStart` lifecycle hook — the same hook the
+  // chat route runs on turn 1. It is the ONLY thing that ever sets
+  // `currentLocationId`, primes active-situation clocks, and yields the
+  // turn-1 framing context + scene card. The frame path used to skip it
+  // entirely → location "Unknown", empty clocks, no pack art
+  // (frame-loop audit 2026-06-10, gap #1). Guard: skip the call once
+  // the lifecycle flag is committed — the hook itself is idempotent
+  // (re-firing returns `{ ran: false }` without writing); the flag
+  // check just avoids redundant per-turn work.
+  let framingContext: FramingContext | null = null;
+  let openingSceneCard: FrameSceneOutput | null = null;
+  const lifecycleCompleted = Boolean(
+    (session.worldState as { lifecycle?: { onSessionStart?: { completedAt?: string } } } | null)
+      ?.lifecycle?.onSessionStart?.completedAt
+  );
+  if (worldPackId && !lifecycleCompleted) {
+    try {
+      const hookResult = await runOnSessionStart(ctx, { worldPackId });
+      if (hookResult.ran) {
+        const ran = hookResult as OnSessionStartRanResult;
+        framingContext = ran.framingContext;
+        openingSceneCard = ran.sceneCard;
+        console.log(
+          `[frame-executor:onSessionStart] session=${sessionId} ran=true location=${ran.currentLocationId} resolvedFrom=${ran.resolvedFrom} clocks=${ran.startedClocks.length}`
+        );
+        // Refresh so the prompt snapshot + projection see the
+        // deterministic state (currentLocationId, activeClocks).
+        const refreshed = await ctx.sessions.get(sessionId);
+        if (refreshed) session = refreshed;
+      } else {
+        console.log(
+          `[frame-executor:onSessionStart] session=${sessionId} ran=false reason=${hookResult.reason}`
+        );
+      }
+    } catch (err) {
+      // Don't let a hook failure break the turn — log and continue
+      // with the pre-hook state (mirrors the chat route's handling).
+      console.error(
+        "[frame-executor:onSessionStart] hook threw, continuing with pre-hook state",
+        err
+      );
+    }
+  }
+
+  // Frame play takes part in the act system the way chat does: the active
+  // act is opened on first play (the chat client does it on mount via
+  // GET /acts/active). The beat committed below is stamped with it, which
+  // is what lets frame memory page beats without folding two acts into
+  // one story page (./memory.ts). Best effort: see openActiveAct.
+  const actNumber = await openActiveAct(sessionId);
+
+  // Monotonic frame counter, persisted in the session's worldState bag.
+  const worldState = (session.worldState ?? {}) as Record<string, unknown>;
+  const turn = (typeof worldState.frameTurn === "number" ? worldState.frameTurn : 0) + 1;
+
+  const turnPort = options.turnPort ?? createApiSdkGMTurnPort(getModel(undefined, "orchestrator"));
+
+  const { stableSystem, perTurnSystem, fullSystemPrompt, snapshot } = await frameSystemPrompt({
+    sessionId,
+    session,
+    ctx,
+    worldPackId,
+    fitd,
+    framingContext,
+  });
+
+  const messages = frameMemoryMessages(worldState);
   messages.push({ role: "user", content: input.text });
 
   // The active tool list is keyed on the CURRENT phase and recomputed from
@@ -941,6 +1104,15 @@ export async function runFrameTurn(
         stepCap: FRAME_GM_STEP_CAP,
         stream: { delta: queueDelta, flush: flushDelta },
         turn,
+        ...(options.pauseForDecisions
+          ? {
+              // DECIDE: the turn's last roll offers a push or resist.
+              pauseAfterResolve: (resolved: readonly HostGMTurnStep[]) =>
+                decisionKindOf(
+                  resolutionsOf(resultsOf([...resolved]), liveParty, fitd, rollUnder).at(-1)
+                ) !== undefined,
+            }
+          : {}),
       })
     );
     const { steps, narration, finishReason, outcome, toolsUsed } = turnResult;
@@ -963,77 +1135,7 @@ export async function runFrameTurn(
 
     const results = resultsOf(steps);
 
-    // Persisted combat is authoritative even when this turn also produced
-    // dialogue, shop, or rest output. Otherwise replay successful scene
-    // changes in tool order, so an earlier band cannot hide a later one.
-    const clearSceneBands = () => {
-      delete frame.dialogue;
-      delete frame.shop;
-      delete frame.rest;
-      frame.sceneType = "exploration";
-    };
-    for (const result of frame.combat ? [] : results) {
-      const combatStart = outputOf<{ outcome?: string }>([result], "start_combat");
-      const combatEnd = outputOf<{ outcome?: string }>([result], "end_combat");
-      if (
-        combatStart?.outcome === "combat_started" ||
-        (combatEnd && ["victory", "defeat", "fled"].includes(combatEnd.outcome ?? ""))
-      ) {
-        clearSceneBands();
-      }
-      const dialogueOut = outputOf<{
-        npcId: string;
-        npcName: string;
-        greeting: string;
-        responses: string[];
-        portrait?: string;
-      }>([result], "start_dialogue");
-      if (dialogueOut && Array.isArray(dialogueOut.responses)) {
-        const dialogue: FrameDialogue = {
-          npcId: dialogueOut.npcId,
-          npcName: dialogueOut.npcName,
-          npcPortraitUrl: dialogueOut.portrait ?? null,
-          text: dialogueOut.greeting,
-          responses: dialogueOut.responses.map((text, i) => ({ id: `r${i + 1}`, text })),
-        };
-        clearSceneBands();
-        frame.dialogue = dialogue;
-        frame.sceneType = "dialogue";
-      }
-
-      const shopOut = outputOf<BrowseShopOutput>([result], "browse_shop");
-      if (shopOut && Array.isArray(shopOut.items)) {
-        const shop: FrameShop = {
-          shopName: shopOut.shopName,
-          keeperName: shopOut.shopkeeperName ?? "Shopkeeper",
-          keeperPortraitUrl: null,
-          playerGold: shopOut.playerGold,
-          flavor: "",
-          items: shopOut.items.map((it) => ({
-            id: it.itemId,
-            name: it.name,
-            price: it.price ?? 0,
-            rarity: (it.rarity ?? "common") as FrameShop["items"][number]["rarity"],
-            blurb: it.description ?? "",
-          })),
-        };
-        clearSceneBands();
-        frame.shop = shop;
-        frame.sceneType = "shop";
-      }
-
-      const restOut = outputOf<{ summary: string }>([result], "take_rest");
-      if (restOut && typeof restOut.summary === "string") {
-        const rest: FrameRest = {
-          haven: frame.location ?? "Camp",
-          options: [],
-          campEvent: restOut.summary,
-        };
-        clearSceneBands();
-        frame.rest = rest;
-        frame.sceneType = "rest";
-      }
-    }
+    applySceneBands(frame, results);
 
     // Every roll is its own outcome beat; the narration beat (this frame)
     // keeps the last one so a client that reads only `frame` still shows it.
@@ -1048,17 +1150,7 @@ export async function runFrameTurn(
     // user/assistant conversation memory on later turns.
     frame.playerInput = input.text;
     if (actNumber !== undefined) frame.actNumber = actNumber;
-    // GM-curated affordances (#577 producer half). The executor used to
-    // fill `actions` with a static per-scene-type list, so outside combat
-    // the player got free text and nothing else. A `suggest_actions` call
-    // wins over the static list; combat still falls back to its verbs so a
-    // turn that forgets to curate is never actionless.
-    const curated = outputOf<{ actions?: GameFrame["actions"] }>(results, "suggest_actions");
-    if (curated?.actions?.length) {
-      frame.actions = curated.actions;
-    } else if (frame.sceneType === "combat" && frame.actions.length === 0) {
-      frame.actions = combatActions(fitd);
-    }
+    applyActions(frame, results, fitd);
 
     // Turn-1 scene art from the hook's deterministic scene card — it
     // reads the world-media DB, which covers packs whose location art
@@ -1066,6 +1158,70 @@ export async function runFrameTurn(
     // source).
     if (openingSceneCard?.imageUrl && frame.image.status !== "ready") {
       frame.image = { url: openingSceneCard.imageUrl, status: "ready" };
+    }
+
+    if (turnResult.paused) {
+      // ── DECIDE: pause the turn (#863 Phase 1, S3) ───────────────────
+      // NARRATE did not run. The outcome beats so far are the turn's
+      // result; the last carries the decision. They are saved as
+      // worldState.pendingTurn — not frameHistory, which keeps one entry per
+      // committed turn — and the turn commits when resumePendingTurn runs.
+      const awaiting = awaitingFor(lastResolution, frame);
+      if (!awaiting) {
+        throw new Error(`Turn ${turn} paused on a roll that offers no decision`);
+      }
+      frame.narration = "";
+      const outcomeBeats = turnBeatsOf(frame, resolutions).slice(0, -1);
+      outcomeBeats[outcomeBeats.length - 1] = {
+        ...outcomeBeats[outcomeBeats.length - 1],
+        awaiting,
+      };
+      const { beats } = FrameTurnBeatsSchema.parse({ turn, beats: outcomeBeats });
+      const pendingTurn = PendingTurnSchema.parse({
+        turn,
+        phase: "decide",
+        requestId,
+        awaiting,
+        beats,
+        toolResults: results.map(pendingToolResultOf),
+      });
+
+      commitSpan = turnSpan.runInContext(() =>
+        startChildSpan("frame:commit", { "frame.phase": "DECIDE" })
+      );
+      // The same revision-checked write a committed turn makes, under the
+      // turn's fence. frameTurn does not move: the turn is not over.
+      await ctx.sessions.mutate(sessionId, (current) => {
+        current.worldState = { ...(current.worldState ?? {}), pendingTurn };
+      });
+      endChildSpan(commitSpan, "ok");
+      commitSpan = null;
+      publishRemainingBeats(resolutions);
+
+      publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
+        requestId,
+        turnToken,
+        turn,
+        status: "ok",
+      });
+      trainingTurn?.finish({
+        outcome,
+        finishReason,
+        stepCount: steps.length,
+        stepCap: FRAME_GM_STEP_CAP,
+        toolsUsed,
+      });
+      turnSpan.span.setAttributes({
+        "chat.steps": steps.length,
+        "chat.finish_reason": finishReason,
+        "chat.tools_used": toolsUsed.join(",") || "(none)",
+        "chat.turn_outcome": outcome,
+        "frame.paused": awaiting.kind,
+        "frame.ms_to_frame": Math.round(performance.now() - turnStartedAt),
+      });
+      endChatTurnSpan(turnSpan.span, "ok");
+      // The last beat stands in for the frame: it is what the player answers.
+      return { frame: beats[beats.length - 1], beats };
     }
 
     // Persist counter + the played frame ONLY on success — failed turns
@@ -1209,6 +1365,226 @@ export async function runFrameTurn(
       }
       endChatTurnSpan(turnSpan.span, err);
     }
+    throw err;
+  }
+}
+
+/**
+ * The turn's results as NARRATE reads them on resume: the RESOLVE transcript
+ * is gone, so each tool result is restated, in call order, as the GM's own
+ * record of what it resolved.
+ */
+function resolvedRecord(results: readonly PendingTurn["toolResults"][number][]): string {
+  const lines = results.map((r) => `- ${r.toolName}: ${JSON.stringify(r.output ?? null)}`);
+  return ["[resolved this turn — tool results, in call order]", ...lines].join("\n");
+}
+
+/**
+ * Resume a turn paused at DECIDE (#863 Phase 1, S3) and commit it.
+ *
+ * Runs NARRATE alone over the paused turn's tool results plus
+ * `extraToolResults` (what the decision ran — a push or a resist), then
+ * commits exactly as a turn that never paused does: the narration frame
+ * appended to frameHistory, the turn's beats (the paused outcome beats, the
+ * decision answered, then the narration beat) in turnBeats, frameTurn
+ * advanced — and `pendingTurn` cleared in the same write. The write refuses
+ * to land if the stored pendingTurn is no longer this one.
+ *
+ * Throws when the port cannot narrate on its own, when the session is gone,
+ * and when NARRATE fails (nothing is committed; the turn stays paused).
+ */
+export async function resumePendingTurn(
+  session: SessionState,
+  pendingTurn: PendingTurn,
+  extraToolResults: readonly PendingTurn["toolResults"][number][] = [],
+  options: ResumePendingTurnOptions = {}
+): Promise<FrameTurnResult> {
+  const turnStartedAt = performance.now();
+  const sessionId = session.metadata.id;
+  const paused = PendingTurnSchema.parse(pendingTurn);
+  const { turn } = paused;
+
+  const turnPort = options.turnPort ?? createApiSdkGMTurnPort(getModel(undefined, "orchestrator"));
+  if (!turnPort.narrate) {
+    throw new Error(`The ${turnPort.transport} turn port cannot resume a paused turn`);
+  }
+  const narratePort = turnPort.narrate.bind(turnPort);
+
+  const unfencedCtx = createSqliteToolContext();
+  const ctx = {
+    ...createSqliteToolContext({ writeFence: options.writeFence }),
+    sessionId,
+    abortSignal: options.signal,
+    loadedSkills: new Set<string>(),
+  };
+  const worldPackId = session.worldPackId ?? undefined;
+  const rules = (await ctx.getRules(session)) as RulesContext;
+  const fitd = getFitd(rules);
+
+  const { stableSystem, perTurnSystem } = await frameSystemPrompt({
+    sessionId,
+    session,
+    ctx,
+    worldPackId,
+    fitd,
+    framingContext: null,
+  });
+
+  const firstBeat = paused.beats[0];
+  const playerInput = firstBeat.playerInput ?? "(the player acts)";
+  const results = [...paused.toolResults, ...extraToolResults];
+  const messages = frameMemoryMessages((session.worldState ?? {}) as Record<string, unknown>);
+  messages.push({ role: "user", content: playerInput });
+  messages.push({ role: "assistant", content: resolvedRecord(results) });
+
+  // ── Streaming plumbing (prose only: the beats already went out) ─────
+  const turnToken = randomUUID();
+  const requestId = options.requestId ?? turnToken;
+  const channel = frameChatChannel(sessionId);
+  const publishStreamEvent = <T>(type: string, payload: T): void => {
+    try {
+      getEventBus().publish(
+        channel,
+        createEvent(type, channel, payload, { type: "server" }, sessionId)
+      );
+    } catch (err) {
+      console.warn(`[frame-executor] failed to publish ${type}:`, err);
+    }
+  };
+  let pendingDelta = "";
+  let lastFlushAt = 0;
+  let flushTimer: ReturnType<typeof setTimeout> | null = null;
+  const flushDelta = (): void => {
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    if (!pendingDelta) return;
+    const payload: FrameNarrationDeltaPayload = { requestId, turnToken, delta: pendingDelta };
+    pendingDelta = "";
+    lastFlushAt = Date.now();
+    publishStreamEvent(FrameStreamEventTypes.NARRATION_DELTA, payload);
+  };
+  const queueDelta = (chunk: string): void => {
+    pendingDelta += chunk;
+    if (flushTimer) return;
+    const elapsed = Date.now() - lastFlushAt;
+    if (elapsed >= DELTA_FLUSH_INTERVAL_MS) flushDelta();
+    else flushTimer = setTimeout(flushDelta, DELTA_FLUSH_INTERVAL_MS - elapsed);
+  };
+
+  publishStreamEvent<FrameTurnStartedPayload>(FrameStreamEventTypes.TURN_STARTED, {
+    requestId,
+    turnToken,
+    turn,
+  });
+
+  let turnSpan: ReturnType<typeof startChatTurnSpan> | null = null;
+  try {
+    turnSpan = startChatTurnSpan(sessionId, {
+      "chat.phase": "gameplay",
+      "chat.transport": "frame",
+      "frame.turn": turn,
+      "frame.resumed": paused.awaiting.kind,
+      ...(worldPackId ? { "chat.world_pack_id": worldPackId } : {}),
+    });
+    setSpanIO(turnSpan.span, { input: playerInput });
+    setTraceIO(turnSpan.span, { input: playerInput });
+
+    const { narration, finishReason } = await turnSpan.runInContext(() =>
+      narratePort({
+        system: { stable: stableSystem, perTurn: perTurnSystem },
+        messages,
+        toolContext: ctx,
+        signal: options.signal,
+        stream: { delta: queueDelta, flush: flushDelta },
+        turn,
+      })
+    );
+
+    // The narration beat, projected from the state the decision left.
+    const frame = await projectGameFrame(sessionId, { turn });
+    if (!frame) throw new Error(`Session disappeared during turn: ${sessionId}`);
+    // Same frame id the paused beats were cut from, so `${id}-b${n}` holds.
+    frame.id = firstBeat.id.replace(/-b\d+$/, "");
+    applySceneBands(frame, results);
+    const lastResolution = paused.beats.at(-1)?.resolution;
+    if (lastResolution) frame.resolution = lastResolution;
+    frame.narration = narration || "The moment passes in silence.";
+    frame.playerInput = playerInput;
+    if (firstBeat.actNumber !== undefined) frame.actNumber = firstBeat.actNumber;
+    applyActions(frame, results, fitd);
+
+    const fresh = await ctx.sessions.get(sessionId);
+    const sceneArt = requestSceneArt({ ...unfencedCtx, sessionId }, frame, {
+      sessionId,
+      worldPackId: worldPackId ?? null,
+      locationId:
+        (fresh as { currentLocationId?: string } | null)?.currentLocationId ??
+        (session as { currentLocationId?: string }).currentLocationId ??
+        null,
+    });
+
+    frame.beatKind = "narration";
+    // The decision is answered: the committed beats wait on nothing, and
+    // share the narration beat's scene slot so scene art settles them all.
+    const outcomes = paused.beats.map(
+      ({ awaiting: _answered, ...beat }): GameFrame => ({
+        ...beat,
+        image: { ...frame.image },
+      })
+    );
+    const { beats } = FrameTurnBeatsSchema.parse({ turn, beats: [...outcomes, frame] });
+
+    await ctx.sessions.mutate(sessionId, (current) => {
+      const currentWorld = current.worldState ?? {};
+      if (currentWorld.pendingTurn?.requestId !== paused.requestId) {
+        throw new Error(`Turn ${turn} is no longer paused on request ${paused.requestId}`);
+      }
+      const priorHistory = Array.isArray(currentWorld.frameHistory)
+        ? (currentWorld.frameHistory as GameFrame[])
+        : [];
+      const frameHistory = [...priorHistory.filter((f) => f.id !== frame.id), frame].slice(
+        -FRAME_HISTORY_CAP
+      );
+      const turnBeats = capTurnBeats(currentWorld.turnBeats, frameHistory, turn, beats);
+      const { pendingTurn: _resumed, ...rest } = currentWorld;
+      current.worldState = {
+        ...rest,
+        frameTurn: turn,
+        lastFrame: frame,
+        frameHistory,
+        turnBeats,
+      };
+    });
+
+    sceneArt?.start();
+    publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
+      requestId,
+      turnToken,
+      turn,
+      status: "ok",
+    });
+    turnSpan.span.setAttributes({
+      "chat.finish_reason": finishReason,
+      "frame.ms_to_frame": Math.round(performance.now() - turnStartedAt),
+    });
+    setSpanIO(turnSpan.span, { output: frame.narration });
+    setTraceIO(turnSpan.span, { output: frame.narration });
+    endChatTurnSpan(turnSpan.span, "ok");
+    return { frame, beats };
+  } catch (err) {
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
+      requestId,
+      turnToken,
+      turn,
+      status: "error",
+    });
+    if (turnSpan) endChatTurnSpan(turnSpan.span, err);
     throw err;
   }
 }

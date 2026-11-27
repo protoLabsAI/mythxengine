@@ -52,6 +52,8 @@ export interface PortableClue {
  */
 export interface CluesSession {
   worldState: {
+    // The open world-state bag: other keys (e.g. pendingTurn) ride along.
+    [key: string]: unknown;
     portableClues?: PortableClue[];
     investigations?: Array<{ evidence: Array<{ id: string }> }>;
   };

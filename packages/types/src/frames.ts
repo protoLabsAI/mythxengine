@@ -516,3 +516,42 @@ export const FrameTurnBeatsSchema = z.object({
   beats: z.array(GameFrameSchema).min(1),
 });
 export type FrameTurnBeats = z.infer<typeof FrameTurnBeatsSchema>;
+
+/**
+ * One tool result the paused turn's RESOLVE produced, in call order. The
+ * output is whatever the tool returned — NARRATE reads it back as the
+ * turn's mechanical record, so it is kept verbatim rather than reshaped.
+ */
+export const PendingTurnToolResultSchema = z
+  .object({
+    toolCallId: z.string().optional(),
+    toolName: z.string(),
+    output: z.unknown().optional(),
+  })
+  .strict();
+export type PendingTurnToolResult = z.infer<typeof PendingTurnToolResultSchema>;
+
+/**
+ * A turn paused at DECIDE (#863 Phase 1, S3): RESOLVE ended on a roll the
+ * player can push or resist, so NARRATE waits for their answer. Saved as
+ * `worldState.pendingTurn` in the same write that commits the beats so far;
+ * the last beat carries `awaiting`, the same decision this records. Resuming
+ * narrates over `beats` + `toolResults` (plus the decision's own results),
+ * commits the turn and clears it. No connection is held while it waits.
+ */
+export const PendingTurnSchema = z
+  .object({
+    /** The frame turn that paused; it commits under this number on resume. */
+    turn: z.number().int().positive(),
+    phase: z.literal("decide"),
+    /** The turn request that paused, settled as completed with `beats`. */
+    requestId: z.string(),
+    /** The decision the turn waits on (also on the last beat). */
+    awaiting: FrameAwaitingSchema,
+    /** The outcome beats committed so far, in order; the last awaits. */
+    beats: z.array(GameFrameSchema).min(1),
+    /** RESOLVE's tool results, in call order. */
+    toolResults: z.array(PendingTurnToolResultSchema),
+  })
+  .strict();
+export type PendingTurn = z.infer<typeof PendingTurnSchema>;

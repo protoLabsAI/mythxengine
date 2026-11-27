@@ -14,6 +14,7 @@ import type {
 } from "../game/index.js";
 import type { RNGState, CombatState } from "../game/index.js";
 import { createInitialGameTime } from "../game/index.js";
+import type { PendingTurn } from "../frames.js";
 
 /**
  * Generation manifest step status
@@ -278,6 +279,19 @@ export interface PacingState {
 }
 
 /**
+ * The session's open-ended world-state bag. Keys the frame loop owns are
+ * typed here; everything else stays `unknown` to its readers.
+ */
+export interface SessionWorldState {
+  [key: string]: unknown;
+  /**
+   * A frame turn paused at DECIDE, waiting on the player's push or resist
+   * answer (#863 Phase 1, S3). Absent when no turn is paused.
+   */
+  pendingTurn?: PendingTurn;
+}
+
+/**
  * Full session state for persistence
  */
 export interface SessionState {
@@ -301,7 +315,7 @@ export interface SessionState {
 
   // Flags and world state
   flags: string[];
-  worldState: Record<string, unknown>;
+  worldState: SessionWorldState;
 
   // Game time tracking
   gameTime: GameTime;
