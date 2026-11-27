@@ -30,7 +30,7 @@ export function GameMenuPanel() {
         onClick={handleExitToHome}
         className="w-full px-4 py-2 font-pixel text-[length:var(--typo-label)] tracking-wider text-left"
         style={{
-          background: "var(--destructive, #991b1b)",
+          background: "var(--destructive)",
           color: "var(--destructive-foreground, #fff)",
           border: "2px solid var(--primary)",
         }}
