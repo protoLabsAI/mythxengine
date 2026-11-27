@@ -1,0 +1,220 @@
+"use client";
+
+/**
+ * BeatReel — one turn's beats stacked in the narration frame (#863 Phase 1).
+ *
+ * KJ's call (2026-11-12, #863 comment 7206544838): every beat of a turn stays
+ * on screen, one under another, in commit order: the stakes line, the outcome
+ * card(s), the collapsed line of a resolved decision, then the prose. No
+ * auto-advance, no tap-to-page.
+ *
+ * - **Stakes** beats are one attempt line plus GlyphKit's StakesChips.
+ * - **Outcome** beats are the existing OutcomeCard, unchanged.
+ * - **Narration** beats (and the other prose-shaped kinds: consequence,
+ *   activity, reveal) are prose. `streamingText` is the narration beat still
+ *   arriving; it renders last with the ▌ cursor, as FrameSurface's streaming
+ *   branch does.
+ * - **A resolved decision** — a beat whose `awaiting` was followed by more
+ *   beats — collapses to one line under it ("Pushed · +1d6 · 2 stress"). An
+ *   open decision (the last beat's `awaiting`) adds nothing here: the
+ *   DecisionPanel docks in the action-bar slot. A stakes confirm needs no
+ *   line of its own; the stakes line already is its collapsed form.
+ *
+ * History paging: with `focusedIndex` set, every other beat dims one opacity
+ * step. No banner, no new colour, no per-mechanic chip or label.
+ *
+ * Accessibility: one polite live region announces each committed beat (the
+ * last one). Streaming text is not in it, so it is not read token by token.
+ *
+ * Presentational only: the page owns beats, paging and the decision panel.
+ */
+
+import React from "react";
+import { StakesChips, useReducedMotion } from "@mythxengine/glyphkit";
+import type { FrameAwaiting, GameFrame, OutcomeTier } from "@mythxengine/types";
+import { OutcomeCard } from "./OutcomeCard";
+
+/** How the player answered a decision: the panel's commit or decline button. */
+export type BeatDecisionChoice = "commit" | "decline";
+
+export interface BeatReelProps {
+  /** The turn's committed beats, in commit order. */
+  beats: GameFrame[];
+  /** History paging: the beat being looked at. The others dim. */
+  focusedIndex?: number;
+  /** Prose of the narration beat still streaming in. */
+  streamingText?: string;
+  /**
+   * The player's answer per `decisionId`, for collapsing resolved decisions.
+   * A push needs none: a later outcome carrying `resolution.pushed` says it
+   * was taken.
+   */
+  choices?: Record<string, BeatDecisionChoice>;
+  /** Force reduced motion (stories); defaults to the OS preference. */
+  reducedMotion?: boolean;
+  className?: string;
+}
+
+const TIER_LABEL: Record<OutcomeTier, string> = {
+  critical_success: "Critical success",
+  success: "Success",
+  partial: "Partial",
+  failure: "Failure",
+  critical_failure: "Critical failure",
+};
+
+const PROSE =
+  "break-words whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)] [overflow-wrap:anywhere]";
+
+/** One beat's dim state: the opacity step, and nothing else. */
+const DIMMED = "opacity-40";
+
+function stressLabel(n: number): string {
+  return `${n} stress`;
+}
+
+/** The collapsed one-liner for a decision the turn has moved past. */
+export function decisionLine(
+  awaiting: FrameAwaiting,
+  later: GameFrame[],
+  choice: BeatDecisionChoice | undefined
+): string | null {
+  switch (awaiting.kind) {
+    case "stakes_confirm":
+      return null;
+    case "push": {
+      const pushed = choice ?? (later.some((b) => b.resolution?.pushed) ? "commit" : "decline");
+      return pushed === "commit"
+        ? `Pushed · +${awaiting.bonusDice}d6 · ${stressLabel(awaiting.stressCost)}`
+        : "Accepted the roll";
+    }
+    case "resist": {
+      const range =
+        awaiting.stressMin === awaiting.stressMax
+          ? stressLabel(awaiting.stressMin)
+          : `${awaiting.stressMin}–${awaiting.stressMax} stress`;
+      if (choice === "commit") return `Resisted · ${awaiting.severity} · ${range}`;
+      if (choice === "decline") return `Took the hit · ${awaiting.severity}`;
+      return `Resist · ${awaiting.severity}`;
+    }
+    case "bargain": {
+      const cost = [
+        awaiting.cost.stress ? stressLabel(awaiting.cost.stress) : null,
+        awaiting.cost.clockTicks ? `${awaiting.cost.clockTicks} tick` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      if (choice === "commit") return cost ? `Took the bargain · ${cost}` : "Took the bargain";
+      if (choice === "decline") return "Refused the bargain";
+      return "Bargain";
+    }
+  }
+}
+
+/** The attempt and stakes a stakes beat shows. */
+function stakesOf(beat: GameFrame) {
+  if (beat.awaiting?.kind === "stakes_confirm") {
+    return { attempt: beat.awaiting.attempt, stakes: beat.awaiting.stakes };
+  }
+  return { attempt: beat.playerInput ?? beat.narration, stakes: undefined };
+}
+
+/** What the live region says when a beat commits. */
+function announcementOf(beat: GameFrame): string {
+  switch (beat.beatKind) {
+    case "stakes":
+      return stakesOf(beat).attempt;
+    case "outcome":
+      return beat.resolution
+        ? `${TIER_LABEL[beat.resolution.tier]}. ${beat.resolution.summary}`
+        : beat.narration;
+    default:
+      return beat.narration;
+  }
+}
+
+function BeatBody({ beat }: { beat: GameFrame }) {
+  switch (beat.beatKind) {
+    case "stakes": {
+      const { attempt, stakes } = stakesOf(beat);
+      return (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-pixel text-[9px] uppercase tracking-widest text-[var(--foreground)]">
+            {attempt}
+          </span>
+          {stakes && <StakesChips variant="chips" stakes={stakes} />}
+        </div>
+      );
+    }
+    case "outcome":
+      return beat.resolution ? (
+        <OutcomeCard resolution={beat.resolution} resistCost={beat.stressCosts?.resist} />
+      ) : null;
+    default:
+      return beat.narration ? <p className={PROSE}>{beat.narration}</p> : null;
+  }
+}
+
+export function BeatReel({
+  beats,
+  focusedIndex,
+  streamingText,
+  choices,
+  reducedMotion,
+  className,
+}: BeatReelProps) {
+  const prefersReduced = useReducedMotion();
+  const reduced = reducedMotion ?? prefersReduced;
+  const paging = focusedIndex !== undefined;
+  const streaming = streamingText !== undefined;
+  const last = beats.at(-1);
+
+  return (
+    <div className={`flex flex-col gap-3 font-mono ${className ?? ""}`}>
+      <ol className="flex flex-col gap-3">
+        {beats.map((beat, i) => {
+          const later = beats.slice(i + 1);
+          const resolved = beat.awaiting && (later.length > 0 || streaming);
+          const line =
+            resolved && beat.awaiting
+              ? decisionLine(beat.awaiting, later, choices?.[beat.awaiting.decisionId])
+              : null;
+          const dim = paging && i !== focusedIndex;
+          return (
+            <li
+              key={beat.id}
+              data-beat-kind={beat.beatKind ?? "narration"}
+              aria-current={paging && i === focusedIndex ? "true" : undefined}
+              className={`flex flex-col gap-2 ${dim ? DIMMED : ""} ${
+                reduced ? "" : "motion-safe:transition-opacity motion-safe:duration-200"
+              }`}
+            >
+              <BeatBody beat={beat} />
+              {line && (
+                <p
+                  data-decision-line
+                  className="font-pixel text-[8px] uppercase tracking-widest text-[var(--foreground-muted)]"
+                >
+                  {line}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+
+      {streaming && (
+        <p className={`${PROSE} ${paging ? DIMMED : ""}`} data-streaming>
+          {streamingText}
+          <span aria-hidden="true" className={reduced ? "" : "motion-safe:animate-pulse"}>
+            ▌
+          </span>
+        </p>
+      )}
+
+      <div role="status" aria-live="polite" className="sr-only">
+        {last ? announcementOf(last) : ""}
+      </div>
+    </div>
+  );
+}
