@@ -9,8 +9,7 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { Icon, Spinner } from "@mythxengine/glyphkit";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
+import { Button, Icon, Spinner } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";
@@ -144,19 +143,14 @@ export function CharacterSelect({ sessionId, worldPackId, onComplete }: Characte
             </p>
           )}
           <div className="flex justify-end">
-            <PixelButton
+            <Button
               onClick={handleCreate}
               disabled={!selectedId || creating}
-              className={cn(
-                "px-6 py-2 font-pixel text-[length:var(--typo-body)]",
-                "border-2 rounded-none inline-flex items-center gap-2",
-                selectedId && !creating
-                  ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]"
-                  : "bg-[var(--surface)] text-[var(--foreground-muted)] border-[var(--foreground-muted)]/30 cursor-not-allowed"
-              )}
+              pixelFont
+              className="gap-2"
             >
               {creating ? "Creating..." : "Join Adventure"}
-            </PixelButton>
+            </Button>
           </div>
         </div>
       </PixelWindow>

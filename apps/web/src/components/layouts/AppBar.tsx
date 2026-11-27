@@ -22,7 +22,7 @@
  *       { label: world.name },
  *     ]}
  *     actions={
- *       <PixelButton onClick={onStart}>Start Session</PixelButton>
+ *       <Button onClick={onStart}>Start Session</Button>
  *     }
  *   />
  *   <WorldBrowser ... />
