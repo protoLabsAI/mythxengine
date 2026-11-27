@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Popover } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { typo } from "@/lib/styles";
 
@@ -42,47 +43,45 @@ export function TraumaBadge({ trauma, compact = false, className }: TraumaBadgeP
   if (compact) {
     return (
       <div className={cn("relative", className)}>
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
+        <Popover
+          open={expanded}
+          onOpenChange={setExpanded}
+          placement="bottom"
           className={cn(
-            typo.label,
-            "flex items-center gap-1 px-1.5 py-0.5 cursor-pointer",
-            "border border-[var(--error)]/40"
+            "left-auto right-0 translate-x-0 mt-1 min-w-[200px] max-w-[320px]",
+            "border border-[var(--error)]/40 p-2",
+            "bg-[var(--surface)] shadow-none"
           )}
-          style={{
-            color: "var(--error)",
-            background: "var(--error-bg, rgba(255,0,0,0.1))",
-          }}
-          aria-label={`${trauma.length} trauma — click to expand`}
+          trigger={
+            <button
+              type="button"
+              className={cn(
+                typo.label,
+                "flex items-center gap-1 px-1.5 py-0.5 cursor-pointer",
+                "border border-[var(--error)]/40 bg-[var(--error)]/10"
+              )}
+              style={{ color: "var(--error)" }}
+              aria-label={`${trauma.length} trauma — click to expand`}
+            >
+              <span aria-hidden>⚱</span>
+              <span>{trauma.length}</span>
+            </button>
+          }
         >
-          <span aria-hidden>⚱</span>
-          <span>{trauma.length}</span>
-        </button>
-        {expanded && (
-          <div
-            className={cn(
-              "absolute z-10 mt-1 right-0 min-w-[200px] max-w-[320px]",
-              "border border-[var(--error)]/40 p-2",
-              "bg-[var(--surface)]"
-            )}
-            role="dialog"
-          >
-            <div className={cn(typo.label, "mb-1 text-[var(--error)]")}>Trauma</div>
-            <ul className="space-y-1">
-              {trauma.map((t) => (
-                <li key={t.id}>
-                  <div className={cn(typo.bodyPixel, "text-[var(--foreground)]")}>{t.name}</div>
-                  {t.description && (
-                    <div className={cn(typo.label, "text-[var(--foreground-muted)]")}>
-                      {t.description}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+          <div className={cn(typo.label, "mb-1 text-[var(--error)]")}>Trauma</div>
+          <ul className="space-y-1">
+            {trauma.map((t) => (
+              <li key={t.id}>
+                <div className={cn(typo.bodyPixel, "text-[var(--foreground)]")}>{t.name}</div>
+                {t.description && (
+                  <div className={cn(typo.label, "text-[var(--foreground-muted)]")}>
+                    {t.description}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Popover>
       </div>
     );
   }

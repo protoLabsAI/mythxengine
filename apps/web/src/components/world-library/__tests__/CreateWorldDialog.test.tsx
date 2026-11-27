@@ -142,4 +142,39 @@ describe("CreateWorldDialog", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(calls.length).toBe(0);
   });
+
+  it("Escape calls onClose when idle", () => {
+    const onClose = vi.fn();
+    render(<CreateWorldDialog open={true} onClose={onClose} onCreated={vi.fn()} />);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not close on Escape, Cancel or the close button while a create is in flight", async () => {
+    const onClose = vi.fn();
+    // Never resolves: the submit stays in flight for the rest of the test.
+    setupFetch(() => new Promise<Response>(() => {}));
+
+    render(<CreateWorldDialog open={true} onClose={onClose} onCreated={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/name/i), { target: { value: "Saltmarch" } });
+    fireEvent.click(screen.getByRole("button", { name: /create world/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /creating/i })).toBeInTheDocument();
+    });
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^close$/i }));
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("names the dialog by its New World title", () => {
+    render(<CreateWorldDialog open={true} onClose={vi.fn()} onCreated={vi.fn()} />);
+    expect(screen.getByRole("dialog", { name: "New World" })).toBeInTheDocument();
+  });
 });
