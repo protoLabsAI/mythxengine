@@ -1153,8 +1153,8 @@ export async function runFrameTurn(
       status: "ok",
     });
 
-    // Narration recovery does not change why the tool loop stopped. Preserve
-    // actual provider termination and cap exhaustion for downstream consumers.
+    // `finishReason` is NARRATE's (the turn's last port call); `outcome` keeps
+    // RESOLVE's cap exhaustion ("capped") for downstream consumers.
     trainingTurn?.finish({
       outcome,
       finishReason,
