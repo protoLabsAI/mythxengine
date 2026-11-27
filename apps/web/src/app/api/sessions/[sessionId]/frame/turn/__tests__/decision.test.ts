@@ -1,0 +1,434 @@
+/**
+ * POST /frame/turn/decision (#863 Phase 1, S3b): a turn paused at DECIDE is
+ * answered with push, resist or accept, then narrated and committed as one
+ * turn. A stale or mismatched decision is a 409 that changes nothing; a
+ * malformed body is a 400.
+ *
+ * Real SQLite, real shared tools, real request ledger, real frame projection
+ * and history route — only the model is scripted.
+ */
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { MockLanguageModelV3 } from "ai/test";
+import { randomUUID } from "node:crypto";
+import { rmSync } from "node:fs";
+import {
+  CharacterInventorySchema,
+  createEmptyPsychology,
+  createEmptySession,
+  PendingTurnSchema,
+  type GameFrame,
+  type SessionState,
+} from "@mythxengine/types";
+import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
+import { issueSessionToken, SESSION_COOKIE_NAME } from "@/lib/session-token";
+
+const fixture = await vi.hoisted(async () => {
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const directory = mkdtempSync(join(tmpdir(), "mythx-frame-decision-"));
+  return {
+    directory,
+    dbPath: join(directory, "fixture.db"),
+    model: undefined as unknown,
+    publish: vi.fn(),
+  };
+});
+
+vi.mock("@/lib/data-paths", () => ({ DATA_DIR: fixture.directory, DB_PATH: fixture.dbPath }));
+vi.mock("@/lib/ai-provider", () => ({ getModel: () => fixture.model }));
+vi.mock("@mythxengine/agents/system-prompt", () => ({
+  buildSystemPromptParts: async () => ({ staticPart: "Fixture GM", dynamicPart: "" }),
+}));
+vi.mock("@mythxengine/agents", () => ({
+  startChatTurnSpan: () => ({
+    span: { setAttributes: vi.fn() },
+    runInContext: <T>(fn: () => T): T => fn(),
+  }),
+  endChatTurnSpan: vi.fn(),
+  startChildSpan: () => ({ setAttribute: vi.fn() }),
+  endChildSpan: vi.fn(),
+  setActiveSpanAttributes: vi.fn(),
+  setSpanIO: vi.fn(),
+  setTraceIO: vi.fn(),
+}));
+vi.mock("@/server/gm-turn/prompt-inputs", () => ({ buildGMTurnPromptInputs: async () => ({}) }));
+vi.mock("@/server/frames/scene-art", () => ({ requestSceneArt: vi.fn() }));
+vi.mock("@/server/frames/schedule-memory", () => ({ scheduleFrameMemory: vi.fn() }));
+vi.mock("@/server/eventBus", async (original) => ({
+  ...(await original<typeof import("@/server/eventBus")>()),
+  getEventBus: () => ({ publish: fixture.publish }),
+}));
+
+const { getSessionManager, getFrameTurnRequestManager } = await import("@/lib/sqlite-tool-context");
+const { runFrameTurn } = await import("@/server/frames/executor");
+const { createLedgerToolExecutor } = await import("@/server/frames/request-ledger");
+const { POST } = await import("../decision/route");
+const { GET: getHistory } = await import("@/app/api/sessions/[sessionId]/frame/history/route");
+
+type StreamPart =
+  Awaited<ReturnType<MockLanguageModelV3["doStream"]>>["stream"] extends ReadableStream<infer Part>
+    ? Part
+    : never;
+type ScriptStep = { text?: string; call?: { name: string; input: Record<string, unknown> } };
+
+function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
+  let step = 0;
+  const model = new MockLanguageModelV3({
+    doStream: async () => {
+      const next = script[step++];
+      if (!next) throw new Error("Unexpected extra model step");
+      const parts: StreamPart[] = [{ type: "stream-start", warnings: [] }];
+      if (next.text) {
+        parts.push(
+          { type: "text-start", id: "text" },
+          { type: "text-delta", id: "text", delta: next.text },
+          { type: "text-end", id: "text" }
+        );
+      }
+      if (next.call) {
+        parts.push({
+          type: "tool-call",
+          toolCallId: `tool-${step}`,
+          toolName: next.call.name,
+          input: JSON.stringify(next.call.input),
+        });
+      }
+      parts.push({
+        type: "finish",
+        finishReason: {
+          unified: next.call ? "tool-calls" : "stop",
+          raw: next.call ? "tool_calls" : "stop",
+        },
+        usage: {
+          inputTokens: { total: 5, noCache: 5, cacheRead: 0, cacheWrite: 0 },
+          outputTokens: { total: 5, text: 5, reasoning: 0 },
+        },
+      });
+      return {
+        stream: new ReadableStream<StreamPart>({
+          start(controller) {
+            for (const part of parts) controller.enqueue(part);
+            controller.close();
+          },
+        }),
+      };
+    },
+  });
+  fixture.model = model;
+  return model;
+}
+
+let sessionId: string;
+let counter = 0;
+beforeEach(async () => {
+  vi.clearAllMocks();
+  sessionId = `decision-${++counter}`;
+  const session = createEmptySession(sessionId, "Decision fixture");
+  // Fixed seed so the extreme roll fails the same way every run.
+  session.rng = { seed: 1, cursor: 0 };
+  session.characters.hero = {
+    id: "hero",
+    name: "Marlowe",
+    archetypeId: "scout",
+    abilities: { STR: 0, AGI: 0, WIT: 0, CON: 0 },
+    hp: { current: 7, max: 7 },
+    skills: [],
+    specialAbilities: [],
+    equipment: { weapons: [], armor: null, gear: [] },
+    inventory: CharacterInventorySchema.parse({ mode: "itemized", gold: 10 }),
+    conditions: [],
+    flags: [],
+    personality: [],
+    background: "Fixture scout",
+    psychology: createEmptyPsychology(),
+  };
+  await getSessionManager().create(session);
+});
+afterAll(() => {
+  closeSqliteConnections();
+  rmSync(fixture.directory, { recursive: true, force: true });
+});
+
+function stored(): SessionState {
+  return JSON.parse(getSessionState(getDb(fixture.dbPath), sessionId)!) as SessionState;
+}
+
+const roll = (): ScriptStep => ({
+  call: {
+    name: "roll_test",
+    input: { sessionId, characterId: "hero", ability: "WIT", difficulty: "extreme" },
+  },
+});
+const loadCombat: ScriptStep = { call: { name: "load_skill", input: { name: "combat-runner" } } };
+const harm = (): ScriptStep => ({
+  call: { name: "damage_character", input: { sessionId, characterId: "hero", amount: 2 } },
+});
+
+/** Play one turn as POST /frame/turn does, with the DECIDE pause on. */
+async function pauseTurn(script: ScriptStep[]) {
+  scriptedModel(script);
+  const ledger = getFrameTurnRequestManager();
+  const requestId = randomUUID();
+  const ownerToken = randomUUID();
+  await ledger.register({ requestId, sessionId, inputHash: "hash", expectedTurn: 0, ownerToken });
+  expect((await ledger.tryClaim(requestId, ownerToken)).kind).toBe("acquired");
+  const result = await runFrameTurn(
+    sessionId,
+    { text: "Pick the lock" },
+    {
+      requestId,
+      pauseForDecisions: true,
+      executeTool: createLedgerToolExecutor(ledger, requestId, ownerToken),
+      writeFence: { sessionId, operationId: requestId, ownerToken },
+    }
+  );
+  await ledger.complete(requestId, ownerToken, result);
+  return PendingTurnSchema.parse(stored().worldState.pendingTurn);
+}
+
+function decide(body: unknown): Promise<Response> {
+  return POST(
+    new Request(`http://localhost/api/sessions/${sessionId}/frame/turn/decision`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+    { params: Promise.resolve({ sessionId }) }
+  );
+}
+
+async function history(): Promise<{ frames: GameFrame[]; beats: Record<string, GameFrame[]> }> {
+  const token = await issueSessionToken({
+    sessionId,
+    playerId: "player-1",
+    isHost: true,
+    role: "pc",
+  });
+  const response = await getHistory(
+    new Request(`http://localhost/api/sessions/${sessionId}/frame/history`, {
+      headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` },
+    }),
+    { params: Promise.resolve({ sessionId }) }
+  );
+  expect(response.status).toBe(200);
+  return response.json();
+}
+
+function narratePrompt(model: MockLanguageModelV3): string {
+  expect(model.doStreamCalls).toHaveLength(1);
+  return JSON.stringify(model.doStreamCalls[0].prompt);
+}
+
+describe("POST /frame/turn/decision", () => {
+  it("push: runs push_roll, commits the upgraded outcome beat and a narration beat, clears pendingTurn", async () => {
+    const pending = await pauseTurn([roll(), {}]);
+    expect(pending.awaiting.kind).toBe("push");
+    const original = pending.beats.at(-1)!.resolution!;
+
+    const model = scriptedModel([{ text: "Marlowe leans on the pick." }]);
+    const response = await decide({
+      requestId: randomUUID(),
+      decisionId: pending.awaiting.decisionId,
+      choice: "push",
+    });
+    expect(response.status).toBe(200);
+    const { frame, beats } = (await response.json()) as { frame: GameFrame; beats: GameFrame[] };
+    expect(narratePrompt(model)).toContain("push_roll");
+
+    expect(beats.map((b) => b.beatKind)).toEqual(["outcome", "narration"]);
+    const pushed = beats[0].resolution!;
+    expect(pushed.pushed).toMatchObject({ stressCost: 2 });
+    expect(pushed.pushAvailable).toBe(false);
+    expect(pushed.roll.total).toBe(original.roll.total + pushed.pushed!.bonus);
+    expect(pushed.roll.margin).toBe(original.roll.margin! + pushed.pushed!.bonus);
+    expect(beats.every((b) => b.awaiting === undefined)).toBe(true);
+    expect(frame).toMatchObject({ narration: "Marlowe leans on the pick.", turn: pending.turn });
+    expect(frame.resolution).toEqual(pushed);
+
+    const session = stored();
+    expect(session.worldState).not.toHaveProperty("pendingTurn");
+    expect(session.worldState.frameTurn).toBe(pending.turn);
+    expect(session.characters.hero.stress?.current).toBe(2);
+    expect(beats[0].party.find((m) => m.id === "hero")?.stress?.current).toBe(2);
+
+    const { frames, beats: turnBeats } = await history();
+    expect(frames).toHaveLength(1);
+    expect(turnBeats[String(pending.turn)].map((b) => b.beatKind)).toEqual([
+      "outcome",
+      "narration",
+    ]);
+    expect(turnBeats[String(pending.turn)][0].resolution?.pushed).toEqual(pushed.pushed);
+  });
+
+  it("resist: runs resist_consequence on a resist offer and narrates", async () => {
+    const pending = await pauseTurn([loadCombat, roll(), harm(), {}]);
+    expect(pending.awaiting.kind).toBe("resist");
+
+    const model = scriptedModel([{ text: "Marlowe rolls with the blow." }]);
+    const response = await decide({
+      requestId: randomUUID(),
+      decisionId: pending.awaiting.decisionId,
+      choice: "resist",
+    });
+    expect(response.status).toBe(200);
+    const { frame, beats } = (await response.json()) as { frame: GameFrame; beats: GameFrame[] };
+    expect(narratePrompt(model)).toContain("resist_consequence");
+    expect(frame.narration).toBe("Marlowe rolls with the blow.");
+    expect(beats.map((b) => b.beatKind)).toEqual(["outcome", "narration"]);
+    expect(beats[0].resolution?.resistable).toBeUndefined();
+
+    const session = stored();
+    expect(session.worldState).not.toHaveProperty("pendingTurn");
+    expect(session.characters.hero.stress?.current).toBeGreaterThan(0);
+  });
+
+  it("accept: narrates with no tool call and spends nothing", async () => {
+    const pending = await pauseTurn([roll(), {}]);
+    const { characters, rng } = stored();
+    const before = characters.hero;
+
+    const model = scriptedModel([{ text: "The pick snaps." }]);
+    const response = await decide({
+      requestId: randomUUID(),
+      decisionId: pending.awaiting.decisionId,
+      choice: "accept",
+    });
+    expect(response.status).toBe(200);
+    const { beats } = (await response.json()) as { beats: GameFrame[] };
+    const prompt = narratePrompt(model);
+    expect(prompt).not.toContain("push_roll");
+    expect(prompt).not.toContain("resist_consequence");
+    expect(beats[0].resolution).toMatchObject({
+      tier: pending.beats[0].resolution!.tier,
+      pushAvailable: false,
+    });
+    expect(beats[0].resolution?.pushed).toBeUndefined();
+
+    const session = stored();
+    expect(session.worldState).not.toHaveProperty("pendingTurn");
+    expect(session.characters.hero.stress).toEqual(before.stress);
+    expect(session.rng).toEqual(rng);
+  });
+
+  it("replays a completed request instead of answering twice", async () => {
+    const pending = await pauseTurn([roll(), {}]);
+    scriptedModel([{ text: "Once." }]);
+    const body = {
+      requestId: randomUUID(),
+      decisionId: pending.awaiting.decisionId,
+      choice: "push",
+    };
+    const first = await decide(body);
+    expect(first.status).toBe(200);
+    const after = stored();
+
+    const again = await decide(body);
+    expect(again.status).toBe(200);
+    expect(again.headers.get("x-frame-request-replayed")).toBe("true");
+    expect(stored()).toEqual(after);
+  });
+
+  describe("409 leaves the session unchanged", () => {
+    it("an unknown decisionId", async () => {
+      await pauseTurn([roll(), {}]);
+      const before = stored();
+      const model = scriptedModel([]);
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: "not-the-decision",
+        choice: "push",
+      });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: "FRAME_DECISION_STALE" });
+      expect(model.doStreamCalls).toHaveLength(0);
+      expect(stored()).toEqual(before);
+    });
+
+    it("an already-used decisionId", async () => {
+      const pending = await pauseTurn([roll(), {}]);
+      scriptedModel([{ text: "Done." }]);
+      const first = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "accept",
+      });
+      expect(first.status).toBe(200);
+      const before = stored();
+
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "push",
+      });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: "FRAME_DECISION_STALE" });
+      expect(stored()).toEqual(before);
+    });
+
+    it("a choice that does not match the offer (resist on a push offer)", async () => {
+      const pending = await pauseTurn([roll(), {}]);
+      expect(pending.awaiting.kind).toBe("push");
+      const before = stored();
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "resist",
+      });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: "FRAME_DECISION_MISMATCH" });
+      expect(stored()).toEqual(before);
+    });
+
+    it("push on a resist offer", async () => {
+      const pending = await pauseTurn([loadCombat, roll(), harm(), {}]);
+      expect(pending.awaiting.kind).toBe("resist");
+      const before = stored();
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "push",
+      });
+      expect(response.status).toBe(409);
+      expect(stored()).toEqual(before);
+    });
+
+    it("no paused turn at all", async () => {
+      const before = stored();
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: randomUUID(),
+        choice: "accept",
+      });
+      expect(response.status).toBe(409);
+      expect(stored()).toEqual(before);
+    });
+  });
+
+  describe("400 on a malformed body", () => {
+    it.each([
+      ["missing choice", { requestId: randomUUID(), decisionId: "d" }],
+      ["unknown choice", { requestId: randomUUID(), decisionId: "d", choice: "bargain" }],
+      ["non-uuid requestId", { requestId: "r1", decisionId: "d", choice: "push" }],
+      ["empty decisionId", { requestId: randomUUID(), decisionId: "", choice: "push" }],
+      ["extra field", { requestId: randomUUID(), decisionId: "d", choice: "push", extra: 1 }],
+    ])("%s", async (_label, body) => {
+      await pauseTurn([roll(), {}]);
+      const before = stored();
+      const response = await decide(body);
+      expect(response.status).toBe(400);
+      expect(stored()).toEqual(before);
+    });
+  });
+
+  it("404 for an unknown session", async () => {
+    const response = await POST(
+      new Request("http://localhost/api/sessions/nope/frame/turn/decision", {
+        method: "POST",
+        body: JSON.stringify({ requestId: randomUUID(), decisionId: "d", choice: "accept" }),
+      }),
+      { params: Promise.resolve({ sessionId: "nope" }) }
+    );
+    expect(response.status).toBe(404);
+  });
+});
