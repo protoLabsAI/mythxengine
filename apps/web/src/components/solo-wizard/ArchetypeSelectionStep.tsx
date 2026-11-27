@@ -2,8 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { z } from "zod";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { Button, Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import type { ArchetypeData } from "./types";
@@ -103,7 +102,8 @@ export function ArchetypeCard({ archetype, selected, onClick }: ArchetypeCardPro
   }, []);
 
   return (
-    <PixelButton
+    <button
+      type="button"
       onClick={onClick}
       className={cn(
         pixelSurface,
@@ -199,7 +199,7 @@ export function ArchetypeCard({ archetype, selected, onClick }: ArchetypeCardPro
           )}
         </div>
       )}
-    </PixelButton>
+    </button>
   );
 }
 
@@ -317,17 +317,9 @@ export function ArchetypeSelectionStep({
           <p className="font-pixel text-[length:var(--typo-heading)] text-(--destructive) mb-4">
             {error}
           </p>
-          <PixelButton
-            onClick={handleRetry}
-            className={cn(
-              "px-4 py-2 font-pixel text-[length:var(--typo-body)]",
-              "bg-(--primary) text-(--primary-foreground)",
-              "border-2 border-(--primary)",
-              "rounded-none"
-            )}
-          >
+          <Button variant="default" pixelFont onClick={handleRetry}>
             Retry
-          </PixelButton>
+          </Button>
         </div>
       )}
 

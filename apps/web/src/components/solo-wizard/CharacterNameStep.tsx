@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { Button, Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import { Input } from "@/components/ui/input";
@@ -194,17 +193,16 @@ export function CharacterNameStep({
             <span className={cn(typo.bodyPixel, "text-(--foreground-muted)")}>
               Need inspiration?
             </span>
-            <PixelButton
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={onRefreshSuggestions}
               disabled={loadingSuggestions}
-              className={cn(
-                "text-(--foreground-muted) hover:text-(--foreground) bg-transparent border-none p-0",
-                loadingSuggestions && "animate-pixel-spin"
-              )}
+              className={cn(loadingSuggestions && "animate-pixel-spin")}
               aria-label="Refresh suggestions"
             >
               <Icon name="ui-refresh" size="sm" />
-            </PixelButton>
+            </Button>
           </div>
           <div className="flex flex-wrap gap-2">
             {suggestions.status === "loading" ? (
@@ -222,20 +220,15 @@ export function CharacterNameStep({
               </span>
             ) : (
               suggestions.names.map((name) => (
-                <PixelButton
+                <Button
                   key={name}
+                  variant="secondary"
+                  size="sm"
+                  pixelFont
                   onClick={() => handleSuggestionClick(name)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-none",
-                    typo.bodyPixel,
-                    "bg-(--surface-elevated) border border-(--foreground-muted)/30",
-                    "text-(--foreground-muted) hover:text-(--foreground)",
-                    "hover:border-(--primary)/50",
-                    "transition-none"
-                  )}
                 >
                   {name}
-                </PixelButton>
+                </Button>
               ))
             )}
           </div>
