@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { PixelButton, PixelCard, PixelMotion } from "@mythxengine/glyphkit/motion";
+import { Card } from "@mythxengine/glyphkit";
+import { PixelButton, PixelMotion } from "@mythxengine/glyphkit/motion";
 import type { InterruptFormProps } from "../types";
 import { cn } from "@/lib/utils";
 
@@ -96,15 +97,12 @@ export function CombatActionForm({ interrupt, onSubmit, onCancel }: InterruptFor
       {/* Action grid */}
       <div className="grid grid-cols-2 gap-2">
         {availableActions.map((action) => (
-          <PixelCard
+          <Card
             key={action.id}
             variant="selectable"
             selected={selectedAction === action.id}
             onClick={() => setSelectedAction(action.id)}
-            className={cn(
-              "p-3 bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none cursor-pointer",
-              selectedAction === action.id && "ring-2 ring-[var(--accent)]"
-            )}
+            className={cn("p-3", selectedAction === action.id && "ring-2 ring-[var(--accent)]")}
           >
             <div className="flex items-center gap-2 mb-1">
               <ActionIcon type={action.icon} />
@@ -117,7 +115,7 @@ export function CombatActionForm({ interrupt, onSubmit, onCancel }: InterruptFor
                 {action.description}
               </p>
             )}
-          </PixelCard>
+          </Card>
         ))}
       </div>
 
