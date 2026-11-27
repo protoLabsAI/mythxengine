@@ -126,6 +126,19 @@ export const FrameClockTickSchema = z.object({
 export type FrameClockTick = z.infer<typeof FrameClockTickSchema>;
 
 /**
+ * The five-tier outcome of a roll — shared by the resolution beat and the
+ * pending decisions that preview where a roll can land.
+ */
+export const OutcomeTierSchema = z.enum([
+  "critical_success",
+  "success",
+  "partial",
+  "failure",
+  "critical_failure",
+]);
+export type OutcomeTier = z.infer<typeof OutcomeTierSchema>;
+
+/**
  * The resolution beat — a direct projection of the roll_test / attack
  * envelope so the frame can stage the outcome (tier banner, named GM
  * move, clock ticks) instead of mulching it into narration. The frame
@@ -133,7 +146,7 @@ export type FrameClockTick = z.infer<typeof FrameClockTickSchema>;
  * resolved without dice.
  */
 export const FrameResolutionSchema = z.object({
-  tier: z.enum(["critical_success", "success", "partial", "failure", "critical_failure"]),
+  tier: OutcomeTierSchema,
   /** Diegetic one-liner from the envelope. */
   summary: z.string(),
   /** What was attempted, for the card header (e.g. "WIT · DC 14" or "Iron Knife vs Enforcer"). */
@@ -326,6 +339,105 @@ export type FrameCombat = z.infer<typeof FrameCombatSchema>;
 // GameFrame
 // ============================================================================
 
+// ============================================================================
+// Beats and pending decisions (#863 §3.2)
+// ============================================================================
+
+/**
+ * What a beat is in the phased turn. A turn commits a sequence of beats
+ * (INTENT → STAKES → RESOLVE → DECIDE → NARRATE → OFFER); each committed
+ * frame names which one it is so the client can stage it.
+ */
+export const BeatKindSchema = z.enum([
+  "stakes",
+  "outcome",
+  "consequence",
+  "narration",
+  "activity",
+  "reveal",
+]);
+export type BeatKind = z.infer<typeof BeatKindSchema>;
+
+/** Confirm the framed stakes before the dice roll. */
+const AwaitingStakesConfirmSchema = z
+  .object({
+    kind: z.literal("stakes_confirm"),
+    decisionId: z.string(),
+    actorId: z.string(),
+    /** One line of what is being tried. */
+    attempt: z.string(),
+    stakes: ActionStakesSchema,
+    /** What is tested, for the card header (e.g. "WIT · DC 14"). */
+    testLabel: z.string().optional(),
+    /** The best tier this roll can reach, when the world bounds it. */
+    bestReachableTier: OutcomeTierSchema.optional(),
+    /** Whether a bad outcome is certain to push the actor into trauma. */
+    traumaCertain: z.boolean(),
+  })
+  .strict();
+
+/** Offer to push a failed or partial roll for bonus dice at a stress cost. */
+const AwaitingPushSchema = z
+  .object({
+    kind: z.literal("push"),
+    decisionId: z.string(),
+    actorId: z.string(),
+    bonusDice: z.number().int(),
+    stressCost: z.number().int(),
+    /** The best tier the pushed roll can reach. */
+    bestReachableTier: OutcomeTierSchema,
+    /** Probability (0–1) of reaching `bestReachableTier` when pushing. */
+    bestReachOdds: z.number().min(0).max(1),
+    /** Whether paying the stress cost is certain to cause trauma. */
+    traumaCertain: z.boolean(),
+  })
+  .strict();
+
+/** Offer to resist a consequence by spending stress. */
+const AwaitingResistSchema = z
+  .object({
+    kind: z.literal("resist"),
+    decisionId: z.string(),
+    actorId: z.string(),
+    /** Severity of the consequence being resisted. */
+    severity: z.string(),
+    stressMin: z.number().int(),
+    stressMax: z.number().int(),
+    /** Whether resisting is certain to cause trauma. */
+    traumaCertain: z.boolean(),
+  })
+  .strict();
+
+/** A devil's bargain: a plain offer with a stated cost. No odds (KJ decision 4). */
+const AwaitingBargainSchema = z
+  .object({
+    kind: z.literal("bargain"),
+    decisionId: z.string(),
+    actorId: z.string(),
+    /** One plain sentence. */
+    offer: z.string(),
+    cost: z
+      .object({
+        stress: z.number().int().optional(),
+        clockId: z.string().optional(),
+        clockTicks: z.number().int().optional(),
+      })
+      .strict(),
+  })
+  .strict();
+
+/**
+ * The typed decision a beat is waiting on. The turn pauses on it until the
+ * player answers `decisionId`; `actorId` is the character the decision acts on.
+ */
+export const FrameAwaitingSchema = z.discriminatedUnion("kind", [
+  AwaitingStakesConfirmSchema,
+  AwaitingPushSchema,
+  AwaitingResistSchema,
+  AwaitingBargainSchema,
+]);
+export type FrameAwaiting = z.infer<typeof FrameAwaitingSchema>;
+
 export const GameFrameSchema = z.object({
   /** Stable id for this frame (frame-<turn>-<nonce>). */
   id: z.string(),
@@ -357,6 +469,18 @@ export const GameFrameSchema = z.object({
    * state-only projections, which belong to no committed turn.
    */
   actNumber: z.number().int().positive().optional(),
+  /**
+   * Which beat of the phased turn this frame is. Stamped by the turn
+   * executor on every beat it commits, so the client can stage the reel.
+   * Absent on state-only projections (turn 0 HUD frames), which are no beat.
+   */
+  beatKind: BeatKindSchema.optional(),
+  /**
+   * The decision this beat is waiting on, when the turn paused for the
+   * player (confirm stakes, push, resist, bargain). Absent when nothing
+   * is pending.
+   */
+  awaiting: FrameAwaitingSchema.optional(),
   party: z.array(CharacterSnapshotSchema),
   clocks: z.array(ClockSnapshotSchema).default([]),
   time: TimeSnapshotSchema.optional(),
@@ -385,3 +509,10 @@ export const GameFrameSchema = z.object({
   combat: FrameCombatSchema.optional(),
 });
 export type GameFrame = z.infer<typeof GameFrameSchema>;
+
+/** The response of one phased turn: the beats it committed, in order. */
+export const FrameTurnBeatsSchema = z.object({
+  turn: z.number(),
+  beats: z.array(GameFrameSchema).min(1),
+});
+export type FrameTurnBeats = z.infer<typeof FrameTurnBeatsSchema>;
