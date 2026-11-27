@@ -41,7 +41,8 @@ The API adapter retains the existing behavior:
   tool-disabled call over the RESOLVE transcript with the same system blocks,
   whose streamed text is the narration. Spans `frame:resolve` and
   `frame:narrate` carry `frame.phase` RESOLVE and NARRATE. A failed NARRATE
-  (not an abort) yields empty narration and the executor's fallback line;
+  fails the turn (aborted or not) and commits no frame, since partial prose
+  may already have streamed;
 - actual `finishReason`, capped outcome, step count, and tool-name reporting;
 - a flush before provider errors reach the executor, so live subscribers do not
   lose already approved narration.

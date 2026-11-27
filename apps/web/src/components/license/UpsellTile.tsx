@@ -14,7 +14,7 @@
  *     if (!isPaid(license)) {
  *       return <UpsellTile gate="generate_new_world" />;
  *     }
- *     return <PixelButton onClick={start}>Generate World</PixelButton>;
+ *     return <Button onClick={start}>Generate World</Button>;
  *   }
  *
  * Each gate has its own copy + microcopy keyed by `gate` so the tile
@@ -29,8 +29,7 @@
  */
 
 import { useState } from "react";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { Button, Icon } from "@mythxengine/glyphkit";
 import { LicenseActivationModal } from "./LicenseActivationModal";
 import { cn } from "@/lib/utils";
 
@@ -214,16 +213,14 @@ export function UpsellTile({ gate, title, body, className, compact }: UpsellTile
 
 function BuyButton({ compact }: { compact?: boolean }) {
   return (
-    <PixelButton
+    <Button
       variant="pixel"
+      size={compact ? "sm" : "default"}
       onClick={() => void openPricingPage()}
-      className={cn(
-        "font-pixel text-[length:var(--typo-body)]",
-        compact ? "px-3 py-1" : "px-4 py-1.5"
-      )}
+      className="font-pixel text-[length:var(--typo-body)]"
     >
       Buy lifetime · $19
-    </PixelButton>
+    </Button>
   );
 }
 

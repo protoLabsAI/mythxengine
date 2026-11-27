@@ -186,7 +186,7 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
     return (
       <Card
         ref={ref}
-        variant="selectable"
+        variant={onClick ? "selectable" : "default"}
         selected={isSelected}
         onClick={onClick}
         className={cn("p-2", className)}
@@ -226,7 +226,7 @@ export const ItemCard = forwardRef<HTMLDivElement, ItemCardProps>(function ItemC
   return (
     <Card
       ref={ref}
-      variant="selectable"
+      variant={onClick ? "selectable" : "default"}
       selected={isSelected}
       onClick={onClick}
       className={cn("p-3", className)}

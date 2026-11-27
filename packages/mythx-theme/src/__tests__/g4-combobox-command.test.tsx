@@ -17,6 +17,7 @@ import { Combobox, type ComboboxOption } from "../components/Combobox.js";
 import { Command, CommandDialog, type CommandItem } from "../components/Command.js";
 import { Dialog } from "../components/Dialog.js";
 import { AlertDialog } from "../components/AlertDialog.js";
+import { Popover } from "../components/Popover.js";
 
 afterEach(cleanup);
 
@@ -769,6 +770,74 @@ describe("Dialog — always traps focus", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Trapped dialog" })).toBeNull();
     expect(document.activeElement).toBe(opener); // focus returned
+  });
+});
+
+describe("Dialog — Escape closes only the topmost of stacked Dialogs", () => {
+  it("one Escape over two open Dialogs calls only the top Dialog's onClose", () => {
+    const onCloseBottom = vi.fn();
+    const onCloseTop = vi.fn();
+    render(
+      <>
+        <Dialog open onClose={onCloseBottom} aria-label="Bottom dialog">
+          <button>bottom action</button>
+        </Dialog>
+        <Dialog open onClose={onCloseTop} aria-label="Top dialog">
+          <button>top action</button>
+        </Dialog>
+      </>
+    );
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "top action" }));
+
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    expect(onCloseTop).toHaveBeenCalledTimes(1);
+    expect(onCloseBottom).not.toHaveBeenCalled();
+  });
+
+  it("closeOnEscape={false} on the top Dialog swallows Escape without closing the one beneath", () => {
+    const onCloseBottom = vi.fn();
+    const onCloseTop = vi.fn();
+    render(
+      <>
+        <Dialog open onClose={onCloseBottom} aria-label="Bottom dialog">
+          <button>bottom action</button>
+        </Dialog>
+        <Dialog open closeOnEscape={false} onClose={onCloseTop} aria-label="Top dialog">
+          <button>top action</button>
+        </Dialog>
+      </>
+    );
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    expect(onCloseTop).not.toHaveBeenCalled();
+    expect(onCloseBottom).not.toHaveBeenCalled();
+  });
+});
+
+describe("Popover in a Dialog — Escape closes only the Popover", () => {
+  it("with focus outside the popover, Escape #1 closes the popover, Escape #2 the dialog", async () => {
+    const user = userEvent.setup();
+    const onCloseDialog = vi.fn();
+    function Harness() {
+      const [popoverOpen, setPopoverOpen] = React.useState(true);
+      return (
+        <Dialog open onClose={onCloseDialog} aria-label="Host dialog">
+          <button>elsewhere</button>
+          <Popover open={popoverOpen} onOpenChange={setPopoverOpen} trigger={<button>more</button>}>
+            popover body
+          </Popover>
+        </Dialog>
+      );
+    }
+    render(<Harness />);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "elsewhere" }));
+    expect(screen.getByText("popover body")).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText("popover body")).toBeNull();
+    expect(onCloseDialog).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
+    expect(onCloseDialog).toHaveBeenCalledTimes(1);
   });
 });
 

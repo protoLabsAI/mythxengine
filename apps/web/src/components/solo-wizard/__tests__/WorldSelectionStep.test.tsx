@@ -63,6 +63,7 @@ describe("world picker Forge navigation", () => {
       )
     ).toEqual(["Amber Coast", "Birch Forest", "Create a world in the Forge"]);
     expect(screen.getByText("2 worlds")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Amber Coast" })).toHaveAttribute("type", "button");
     fireEvent.click(screen.getByRole("button", { name: "Amber Coast" }));
     expect(onSelect).toHaveBeenCalledExactlyOnceWith("a", "Amber Coast");
   });
@@ -96,7 +97,9 @@ describe("world picker Forge navigation", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, statusText: "Unavailable" }));
     render(<WorldSelectionStep selectedWorldId={null} onSelect={vi.fn()} />);
-    expect(await screen.findByRole("button", { name: "Retry" })).toBeVisible();
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    expect(retry).toBeVisible();
+    expect(retry).toHaveAttribute("type", "button");
     expect(screen.queryByText("No worlds yet")).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });

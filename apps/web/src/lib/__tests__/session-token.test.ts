@@ -87,8 +87,12 @@ describe("session-token", () => {
 
     it("returns null for tampered token", async () => {
       const token = await issueSessionToken(makePayload());
-      // Flip a character in the signature
-      const tampered = token.slice(0, -2) + "xx";
+      // Flip the first signature character to a different one. (Overwriting
+      // the last chars is flaky: the final base64url char carries unused
+      // padding bits, and the "replacement" can equal the original.)
+      const sigStart = token.lastIndexOf(".") + 1;
+      const flipped = token[sigStart] === "A" ? "B" : "A";
+      const tampered = token.slice(0, sigStart) + flipped + token.slice(sigStart + 1);
       expect(await verifySessionToken(tampered)).toBeNull();
     });
 

@@ -158,16 +158,14 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
       },
       [ref]
     );
-    useFocusTrap(surfaceRef, open, initialFocusRef);
-
-    React.useEffect(() => {
-      if (!open || !closeOnEscape || !onClose) return;
-      const handler = (e: KeyboardEvent) => {
-        if (e.key === "Escape") onClose();
-      };
-      window.addEventListener("keydown", handler);
-      return () => window.removeEventListener("keydown", handler);
-    }, [open, closeOnEscape, onClose]);
+    // Escape goes through the shared trap stack: only the topmost modal
+    // closes, and a held key's repeat never closes a second layer.
+    useFocusTrap(
+      surfaceRef,
+      open,
+      initialFocusRef,
+      closeOnEscape && onClose ? onClose : undefined
+    );
 
     const handleOverlayClick = () => {
       if (closeOnOverlayClick && onClose) onClose();

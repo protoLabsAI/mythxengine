@@ -34,11 +34,11 @@ Denied, errored, missing, or mismatched results do not satisfy prerequisites.
 
 ## Completion and failure
 
-Successful frame turns emit the main tool loop's actual finish reason, step
-count, and tool names in `CHAT_TURN_FINISHED` and matching span attributes.
-Twelve tool-call steps report `outcome: "capped"`; a provider length cutoff
-retains `finishReason: "length"`. The tool-disabled NARRATE call that follows
-RESOLVE does not relabel the main loop as a normal stop. The existing whole-frame HTTP and
+Successful frame turns emit the turn's finish reason, step count, and tool
+names in `CHAT_TURN_FINISHED` and matching span attributes. The finish reason
+is NARRATE's, because NARRATE produces the prose the player reads: a NARRATE
+cut off at the token limit reports `finishReason: "length"`. `outcome` records
+RESOLVE: twelve tool-call steps report `outcome: "capped"`. The existing whole-frame HTTP and
 live preview contracts retain the same event types. Frame started,
 narration-delta, and finished payloads now carry the durable request ID so a
 recovering client can distinguish its own turn from another tab and refresh

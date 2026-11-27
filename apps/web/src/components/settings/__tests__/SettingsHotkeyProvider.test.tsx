@@ -5,8 +5,8 @@
  * modal: that Escape belongs to the dialog. Each dialog family the app
  * ships is covered with the real component, because each wires Escape
  * differently:
- *   - CreateWorldDialog — hand-rolled `aria-modal` dialog, closes on a
- *     window keydown (the reported /worlds → New Empty → Escape bug)
+ *   - CreateWorldDialog — GlyphKit `Dialog` (the reported /worlds → New
+ *     Empty → Escape bug)
  *   - PushOverlay — GlyphKit `Dialog` with `closeOnEscape={false}`, a
  *     forced choice that must swallow Escape entirely
  *   - EntityImageEditModal — GlyphKit `PixelDialog`, closed by its own

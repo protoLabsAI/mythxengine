@@ -1,6 +1,5 @@
 "use client";
 
-import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { WIZARD_STEPS, canNavigateToStep, type WizardState, type WizardStep } from "./types";
@@ -93,7 +92,8 @@ export function WizardProgress({ state, onStepClick, className }: WizardProgress
         return (
           <div key={stepDef.step} className="flex items-center">
             {isClickable ? (
-              <PixelButton
+              <button
+                type="button"
                 onClick={() => onStepClick(stepDef.step)}
                 className={cn(
                   "flex flex-row items-center gap-2 px-1.5 py-1",
@@ -102,7 +102,7 @@ export function WizardProgress({ state, onStepClick, className }: WizardProgress
                 aria-label={`Go to step ${stepDef.step}: ${stepDef.label}`}
               >
                 {stepContent}
-              </PixelButton>
+              </button>
             ) : (
               <div
                 className={cn("flex flex-row items-center gap-2 px-1.5 py-1 cursor-default")}

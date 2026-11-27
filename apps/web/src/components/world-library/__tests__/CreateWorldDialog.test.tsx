@@ -147,7 +147,7 @@ describe("CreateWorldDialog", () => {
     const onClose = vi.fn();
     render(<CreateWorldDialog open={true} onClose={onClose} onCreated={vi.fn()} />);
 
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -165,7 +165,7 @@ describe("CreateWorldDialog", () => {
       expect(screen.getByRole("button", { name: /creating/i })).toBeInTheDocument();
     });
 
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
     fireEvent.click(screen.getByRole("button", { name: /^close$/i }));
 

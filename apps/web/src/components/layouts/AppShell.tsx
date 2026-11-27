@@ -21,7 +21,7 @@
  * <AppShell>
  *   <AppBar
  *     breadcrumbs={[{ label: "Home", href: "/" }, { label: world.name }]}
- *     actions={<PixelButton onClick={onStart}>Start Session</PixelButton>}
+ *     actions={<Button onClick={onStart}>Start Session</Button>}
  *   />
  *   <WorldBrowser worldId={worldId} worldName={world.name} />
  * </AppShell>
