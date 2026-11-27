@@ -53,6 +53,36 @@ export const Chips: Story = {
   },
 };
 
+export const Tinted: Story = {
+  render: () => (
+    <div className="flex flex-col items-start gap-2">
+      <StakesChips
+        variant="tinted"
+        showTest={false}
+        stakes={{ position: "controlled", effect: "great" }}
+        data-testid="tinted"
+      />
+      <StakesChips
+        variant="tinted"
+        showTest={false}
+        stakes={{ position: "risky", effect: "standard" }}
+      />
+      <StakesChips
+        variant="tinted"
+        stakes={{ position: "desperate", effect: "limited", ability: "MIGHT", difficulty: "hard" }}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const el = canvas.getByTestId("tinted");
+    await expect(el.textContent).toContain("Controlled");
+    await expect(el.textContent).toContain("Great");
+    await expect(canvas.getByText("Desperate").className).toContain("var(--error)");
+    await expect(canvas.getByText("MIGHT · hard")).toBeTruthy();
+  },
+};
+
 export const OnActionButton: Story = {
   render: () => (
     <div className="flex flex-wrap gap-1.5">

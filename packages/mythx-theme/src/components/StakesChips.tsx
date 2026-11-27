@@ -59,9 +59,68 @@ export const STAKES_POSITION_CHIP_CLASSES: Record<StakesPosition, string> = {
   desperate: "border-[var(--error)] text-[var(--error)]",
 };
 
+/**
+ * Position → tinted-badge classes: a 20% color-mix of the status token for
+ * the background, the token itself for border and text. Same palette as
+ * `STAKES_POSITION_COLORS` (controlled = success, desperate = error).
+ */
+export const STAKES_POSITION_TINTED_CLASSES: Record<StakesPosition, string> = {
+  controlled:
+    "border-[var(--success)] bg-[color-mix(in_srgb,var(--success)_20%,transparent)] text-[var(--success)]",
+  risky:
+    "border-[var(--warning)] bg-[color-mix(in_srgb,var(--warning)_20%,transparent)] text-[var(--warning)]",
+  desperate:
+    "border-[var(--error)] bg-[color-mix(in_srgb,var(--error)_20%,transparent)] text-[var(--error)]",
+};
+
+/** Effect → tinted-badge classes (limited = muted, standard = info, great = success). */
+export const STAKES_EFFECT_TINTED_CLASSES: Record<StakesEffect, string> = {
+  limited:
+    "border-[var(--foreground-muted)] bg-[color-mix(in_srgb,var(--foreground-muted)_20%,transparent)] text-[var(--foreground-muted)]",
+  standard:
+    "border-[var(--info)] bg-[color-mix(in_srgb,var(--info)_20%,transparent)] text-[var(--info)]",
+  great:
+    "border-[var(--success)] bg-[color-mix(in_srgb,var(--success)_20%,transparent)] text-[var(--success)]",
+};
+
+/** Display labels for the tinted badges ("Controlled", "Great"). */
+export const STAKES_POSITION_LABELS: Record<StakesPosition, string> = {
+  controlled: "Controlled",
+  risky: "Risky",
+  desperate: "Desperate",
+};
+
+export const STAKES_EFFECT_LABELS: Record<StakesEffect, string> = {
+  limited: "Limited",
+  standard: "Standard",
+  great: "Great",
+};
+
 /** Format the test line, e.g. "WIT · hard" or "stealth · hard". */
 export function formatStakesTest(stakes: StakesDisplay): string {
   return [stakes.skill ?? stakes.ability, stakes.difficulty].filter(Boolean).join(" · ");
+}
+
+/**
+ * Labeled, tinted badge (the app's PositionBadge/EffectBadge look). Square
+ * corners; text at the --typo-label floor.
+ */
+function TintedBadge({
+  className,
+  children,
+  ...props
+}: React.HTMLAttributes<HTMLSpanElement> & { children: React.ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center whitespace-nowrap rounded-none border px-2 py-1 font-medium text-[length:var(--typo-label)]",
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </span>
+  );
 }
 
 /**
@@ -90,9 +149,11 @@ export interface StakesChipsProps extends React.HTMLAttributes<HTMLSpanElement> 
   /**
    * `inline` — tiny colored text spans for action buttons (ParserInput form).
    * `chips` — bordered pixel chips for resolution cards (OutcomeCard form).
+   * `tinted` — labeled badges ("Risky", "Standard") on a 20% tint of the
+   * status token, bordered and texted in the token itself.
    * Default `inline`.
    */
-  variant?: "inline" | "chips";
+  variant?: "inline" | "chips" | "tinted";
   /** Show the test line ("WIT · hard") when present. Default true. */
   showTest?: boolean;
 }
@@ -103,6 +164,7 @@ export interface StakesChipsProps extends React.HTMLAttributes<HTMLSpanElement> 
  * @example
  * <StakesChips stakes={{ position: "risky", effect: "standard", ability: "WIT", difficulty: "hard" }} />
  * <StakesChips variant="chips" stakes={{ position: "desperate", effect: "limited" }} />
+ * <StakesChips variant="tinted" stakes={{ position: "controlled", effect: "great" }} />
  */
 export function StakesChips({
   stakes,
@@ -112,6 +174,32 @@ export function StakesChips({
   ...props
 }: StakesChipsProps) {
   const test = showTest ? formatStakesTest(stakes) : "";
+
+  if (variant === "tinted") {
+    return (
+      <span className={cn("inline-flex flex-wrap items-center gap-1", className)} {...props}>
+        {stakes.position && (
+          <TintedBadge
+            data-stakes-position={stakes.position}
+            className={STAKES_POSITION_TINTED_CLASSES[stakes.position]}
+          >
+            {STAKES_POSITION_LABELS[stakes.position]}
+          </TintedBadge>
+        )}
+        {stakes.effect && (
+          <TintedBadge
+            data-stakes-effect={stakes.effect}
+            className={STAKES_EFFECT_TINTED_CLASSES[stakes.effect]}
+          >
+            {STAKES_EFFECT_LABELS[stakes.effect]}
+          </TintedBadge>
+        )}
+        {test && (
+          <TintedBadge className="border-[var(--info)] text-[var(--info)]">{test}</TintedBadge>
+        )}
+      </span>
+    );
+  }
 
   if (variant === "chips") {
     return (
