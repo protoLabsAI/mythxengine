@@ -58,7 +58,6 @@ function turn(overrides: Partial<FrameTurnSpan> = {}): FrameTurnSpan {
     msToFirstNarration: 1000,
     msToFrame: 4000,
     steps: 3,
-    recoveryPass: false,
     ...overrides,
   };
 }
@@ -85,7 +84,6 @@ function frameAttrs(overrides: Record<string, unknown> = {}): Record<string, unk
     "chat.steps": 3,
     "frame.ms_to_first_narration": 1200,
     "frame.ms_to_frame": 4000,
-    "frame.recovery_pass": false,
     ...overrides,
   };
 }
@@ -103,7 +101,6 @@ function flattenedMetadata(): Record<string, unknown> {
     "attributes.chat.transport": "frame",
     "attributes.frame.ms_to_frame": 53929,
     "attributes.chat.steps": 10,
-    "attributes.frame.recovery_pass": false,
   };
 }
 
@@ -235,10 +232,10 @@ describe("aggregateByWorld", () => {
   const fixture: FrameTurnSpan[] = [
     // World A: 5 turns, one of which never streamed narration (null) and
     // one of which errored before the frame was stored (null frame/steps).
-    turn({ msToFirstNarration: 100, msToFrame: 1000, steps: 1, recoveryPass: true }),
+    turn({ msToFirstNarration: 100, msToFrame: 1000, steps: 1 }),
     turn({ msToFirstNarration: 200, msToFrame: 2000, steps: 2 }),
     turn({ msToFirstNarration: 300, msToFrame: 3000, steps: 3 }),
-    turn({ msToFirstNarration: 400, msToFrame: 4000, steps: 4, recoveryPass: true }),
+    turn({ msToFirstNarration: 400, msToFrame: 4000, steps: 4 }),
     turn({ msToFirstNarration: null, msToFrame: 5000, steps: 5 }),
     // World B: 2 turns.
     turn({ world: "ashen-coast", msToFirstNarration: 50, msToFrame: 500, steps: 2 }),
@@ -247,19 +244,17 @@ describe("aggregateByWorld", () => {
       msToFirstNarration: 150,
       msToFrame: null,
       steps: null,
-      recoveryPass: false,
     }),
-    // No world pack: 1 turn with nothing but a recovery pass.
+    // No world pack: 1 turn with no metrics at all.
     turn({
       world: null,
       msToFirstNarration: null,
       msToFrame: null,
       steps: null,
-      recoveryPass: true,
     }),
   ];
 
-  it("computes per-world percentiles, step stats, recovery share and count", () => {
+  it("computes per-world percentiles, step stats and count", () => {
     const stats = aggregateByWorld(fixture);
     expect(stats.map((s) => [s.world, s.turns])).toEqual([
       ["verdant-reach", 5],
@@ -275,7 +270,6 @@ describe("aggregateByWorld", () => {
     expect(a.frameP90).toBeCloseTo(4600, 10);
     expect(a.stepsMean).toBe(3);
     expect(a.stepsP90).toBeCloseTo(4.6, 10);
-    expect(a.recoveryShare).toBeCloseTo(0.4, 10);
 
     expect(b.firstNarrationP50).toBe(100);
     expect(b.firstNarrationP90).toBeCloseTo(140, 10);
@@ -283,12 +277,10 @@ describe("aggregateByWorld", () => {
     expect(b.frameP90).toBe(500);
     expect(b.stepsMean).toBe(2);
     expect(b.stepsP90).toBe(2);
-    expect(b.recoveryShare).toBe(0);
 
     expect(unknown.firstNarrationP50).toBeNull();
     expect(unknown.frameP50).toBeNull();
     expect(unknown.stepsMean).toBeNull();
-    expect(unknown.recoveryShare).toBe(1);
   });
 
   it("counts a turn without ms_to_first_narration while excluding it from the percentile", () => {
@@ -311,7 +303,6 @@ describe("extractFrameTurn", () => {
       msToFirstNarration: 1200,
       msToFrame: 4000,
       steps: 3,
-      recoveryPass: false,
     });
   });
 
@@ -322,7 +313,6 @@ describe("extractFrameTurn", () => {
           "chat.steps": "4",
           "frame.ms_to_first_narration": "1250",
           "frame.ms_to_frame": "4100",
-          "frame.recovery_pass": "true",
         })
       )
     );
@@ -330,7 +320,6 @@ describe("extractFrameTurn", () => {
       msToFirstNarration: 1250,
       msToFrame: 4100,
       steps: 4,
-      recoveryPass: true,
     });
   });
 
@@ -348,7 +337,6 @@ describe("extractFrameTurn", () => {
       "chat.transport": "frame",
       "frame.ms_to_frame": 53929,
       "chat.steps": 10,
-      "frame.recovery_pass": false,
     });
     expect(extractFrameTurn(observation({}, { metadata: flattenedMetadata() }))).toEqual({
       sessionId: "session-1",
@@ -356,7 +344,6 @@ describe("extractFrameTurn", () => {
       msToFirstNarration: null,
       msToFrame: 53929,
       steps: 10,
-      recoveryPass: false,
     });
   });
 
@@ -379,7 +366,6 @@ describe("extractFrameTurn", () => {
       msToFirstNarration: null,
       msToFrame: null,
       steps: null,
-      recoveryPass: false,
     });
   });
 
@@ -478,7 +464,7 @@ describe("renderMarkdownReport", () => {
 
   it("renders a per-world markdown table with an all-worlds summary row", () => {
     const turns = [
-      turn({ msToFirstNarration: 370.4, recoveryPass: true }),
+      turn({ msToFirstNarration: 370.4 }),
       turn({ world: "ashen-coast", msToFirstNarration: null, msToFrame: null, steps: null }),
     ];
     const report = renderMarkdownReport(aggregateByWorld(turns), turns, context);
@@ -487,10 +473,10 @@ describe("renderMarkdownReport", () => {
     expect(report).toContain("- Session: all");
     expect(report).toContain("- Frame turns: 2");
     expect(report).toContain("| World | Turns | 1st narration p50 (ms) |");
-    expect(report).toContain("| verdant-reach | 1 | 370 | 370 | 4000 | 4000 | 3 | 3 | 100.0% |");
+    expect(report).toContain("| verdant-reach | 1 | 370 | 370 | 4000 | 4000 | 3 | 3 |");
     // The world with no samples renders em dashes, never zeros.
-    expect(report).toContain("| ashen-coast | 1 | — | — | — | — | — | — | 0.0% |");
-    expect(report).toContain("| **all** | 2 | 370 | 370 | 4000 | 4000 | 3 | 3 | 50.0% |");
+    expect(report).toContain("| ashen-coast | 1 | — | — | — | — | — | — |");
+    expect(report).toContain("| **all** | 2 | 370 | 370 | 4000 | 4000 | 3 | 3 |");
   });
 
   it("omits the summary row for a single world and names the session filter", () => {
@@ -521,7 +507,6 @@ describe("frame latency report end to end", () => {
             observation(
               frameAttrs({
                 "frame.ms_to_first_narration": undefined,
-                "frame.recovery_pass": true,
                 "chat.steps": 5,
                 "frame.ms_to_frame": 6000,
               }),
@@ -543,8 +528,8 @@ describe("frame latency report end to end", () => {
     const output = loggedOutput();
     expect(output).toContain("- Frame turns: 2");
     // p50/p90 of [1200] (turn b has no narration timing), frame [4000, 6000],
-    // steps [3, 5], one of two turns recovered.
-    expect(output).toContain("| verdant-reach | 2 | 1200 | 1200 | 5000 | 5800 | 4 | 4.8 | 50.0% |");
+    // steps [3, 5].
+    expect(output).toContain("| verdant-reach | 2 | 1200 | 1200 | 5000 | 5800 | 4 | 4.8 |");
   });
 
   it("counts frame turns whose attributes arrive flattened (live v2 API)", async () => {
@@ -565,7 +550,7 @@ describe("frame latency report end to end", () => {
     const output = loggedOutput();
     expect(output).toContain("- Frame turns: 1");
     // The baseline fixture has no narration timing or world pack id.
-    expect(output).toContain(`| ${UNKNOWN_WORLD} | 1 | — | — | 53929 | 53929 | 10 | 10 | 0.0% |`);
+    expect(output).toContain(`| ${UNKNOWN_WORLD} | 1 | — | — | 53929 | 53929 | 10 | 10 |`);
   });
 
   it("passes the session filter through to the query", async () => {

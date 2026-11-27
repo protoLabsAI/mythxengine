@@ -26,7 +26,7 @@
         ]
       },
       {
-        "text": "The ledger snaps shut beneath your hand.",
+        "text": "The ledger balances; the margin note is the clue.",
         "toolCalls": [],
         "toolResults": []
       }
@@ -180,6 +180,105 @@
               "type": "tool-result",
               "toolName": "host_echo",
               "toolCallId": "call-1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "toolChoice": {
+        "type": "none"
+      },
+      "toolNames": [],
+      "messages": [
+        {
+          "role": "system",
+          "providerOptions": {
+            "anthropic": {
+              "cacheControl": {
+                "type": "ephemeral"
+              }
+            }
+          },
+          "content": "Fixture system prompt"
+        },
+        {
+          "role": "system",
+          "content": "Fixture per-turn state"
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Earlier intent"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Earlier narration"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Open the ledger"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "I will inspect the hidden ledger before answering."
+            },
+            {
+              "type": "tool-call",
+              "toolName": "host_echo",
+              "toolCallId": "call-1"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": [
+            {
+              "type": "tool-result",
+              "toolName": "host_echo",
+              "toolCallId": "call-1"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "The ledger balances; the margin note is the clue."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "providerOptions": {
+            "anthropic": {
+              "cacheControl": {
+                "type": "ephemeral"
+              }
+            }
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Write the narration beat for what just happened: 2–5 sentences of pure prose, second person, present tense. Narrate the results above as they landed. No tool calls, no tool talk, no headings, no lists, no questions like 'what do you do?' — the frame UI provides the action affordances."
             }
           ]
         }

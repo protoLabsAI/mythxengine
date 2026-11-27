@@ -114,21 +114,29 @@ const USAGE = {
   outputTokens: { total: 5, text: 5, reasoning: 0 },
 };
 
-/** The GM narrates each turn in one prose step, from this queue. */
+/**
+ * The GM narrates each turn from this queue: RESOLVE stops at once with no
+ * tool calls, then the tool-free NARRATE call takes the next line.
+ */
 const gmLines: string[] = [];
 /** Resolved before the GM answers; lets a test hold a turn open. */
 let gmGate: Promise<void> = Promise.resolve();
 function scriptedGM(): MockLanguageModelV3 {
   return new MockLanguageModelV3({
-    doStream: async () => {
+    doStream: async (options) => {
       await gmGate;
-      const text = gmLines.shift();
+      const narrate = options.toolChoice?.type === "none";
+      const text = narrate ? gmLines.shift() : "";
       if (text === undefined) throw new Error("Unexpected GM call");
       const parts: StreamPart[] = [
         { type: "stream-start", warnings: [] },
-        { type: "text-start", id: "t" },
-        { type: "text-delta", id: "t", delta: text },
-        { type: "text-end", id: "t" },
+        ...(text
+          ? ([
+              { type: "text-start", id: "t" },
+              { type: "text-delta", id: "t", delta: text },
+              { type: "text-end", id: "t" },
+            ] satisfies StreamPart[])
+          : []),
         { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage: USAGE },
       ];
       return {
@@ -474,7 +482,8 @@ describe("frame memory through the production turn route", () => {
     gmLines.push(narrationFor(9));
     const requestId = crypto.randomUUID();
     const first = post("Go on (9)", 8, requestId);
-    await vi.waitFor(() => expect(gm().doStreamCalls).toHaveLength(9));
+    // Two GM calls a turn (RESOLVE, NARRATE): turn 9's RESOLVE is the 17th.
+    await vi.waitFor(() => expect(gm().doStreamCalls).toHaveLength(17));
     const resent = await post("Go on (9)", 8, requestId);
     expect(resent.status).toBe(409);
     expect(await resent.json()).toMatchObject({ code: "FRAME_REQUEST_ACTIVE" });

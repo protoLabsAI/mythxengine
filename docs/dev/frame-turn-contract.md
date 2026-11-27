@@ -37,8 +37,8 @@ Denied, errored, missing, or mismatched results do not satisfy prerequisites.
 Successful frame turns emit the main tool loop's actual finish reason, step
 count, and tool names in `CHAT_TURN_FINISHED` and matching span attributes.
 Twelve tool-call steps report `outcome: "capped"`; a provider length cutoff
-retains `finishReason: "length"`. A tool-disabled narration recovery call does
-not relabel the main loop as a normal stop. The existing whole-frame HTTP and
+retains `finishReason: "length"`. The tool-disabled NARRATE call that follows
+RESOLVE does not relabel the main loop as a normal stop. The existing whole-frame HTTP and
 live preview contracts retain the same event types. Frame started,
 narration-delta, and finished payloads now carry the durable request ID so a
 recovering client can distinguish its own turn from another tab and refresh

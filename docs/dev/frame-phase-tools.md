@@ -42,7 +42,7 @@ and lifecycle hooks.
 
 Phase changes take effect on the next provider step. They do not force an early
 turn end. If `start_combat` lands on the step cap, combat remains committed and
-the existing tool-disabled recovery pass supplies player-visible narration while
+the tool-disabled NARRATE call supplies player-visible narration while
 termination metadata remains `finishReason: "tool-calls"`, `outcome: "capped"`.
 If the provider fails after a transition, the mutation remains committed, no
 frame is appended, and the turn reports an error. Cancellation and rollback are
@@ -73,8 +73,8 @@ allowlist without the same kind of reason.
 
 The executor fixtures cover exploration to combat to postcombat with real shared
 tools and owned SQLite. They also pin transition behavior at the cap and before a
-provider failure. The tool-disabled narration recovery pass receives no active
-tool definitions:
+provider failure. The tool-disabled NARRATE call receives no active tool
+definitions:
 
 ```bash
 pnpm --filter @mythxengine/web exec vitest run \

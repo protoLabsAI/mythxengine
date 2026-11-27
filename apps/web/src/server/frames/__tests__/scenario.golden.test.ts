@@ -85,7 +85,10 @@ type StreamPart =
     ? Part
     : never;
 
-/** One model step: prose, a tool call, or both. */
+/**
+ * One model call: prose, a tool call, or both. Each beat's RESOLVE ends on
+ * an empty step; the last step is the tool-free NARRATE call.
+ */
 interface Step {
   text?: string;
   call?: { name: string; input: Record<string, unknown> };
@@ -114,7 +117,7 @@ const RNG_SEED = 20260909;
 const SCENARIO: Beat[] = [
   {
     intent: "Look around the ruined chapel",
-    steps: [{ text: "Rain finds the holes in the roof. Something moves behind the altar." }],
+    steps: [{}, { text: "Rain finds the holes in the roof. Something moves behind the altar." }],
   },
   {
     intent: "Attack the thing behind the altar",
@@ -125,6 +128,7 @@ const SCENARIO: Beat[] = [
       { call: { name: "damage_character", input: { characterId: "hero", amount: 2 } } },
       { call: { name: "load_skill", input: { name: "combat-runner" } } },
       { call: { name: "damage_character", input: { characterId: "hero", amount: 2 } } },
+      {},
       { text: "It catches you across the ribs before you drive it back." },
     ],
   },
@@ -133,6 +137,7 @@ const SCENARIO: Beat[] = [
     steps: [
       { call: { name: "load_skill", input: { name: "engine-flows" } } },
       { call: { name: "modify_gold", input: { characterId: "hero", amount: 5 } } },
+      {},
       { text: "Five coins, tarnished, beneath the altar stone." },
     ],
   },
@@ -144,6 +149,7 @@ const SCENARIO: Beat[] = [
     intent: "Pocket another handful",
     steps: [
       { call: { name: "modify_gold", input: { characterId: "hero", amount: 5 } } },
+      {},
       { text: "Your fingers find only grit. The altar has given what it will." },
     ],
   },

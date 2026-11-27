@@ -10,13 +10,12 @@
  *   - p50/p90 of `frame.ms_to_first_narration` (words-on-screen latency)
  *   - p50/p90 of `frame.ms_to_frame` (full turn latency)
  *   - mean and p90 of `chat.steps`
- *   - share of turns where `frame.recovery_pass` was true
  *   - turn count
  *
  * A turn missing a timing attribute (an errored turn never sets
  * `frame.ms_to_frame`; a turn that streamed no prose has no
  * `frame.ms_to_first_narration`) is left out of that percentile but
- * still counts toward the turn totals and the recovery share.
+ * still counts toward the turn totals.
  *
  * ─── Usage ─────────────────────────────────────────────────────────
  *
@@ -331,7 +330,6 @@ export interface FrameTurnSpan {
   msToFirstNarration: number | null;
   msToFrame: number | null;
   steps: number | null;
-  recoveryPass: boolean;
 }
 
 /**
@@ -354,7 +352,6 @@ export function extractFrameTurn(observation: LangfuseObservation): FrameTurnSpa
     msToFirstNarration: asFiniteNumber(attrs["frame.ms_to_first_narration"]),
     msToFrame: asFiniteNumber(attrs["frame.ms_to_frame"]),
     steps: asFiniteNumber(attrs["chat.steps"]),
-    recoveryPass: asBoolean(attrs["frame.recovery_pass"]) === true,
   };
 }
 
@@ -385,8 +382,6 @@ export interface WorldLatencyStats {
   frameP90: number | null;
   stepsMean: number | null;
   stepsP90: number | null;
-  /** Fraction of ALL turns (0..1) where the recovery pass ran. */
-  recoveryShare: number;
 }
 
 export const UNKNOWN_WORLD = "(no world pack)";
@@ -397,7 +392,6 @@ function statsFor(world: string, turns: FrameTurnSpan[]): WorldLatencyStats {
     .filter((v): v is number => v !== null);
   const frame = turns.map((t) => t.msToFrame).filter((v): v is number => v !== null);
   const steps = turns.map((t) => t.steps).filter((v): v is number => v !== null);
-  const recovered = turns.filter((t) => t.recoveryPass).length;
   return {
     world,
     turns: turns.length,
@@ -407,14 +401,13 @@ function statsFor(world: string, turns: FrameTurnSpan[]): WorldLatencyStats {
     frameP90: percentile(frame, 90),
     stepsMean: steps.length > 0 ? steps.reduce((sum, v) => sum + v, 0) / steps.length : null,
     stepsP90: percentile(steps, 90),
-    recoveryShare: turns.length > 0 ? recovered / turns.length : 0,
   };
 }
 
 /**
  * Group frame turns by world and compute each world's stats. A turn
  * missing a metric is left out of that metric's percentile/mean but
- * still counts toward `turns` and the recovery share. Sorted by turn
+ * still counts toward `turns`. Sorted by turn
  * count descending, then world id, so the busiest world reads first.
  */
 export function aggregateByWorld(turns: FrameTurnSpan[]): WorldLatencyStats[] {
@@ -439,10 +432,6 @@ function formatMs(value: number | null): string {
 function formatSteps(value: number | null): string {
   if (value === null) return "—";
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
-
-function formatShare(value: number): string {
-  return `${(value * 100).toFixed(1)}%`;
 }
 
 export interface ReportContext {
@@ -470,8 +459,8 @@ export function renderMarkdownReport(
     return lines.join("\n");
   }
   lines.push(
-    "| World | Turns | 1st narration p50 (ms) | 1st narration p90 (ms) | Frame p50 (ms) | Frame p90 (ms) | Steps mean | Steps p90 | Recovery pass |",
-    "| :-- | --: | --: | --: | --: | --: | --: | --: | --: |"
+    "| World | Turns | 1st narration p50 (ms) | 1st narration p90 (ms) | Frame p50 (ms) | Frame p90 (ms) | Steps mean | Steps p90 |",
+    "| :-- | --: | --: | --: | --: | --: | --: | --: |"
   );
   const rows = [...stats];
   if (stats.length > 1) {
@@ -483,7 +472,7 @@ export function renderMarkdownReport(
         row.firstNarrationP90
       )} | ${formatMs(row.frameP50)} | ${formatMs(row.frameP90)} | ${formatSteps(
         row.stepsMean
-      )} | ${formatSteps(row.stepsP90)} | ${formatShare(row.recoveryShare)} |`
+      )} | ${formatSteps(row.stepsP90)} |`
     );
   }
   return lines.join("\n");
