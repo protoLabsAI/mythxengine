@@ -269,7 +269,9 @@ function DecisionPanelBody({
 
       {danger && (
         <p className="font-pixel text-[9px] uppercase leading-relaxed tracking-wider text-[var(--outcome-failure)]">
-          This will break {actor.name} — trauma is certain.
+          {awaiting.kind === "stakes_confirm"
+            ? `If this goes badly, ${actor.name} breaks: trauma.`
+            : `This will break ${actor.name} — trauma is certain.`}
         </p>
       )}
 

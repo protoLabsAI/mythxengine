@@ -242,6 +242,12 @@ describe("DecisionPanel", () => {
     expect(screen.getByText(/This will break Marlowe/)).toBeInTheDocument();
   });
 
+  it("words stakes_confirm trauma as conditional, since the roll has not happened (#983)", () => {
+    renderPanel({ ...stakes, traumaCertain: true });
+    expect(screen.getByText(/If this goes badly, Marlowe breaks: trauma\./)).toBeInTheDocument();
+    expect(screen.queryByText(/trauma is certain/)).not.toBeInTheDocument();
+  });
+
   it("computes bargain trauma from the actor's stress", () => {
     render(
       <DecisionPanel
