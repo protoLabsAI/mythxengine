@@ -3,11 +3,11 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
-import { PixelSlider } from "@/components/ui/pixel-slider";
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
+import { PixelSlider } from "@mythxengine/glyphkit";
+import { Button } from "@mythxengine/glyphkit";
+import { Select } from "@mythxengine/glyphkit";
+import { Textarea } from "@mythxengine/glyphkit";
+import { Input } from "@mythxengine/glyphkit";
 import type {
   ImageGenProgress,
   ImageGenResult,

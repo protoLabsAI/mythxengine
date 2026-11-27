@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
-import { Button } from "@/components/ui/button";
+import { Button } from "@mythxengine/glyphkit";
 
 interface ErrorBoundaryState {
   hasError: boolean;

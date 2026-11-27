@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 import { CombatStatusCompact, CombatStatus } from "./CombatStatus";
 import { ClockList, ClockDisplay } from "./ClockDisplay";
-import { Label } from "@/components/ui/label";
+import { Label } from "@mythxengine/glyphkit";
 
 /**
  * Props for SituationPanel component

@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { PixelSlider } from "@/components/ui/pixel-slider";
-import { PixelCheckbox } from "@/components/ui/pixel-checkbox";
+import { PixelSlider } from "@mythxengine/glyphkit";
+import { PixelCheckbox } from "@mythxengine/glyphkit";
 import { SettingsSection } from "../SettingsSection";
 import { SettingsRow } from "../SettingsRow";
 

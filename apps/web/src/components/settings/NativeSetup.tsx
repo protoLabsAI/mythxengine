@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@mythxengine/glyphkit";
 import { createNativeControlClient, type NativeControlStatus } from "@/lib/native-control";
 import { getTauriInvoke } from "@/lib/license/tauri-keychain";
 

@@ -2,7 +2,8 @@
 
 import { PixelMotion, PixelCard } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
-import { OutcomeBadge, PositionBadge, EffectBadge, isSuccessful } from "./OutcomeBadge";
+import { OutcomeBadge, isSuccessful } from "@mythxengine/glyphkit";
+import { PositionBadge, EffectBadge } from "./OutcomeBadge";
 import { GMMovesSuggestion } from "./GMMovesSuggestion";
 import { DiceRollInline } from "./DiceDisplay";
 import type { OutcomeType, Position, EffectLevel, GMMove } from "@mythxengine/types";

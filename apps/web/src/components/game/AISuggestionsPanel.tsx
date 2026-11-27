@@ -9,10 +9,10 @@
 
 import { useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@mythxengine/glyphkit";
+import { Label } from "@mythxengine/glyphkit";
+import { Card } from "@mythxengine/glyphkit";
+import { Badge } from "@mythxengine/glyphkit";
 
 /**
  * AI suggestion data structure

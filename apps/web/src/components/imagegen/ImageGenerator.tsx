@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { PixelTabs, PixelTabPanel } from "@/components/ui/pixel-tabs";
-import { PixelSlider } from "@/components/ui/pixel-slider";
-import { PixelCheckbox } from "@/components/ui/pixel-checkbox";
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
+import { PixelTabs, PixelTabPanel } from "@mythxengine/glyphkit";
+import { PixelSlider } from "@mythxengine/glyphkit";
+import { PixelCheckbox } from "@mythxengine/glyphkit";
+import { Button } from "@mythxengine/glyphkit";
+import { Select } from "@mythxengine/glyphkit";
+import { Textarea } from "@mythxengine/glyphkit";
+import { Input } from "@mythxengine/glyphkit";
 import { SettingsRow } from "@/components/settings/SettingsRow";
 import type {
   ImageGenProgress,

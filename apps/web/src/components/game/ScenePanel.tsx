@@ -26,7 +26,7 @@
 import React from "react";
 import type { UIMessage } from "ai";
 import { PixelWindow } from "@/components/fantasy/PixelWindow";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea } from "@mythxengine/glyphkit";
 import { useGameState } from "@/contexts/GameStateContext";
 import { useLocationScene } from "@/hooks/useLocationScene";
 import { cn } from "@/lib/utils";
