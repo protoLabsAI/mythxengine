@@ -213,7 +213,7 @@ player at a glance "who is speaking" vs "what they're saying."
 **Implementation notes:**
 
 - Initiative bar is a horizontal scroll at top. Current turn has a `▶` indicator
-  and a highlight border. This maps directly to the existing `TurnOrderBar` component.
+  and a highlight border. (The old `TurnOrderBar` component was deleted as dead code in #1031; a new initiative bar would be built on GlyphKit.)
 - Scene image is smaller in combat (30% height) because the action panel needs
   vertical space. Consider hiding it entirely on mobile.
 - Combatant status panel replaces the navigation/action panel from exploration.
