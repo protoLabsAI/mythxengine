@@ -1,0 +1,252 @@
+/**
+ * DECIDE answered (#863 Phase 1, S3b): the player's push, resist or accept
+ * on a turn paused as `worldState.pendingTurn`, and the resume that
+ * narrates and commits it.
+ *
+ * A push runs `push_roll` and a resist runs `resist_consequence` as host
+ * tool calls — guarded dispatch over the session's seeded RNG, through the
+ * caller's tool executor (the request ledger in the route), so a retried
+ * request reuses the call's result rather than spending stress twice. An
+ * accept runs no tool. The answered offer leaves the paused outcome beat
+ * (a push also upgrades its resolution, as the old push interrupt did),
+ * then `resumePendingTurn` narrates over the turn's results plus the
+ * decision's and commits the turn, clearing pendingTurn.
+ */
+import { getFitd, type RulesContext } from "@mythxengine/engine";
+import {
+  pushRollTool,
+  resistConsequenceTool,
+  type PushRollEnvelope,
+  type ResistConsequenceInput,
+} from "@mythxengine/tools";
+import type {
+  FrameResolution,
+  GameFrame,
+  PendingTurn,
+  PendingTurnToolResult,
+  SessionState,
+  ToolContext,
+} from "@mythxengine/types";
+import { createSqliteToolContext } from "../../lib/sqlite-tool-context";
+import { dispatchSharedTool, type DispatchableSharedTool } from "../../lib/guarded-tool-dispatch";
+import type { HostGMTurnToolExecutor } from "../gm-turn/host-turn";
+import { assertFrameDecision, FrameRequestError, type FrameDecisionChoice } from "./admission";
+import { resumePendingTurn, type ResumePendingTurnOptions } from "./executor";
+import type { FrameTurnResult } from "./turn-result";
+
+export interface FrameDecisionInput {
+  decisionId: string;
+  choice: FrameDecisionChoice;
+}
+
+export interface FrameDecisionOptions extends ResumePendingTurnOptions {
+  /** Durable dispatch wrapper — the route's request ledger. */
+  executeTool?: HostGMTurnToolExecutor;
+  /** Called once the decision's tool is about to run, or the resume starts. */
+  onExecutionStart?: () => void;
+}
+
+/** The consequence severity a resist pays for, read from the roll's position. */
+function severityOf(resolution: FrameResolution): ResistConsequenceInput["severity"] {
+  switch (resolution.position) {
+    case "controlled":
+      return "minor";
+    case "desperate":
+      return "severe";
+    default:
+      return "moderate";
+  }
+}
+
+/** The resist roll's ability: the actor's best score among the world's abilities. */
+function resistAbilityOf(session: SessionState, actorId: string, rules: RulesContext): string {
+  const ids = rules.rules.abilities.map((a) => a.id);
+  const scores = session.characters[actorId]?.abilities ?? {};
+  let best = ids[0];
+  for (const id of ids) {
+    if ((scores[id] ?? -Infinity) > (scores[best] ?? -Infinity)) best = id;
+  }
+  if (!best) throw new Error("This world defines no abilities to resist with");
+  return best;
+}
+
+function isDenied(output: unknown): output is { status: "denied"; reason?: string } {
+  return (
+    typeof output === "object" &&
+    output !== null &&
+    (output as { status?: unknown }).status === "denied"
+  );
+}
+
+/** The actor's party slot, refreshed from the session the decision left. */
+function withActorRefreshed(beat: GameFrame, session: SessionState, actorId: string): GameFrame {
+  const actor = session.characters[actorId];
+  if (!actor) return beat;
+  return {
+    ...beat,
+    party: beat.party.map((member) =>
+      member.id !== actorId
+        ? member
+        : {
+            ...member,
+            hp: actor.hp.current,
+            maxHp: actor.hp.max,
+            stress: actor.stress
+              ? { current: actor.stress.current, max: actor.stress.max }
+              : member.stress,
+            trauma: actor.trauma ?? member.trauma,
+          }
+    ),
+  };
+}
+
+/**
+ * The paused turn with its decision answered: the last outcome beat no
+ * longer offers what the player answered, and a push's upgraded roll is the
+ * beat's resolution.
+ */
+function answeredPendingTurn(
+  pending: PendingTurn,
+  choice: FrameDecisionChoice,
+  session: SessionState,
+  output: unknown
+): PendingTurn {
+  const beats = [...pending.beats];
+  const lastIndex = beats.length - 1;
+  const last = beats[lastIndex];
+  const resolution = last.resolution;
+  if (!resolution) return pending;
+
+  const { resistable: _answered, ...offerless } = resolution;
+  let answered: FrameResolution = { ...offerless, pushAvailable: false };
+  if (choice === "push") {
+    const envelope = output as PushRollEnvelope;
+    const tier = envelope.result.newOutcome;
+    answered = {
+      ...answered,
+      tier,
+      summary: envelope.summary,
+      roll: {
+        ...resolution.roll,
+        total: envelope.result.newTotal,
+        margin: envelope.result.newMargin,
+      },
+      // The partial/failure GM moves no longer apply once the push clears
+      // the roll into success.
+      gmMoves: tier === "success" || tier === "critical_success" ? [] : resolution.gmMoves,
+      pushed: {
+        bonus: envelope.result.bonus,
+        stressCost: envelope.state_delta.stress.cost,
+        traumaGained: envelope.state_delta.trauma_gained?.name,
+      },
+    };
+  }
+  const beat = { ...last, resolution: answered };
+  beats[lastIndex] =
+    choice === "accept" ? beat : withActorRefreshed(beat, session, pending.awaiting.actorId);
+  return { ...pending, beats };
+}
+
+/**
+ * Answer the session's paused turn and commit it. Throws FrameRequestError
+ * (409) when the decision does not match the paused turn or its tool
+ * refuses — in both cases before anything is written.
+ */
+export async function runFrameDecision(
+  sessionId: string,
+  input: FrameDecisionInput,
+  options: FrameDecisionOptions = {}
+): Promise<FrameTurnResult> {
+  const ctx: ToolContext = {
+    ...createSqliteToolContext({ writeFence: options.writeFence }),
+    sessionId,
+    abortSignal: options.signal,
+    loadedSkills: new Set<string>(),
+  };
+  const session = await ctx.sessions.get(sessionId);
+  const pending = assertFrameDecision(session, input.decisionId, input.choice);
+  const resolution = pending.beats.at(-1)?.resolution;
+  const actorId = pending.awaiting.actorId;
+
+  const extra: PendingTurnToolResult[] = [];
+  if (input.choice !== "accept") {
+    if (!resolution) {
+      throw new FrameRequestError(
+        "The paused roll is missing; it cannot be answered.",
+        409,
+        "FRAME_DECISION_MISMATCH"
+      );
+    }
+    const rules = (await ctx.getRules(session!)) as RulesContext;
+    if (!getFitd(rules).stressSpends) {
+      throw new FrameRequestError(
+        "This world doesn't spend stress, so the roll can only be accepted.",
+        409,
+        "FRAME_DECISION_REFUSED"
+      );
+    }
+
+    let tool: DispatchableSharedTool;
+    let toolInput: Record<string, unknown>;
+    if (input.choice === "push") {
+      if (typeof resolution.roll.margin !== "number") {
+        throw new FrameRequestError(
+          "The paused roll carries no margin to push against.",
+          409,
+          "FRAME_DECISION_REFUSED"
+        );
+      }
+      tool = pushRollTool;
+      toolInput = {
+        sessionId,
+        characterId: actorId,
+        originalRoll: resolution.roll.total,
+        originalMargin: resolution.roll.margin,
+        originalNatural: resolution.roll.natural,
+      };
+    } else {
+      const damage = resolution.resistable?.damage;
+      tool = resistConsequenceTool;
+      toolInput = {
+        sessionId,
+        characterId: actorId,
+        severity: severityOf(resolution),
+        resistAbility: resistAbilityOf(session!, actorId, rules),
+        consequence: resolution.resistable?.severity ?? resolution.summary,
+        // The harm already landed on the actor in RESOLVE: resisting refunds it.
+        ...(typeof damage === "number" && damage >= 1
+          ? { damage: { amount: Math.round(damage), alreadyApplied: true } }
+          : {}),
+      };
+    }
+
+    options.onExecutionStart?.();
+    // One call per decision: a retried request reuses its recorded result.
+    const toolCallId = `decision-${input.decisionId}`;
+    const execute = () => dispatchSharedTool(tool, toolInput, ctx);
+    const output = options.executeTool
+      ? await options.executeTool({ toolCallId, tool, input: toolInput, execute })
+      : await execute();
+    if (isDenied(output)) {
+      throw new FrameRequestError(
+        output.reason ?? `The ${tool.name} call was refused.`,
+        409,
+        "FRAME_DECISION_REFUSED"
+      );
+    }
+    extra.push({ toolCallId, toolName: tool.name, output });
+  } else {
+    options.onExecutionStart?.();
+  }
+
+  // Resume from the state the decision left (stress spent, HP refunded).
+  const fresh = await ctx.sessions.get(sessionId);
+  if (!fresh) throw new Error(`Session disappeared during decision: ${sessionId}`);
+  const answered = answeredPendingTurn(pending, input.choice, fresh, extra[0]?.output);
+  return resumePendingTurn(fresh, answered, extra, {
+    turnPort: options.turnPort,
+    signal: options.signal,
+    writeFence: options.writeFence,
+    requestId: options.requestId,
+  });
+}

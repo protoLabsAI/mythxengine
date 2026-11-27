@@ -1,5 +1,5 @@
 /** Admission for the frame HTTP surface in one server process. */
-import type { SessionState } from "@mythxengine/types";
+import type { PendingTurn, SessionState } from "@mythxengine/types";
 
 export class FrameRequestError extends Error {
   constructor(
@@ -9,6 +9,9 @@ export class FrameRequestError extends Error {
       | "FRAME_BUSY"
       | "FRAME_STALE"
       | "FRAME_DECISION_PENDING"
+      | "FRAME_DECISION_STALE"
+      | "FRAME_DECISION_MISMATCH"
+      | "FRAME_DECISION_REFUSED"
       | "SESSION_NOT_FOUND"
   ) {
     super(message);
@@ -59,4 +62,42 @@ export function assertFrameTurn(session: SessionState | null, expectedTurn: numb
       "FRAME_DECISION_PENDING"
     );
   }
+}
+
+/** A paused turn's answer: spend stress on the offer, or take the roll as it fell. */
+export type FrameDecisionChoice = "push" | "resist" | "accept";
+
+/**
+ * Check a decision against the paused turn it answers, before any tool runs
+ * (#863 Phase 1, S3). Returns the paused turn. 409 when nothing is paused,
+ * the decision id is not the one the turn waits on (unknown, or already
+ * answered), or the choice is not the offer's: a push answers only a push
+ * offer, a resist only a resist offer; accept answers either.
+ */
+export function assertFrameDecision(
+  session: SessionState | null,
+  decisionId: string,
+  choice: FrameDecisionChoice
+): PendingTurn {
+  if (!session) {
+    throw new FrameRequestError("Session not found", 404, "SESSION_NOT_FOUND");
+  }
+  const pending = session.worldState?.pendingTurn;
+  if (!pending || pending.awaiting.decisionId !== decisionId) {
+    throw new FrameRequestError(
+      "That decision is not waiting on this session. Reload before acting.",
+      409,
+      "FRAME_DECISION_STALE"
+    );
+  }
+  const kind = pending.awaiting.kind;
+  const answerable = kind === "push" || kind === "resist";
+  if (!answerable || (choice !== "accept" && choice !== kind)) {
+    throw new FrameRequestError(
+      `The turn is waiting on a ${kind} decision; "${choice}" does not answer it.`,
+      409,
+      "FRAME_DECISION_MISMATCH"
+    );
+  }
+  return pending;
 }
