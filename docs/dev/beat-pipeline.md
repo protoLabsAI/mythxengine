@@ -10,22 +10,21 @@ card br-197).
 ## What the code does today
 
 - One GM tool loop per turn through the host turn port
-  (`apps/web/src/server/gm-turn/host-turn.ts:98`, `runFrameTurn` at
-  `apps/web/src/server/frames/executor.ts:454`). Prose and tool calls share steps.
-- `resolutionsOf` (`executor.ts:273`) returns one resolution per `roll_test` or `attack` result,
-  in call order. `runFrameTurn` builds the turn's beats with `turnBeatsOf` (`executor.ts:354`):
+  (`apps/web/src/server/gm-turn/host-turn.ts:98`, `runFrameTurn` in
+  `apps/web/src/server/frames/executor.ts`). Prose and tool calls share steps.
+- `resolutionsOf` (`executor.ts`) returns one resolution per `roll_test` or `attack` result,
+  in call order. `runFrameTurn` builds the turn's beats with `turnBeatsOf` (`executor.ts`):
   an outcome beat per roll, then the narration beat (the turn's frame), which keeps the **last**
-  resolution so a client that reads only `frame` still shows a card (`executor.ts:920-925`,
-  `:993-997`). The commit `mutate` writes them to `worldState.turnBeats`, keyed by turn and
-  capped to the turns still in `frameHistory` by `capTurnBeats` (`executor.ts:373`,
-  `:1002-1018`). The turn route responds `{ frame, beats, requestId }` and the ledger stores
+  resolution so a client that reads only `frame` still shows a card (the narration-beat build in `runFrameTurn`). The commit `mutate` writes them to `worldState.turnBeats`, keyed by turn and
+  capped to the turns still in `frameHistory` by `capTurnBeats` (`executor.ts`, called from the
+  commit `mutate` in `runFrameTurn`). The turn route responds `{ frame, beats, requestId }` and the ledger stores
   the same, so a replay returns beats too (`frame/turn/route.ts:115`, `:230-232`).
-- The player sees nothing mechanical until the turn commits (`executor.ts:1002-1018`); only prose
-  deltas stream (`FRAME_NARRATION_DELTA`, `stream-events.ts:20-27`).
-- Push is a separate request after the turn (`apps/web/src/server/frames/push.ts:44`) that
-  rewrites `lastFrame` and its `frameHistory` entry (`push.ts`, the `mutate` near line 110).
+- The player sees nothing mechanical until the turn commits (the commit `mutate` in `runFrameTurn`); only prose
+  deltas stream (`FRAME_NARRATION_DELTA`, `FrameStreamEventTypes` in `stream-events.ts`).
+- Push is a separate request after the turn (`runFramePush` in `apps/web/src/server/frames/push.ts`) that
+  rewrites `lastFrame` and its `frameHistory` entry (the `mutate` in `runFramePush`).
 - Every tool call already goes through one host-owned executor
-  (`createLedgerToolExecutor`, `request-ledger.ts:19`, passed from the turn route at
+  (`createLedgerToolExecutor` in `request-ledger.ts`, passed from the turn route at
   `frame/turn/route.ts:209`). That is the
   seam for live beats: the host sees each roll result the moment it returns.
 
