@@ -16,6 +16,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { rmSync } from "node:fs";
 import { createEmptySession, type GameFrame } from "@mythxengine/types";
 import { closeSqliteConnections } from "@mythxengine/storage";
+import { issueSessionToken, SESSION_COOKIE_NAME } from "@/lib/session-token";
 
 const fixture = await vi.hoisted(async () => {
   const { mkdtempSync } = await import("node:fs");
@@ -119,7 +120,7 @@ async function reload(): Promise<{ live: GameFrame; history: GameFrame[]; review
   const base = `http://localhost/api/sessions/${sessionId}/frame`;
   const params = () => ({ params: Promise.resolve({ sessionId }) });
   const live = await getFrame(new Request(base), params());
-  const past = await getHistory(new Request(`${base}/history`), params());
+  const past = await getHistory(await sessionRequest(`${base}/history`, sessionId), params());
   expect(live.status).toBe(200);
   expect(live.headers.get("cache-control")).toContain("no-store");
   expect(past.status).toBe(200);
@@ -222,7 +223,7 @@ describe("history beats (#863 Phase 1)", () => {
   /** Reads GET /frame/history's full body. */
   async function history(): Promise<{ frames: GameFrame[]; beats: Record<string, GameFrame[]> }> {
     const res = await getHistory(
-      new Request(`http://localhost/api/sessions/${sessionId}/frame/history`),
+      await sessionRequest(`http://localhost/api/sessions/${sessionId}/frame/history`, sessionId),
       { params: Promise.resolve({ sessionId }) }
     );
     expect(res.status).toBe(200);
@@ -285,5 +286,41 @@ describe("history beats (#863 Phase 1)", () => {
     const before = (await history()).frames;
     await storeBeats({ "2": [beat(2, "beat-2a"), frameAt(2)] });
     expect((await history()).frames).toEqual(before);
+  });
+});
+
+/** A request carrying `sessionId`'s identity cookie — GET /frame/history requires one. */
+async function sessionRequest(url: string, sessionId: string): Promise<Request> {
+  const token = await issueSessionToken({
+    sessionId,
+    playerId: "player-1",
+    isHost: true,
+    role: "pc",
+  });
+  return new Request(url, { headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` } });
+}
+
+describe("history auth", () => {
+  const url = () => `http://localhost/api/sessions/${sessionId}/frame/history`;
+  const params = () => ({ params: Promise.resolve({ sessionId }) });
+
+  it("refuses a caller with no identity cookie with 401", async () => {
+    await storeFrame(frameAt(1));
+    const res = await getHistory(new Request(url()), params());
+    expect(res.status).toBe(401);
+    expect(await res.json()).not.toHaveProperty("frames");
+  });
+
+  it("refuses a cookie issued for a different session with 401", async () => {
+    await storeFrame(frameAt(1));
+    const res = await getHistory(await sessionRequest(url(), "some-other-session"), params());
+    expect(res.status).toBe(401);
+  });
+
+  it("answers 401, not 404, for an unknown session without a cookie", async () => {
+    const res = await getHistory(new Request("http://localhost/x"), {
+      params: Promise.resolve({ sessionId: "no-such-session" }),
+    });
+    expect(res.status).toBe(401);
   });
 });

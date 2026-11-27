@@ -375,10 +375,25 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       };
 
       const getHistory = async (): Promise<GameFrame[]> => {
-        const response = await fetch(`/api/sessions/${sessionId}/frame/history`, {
-          signal: refresh.signal,
-          cache: "no-store",
-        });
+        const readHistory = () =>
+          fetch(`/api/sessions/${sessionId}/frame/history`, {
+            signal: refresh.signal,
+            cache: "no-store",
+          });
+        let response = await readHistory();
+        if (response.status === 401) {
+          // History needs this session's identity cookie. A session opened
+          // on this device without one (another browser, a cleared cookie,
+          // the cookie held for a different session) claims the host seat
+          // once — the same claim the lobby makes — then reads again.
+          const claim = await fetch(`/api/sessions/${sessionId}/token`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "",
+            signal: refresh.signal,
+          });
+          if (claim.ok) response = await readHistory();
+        }
         const body = (await response.json().catch(() => null)) as unknown;
         if (!response.ok) throw new Error(responseMessage(response.status, body));
         const entries =

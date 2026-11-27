@@ -16,17 +16,25 @@ import { withoutPendingArt } from "@/lib/frame-art";
  * FrameTurnBeatsSchema; a turn with none stored, or whose stored beats
  * fail validation, gets its narration frame alone. Beats never serve
  * art `pending` either.
+ *
+ * The caller must hold this session's identity cookie (`requireSession`):
+ * 401 otherwise, checked before the session lookup so an unauthenticated
+ * caller cannot probe which session ids exist.
  */
 
 import { NextResponse } from "next/server";
 import { FrameTurnBeatsSchema, GameFrameSchema, type GameFrame } from "@mythxengine/types";
 import { createSqliteToolContext } from "@/lib/sqlite-tool-context";
+import { requireSession } from "@/lib/session-auth";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const { sessionId } = await params;
+
+  const auth = await requireSession(request, sessionId);
+  if ("response" in auth) return auth.response;
 
   const ctx = createSqliteToolContext();
   const session = await ctx.sessions.get(sessionId);

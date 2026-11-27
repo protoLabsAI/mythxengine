@@ -60,6 +60,7 @@ const { runFrameTurn } = await import("../executor");
 const { requestSceneArt } = await import("../scene-art");
 const { projectGameFrame } = await import("../project");
 const { endCombatTool } = await import("@mythxengine/tools");
+const { isFrameBeatCommittedPayload } = await import("../stream-events");
 
 type StreamPart =
   Awaited<ReturnType<MockLanguageModelV3["doStream"]>>["stream"] extends ReadableStream<infer Part>
@@ -456,7 +457,18 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     expect(request?.toolContext.sessionId).toBe(sessionId);
     expect(request?.toolContext.abortSignal).toBe(abort.signal);
     expect(request?.signal).toBe(abort.signal);
-    expect(request?.executeTool).toBe(executeTool);
+    // The port gets a wrapper (it publishes live outcome beats) that
+    // delegates every call to the host-supplied executor unchanged.
+    const call = {
+      toolCallId: "dialogue-1",
+      tool: request!.tools.find((tool) => tool.name === "start_dialogue")!,
+      input: {},
+      execute: vi.fn(),
+    };
+    executeTool.mockResolvedValueOnce({ delegated: true });
+    await expect(request?.executeTool?.(call)).resolves.toEqual({ delegated: true });
+    expect(executeTool).toHaveBeenCalledWith(call);
+    expect(call.execute).not.toHaveBeenCalled();
     expect(frame).toMatchObject({
       sceneType: "dialogue",
       narration: "A brass hatch opens in the floor.",
@@ -831,6 +843,101 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     expect(stored().worldState).toMatchObject({
       frameHistory: [frame],
       turnBeats: { [frame.turn]: beats },
+    });
+  });
+
+  describe("live outcome beats (FRAME_BEAT_COMMITTED)", () => {
+    const roll = (difficulty: "easy" | "extreme", characterId = "hero") => ({
+      call: {
+        name: "roll_test",
+        input: { sessionId, characterId, ability: "WIT", difficulty },
+      },
+    });
+    function streamTypes(): string[] {
+      return fixture.publish.mock.calls.map(([, event]) => event.type as string);
+    }
+    function beatEvents() {
+      return fixture.publish.mock.calls
+        .map(([, event]) => event)
+        .filter((event) => event.type === "FRAME_BEAT_COMMITTED");
+    }
+
+    it("publishes each roll's beat in call order, before the turn finishes, matching the committed beats", async () => {
+      scriptedModel([roll("easy"), roll("extreme"), { text: "Two tries at the lock." }]);
+      const { frame, beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
+
+      const live = beatEvents();
+      expect(live.map((event) => event.payload.index)).toEqual([0, 1]);
+      expect(live.map((event) => event.payload.resolution.testLabel)).toEqual([
+        "WIT · DC 8",
+        "WIT · DC 20",
+      ]);
+      for (const event of live) {
+        expect(isFrameBeatCommittedPayload(event.payload)).toBe(true);
+        expect(event.payload).toMatchObject({ turn: frame.turn });
+        const committed = beats.find((b) => b.id === `${frame.id}-b${event.payload.index}`);
+        expect(committed?.beatKind).toBe("outcome");
+        expect(event.payload.resolution).toEqual(committed?.resolution);
+      }
+      // Correlated with the turn's other stream events.
+      const started = fixture.publish.mock.calls
+        .map(([, event]) => event)
+        .find((event) => event.type === "FRAME_TURN_STARTED");
+      for (const event of live) {
+        expect(event.payload.turnToken).toBe(started.payload.turnToken);
+        expect(event.payload.requestId).toBe(started.payload.requestId);
+      }
+      const types = streamTypes();
+      const finishedAt = types.indexOf("FRAME_TURN_FINISHED");
+      expect(finishedAt).toBeGreaterThan(-1);
+      types.forEach((type, i) => {
+        if (type === "FRAME_BEAT_COMMITTED") expect(i).toBeLessThan(finishedAt);
+      });
+    });
+
+    it("publishes nothing for a turn without a roll", async () => {
+      scriptedModel([{ text: "The corridor is quiet." }]);
+      await runFrameTurn(sessionId, { text: "Listen" });
+      expect(beatEvents()).toEqual([]);
+      expect(streamTypes()).toContain("FRAME_TURN_FINISHED");
+    });
+
+    it("publishes nothing for a roll whose envelope errored, and keeps later indexes aligned", async () => {
+      scriptedModel([roll("easy", "nobody"), roll("extreme"), { text: "The tumblers give." }]);
+      const { frame, beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
+
+      expect(beats.map((b) => b.beatKind)).toEqual(["outcome", "narration"]);
+      const live = beatEvents();
+      expect(live.map((event) => event.payload.index)).toEqual([0]);
+      expect(live[0].payload.resolution).toEqual(
+        beats.find((b) => b.id === `${frame.id}-b0`)?.resolution
+      );
+    });
+
+    it("publishes nothing when the only roll errored", async () => {
+      scriptedModel([roll("easy", "nobody"), { text: "Nobody is there to try." }]);
+      const { beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
+      expect(beats.map((b) => b.beatKind)).toEqual(["narration"]);
+      expect(beatEvents()).toEqual([]);
+    });
+
+    it("does not fail the turn when the event bus throws", async () => {
+      // Only the frame stream throws: the roll tool's own events ride the
+      // same bus, and a tool that cannot emit is a different failure.
+      fixture.publish.mockImplementation((_channel: string, event: { type: string }) => {
+        if (event.type.startsWith("FRAME_")) throw new Error("bus down");
+      });
+      try {
+        scriptedModel([roll("easy"), roll("extreme"), { text: "Two tries at the lock." }]);
+        const { frame, beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
+        expect(beats.map((b) => b.beatKind)).toEqual(["outcome", "outcome", "narration"]);
+        expect(stored().worldState).toMatchObject({ frameHistory: [frame] });
+        expect(fixture.publish.mock.calls.some(([, e]) => e.type === "FRAME_BEAT_COMMITTED")).toBe(
+          true
+        );
+      } finally {
+        fixture.publish.mockReset();
+      }
     });
   });
 

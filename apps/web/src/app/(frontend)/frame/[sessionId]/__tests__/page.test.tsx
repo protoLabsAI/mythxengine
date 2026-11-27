@@ -261,6 +261,35 @@ it.each(["http", "schema"])("shows a retryable initial %s failure", async (failu
   expect(frameReads).toBe(2);
 });
 
+it("claims the session's identity once when history answers 401, then reads it again", async () => {
+  let historyReads = 0;
+  const claims: RequestInit[] = [];
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/token")) {
+      claims.push(init);
+      return Promise.resolve(response({ ok: true }));
+    }
+    if (url.endsWith("/history")) {
+      historyReads++;
+      return Promise.resolve(
+        historyReads === 1
+          ? response({ error: "Not authenticated" }, 401)
+          : response({ frames: [frame(2)] })
+      );
+    }
+    return Promise.resolve(response({ frame: frame(2) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  expect(await screen.findByText("TURN 2")).toBeInTheDocument();
+  await waitFor(() => expect(historyReads).toBe(2));
+  expect(claims).toHaveLength(1);
+  expect(claims[0]!.method).toBe("POST");
+  expect(fetcher).toHaveBeenCalledWith("/api/sessions/session-a/token", expect.anything());
+});
+
 it("restores a committed turn after its POST response is dropped", async () => {
   let live = frame(2);
   let posts = 0;
