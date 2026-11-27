@@ -91,4 +91,57 @@ describe("POST /api/push/send", () => {
     const json = await res.json();
     expect(json).toEqual({ message: "No active subscriptions found", sent: 0, failed: 0 });
   });
+
+  describe("VAPID configuration", () => {
+    const validBody = { userId: "u1", title: "Hi", body: "There" };
+
+    it("calls setVapidDetails exactly once across two valid requests", async () => {
+      const { POST } = await import("../route");
+      const { default: wp } = await import("web-push");
+      const spy = vi.spyOn(wp, "setVapidDetails");
+      const makeReq = () =>
+        new Request("http://t/api/push/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-api-key": API_KEY },
+          body: JSON.stringify(validBody),
+        });
+
+      const first = await POST(makeReq());
+      const second = await POST(makeReq());
+
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(200);
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it("500s while VAPID env is missing, then configures once when it is set", async () => {
+      const { POST } = await import("../route");
+      const { default: wp } = await import("web-push");
+      const spy = vi.spyOn(wp, "setVapidDetails");
+      const makeReq = () =>
+        new Request("http://t/api/push/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-api-key": API_KEY },
+          body: JSON.stringify(validBody),
+        });
+
+      const keys = wp.generateVAPIDKeys();
+      vi.stubEnv("VAPID_PRIVATE_KEY", "");
+      const missing = await POST(makeReq());
+      expect(missing.status).toBe(500);
+      expect(await missing.json()).toEqual({ error: "Internal server error" });
+      expect(spy).not.toHaveBeenCalled();
+
+      vi.stubEnv("NEXT_PUBLIC_VAPID_PUBLIC_KEY", keys.publicKey);
+      vi.stubEnv("VAPID_PRIVATE_KEY", keys.privateKey);
+      const configured = await POST(makeReq());
+      expect(configured.status).toBe(200);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith("mailto:test@example.com", keys.publicKey, keys.privateKey);
+
+      const again = await POST(makeReq());
+      expect(again.status).toBe(200);
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+  });
 });

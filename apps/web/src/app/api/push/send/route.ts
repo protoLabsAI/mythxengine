@@ -54,6 +54,22 @@ function getVapidConfig() {
   return { subject, publicKey, privateKey };
 }
 
+/**
+ * Whether `webpush.setVapidDetails` has already run in this process.
+ * `setVapidDetails` mutates web-push's module-global state, so it is set
+ * once rather than on every request. Only a successful configuration is
+ * remembered: if the env vars are missing, `getVapidConfig()` throws on
+ * that request and a later request (with the vars set) configures it then.
+ */
+let vapidConfigured = false;
+
+function ensureVapidConfigured(): void {
+  if (vapidConfigured) return;
+  const vapid = getVapidConfig();
+  webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+  vapidConfigured = true;
+}
+
 const SendSchema = z.object({
   userId: z.string().min(1),
   title: z.string().min(1).max(100),
@@ -92,9 +108,8 @@ export async function POST(request: Request) {
 
     const { userId, title, body: notifBody, icon, badge, tag, data } = parsed.data;
 
-    // Configure VAPID
-    const vapid = getVapidConfig();
-    webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+    // Configure VAPID (once per process)
+    ensureVapidConfigured();
 
     // Fetch subscriptions for userId (already filters expired)
     const db = getDb(DB_PATH);
