@@ -133,4 +133,14 @@ describe.each(runtimes)("GlyphKit Card call sites — %s", (_label, wrap) => {
       expect(onClick).toHaveBeenCalledTimes(1);
     }
   );
+
+  it.each(["compact", "detailed"] as const)(
+    "ItemCard %s without onClick is a default Card with no pointer cursor",
+    (variant) => {
+      render(wrap(<ItemCard item={item} variant={variant} />));
+      const card = screen.getByText("Brass Key").closest(".border-pixel") as HTMLElement;
+      expectCardSurface(card, "default");
+      expect(card).not.toHaveClass("cursor-pointer");
+    }
+  );
 });
