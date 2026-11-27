@@ -9,15 +9,20 @@
  */
 
 import * as React from "react";
-import { PixelDialog } from "@mythxengine/glyphkit/motion";
 import type {
   Connection,
   ConnectionKind,
   ModelCapability,
   OAuthSource,
 } from "@mythxengine/agents/config";
-import { cn } from "@/lib/utils";
-import { Button } from "@mythxengine/glyphkit";
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@mythxengine/glyphkit";
 import { Input } from "@mythxengine/glyphkit";
 import { Select } from "@mythxengine/glyphkit";
 import { Label } from "@mythxengine/glyphkit";
@@ -351,228 +356,220 @@ export function AddConnectionModal({ open, onClose, editing, onSubmit }: AddConn
   };
 
   return (
-    <PixelDialog
+    <Dialog
       open={open}
       onClose={onClose}
       aria-label={editing ? "Edit connection" : "Add connection"}
-      variant="scale"
+      motion="scale"
       showOverlay={true}
       closeOnOverlayClick={false}
-      className={cn("top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2", "w-full max-w-md mx-4")}
+      size="md"
     >
-      <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none">
-        <div className="px-4 py-3 border-b-2 border-[var(--foreground-muted)]/30">
-          <h3 className="text-center font-pixel text-[length:var(--typo-title)] uppercase tracking-wider">
-            {editing ? "Edit Connection" : "Add Connection"}
-          </h3>
+      <DialogHeader className="px-4 py-3">
+        <DialogTitle className="text-center text-[length:var(--typo-title)] uppercase tracking-wider">
+          {editing ? "Edit Connection" : "Add Connection"}
+        </DialogTitle>
+      </DialogHeader>
+
+      <DialogBody className="space-y-4 max-h-[60vh]">
+        {!editing && (
+          <div className="space-y-1">
+            <Label className="font-pixel text-[length:var(--typo-label)] uppercase">Preset</Label>
+            <Select variant="pixel" value={presetId} onChange={(e) => applyPreset(e.target.value)}>
+              <option value={CUSTOM_PRESET_ID}>Custom (start blank)</option>
+              {CONNECTION_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </Select>
+            <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+              {presetId === CUSTOM_PRESET_ID
+                ? "Configure each field manually."
+                : (findPreset(presetId)?.hint ?? "")}
+            </p>
+          </div>
+        )}
+
+        <div className="space-y-1">
+          <Label className="font-pixel text-[length:var(--typo-label)] uppercase">Kind</Label>
+          <Select
+            variant="pixel"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as ConnectionKind)}
+            disabled={!!editing}
+          >
+            {KIND_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </Select>
+          <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+            {KIND_OPTIONS.find((o) => o.value === kind)?.hint}
+          </p>
         </div>
 
-        <div className="p-4 space-y-4 max-h-[60vh] overflow-y-auto">
-          {!editing && (
-            <div className="space-y-1">
-              <Label className="font-pixel text-[length:var(--typo-label)] uppercase">Preset</Label>
-              <Select
-                variant="pixel"
-                value={presetId}
-                onChange={(e) => applyPreset(e.target.value)}
-              >
-                <option value={CUSTOM_PRESET_ID}>Custom (start blank)</option>
-                {CONNECTION_PRESETS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </Select>
-              <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
-                {presetId === CUSTOM_PRESET_ID
-                  ? "Configure each field manually."
-                  : (findPreset(presetId)?.hint ?? "")}
-              </p>
-            </div>
-          )}
+        <div className="space-y-1">
+          <Label className="font-pixel text-[length:var(--typo-label)] uppercase">Name</Label>
+          <Input
+            variant="pixel"
+            placeholder="e.g. My Anthropic"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
 
+        {(kind === "anthropic" || kind === "openai-compatible") && (
           <div className="space-y-1">
-            <Label className="font-pixel text-[length:var(--typo-label)] uppercase">Kind</Label>
+            <Label className="font-pixel text-[length:var(--typo-label)] uppercase">
+              Base URL{kind === "openai-compatible" ? " (required)" : " (optional)"}
+            </Label>
+            <Input
+              variant="pixel"
+              placeholder={
+                kind === "openai-compatible"
+                  ? "https://api.proto-labs.ai/v1"
+                  : "https://api.anthropic.com"
+              }
+              value={baseUrl}
+              onChange={(e) => setBaseUrl(e.target.value)}
+            />
+          </div>
+        )}
+
+        {(kind === "anthropic" || kind === "openai-compatible") && (
+          <div className="space-y-1">
+            <Label className="font-pixel text-[length:var(--typo-label)] uppercase">API Key</Label>
+            <div className="flex items-center gap-1">
+              <Input
+                variant="pixel"
+                type={showKey ? "text" : "password"}
+                placeholder="sk-…"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                className="flex-1"
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                pixelFont
+                type="button"
+                onClick={() => setShowKey((v) => !v)}
+              >
+                {showKey ? "Hide" : "Show"}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {kind === "anthropic-oauth" && (
+          <div className="space-y-1">
+            <Label className="font-pixel text-[length:var(--typo-label)] uppercase">
+              OAuth Source
+            </Label>
             <Select
               variant="pixel"
-              value={kind}
-              onChange={(e) => setKind(e.target.value as ConnectionKind)}
-              disabled={!!editing}
+              value={oauthSource}
+              onChange={(e) => setOauthSource(e.target.value as OAuthSource | "")}
             >
-              {KIND_OPTIONS.map((opt) => (
+              {OAUTH_SOURCE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
               ))}
             </Select>
-            <p className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
-              {KIND_OPTIONS.find((o) => o.value === kind)?.hint}
+          </div>
+        )}
+
+        {/* Fetch models */}
+        <div className="space-y-2 pt-2 border-t border-[var(--foreground-muted)]/20">
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              variant="default"
+              size="sm"
+              pixelFont
+              type="button"
+              onClick={handleFetch}
+              disabled={!canFetch || fetch.status === "fetching"}
+            >
+              {fetch.status === "fetching" ? "Fetching…" : "Test & fetch models"}
+            </Button>
+            {fetch.status === "ok" && (
+              <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+                {fetch.models.length} model{fetch.models.length === 1 ? "" : "s"} found
+              </span>
+            )}
+          </div>
+
+          {fetch.status === "error" && (
+            <p className="text-[length:var(--typo-label)] text-red-400 font-pixel break-words">
+              ✕ {fetch.message}
             </p>
-          </div>
-
-          <div className="space-y-1">
-            <Label className="font-pixel text-[length:var(--typo-label)] uppercase">Name</Label>
-            <Input
-              variant="pixel"
-              placeholder="e.g. My Anthropic"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-
-          {(kind === "anthropic" || kind === "openai-compatible") && (
-            <div className="space-y-1">
-              <Label className="font-pixel text-[length:var(--typo-label)] uppercase">
-                Base URL{kind === "openai-compatible" ? " (required)" : " (optional)"}
-              </Label>
-              <Input
-                variant="pixel"
-                placeholder={
-                  kind === "openai-compatible"
-                    ? "https://api.proto-labs.ai/v1"
-                    : "https://api.anthropic.com"
-                }
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-              />
-            </div>
           )}
 
-          {(kind === "anthropic" || kind === "openai-compatible") && (
-            <div className="space-y-1">
-              <Label className="font-pixel text-[length:var(--typo-label)] uppercase">
-                API Key
-              </Label>
-              <div className="flex items-center gap-1">
-                <Input
-                  variant="pixel"
-                  type={showKey ? "text" : "password"}
-                  placeholder="sk-…"
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  className="flex-1"
-                />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  pixelFont
-                  type="button"
-                  onClick={() => setShowKey((v) => !v)}
-                >
-                  {showKey ? "Hide" : "Show"}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {kind === "anthropic-oauth" && (
-            <div className="space-y-1">
-              <Label className="font-pixel text-[length:var(--typo-label)] uppercase">
-                OAuth Source
-              </Label>
-              <Select
-                variant="pixel"
-                value={oauthSource}
-                onChange={(e) => setOauthSource(e.target.value as OAuthSource | "")}
-              >
-                {OAUTH_SOURCE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          )}
-
-          {/* Fetch models */}
-          <div className="space-y-2 pt-2 border-t border-[var(--foreground-muted)]/20">
-            <div className="flex items-center justify-between gap-2">
-              <Button
-                variant="default"
-                size="sm"
-                pixelFont
-                type="button"
-                onClick={handleFetch}
-                disabled={!canFetch || fetch.status === "fetching"}
-              >
-                {fetch.status === "fetching" ? "Fetching…" : "Test & fetch models"}
-              </Button>
-              {fetch.status === "ok" && (
-                <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
-                  {fetch.models.length} model{fetch.models.length === 1 ? "" : "s"} found
-                </span>
-              )}
-            </div>
-
-            {fetch.status === "error" && (
-              <p className="text-[length:var(--typo-label)] text-red-400 font-pixel break-words">
-                ✕ {fetch.message}
-              </p>
-            )}
-
-            {fetch.status === "ok" && fetch.models.length > 0 && (
-              <ul className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] max-h-40 overflow-y-auto border border-[var(--foreground-muted)]/20 p-2 space-y-0.5">
-                {fetch.models.slice(0, 20).map((m) => {
-                  const caps = modelCaps[m] ?? [];
-                  const isExpanded = expandedCapsRow === m;
-                  return (
-                    <li key={m}>
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="truncate flex-1">• {m}</span>
-                        <button
-                          type="button"
-                          onClick={() => setExpandedCapsRow(isExpanded ? null : m)}
-                          aria-expanded={isExpanded}
-                          aria-label={`Edit capabilities for ${m}`}
-                          className="text-[10px] opacity-60 hover:opacity-100 underline shrink-0"
-                        >
-                          [{caps.length > 0 ? caps.join(", ") : "no caps"}]
-                        </button>
+          {fetch.status === "ok" && fetch.models.length > 0 && (
+            <ul className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] max-h-40 overflow-y-auto border border-[var(--foreground-muted)]/20 p-2 space-y-0.5">
+              {fetch.models.slice(0, 20).map((m) => {
+                const caps = modelCaps[m] ?? [];
+                const isExpanded = expandedCapsRow === m;
+                return (
+                  <li key={m}>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="truncate flex-1">• {m}</span>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedCapsRow(isExpanded ? null : m)}
+                        aria-expanded={isExpanded}
+                        aria-label={`Edit capabilities for ${m}`}
+                        className="text-[10px] opacity-60 hover:opacity-100 underline shrink-0"
+                      >
+                        [{caps.length > 0 ? caps.join(", ") : "no caps"}]
+                      </button>
+                    </div>
+                    {isExpanded && (
+                      <div
+                        // Inline checkbox grid for the per-model capability
+                        // overrides. Auto-detect is a heuristic; this is the
+                        // escape hatch for the cases it gets wrong.
+                        className="pl-3 pt-1 pb-1 grid grid-cols-2 gap-x-2 gap-y-0.5"
+                      >
+                        {ALL_CAPABILITIES.map((cap) => (
+                          <label
+                            key={cap}
+                            className="flex items-center gap-1 cursor-pointer text-[var(--foreground)]"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={caps.includes(cap)}
+                              onChange={() => toggleCap(m, cap)}
+                              aria-label={`${cap} for ${m}`}
+                            />
+                            <span>{cap}</span>
+                          </label>
+                        ))}
                       </div>
-                      {isExpanded && (
-                        <div
-                          // Inline checkbox grid for the per-model capability
-                          // overrides. Auto-detect is a heuristic; this is the
-                          // escape hatch for the cases it gets wrong.
-                          className="pl-3 pt-1 pb-1 grid grid-cols-2 gap-x-2 gap-y-0.5"
-                        >
-                          {ALL_CAPABILITIES.map((cap) => (
-                            <label
-                              key={cap}
-                              className="flex items-center gap-1 cursor-pointer text-[var(--foreground)]"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={caps.includes(cap)}
-                                onChange={() => toggleCap(m, cap)}
-                                aria-label={`${cap} for ${m}`}
-                              />
-                              <span>{cap}</span>
-                            </label>
-                          ))}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-                {fetch.models.length > 20 && (
-                  <li className="opacity-60">…and {fetch.models.length - 20} more</li>
-                )}
-              </ul>
-            )}
-          </div>
+                    )}
+                  </li>
+                );
+              })}
+              {fetch.models.length > 20 && (
+                <li className="opacity-60">…and {fetch.models.length - 20} more</li>
+              )}
+            </ul>
+          )}
         </div>
+      </DialogBody>
 
-        {/* Footer */}
-        <div className="px-4 py-3 border-t-2 border-[var(--foreground-muted)]/30 flex items-center justify-end gap-2 bg-[var(--background)]/50">
-          <Button variant="secondary" size="sm" pixelFont onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="default" size="sm" pixelFont disabled={!canSave} onClick={handleSave}>
-            {editing ? "Save" : "Add"}
-          </Button>
-        </div>
-      </div>
-    </PixelDialog>
+      {/* Footer */}
+      <DialogFooter className="px-4 py-3 bg-[var(--background)]/50">
+        <Button variant="secondary" size="sm" pixelFont onClick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="default" size="sm" pixelFont disabled={!canSave} onClick={handleSave}>
+          {editing ? "Save" : "Add"}
+        </Button>
+      </DialogFooter>
+    </Dialog>
   );
 }

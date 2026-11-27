@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { PixelDialog } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
-import { Button } from "@mythxengine/glyphkit";
+import { Button, Dialog, DialogFooter, DialogHeader, DialogTitle } from "@mythxengine/glyphkit";
 import { ScrollArea } from "@mythxengine/glyphkit";
 import { PixelTabs, PixelTabPanel } from "@mythxengine/glyphkit";
 import { DisplayTab, type DisplaySettings, defaultDisplaySettings } from "./tabs/DisplayTab";
@@ -181,134 +180,129 @@ export function SettingsOverlay({
   };
 
   return (
-    <PixelDialog
+    <Dialog
       open={open}
       onClose={onClose}
       aria-label="Settings"
-      variant="scale"
+      motion="scale"
       showOverlay={true}
       closeOnOverlayClick={false}
-      className={cn(
-        "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
-        // Wider than the previous max-w-lg — vertical sidebar takes ~160px
-        // and we want at least ~480px of content area for the heaviest
-        // tabs (Connections list, Assignment dropdowns).
-        "w-full max-w-3xl mx-4",
-        className
-      )}
+      // Dialog centres itself (inset + auto margins). Wider than the `lg`
+      // preset — vertical sidebar takes ~160px and we want at least ~480px
+      // of content area for the heaviest tabs (Connections list,
+      // Assignment dropdowns).
+      size="lg"
+      className={cn("w-[min(48rem,calc(100vw-2rem))]", className)}
     >
-      <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none shadow-2xl">
-        {/* Header */}
-        <div className="px-4 py-3 border-b-2 border-[var(--foreground-muted)]/30">
-          <h2 className="text-center font-pixel text-[length:var(--typo-heading)] uppercase tracking-wider text-[var(--foreground)]">
-            Settings
-          </h2>
-        </div>
+      <DialogHeader className="px-4 py-3">
+        <DialogTitle className="text-center text-[length:var(--typo-heading)] uppercase tracking-wider">
+          Settings
+        </DialogTitle>
+      </DialogHeader>
 
-        {/* Body — vertical sidebar tabs + scrollable content panel */}
-        <div className="flex h-[480px] max-h-[70vh]">
-          <PixelTabs
-            tabs={visibleTabs.map((t) => ({ ...t }))}
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            orientation="vertical"
-            pixelFont
-            className="w-44 shrink-0"
-          />
+      {/* Body — vertical sidebar tabs + scrollable content panel */}
+      <div className="flex h-[480px] max-h-[70vh]">
+        <PixelTabs
+          tabs={visibleTabs.map((t) => ({ ...t }))}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          orientation="vertical"
+          pixelFont
+          className="w-44 shrink-0"
+        />
 
-          <ScrollArea variant="pixel" className="flex-1 min-w-0">
-            <div className="p-4">
-              {!hiddenTabs.includes("display") && (
-                <PixelTabPanel id="display" activeTab={activeTab}>
-                  <DisplayTab
-                    settings={localSettings.display}
-                    onChange={(display) => {
-                      setLocalSettings((s) => ({ ...s, display }));
-                      onPreviewDisplay?.(display);
-                    }}
-                  />
-                </PixelTabPanel>
-              )}
-
-              {!hiddenTabs.includes("audio") && (
-                <PixelTabPanel id="audio" activeTab={activeTab}>
-                  <AudioTab
-                    settings={localSettings.audio}
-                    onChange={(audio) => setLocalSettings((s) => ({ ...s, audio }))}
-                    audioAvailable={audioAvailable}
-                  />
-                </PixelTabPanel>
-              )}
-
-              {!hiddenTabs.includes("session") && (
-                <PixelTabPanel id="session" activeTab={activeTab}>
-                  <SessionTab
-                    sessionInfo={sessionInfo}
-                    onClearData={onClearData ?? (() => {})}
-                    onExportData={onExportData ?? (() => {})}
-                    onResetDefaults={onResetDefaults ?? (() => {})}
-                  />
-                </PixelTabPanel>
-              )}
-
-              {!hiddenTabs.includes("connections") && (
-                <PixelTabPanel id="connections" activeTab={activeTab}>
-                  <ConnectionsTabContainer />
-                </PixelTabPanel>
-              )}
-
-              {!hiddenTabs.includes("assignment") && (
-                <PixelTabPanel id="assignment" activeTab={activeTab}>
-                  <AssignmentTabContainer />
-                </PixelTabPanel>
-              )}
-
-              {!hiddenTabs.includes("imagegen") && (
-                <PixelTabPanel id="imagegen" activeTab={activeTab}>
-                  <ImageGenTab
-                    settings={localSettings.imageGen}
-                    onChange={(imageGen) => setLocalSettings((s) => ({ ...s, imageGen }))}
-                  />
-                </PixelTabPanel>
-              )}
-
-              {!hiddenTabs.includes("dev") && (
-                <PixelTabPanel id="dev" activeTab={activeTab}>
-                  <DevTab
-                    settings={localSettings.dev}
-                    onChange={(dev) => setLocalSettings((s) => ({ ...s, dev }))}
-                  />
-                </PixelTabPanel>
-              )}
-            </div>
-          </ScrollArea>
-        </div>
-
-        {/* Footer */}
-        <div className="px-4 py-3 border-t-2 border-[var(--foreground-muted)]/30 flex items-center justify-between bg-[var(--background)]/50">
-          <div className="flex items-center gap-2">
-            {showExitGame && (
-              <Button variant="destructive" size="sm" onClick={onExitGame} pixelFont>
-                Exit Game
-              </Button>
+        <ScrollArea variant="pixel" className="flex-1 min-w-0">
+          <div className="p-4">
+            {!hiddenTabs.includes("display") && (
+              <PixelTabPanel id="display" activeTab={activeTab}>
+                <DisplayTab
+                  settings={localSettings.display}
+                  onChange={(display) => {
+                    setLocalSettings((s) => ({ ...s, display }));
+                    onPreviewDisplay?.(display);
+                  }}
+                />
+              </PixelTabPanel>
             )}
-            {!showExitGame && (
-              <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] font-pixel">
-                ESC to cancel
-              </span>
+
+            {!hiddenTabs.includes("audio") && (
+              <PixelTabPanel id="audio" activeTab={activeTab}>
+                <AudioTab
+                  settings={localSettings.audio}
+                  onChange={(audio) => setLocalSettings((s) => ({ ...s, audio }))}
+                  audioAvailable={audioAvailable}
+                />
+              </PixelTabPanel>
+            )}
+
+            {!hiddenTabs.includes("session") && (
+              <PixelTabPanel id="session" activeTab={activeTab}>
+                <SessionTab
+                  sessionInfo={sessionInfo}
+                  onClearData={onClearData ?? (() => {})}
+                  onExportData={onExportData ?? (() => {})}
+                  onResetDefaults={onResetDefaults ?? (() => {})}
+                />
+              </PixelTabPanel>
+            )}
+
+            {!hiddenTabs.includes("connections") && (
+              <PixelTabPanel id="connections" activeTab={activeTab}>
+                <ConnectionsTabContainer />
+              </PixelTabPanel>
+            )}
+
+            {!hiddenTabs.includes("assignment") && (
+              <PixelTabPanel id="assignment" activeTab={activeTab}>
+                <AssignmentTabContainer />
+              </PixelTabPanel>
+            )}
+
+            {!hiddenTabs.includes("imagegen") && (
+              <PixelTabPanel id="imagegen" activeTab={activeTab}>
+                <ImageGenTab
+                  settings={localSettings.imageGen}
+                  onChange={(imageGen) => setLocalSettings((s) => ({ ...s, imageGen }))}
+                />
+              </PixelTabPanel>
+            )}
+
+            {!hiddenTabs.includes("dev") && (
+              <PixelTabPanel id="dev" activeTab={activeTab}>
+                <DevTab
+                  settings={localSettings.dev}
+                  onChange={(dev) => setLocalSettings((s) => ({ ...s, dev }))}
+                />
+              </PixelTabPanel>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={handleCancel} pixelFont>
-              Cancel
-            </Button>
-            <Button variant="default" size="sm" onClick={handleSave} pixelFont>
-              Save
-            </Button>
-          </div>
-        </div>
+        </ScrollArea>
       </div>
-    </PixelDialog>
+
+      {/* Footer */}
+      <DialogFooter className="px-4 py-3 justify-between bg-[var(--background)]/50">
+        <div className="flex items-center gap-2">
+          {showExitGame && (
+            <Button variant="destructive" size="sm" onClick={onExitGame} pixelFont>
+              Exit Game
+            </Button>
+          )}
+          {!showExitGame && (
+            <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] font-pixel">
+              ESC to cancel
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={handleCancel} pixelFont>
+            Cancel
+          </Button>
+          <Button variant="default" size="sm" onClick={handleSave} pixelFont>
+            Save
+          </Button>
+        </div>
+      </DialogFooter>
+    </Dialog>
   );
 }
 
