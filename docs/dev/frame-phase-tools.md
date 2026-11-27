@@ -43,7 +43,8 @@ and lifecycle hooks.
 Phase changes take effect on the next provider step. They do not force an early
 turn end. If `start_combat` lands on the step cap, combat remains committed and
 the tool-disabled NARRATE call supplies player-visible narration while
-termination metadata remains `finishReason: "tool-calls"`, `outcome: "capped"`.
+termination metadata records `outcome: "capped"` (RESOLVE hit the step cap)
+and NARRATE's own `finishReason`.
 If the provider fails after a transition, the mutation remains committed, no
 frame is appended, and the turn reports an error. Cancellation and rollback are
 outside this policy.
