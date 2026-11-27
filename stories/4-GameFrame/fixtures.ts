@@ -5,7 +5,7 @@
  * scene art standing in for imagegen output.
  */
 
-import type { GameFrame } from "@mythxengine/types";
+import type { CharacterSnapshot, FrameAwaiting, GameFrame } from "@mythxengine/types";
 
 // Mulberry32 — same family as the engine's RNG, keeps art stable.
 function mulberry32(seed: number) {
@@ -372,4 +372,69 @@ export const ALL_FRAMES: Record<string, GameFrame> = {
   dialogue: DIALOGUE_FRAME,
   shop: SHOP_FRAME,
   rest: REST_FRAME,
+};
+
+// ------------------------------------------------ pending decisions (#863)
+
+/** Bram (stress 3/9): the actor for the calm decisions. */
+export const DECISION_ACTOR: CharacterSnapshot = PARTY[0];
+
+/** Wren at 8/9 stress: any 2-stress spend breaks her. */
+export const DECISION_ACTOR_FRAYED: CharacterSnapshot = {
+  ...PARTY[1],
+  stress: { current: 8, max: 9 },
+};
+
+export const AWAITING_STAKES: FrameAwaiting = {
+  kind: "stakes_confirm",
+  decisionId: "dec-stakes-1",
+  actorId: "pc-1",
+  attempt: "Pry the grate before the bell finishes",
+  stakes: { position: "risky", effect: "standard", ability: "MIGHT", difficulty: "hard" },
+  testLabel: "MIGHT · DC 14",
+  traumaCertain: false,
+};
+
+export const AWAITING_PUSH: FrameAwaiting = {
+  kind: "push",
+  decisionId: "dec-push-1",
+  actorId: "pc-1",
+  bonusDice: 1,
+  stressCost: 2,
+  bestReachableTier: "success",
+  bestReachOdds: 0.5,
+  traumaCertain: false,
+};
+
+export const AWAITING_PUSH_TRAUMA: FrameAwaiting = {
+  ...AWAITING_PUSH,
+  decisionId: "dec-push-2",
+  actorId: "pc-2",
+  traumaCertain: true,
+};
+
+/** Already at the best tier the bonus can reach: the push buys nothing. */
+export const AWAITING_PUSH_CANNOT_IMPROVE: FrameAwaiting = {
+  ...AWAITING_PUSH,
+  decisionId: "dec-push-3",
+  bestReachableTier: "partial",
+  bestReachOdds: 1,
+};
+
+export const AWAITING_RESIST: FrameAwaiting = {
+  kind: "resist",
+  decisionId: "dec-resist-1",
+  actorId: "pc-1",
+  severity: "severe",
+  stressMin: 1,
+  stressMax: 3,
+  traumaCertain: false,
+};
+
+export const AWAITING_BARGAIN: FrameAwaiting = {
+  kind: "bargain",
+  decisionId: "dec-bargain-1",
+  actorId: "pc-1",
+  offer: "The grate gives, but the noise carries down to whatever rings the bell.",
+  cost: { stress: 1, clockId: "c1", clockTicks: 1 },
 };
