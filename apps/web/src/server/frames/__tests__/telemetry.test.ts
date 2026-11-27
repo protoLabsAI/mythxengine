@@ -1,12 +1,12 @@
 /**
  * Executor-path child telemetry (#863 phase 0).
  *
- * The api-sdk-turn golden proves the port emits frame:model_step /
- * frame:tool / frame:narration_recovery spans under an active chat:turn
+ * The api-sdk-turn golden proves the port emits frame:resolve /
+ * frame:model_step / frame:tool / frame:narrate spans under an active chat:turn
  * context — but it activates that context itself. This file proves the
  * production path does: `runFrameTurn` must run the turn port inside
  * `turnSpan.runInContext(...)`, or the child spans become root traces
- * and `frame.recovery_pass` is never recorded on the turn span.
+ * and are never tied to the turn that ran them.
  *
  * So unlike the sibling executor tests, `@mythxengine/agents` is NOT
  * mocked here: real spans, collected by an in-memory exporter. The model
@@ -180,6 +180,7 @@ describe("runFrameTurn child telemetry through the production executor", () => {
   it("parents frame:model_step and frame:tool spans to its chat:turn span", async () => {
     scriptedModel([
       { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      {},
       { text: "The quay falls quiet." },
     ]);
 
@@ -206,15 +207,13 @@ describe("runFrameTurn child telemetry through the production executor", () => {
     for (const child of [...modelSteps, ...toolSpans]) {
       expect(child.parentSpanContext?.spanId).toBe(turn.spanContext().spanId);
     }
-    expect(turn.attributes["frame.recovery_pass"]).toBe(false);
   });
 
-  it("records the recovery pass on the chat:turn span when it runs", async () => {
+  it("parents frame:resolve and frame:narrate to its chat:turn span on every turn", async () => {
     scriptedModel([
       { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
-      // The model stops without prose, so the turn has no narration and
-      // the tool-disabled continuation writes it.
-      {},
+      // RESOLVE prose is working-out; NARRATE writes the beat regardless.
+      { text: "The note is filed." },
       { text: "The quay falls quiet." },
     ]);
 
@@ -223,12 +222,15 @@ describe("runFrameTurn child telemetry through the production executor", () => {
     expect(frame.narration).toBe("The quay falls quiet.");
     const [turn] = spansByName("chat:turn");
     expect(turn).toBeDefined();
-    expect(turn.attributes["frame.recovery_pass"]).toBe(true);
 
-    const [recovery] = spansByName("frame:narration_recovery");
-    expect(recovery).toBeDefined();
-    expect(recovery.attributes["frame.phase"]).toBe("NARRATE");
-    expect(recovery.parentSpanContext?.spanId).toBe(turn.spanContext().spanId);
+    const [resolve] = spansByName("frame:resolve");
+    const [narrate] = spansByName("frame:narrate");
+    expect(resolve.attributes["frame.phase"]).toBe("RESOLVE");
+    expect(narrate.attributes["frame.phase"]).toBe("NARRATE");
+    for (const span of [resolve, narrate]) {
+      expect(span.status.code).toBe(SpanStatusCode.OK);
+      expect(span.parentSpanContext?.spanId).toBe(turn.spanContext().spanId);
+    }
   });
 });
 
@@ -236,6 +238,7 @@ describe("runFrameTurn OFFER telemetry and player-facing timings (#873 part 2)",
   it("wraps projection and the beat commit in OFFER spans under chat:turn", async () => {
     scriptedModel([
       { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      {},
       { text: "The quay falls quiet." },
     ]);
 
@@ -254,7 +257,7 @@ describe("runFrameTurn OFFER telemetry and player-facing timings (#873 part 2)",
   });
 
   it("records ms_to_frame and, when prose streamed, ms_to_first_narration", async () => {
-    scriptedModel([{ text: "The quay falls quiet." }]);
+    scriptedModel([{}, { text: "The quay falls quiet." }]);
 
     await runFrameTurn(sessionId, { text: "Look around" });
 
@@ -269,7 +272,7 @@ describe("runFrameTurn OFFER telemetry and player-facing timings (#873 part 2)",
   });
 
   it("leaves ms_to_first_narration off a turn that never streamed prose", async () => {
-    // A tool step, an empty stop, then an empty recovery pass: the turn
+    // A tool step, an empty stop, then an empty NARRATE: the turn
     // resolves on fallback narration with no delta ever streamed.
     scriptedModel([
       { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
@@ -342,6 +345,7 @@ describe("runFrameTurn turn and tool I/O (#863 phase 0, part 2)", () => {
   it("records the player action and committed narration on chat:turn, observation- and trace-level", async () => {
     scriptedModel([
       { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      {},
       { text: "The quay falls quiet." },
     ]);
 
@@ -359,6 +363,7 @@ describe("runFrameTurn turn and tool I/O (#863 phase 0, part 2)", () => {
   it("records tool args as frame:tool input and the tool result as its output", async () => {
     scriptedModel([
       { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      {},
       { text: "The quay falls quiet." },
     ]);
 
@@ -378,6 +383,7 @@ describe("runFrameTurn turn and tool I/O (#863 phase 0, part 2)", () => {
   it("records the error message as frame:tool output when dispatch throws", async () => {
     scriptedModel([
       { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      {},
       { text: "The quay falls quiet." },
     ]);
 
@@ -428,6 +434,7 @@ describe("runFrameTurn turn and tool I/O (#863 phase 0, part 2)", () => {
     vi.stubEnv("MYTHX_TRACE_CONTENT", "false");
     scriptedModel([
       { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      {},
       { text: "The quay falls quiet." },
     ]);
 

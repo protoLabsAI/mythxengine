@@ -414,7 +414,7 @@ export function endChatTurnSpan(span: Span, result: "ok" | unknown): void {
 /**
  * Start a child span under whatever OTel context is currently active
  * (e.g. the `chat:turn` parent — a `frame:model_step`, `frame:tool` or
- * `frame:narration_recovery` inside the GM turn). Lifecycle is
+ * `frame:narrate` inside the GM turn). Lifecycle is
  * manual-end like `startChatTurnSpan`: the caller MUST close it with
  * `endChildSpan` on every path — success, throw, and abort. With no
  * SDK registered the API hands back a non-recording span, so this is

@@ -191,7 +191,7 @@ describe("runFrameTurn in a world without the FitD layer (#815)", () => {
   const STRESS_SPEND = ["push_roll", "resist_consequence", "flashback"];
 
   it("offers the stress-spend tools by default", async () => {
-    const model = scriptedModel([{ text: "Nothing stirs." }]);
+    const model = scriptedModel([{}, { text: "Nothing stirs." }]);
     await runFrameTurn(sessionId, { text: "Wait" });
     expect(providerToolNames(model, 0)).toEqual(expect.arrayContaining(STRESS_SPEND));
   });
@@ -207,7 +207,7 @@ describe("runFrameTurn in a world without the FitD layer (#815)", () => {
       rules: { mechanics: { fitd: { positionEffect: false, stressSpends: false } } },
     });
     await getSessionManager().save(session);
-    const model = scriptedModel([{ text: "Nothing stirs." }]);
+    const model = scriptedModel([{}, { text: "Nothing stirs." }]);
     await runFrameTurn(sessionId, { text: "Wait" });
 
     const names = providerToolNames(model, 0);
@@ -271,6 +271,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       {
         call: { name: "browse_shop", input: { sessionId, characterId: "hero", npcId: "merchant" } },
       },
+      {},
       { text: "The trader displays a coil of rope." },
     ]);
     const { frame } = await runFrameTurn(sessionId, { text: "Browse wares" });
@@ -293,6 +294,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
           },
         },
       },
+      {},
       { text: "You buy the rope." },
     ]);
     // This is the frame page's selected-item intent format (covered by page.test.tsx).
@@ -319,6 +321,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
         loadFlows(),
         loadCombat(),
         ...calls,
+        {},
         { text: "The bandit attacks." },
       ]);
       const { frame } = await runFrameTurn(sessionId, { text: "Continue" });
@@ -335,7 +338,8 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       // combat core is reachable. The scene opener still executes when scripted
       // (ai@6 dispatches any registered tool, not just the advertised subset),
       // but persisted combat wins the frame regardless.
-      expect(providerToolNames(model, model.doStreamCalls.length - 1)).toContain("attack");
+      // The last call is the tool-free NARRATE, so read the last RESOLVE step.
+      expect(providerToolNames(model, model.doStreamCalls.length - 2)).toContain("attack");
     }
   );
 
@@ -345,7 +349,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     ["rest", "shop"],
     ["shop", "rest"],
   ])("shows the last successful noncombat scene: %s then %s", async (first, last) => {
-    scriptedModel([loadFlows(), sceneCall(first), sceneCall(last), { text: "You continue." }]);
+    scriptedModel([loadFlows(), sceneCall(first), sceneCall(last), {}, { text: "You continue." }]);
     const { frame } = await runFrameTurn(sessionId, { text: "Continue" });
     expect(frame.sceneType).toBe(last);
     expect(frame[first as "dialogue" | "shop" | "rest"]).toBeUndefined();
@@ -354,12 +358,13 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
   it.each([undefined, "dialogue", "shop", "rest"])(
     "ends combat coherently before %s",
     async (next) => {
-      scriptedModel([loadCombat(), startCombat(), { text: "The bandit attacks." }]);
+      scriptedModel([loadCombat(), startCombat(), {}, { text: "The bandit attacks." }]);
       await runFrameTurn(sessionId, { text: "Fight" });
       scriptedModel([
         loadFlows(),
         loadCombat(),
         { call: { name: "end_combat", input: { sessionId, outcome: "victory" } } },
+        {},
         { text: "The fight is over." },
       ]);
       const { frame } = await runFrameTurn(sessionId, { text: "Resolve the encounter" });
@@ -368,7 +373,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       expect(frame.combat).toBeUndefined();
       expect((await projectGameFrame(sessionId))?.sceneType).toBe("exploration");
       if (next) {
-        scriptedModel([loadFlows(), sceneCall(next), { text: "You continue." }]);
+        scriptedModel([loadFlows(), sceneCall(next), {}, { text: "You continue." }]);
         const { frame: following } = await runFrameTurn(sessionId, { text: "Continue" });
         expect(following.sceneType).toBe(next);
         expect(following.combat).toBeUndefined();
@@ -378,7 +383,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
   );
 
   it("does not restore a stale combat band after combat ends outside the frame turn", async () => {
-    scriptedModel([loadCombat(), startCombat(), { text: "The bandit attacks." }]);
+    scriptedModel([loadCombat(), startCombat(), {}, { text: "The bandit attacks." }]);
     const { frame } = await runFrameTurn(sessionId, { text: "Fight" });
     await endCombatTool.handler({ sessionId, outcome: "fled" }, createSqliteToolContext());
     const refreshed = await projectGameFrame(sessionId);
@@ -489,6 +494,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       { call: reward },
       { call: { name: "load_skill", input: { name: "engine-flows" } } },
       { call: reward },
+      {},
       { text: "You collect five coins." },
     ]);
     await runFrameTurn(sessionId, { text: "Collect the reward" });
@@ -508,6 +514,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
         text: "Let me check the hidden doom clock before I decide what the player sees.",
         call: { name: "load_skill", input: { name: "engine-flows" } },
       },
+      {},
       { text: "The bell in the drowned chapel tolls once, though no one is pulling it." },
     ]);
 
@@ -540,6 +547,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
         text: "Let me look up the opening scene location to frame this properly.",
         call: { name: "load_skill", input: { name: "engine-flows" } },
       },
+      {},
       { text: "Rain finds the holes in the roof." },
     ]);
 
@@ -562,6 +570,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
         text: "Now the character sheet.",
         call: { name: "modify_gold", input: { characterId: "hero", amount: 0 } },
       },
+      {},
       { text: "Salt wind off the harbor, and the gulls have gone quiet." },
     ]);
 
@@ -580,6 +589,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       { call: damage },
       { call: { name: "load_skill", input: { name: "combat-runner" } } },
       { call: damage },
+      {},
       { text: "You take two damage from the trap." },
     ]);
     const { frame } = await runFrameTurn(sessionId, { text: "Cross the trap" });
@@ -625,7 +635,8 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       { call: { name: "roll_initiative", input: { sessionId } } }, // step 2 — combat
       { call: { name: "attack", input: { sessionId, attackerId: "hero", defenderId: "bandit" } } }, // step 3 — combat
       { call: { name: "end_combat", input: { sessionId, outcome: "victory" } } }, // step 4 — combat (flips back off)
-      { text: "The dust settles over the fallen raider." }, // step 5 — exploration again
+      {}, // step 5 — exploration again; RESOLVE ends
+      { text: "The dust settles over the fallen raider." }, // NARRATE
     ]);
 
     const { frame } = await runFrameTurn(sessionId, { text: "Face the raider" });
@@ -714,7 +725,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     expect(finished()[0].payload).toMatchObject({ outcome: "error", finishReason: "error" });
   });
 
-  it("keeps cap metadata and recovery prose when combat starts on the last step", async () => {
+  it("keeps cap metadata and NARRATE prose when combat starts on the last step", async () => {
     const notes = Array.from({ length: 10 }, (_, index) => ({
       call: { name: "add_note", input: { sessionId: "untrusted", content: `Lead ${index}` } },
     }));
@@ -731,6 +742,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
           },
         },
       },
+      // RESOLVE hit the cap on start_combat: this is NARRATE.
       { text: "The warden bars the gate and draws steel." },
     ]);
 
@@ -766,18 +778,19 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
         },
       };
     });
-    scriptedModel([{ text: "The fog lifts off the quay." }]);
+    scriptedModel([{}, { text: "The fog lifts off the quay." }]);
 
     const { frame } = await runFrameTurn(sessionId, { text: "Look around" });
 
     expect(storedAtStart).toMatchObject({ id: frame.id, image: { status: "pending" } });
   });
 
-  it("recovers a tool-only capped turn with narration and records the actual cap", async () => {
+  it("still narrates a RESOLVE that hits the step cap, and records the actual cap", async () => {
     const model = scriptedModel([
       ...Array.from({ length: 12 }, (_, index) => ({
         call: { name: "add_note", input: { sessionId, content: `Note ${index}` } },
       })),
+      // RESOLVE hit the cap: this is NARRATE.
       { text: "You finish recording the evidence." },
     ]);
     const { frame } = await runFrameTurn(sessionId, { text: "Record the evidence" });
@@ -815,7 +828,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
         input: { sessionId, characterId: "hero", ability: "WIT", difficulty },
       },
     });
-    scriptedModel([roll("easy"), roll("extreme"), { text: "Two tries at the lock." }]);
+    scriptedModel([roll("easy"), roll("extreme"), {}, { text: "Two tries at the lock." }]);
     const { frame, beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
 
     expect(beats.map((b) => b.beatKind)).toEqual(["outcome", "outcome", "narration"]);
@@ -863,7 +876,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     }
 
     it("publishes each roll's beat in call order, before the turn finishes, matching the committed beats", async () => {
-      scriptedModel([roll("easy"), roll("extreme"), { text: "Two tries at the lock." }]);
+      scriptedModel([roll("easy"), roll("extreme"), {}, { text: "Two tries at the lock." }]);
       const { frame, beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
 
       const live = beatEvents();
@@ -895,6 +908,38 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       });
     });
 
+    it("publishes every beat before the turn's first narration delta, and streams no RESOLVE prose", async () => {
+      // RESOLVE writes prose around and after its rolls; under the old
+      // single loop the tool-free last step streamed as narration while
+      // beats could still be pending. NARRATE starts only after RESOLVE ends.
+      scriptedModel([
+        { text: "Rolling the easy pick first.", ...roll("easy") },
+        { text: "Now the hard one.", ...roll("extreme") },
+        { text: "One landed, one did not; the guard is near." },
+        { text: "The first pin lifts. The second jams, and boots scrape the stair." },
+      ]);
+      const { frame } = await runFrameTurn(sessionId, { text: "Pick the lock" });
+
+      const events = fixture.publish.mock.calls.map(([, event]) => event);
+      const types = events.map((event) => event.type as string);
+      const firstDelta = types.indexOf("FRAME_NARRATION_DELTA");
+      expect(firstDelta).toBeGreaterThan(-1);
+      expect(beatEvents()).toHaveLength(2);
+      types.forEach((type, i) => {
+        if (type === "FRAME_BEAT_COMMITTED") expect(i).toBeLessThan(firstDelta);
+      });
+
+      const streamed = events
+        .filter((event) => event.type === "FRAME_NARRATION_DELTA")
+        .map((event) => (event.payload as { delta: string }).delta)
+        .join("");
+      expect(streamed).toBe("The first pin lifts. The second jams, and boots scrape the stair.");
+      expect(streamed).not.toMatch(/Rolling|hard one|guard is near/);
+      expect(frame.narration).toBe(
+        "The first pin lifts. The second jams, and boots scrape the stair."
+      );
+    });
+
     it("holds a failed roll's beat until its harm lands, so the live RESIST offer matches the commit (#988)", async () => {
       // The default world spends stress. The extreme roll fails, the harm
       // lands on the same actor afterwards, and the actor rolls again.
@@ -906,6 +951,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
         roll("extreme"),
         harm,
         roll("easy"),
+        {},
         { text: "The pick snaps." },
       ]);
       const { frame, beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
@@ -929,8 +975,8 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       });
     });
 
-    it("publishes a failed roll's beat at turn end when it is followed only by another roll by the same actor (#988)", async () => {
-      scriptedModel([roll("extreme"), roll("extreme"), { text: "Two tries, both wide." }]);
+    it("publishes a failed roll's beat when RESOLVE ends, ahead of the prose, when only another roll by the same actor follows it (#988)", async () => {
+      scriptedModel([roll("extreme"), roll("extreme"), {}, { text: "Two tries, both wide." }]);
       const { frame, beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
 
       const committed = beats.filter((b) => b.beatKind === "outcome");
@@ -945,17 +991,36 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       const types = streamTypes();
       const finishedAt = types.indexOf("FRAME_TURN_FINISHED");
       expect(types.lastIndexOf("FRAME_BEAT_COMMITTED")).toBeLessThan(finishedAt);
+      expect(types.lastIndexOf("FRAME_BEAT_COMMITTED")).toBeLessThan(
+        types.indexOf("FRAME_NARRATION_DELTA")
+      );
+    });
+
+    it("still publishes a held beat at commit when NARRATE streams no prose", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      scriptedModel([roll("extreme"), roll("extreme"), {}, {}]);
+      const { frame, beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
+
+      expect(frame.narration).toBe("The moment passes in silence.");
+      expect(beats.filter((b) => b.beatKind === "outcome")).toHaveLength(2);
+      expect(beatEvents().map((event) => event.payload.index)).toEqual([0, 1]);
+      const types = streamTypes();
+      expect(types).not.toContain("FRAME_NARRATION_DELTA");
+      expect(types.lastIndexOf("FRAME_BEAT_COMMITTED")).toBeLessThan(
+        types.indexOf("FRAME_TURN_FINISHED")
+      );
+      vi.mocked(console.warn).mockRestore();
     });
 
     it("publishes nothing for a turn without a roll", async () => {
-      scriptedModel([{ text: "The corridor is quiet." }]);
+      scriptedModel([{}, { text: "The corridor is quiet." }]);
       await runFrameTurn(sessionId, { text: "Listen" });
       expect(beatEvents()).toEqual([]);
       expect(streamTypes()).toContain("FRAME_TURN_FINISHED");
     });
 
     it("publishes nothing for a roll whose envelope errored, and keeps later indexes aligned", async () => {
-      scriptedModel([roll("easy", "nobody"), roll("extreme"), { text: "The tumblers give." }]);
+      scriptedModel([roll("easy", "nobody"), roll("extreme"), {}, { text: "The tumblers give." }]);
       const { frame, beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
 
       expect(beats.map((b) => b.beatKind)).toEqual(["outcome", "narration"]);
@@ -967,7 +1032,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     });
 
     it("publishes nothing when the only roll errored", async () => {
-      scriptedModel([roll("easy", "nobody"), { text: "Nobody is there to try." }]);
+      scriptedModel([roll("easy", "nobody"), {}, { text: "Nobody is there to try." }]);
       const { beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
       expect(beats.map((b) => b.beatKind)).toEqual(["narration"]);
       expect(beatEvents()).toEqual([]);
@@ -980,7 +1045,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
         if (event.type.startsWith("FRAME_")) throw new Error("bus down");
       });
       try {
-        scriptedModel([roll("easy"), roll("extreme"), { text: "Two tries at the lock." }]);
+        scriptedModel([roll("easy"), roll("extreme"), {}, { text: "Two tries at the lock." }]);
         const { frame, beats } = await runFrameTurn(sessionId, { text: "Pick the lock" });
         expect(beats.map((b) => b.beatKind)).toEqual(["outcome", "outcome", "narration"]);
         expect(stored().worldState).toMatchObject({ frameHistory: [frame] });
@@ -994,7 +1059,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
   });
 
   it("commits a single narration beat for a turn without a roll", async () => {
-    scriptedModel([{ text: "The corridor is quiet." }]);
+    scriptedModel([{}, { text: "The corridor is quiet." }]);
     const { frame, beats } = await runFrameTurn(sessionId, { text: "Listen" });
 
     expect(beats).toEqual([frame]);
@@ -1023,7 +1088,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       };
     });
 
-    scriptedModel([{ text: "The hundred-and-first beat." }]);
+    scriptedModel([{}, { text: "The hundred-and-first beat." }]);
     const { frame } = await runFrameTurn(sessionId, { text: "Go on" });
 
     const world = stored().worldState as {
@@ -1041,7 +1106,11 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
   });
 
   it("reports a provider length stop without claiming a normal stop", async () => {
-    scriptedModel([{ text: "You reach the", finishReason: "length" }]);
+    // RESOLVE runs out of tokens mid-thought; NARRATE still writes the beat.
+    scriptedModel([
+      { text: "I should check the", finishReason: "length" },
+      { text: "You walk on." },
+    ]);
     await runFrameTurn(sessionId, { text: "Walk onward" });
     expect(finished()[0].payload).toMatchObject({
       finishReason: "length",
@@ -1053,11 +1122,13 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
   it("replays the previous beat but requires reloading skills absent from frame memory", async () => {
     scriptedModel([
       { call: { name: "load_skill", input: { name: "combat-runner" } } },
+      {},
       { text: "You inspect the pressure plate." },
     ]);
     const { frame: first } = await runFrameTurn(sessionId, { text: "Inspect the trap" });
     const secondModel = scriptedModel([
       { call: { name: "damage_character", input: { sessionId, characterId: "hero", amount: 2 } } },
+      {},
       { text: "You hold back." },
     ]);
     const { frame: second } = await runFrameTurn(sessionId, { text: "Cross cautiously" });

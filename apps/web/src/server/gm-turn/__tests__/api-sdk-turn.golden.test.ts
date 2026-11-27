@@ -11,7 +11,7 @@ import type { ToolContext } from "@mythxengine/types";
 import type { DispatchableSharedTool } from "../../../lib/guarded-tool-dispatch";
 import { toAISDKTools } from "../../../lib/tool-adapter";
 import { CLAUDE_CODE_IDENTITY, withClaudeCodeIdentity } from "../../../lib/claude-code-identity";
-import { createApiSdkGMTurnPort } from "../api-sdk-turn";
+import { createApiSdkGMTurnPort, NARRATE_PROMPT } from "../api-sdk-turn";
 
 // Child-span telemetry (#863 phase 0) is asserted against an in-memory
 // exporter. NodeTracerProvider.register() also installs the async-hooks
@@ -130,14 +130,14 @@ function promptShape(model: MockLanguageModelV3) {
 
 /** The Anthropic ephemeral-cache marker a message is carrying, if any. */
 function cacheControlOf(message: { providerOptions?: Record<string, unknown> }): unknown {
-  const anthropic = message.providerOptions?.anthropic as
-    | { cacheControl?: unknown }
-    | undefined;
+  const anthropic = message.providerOptions?.anthropic as { cacheControl?: unknown } | undefined;
   return anthropic?.cacheControl;
 }
 
 /** How many prompt messages carry an Anthropic cache breakpoint. */
-function countCacheBreakpoints(prompt: ReadonlyArray<{ providerOptions?: Record<string, unknown> }>) {
+function countCacheBreakpoints(
+  prompt: ReadonlyArray<{ providerOptions?: Record<string, unknown> }>
+) {
   return prompt.filter((message) => cacheControlOf(message) !== undefined).length;
 }
 
@@ -148,6 +148,9 @@ describe("API SDK host GM-turn port", () => {
         text: "I will inspect the hidden ledger before answering.",
         call: { id: "call-1", name: "host_echo", input: { sessionId: "model-made", value: 4 } },
       },
+      // RESOLVE prose after the last tool call: still working-out.
+      { text: "The ledger balances; the margin note is the clue." },
+      // NARRATE: the only player-facing text.
       { text: "The ledger snaps shut beneath your hand." },
     ]);
     const streamed: string[] = [];
@@ -191,6 +194,8 @@ describe("API SDK host GM-turn port", () => {
     // two highest-risk regressions: leaking tool preamble or trusting a model
     // supplied session id.
     expect(streamed.join("")).not.toContain("hidden ledger");
+    expect(streamed.join("")).toBe("The ledger snaps shut beneath your hand.");
+    expect(result.narration).toBe("The ledger snaps shut beneath your hand.");
     expect(result.steps[0].toolResults[0].output).toEqual({
       sessionId: "session-owned",
       doubled: 8,
@@ -205,7 +210,7 @@ describe("API SDK host GM-turn port", () => {
     expect(model.doStreamCalls[0].abortSignal).toBe(abort.signal);
   });
 
-  it("keeps cap metadata while recovering tool-only narration without tools", async () => {
+  it("still runs NARRATE without tools after a RESOLVE that hits the step cap", async () => {
     const model = scriptedModel([
       { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
       { call: { id: "call-2", name: "host_echo", input: { sessionId: "wrong", value: 2 } } },
@@ -233,6 +238,89 @@ describe("API SDK host GM-turn port", () => {
     expect(model.doStreamCalls[2].toolChoice).toEqual({ type: "none" });
     expect(model.doStreamCalls[2].tools).toEqual([]);
     expect(streamed.join("")).toBe("Two brass counters settle on the table.");
+  });
+
+  it("streams no RESOLVE text — narration is the NARRATE call's text only", async () => {
+    const rollTool: DispatchableSharedTool = { ...echoTool, name: "roll_test" };
+    const model = scriptedModel([
+      // RESOLVE step 1: prose alongside a roll.
+      {
+        text: "Rolling WIT against the lock first.",
+        call: { id: "call-1", name: "roll_test", input: { sessionId: "wrong", value: 3 } },
+      },
+      // RESOLVE step 2: prose with no tool call — under the old single loop
+      // this became the narration.
+      { text: "The roll is a partial; the lock gives but the bell rings." },
+      // NARRATE.
+      { text: "The lock gives with a cough of rust. Somewhere above, a bell answers." },
+    ]);
+    const streamed: string[] = [];
+
+    const result = await createApiSdkGMTurnPort(model).run({
+      system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
+      messages: [{ role: "user", content: "Pick the lock" }],
+      tools: [rollTool],
+      resolveActiveToolNames: () => ["roll_test"],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stepCap: 4,
+      stream: { delta: (chunk) => streamed.push(chunk), flush: () => {} },
+    });
+
+    const narrate = "The lock gives with a cough of rust. Somewhere above, a bell answers.";
+    expect(streamed.join("")).toBe(narrate);
+    expect(result.narration).toBe(narrate);
+    expect(result).toMatchObject({ outcome: "ok", finishReason: "stop", toolsUsed: ["roll_test"] });
+    // RESOLVE's prose is kept as step text (working-out), never as narration.
+    expect(result.steps.map((step) => step.text)).toEqual([
+      "Rolling WIT against the lock first.",
+      "The roll is a partial; the lock gives but the bell rings.",
+    ]);
+
+    // Two RESOLVE steps, then exactly one NARRATE call: tool-disabled, even
+    // though RESOLVE already wrote prose.
+    expect(model.doStreamCalls).toHaveLength(3);
+    expect(model.doStreamCalls[0].tools?.map((tool) => tool.name)).toEqual(["roll_test"]);
+    const narrateCall = model.doStreamCalls[2];
+    expect(narrateCall.toolChoice).toEqual({ type: "none" });
+    expect(narrateCall.tools).toEqual([]);
+    // NARRATE reads the RESOLVE transcript, then the narrate prompt.
+    const lastMessage = narrateCall.prompt[narrateCall.prompt.length - 1];
+    expect(lastMessage.role).toBe("user");
+    expect(JSON.stringify(lastMessage.content)).toContain(NARRATE_PROMPT);
+    expect(narrateCall.prompt.some((message) => message.role === "tool")).toBe(true);
+  });
+
+  it("returns empty narration with a warning when NARRATE fails and nothing aborted", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const model = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
+      {},
+      { error: new Error("Synthetic NARRATE failure") },
+    ]);
+    let flushes = 0;
+
+    const result = await createApiSdkGMTurnPort(model).run({
+      system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
+      messages: [{ role: "user", content: "Count them" }],
+      tools: [echoTool],
+      resolveActiveToolNames: () => ["host_echo"],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stepCap: 4,
+      stream: {
+        delta: () => {},
+        flush: () => {
+          flushes += 1;
+        },
+      },
+    });
+
+    expect(result).toMatchObject({ narration: "", outcome: "ok", toolsUsed: ["host_echo"] });
+    expect(flushes).toBe(1);
+    expect(warn).toHaveBeenCalledWith(
+      "[api-sdk-turn] NARRATE call failed:",
+      expect.objectContaining({ message: "Synthetic NARRATE failure" })
+    );
+    warn.mockRestore();
   });
 
   it("propagates a provider stream error after flushing buffered output", async () => {
@@ -285,6 +373,7 @@ describe("GM-turn child telemetry", () => {
         text: "I will inspect the hidden ledger before answering.",
         call: { id: "call-1", name: "host_echo", input: { sessionId: "model-made", value: 4 } },
       },
+      { text: "The ledger balances." },
       { text: "The ledger snaps shut beneath your hand." },
     ]);
     const turn = startChatTurnSpan("session-owned", {});
@@ -331,17 +420,29 @@ describe("GM-turn child telemetry", () => {
     expect(toolSpans[0].attributes["frame.phase"]).toBe("RESOLVE");
     expect(toolSpans[0].status.code).toBe(SpanStatusCode.OK);
 
-    // Children parent to the active chat:turn context, which also records
-    // that no recovery pass ran.
+    // One RESOLVE span and one NARRATE span per turn, both ended OK.
+    const resolve = spans.filter((span) => span.name === "frame:resolve");
+    const narrate = spans.filter((span) => span.name === "frame:narrate");
+    expect(resolve).toHaveLength(1);
+    expect(resolve[0].attributes["frame.phase"]).toBe("RESOLVE");
+    expect(resolve[0].attributes["frame.outcome"]).toBe("ok");
+    expect(resolve[0].status.code).toBe(SpanStatusCode.OK);
+    expect(narrate).toHaveLength(1);
+    expect(narrate[0].attributes["frame.phase"]).toBe("NARRATE");
+    expect(narrate[0].status.code).toBe(SpanStatusCode.OK);
+    // NARRATE starts only after RESOLVE has ended.
+    const endMs = (t: [number, number]) => t[0] * 1e3 + t[1] / 1e6;
+    expect(endMs(narrate[0].startTime)).toBeGreaterThanOrEqual(endMs(resolve[0].endTime));
+
+    // Children parent to the active chat:turn context.
     const parent = spans.find((span) => span.name === "chat:turn");
     expect(parent).toBeDefined();
-    for (const child of [...modelSteps, ...toolSpans]) {
+    for (const child of [...modelSteps, ...toolSpans, ...resolve, ...narrate]) {
       expect(child.parentSpanContext?.spanId).toBe(parent?.spanContext().spanId);
     }
-    expect(parent?.attributes["frame.recovery_pass"]).toBe(false);
   });
 
-  it("wraps the tool-only recovery pass in frame:narration_recovery", async () => {
+  it("wraps NARRATE in frame:narrate after a capped RESOLVE", async () => {
     const model = scriptedModel([
       { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
       { call: { id: "call-2", name: "host_echo", input: { sessionId: "wrong", value: 2 } } },
@@ -364,17 +465,135 @@ describe("GM-turn child telemetry", () => {
     expect(result.narration).toBe("Two brass counters settle on the table.");
 
     const spans = spanExporter.getFinishedSpans();
-    const recovery = spans.filter((span) => span.name === "frame:narration_recovery");
-    expect(recovery).toHaveLength(1);
-    expect(recovery[0].attributes["frame.phase"]).toBe("NARRATE");
-    expect(recovery[0].status.code).toBe(SpanStatusCode.OK);
-    // The tool-disabled continuation is not a model step: only the two
-    // tool steps of the main loop are counted.
+    const narrate = spans.filter((span) => span.name === "frame:narrate");
+    expect(narrate).toHaveLength(1);
+    expect(narrate[0].attributes["frame.phase"]).toBe("NARRATE");
+    expect(narrate[0].status.code).toBe(SpanStatusCode.OK);
+    const [resolve] = spans.filter((span) => span.name === "frame:resolve");
+    expect(resolve.attributes["frame.outcome"]).toBe("capped");
+    expect(resolve.status.code).toBe(SpanStatusCode.OK);
+    // The tool-disabled NARRATE call is not a model step: only the two
+    // tool steps of RESOLVE are counted.
     expect(spans.filter((span) => span.name === "frame:model_step")).toHaveLength(2);
 
     const parent = spans.find((span) => span.name === "chat:turn");
-    expect(parent?.attributes["frame.recovery_pass"]).toBe(true);
-    expect(recovery[0].parentSpanContext?.spanId).toBe(parent?.spanContext().spanId);
+    expect(narrate[0].parentSpanContext?.spanId).toBe(parent?.spanContext().spanId);
+  });
+
+  it("ends frame:resolve with an error and opens no NARRATE on a RESOLVE provider error", async () => {
+    const failure = new Error("Synthetic provider stream failure");
+    const model = scriptedModel([{ error: failure }]);
+
+    await expect(
+      createApiSdkGMTurnPort(model).run({
+        system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
+        messages: [{ role: "user", content: "Open the ledger" }],
+        tools: [echoTool],
+        resolveActiveToolNames: () => ["host_echo"],
+        toolContext: { sessionId: "session-owned" } as ToolContext,
+        stepCap: 2,
+        stream: { delta: () => {}, flush: () => {} },
+      })
+    ).rejects.toBe(failure);
+
+    const spans = spanExporter.getFinishedSpans();
+    const resolve = spans.filter((span) => span.name === "frame:resolve");
+    expect(resolve).toHaveLength(1);
+    expect(resolve[0].status.code).toBe(SpanStatusCode.ERROR);
+    expect(spans.filter((span) => span.name === "frame:narrate")).toHaveLength(0);
+    expect(model.doStreamCalls).toHaveLength(1);
+  });
+
+  it("ends frame:narrate with an error on a NARRATE provider error", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const model = scriptedModel([{}, { error: new Error("Synthetic NARRATE failure") }]);
+
+    const result = await createApiSdkGMTurnPort(model).run({
+      system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
+      messages: [{ role: "user", content: "Open the ledger" }],
+      tools: [echoTool],
+      resolveActiveToolNames: () => ["host_echo"],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stepCap: 2,
+      stream: { delta: () => {}, flush: () => {} },
+    });
+
+    expect(result.narration).toBe("");
+    const spans = spanExporter.getFinishedSpans();
+    const [resolve] = spans.filter((span) => span.name === "frame:resolve");
+    expect(resolve.status.code).toBe(SpanStatusCode.OK);
+    const narrate = spans.filter((span) => span.name === "frame:narrate");
+    expect(narrate).toHaveLength(1);
+    expect(narrate[0].status.code).toBe(SpanStatusCode.ERROR);
+    vi.mocked(console.warn).mockRestore();
+  });
+
+  it("ends frame:resolve and throws when the turn aborts during RESOLVE", async () => {
+    const abort = new AbortController();
+    const model = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
+      { text: "Never reached." },
+    ]);
+
+    await expect(
+      createApiSdkGMTurnPort(model).run({
+        system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
+        messages: [{ role: "user", content: "Count them" }],
+        tools: [echoTool],
+        resolveActiveToolNames: () => ["host_echo"],
+        toolContext: { sessionId: "session-owned" } as ToolContext,
+        // The player cancels while the tool runs.
+        executeTool: async (call: { execute: () => Promise<unknown> }) => {
+          const output = await call.execute();
+          abort.abort(new Error("Synthetic abort"));
+          return output;
+        },
+        signal: abort.signal,
+        stepCap: 4,
+        stream: { delta: () => {}, flush: () => {} },
+      })
+    ).rejects.toBeDefined();
+
+    const spans = spanExporter.getFinishedSpans();
+    expect(spans.filter((span) => span.name === "frame:resolve")).toHaveLength(1);
+    // No NARRATE provider call is made once the turn is aborted.
+    expect(model.doStreamCalls.every((call) => call.toolChoice?.type !== "none")).toBe(true);
+    for (const narrate of spans.filter((span) => span.name === "frame:narrate")) {
+      expect(narrate.status.code).toBe(SpanStatusCode.ERROR);
+    }
+  });
+
+  it("ends frame:narrate with an error and throws when the turn aborts during NARRATE", async () => {
+    const abort = new AbortController();
+    const inner = scriptedModel([{}, { text: "The quay falls quiet." }]);
+    // The player cancels the moment NARRATE starts.
+    const model = new MockLanguageModelV3({
+      doStream: async (options) => {
+        if (options.toolChoice?.type === "none") abort.abort(new Error("Synthetic abort"));
+        return inner.doStream(options);
+      },
+    });
+    const streamed: string[] = [];
+
+    await expect(
+      createApiSdkGMTurnPort(model).run({
+        system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
+        messages: [{ role: "user", content: "Look around" }],
+        tools: [echoTool],
+        resolveActiveToolNames: () => ["host_echo"],
+        toolContext: { sessionId: "session-owned" } as ToolContext,
+        signal: abort.signal,
+        stepCap: 4,
+        stream: { delta: (chunk) => streamed.push(chunk), flush: () => {} },
+      })
+    ).rejects.toBeDefined();
+
+    const spans = spanExporter.getFinishedSpans();
+    const [resolve] = spans.filter((span) => span.name === "frame:resolve");
+    expect(resolve.status.code).toBe(SpanStatusCode.OK);
+    const narrate = spans.filter((span) => span.name === "frame:narrate");
+    expect(narrate).toHaveLength(1);
+    expect(narrate[0].status.code).toBe(SpanStatusCode.ERROR);
   });
 
   it("ends the frame:tool span and propagates the error when a tool throws", async () => {
@@ -427,8 +646,7 @@ describe("GM-turn streamText telemetry (Langfuse generations)", () => {
   it("enables experimental_telemetry on both streamText calls when credentials are set", async () => {
     vi.stubEnv("LANGFUSE_PUBLIC_KEY", "pk-lf-test");
     vi.stubEnv("LANGFUSE_SECRET_KEY", "sk-lf-test");
-    // Tool-only turn so the narration-recovery pass also runs: one request
-    // exercises both streamText call sites.
+    // One turn exercises both streamText call sites: RESOLVE and NARRATE.
     const model = scriptedModel([
       { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
       { call: { id: "call-2", name: "host_echo", input: { sessionId: "wrong", value: 2 } } },
@@ -453,7 +671,7 @@ describe("GM-turn streamText telemetry (Langfuse generations)", () => {
     const aiSpans = spans.filter((span) => span.name === "ai.streamText");
     const functionIds = aiSpans.map((span) => span.attributes["ai.telemetry.functionId"]);
     expect(functionIds).toContain("frame-turn");
-    expect(functionIds).toContain("frame-narration-recovery");
+    expect(functionIds).toContain("frame-narrate");
 
     // Every generation carries the session + turn and nests inside the
     // chat:turn trace instead of starting a trace of its own.
@@ -481,8 +699,8 @@ describe("GM-turn streamText telemetry (Langfuse generations)", () => {
     vi.stubEnv("LANGFUSE_PUBLIC_KEY", "pk-lf-test");
     vi.stubEnv("LANGFUSE_SECRET_KEY", "sk-lf-test");
     vi.stubEnv("MYTHX_TRACE_CONTENT", "false");
-    // Tool-only turn again, so the incognito switch is proven on both
-    // streamText call sites (the turn and the narration recovery).
+    // The incognito switch is proven on both streamText call sites
+    // (RESOLVE and NARRATE).
     const model = scriptedModel([
       { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
       { call: { id: "call-2", name: "host_echo", input: { sessionId: "wrong", value: 2 } } },
@@ -511,7 +729,7 @@ describe("GM-turn streamText telemetry (Langfuse generations)", () => {
       .filter((span) => span.name === "ai.streamText")
       .map((span) => span.attributes["ai.telemetry.functionId"]);
     expect(functionIds).toContain("frame-turn");
-    expect(functionIds).toContain("frame-narration-recovery");
+    expect(functionIds).toContain("frame-narrate");
     // …with token usage intact (the incognito switch keeps timing + usage).
     const allAiKeys = aiSpans.flatMap((span) => Object.keys(span.attributes));
     expect(allAiKeys.some((key) => key.includes("usage"))).toBe(true);
@@ -561,7 +779,7 @@ describe("GM-turn streamText telemetry (Langfuse generations)", () => {
 
 describe("GM-turn Anthropic prompt caching (#907)", () => {
   it("caches the stable system block and leaves the per-turn block uncached", async () => {
-    const model = scriptedModel([{ text: "The lantern gutters once and holds." }]);
+    const model = scriptedModel([{}, { text: "The lantern gutters once and holds." }]);
 
     await createApiSdkGMTurnPort(model).run({
       system: { stable: "STABLE pinned rules", perTurn: "PER-TURN snapshot" },
@@ -589,6 +807,7 @@ describe("GM-turn Anthropic prompt caching (#907)", () => {
   it("moves the message breakpoint onto the last step-2 message, two markers at most", async () => {
     const model = scriptedModel([
       { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
+      {},
       { text: "The counters settle on the table." },
     ]);
 
@@ -616,8 +835,36 @@ describe("GM-turn Anthropic prompt caching (#907)", () => {
     expect(countCacheBreakpoints(step2)).toBe(2);
   });
 
+  it("gives NARRATE the same system blocks and a trailing breakpoint on its prompt", async () => {
+    const model = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
+      {},
+      { text: "The counters settle on the table." },
+    ]);
+
+    await createApiSdkGMTurnPort(model).run({
+      system: { stable: "STABLE pinned rules", perTurn: "PER-TURN snapshot" },
+      messages: [{ role: "user", content: "Count them" }],
+      tools: [echoTool],
+      resolveActiveToolNames: () => ["host_echo"],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stepCap: 4,
+      stream: { delta: () => {}, flush: () => {} },
+    });
+
+    const systemOf = (call: number) =>
+      model.doStreamCalls[call].prompt.filter((message) => message.role === "system");
+    // Byte-identical system blocks, so NARRATE shares RESOLVE's cached prefix.
+    expect(systemOf(2)).toEqual(systemOf(0));
+    const narrate = model.doStreamCalls[2].prompt;
+    const lastMessage = narrate[narrate.length - 1];
+    expect(lastMessage.role).toBe("user");
+    expect(cacheControlOf(lastMessage)).toEqual({ type: "ephemeral" });
+    expect(countCacheBreakpoints(narrate)).toBe(2);
+  });
+
   it("keeps the Claude Code identity as system[0] with the cache breakpoint after it", async () => {
-    const model = scriptedModel([{ text: "The door swings inward." }]);
+    const model = scriptedModel([{}, { text: "The door swings inward." }]);
 
     // The OAuth path wraps the model so the identity is prepended as its own
     // leading system block; the GM blocks (and their breakpoint) follow it.

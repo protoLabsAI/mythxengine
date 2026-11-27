@@ -14,14 +14,14 @@ activation remains disabled until native parity work in #666 is complete.
 
 ## Ownership
 
-| Host frame executor                                                                 | Turn adapter                                                                          |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Session lookup and `onSessionStart`                                                 | Provider stream invocation                                                            |
-| System prompt, dynamic context, snapshot instructions, act stamp, and replay window | Conversion of canonical messages and selected definitions to its transport format     |
-| Exploration/combat tool union, per-step active subset, and trusted SQLite context   | Bounded provider loop using exactly the refreshed active subset                       |
-| EventBus turn markers, delta batching, training markers, and tracing                | Removal of tool-step working-out from streamed and stored narration                   |
-| Tool-result projection into dialogue, shop, rest, resolution, and actions           | One tool-disabled narration recovery continuation when the main loop returns no prose |
-| `GameFrame` projection, compare-and-set history commit, and detached scene art      | Normalized steps, results, finish reason, cap outcome, narration, and tool names      |
+| Host frame executor                                                                 | Turn adapter                                                                        |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Session lookup and `onSessionStart`                                                 | Provider stream invocation                                                          |
+| System prompt, dynamic context, snapshot instructions, act stamp, and replay window | Conversion of canonical messages and selected definitions to its transport format   |
+| Exploration/combat tool union, per-step active subset, and trusted SQLite context   | Bounded provider loop using exactly the refreshed active subset                     |
+| EventBus turn markers, delta batching, training markers, and tracing                | RESOLVE text kept out of streamed and stored narration                              |
+| Tool-result projection into dialogue, shop, rest, resolution, and actions           | One tool-disabled NARRATE call after RESOLVE, every turn; its text is the narration |
+| `GameFrame` projection, compare-and-set history commit, and detached scene art      | Normalized steps, results, finish reason, cap outcome, narration, and tool names    |
 
 This split prevents a native runtime from being wrapped as an AI SDK language
 model and then having its tools executed a second time. A future adapter uses
@@ -36,8 +36,12 @@ The API adapter retains the existing behavior:
 - alternating player/narrator frame replay plus current input;
 - host session override and the guarded tool lifecycle through `toAISDKTools`;
 - authoritative phase refresh before every provider step;
-- suppression of prose from steps that end in tool calls;
-- append-only narration from prose steps and a tool-disabled recovery pass;
+- two provider calls per turn (#863 Phase 1, S2): RESOLVE, the tool loop, whose
+  text is never streamed or stored as narration; then NARRATE, one
+  tool-disabled call over the RESOLVE transcript with the same system blocks,
+  whose streamed text is the narration. Spans `frame:resolve` and
+  `frame:narrate` carry `frame.phase` RESOLVE and NARRATE. A failed NARRATE
+  (not an abort) yields empty narration and the executor's fallback line;
 - actual `finishReason`, capped outcome, step count, and tool-name reporting;
 - a flush before provider errors reach the executor, so live subscribers do not
   lose already approved narration.
@@ -46,7 +50,7 @@ The API adapter retains the existing behavior:
 
 The adapter deliberately returns only fields the host consumes from SDK steps.
 Provider-private response messages remain inside the adapter and are used only
-to continue narration recovery.
+to give NARRATE the RESOLVE transcript.
 
 ## Verification
 

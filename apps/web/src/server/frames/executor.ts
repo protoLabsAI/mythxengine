@@ -650,12 +650,12 @@ export async function runFrameTurn(
   const frameInstruction = [
     "",
     "## FRAME TURN MODE",
-    "Resolve the player's action with tools as needed, then reply with",
-    "ONE narration beat for the next frame: 2–5 sentences of pure prose,",
-    "second person, present tense. No headings, no lists, no tool talk,",
-    "no questions like 'what do you do?' — the frame UI provides the",
-    "action affordances. After your final tool call you MUST write the",
-    "narration beat — never end the turn on a tool call alone.",
+    "A turn has two parts. First RESOLVE the player's action: make the",
+    "tool calls it needs — rolls, state changes, time, clocks, the next",
+    "moves — and write no player-facing prose while you do. Nothing you",
+    "write between tool calls reaches the player. When the action is",
+    "resolved, stop. You will then be asked for the narration beat",
+    "separately, with the results in front of you.",
     "",
     "Offer the player their next moves:",
     "- Call `suggest_actions` once per turn with 2-4 concrete things they",
@@ -783,9 +783,12 @@ export async function runFrameTurn(
   // (= invocation) order; beats are parsed from the settled prefix of those
   // slots, so a call that settles early waits for the ones started before
   // it. A failed roll whose RESIST offer depends on harm later in the turn
-  // (#988) holds its beat, and every beat after it, until that harm lands;
-  // whatever is still held at commit goes out from the committed parse,
-  // before FRAME_TURN_FINISHED. An errored envelope yields no resolution
+  // (#988) holds its beat, and every beat after it, until that harm lands
+  // or RESOLVE ends: the first NARRATE delta releases whatever is held,
+  // because NARRATE has no tools and no later harm can land, so every beat
+  // reaches the player before any prose (#863 Phase 1, S2). Anything still
+  // held at commit (a turn that streamed no prose) goes out from the
+  // committed parse, before FRAME_TURN_FINISHED. An errored envelope yields no resolution
   // and takes no index; a throwing tool settles with nothing and rethrows
   // unchanged.
   const liveParty = snapshot?.characters;
@@ -801,7 +804,8 @@ export async function runFrameTurn(
       resolution,
     });
   };
-  const publishSettledBeats = (): void => {
+  /** `final`: RESOLVE has ended, so a beat waiting on later harm is final too. */
+  const publishSettledBeats = (final = false): void => {
     const firstPending = liveSlots.indexOf(undefined);
     const settled = (firstPending === -1 ? liveSlots : liveSlots.slice(0, firstPending)).filter(
       (slot): slot is ToolResultLike => slot != null
@@ -816,7 +820,7 @@ export async function runFrameTurn(
       return;
     }
     while (beatIndex < resolutions.length) {
-      if (awaitsLaterHarm(settled, entries[beatIndex], liveParty, fitd)) return;
+      if (!final && awaitsLaterHarm(settled, entries[beatIndex], liveParty, fitd)) return;
       publishBeat(resolutions[beatIndex]);
     }
   };
@@ -869,6 +873,9 @@ export async function runFrameTurn(
   const queueDelta = (chunk: string): void => {
     if (msToFirstNarration === null && chunk) {
       msToFirstNarration = performance.now() - turnStartedAt;
+      // Prose only starts once RESOLVE is over: release the held beats
+      // first so none of them lands behind the narration.
+      publishSettledBeats(true);
     }
     pendingDelta += chunk;
     if (flushTimer) return;
@@ -920,7 +927,7 @@ export async function runFrameTurn(
     // current behavior while exposing the host-owned port that #666 can later
     // implement behind the request identity and cancellation boundary.
     // runInContext activates the chat:turn span for the duration of the turn,
-    // so the port's frame:model_step / frame:tool / frame:narration_recovery
+    // so the port's frame:resolve / frame:model_step / frame:tool / frame:narrate
     // child spans parent to it instead of starting new root traces.
     const turnResult = await turnSpan.runInContext(() =>
       turnPort.run({

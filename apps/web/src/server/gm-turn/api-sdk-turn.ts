@@ -8,12 +8,7 @@ import {
   type SystemModelMessage,
   type ToolCallPart,
 } from "ai";
-import {
-  endChildSpan,
-  setActiveSpanAttributes,
-  setSpanIO,
-  startChildSpan,
-} from "@mythxengine/agents";
+import { endChildSpan, setSpanIO, startChildSpan } from "@mythxengine/agents";
 import { channelMarkerTransform } from "../../lib/chat/channel-marker-filter";
 import { getTelemetryConfig } from "../../lib/langfuse";
 import { toAISDKTools } from "../../lib/tool-adapter";
@@ -130,9 +125,28 @@ function withTrailingCacheBreakpoint(messages: readonly ModelMessage[]): ModelMe
 }
 
 /**
+ * NARRATE's closing instruction, appended after the RESOLVE transcript. The
+ * prose rules live here, not in the RESOLVE system prompt: RESOLVE is asked
+ * for tool calls only, and this call is the only player-facing text.
+ */
+export const NARRATE_PROMPT =
+  "Write the narration beat for what just happened: 2–5 sentences of pure " +
+  "prose, second person, present tense. Narrate the results above as they " +
+  "landed. No tool calls, no tool talk, no headings, no lists, no questions " +
+  "like 'what do you do?' — the frame UI provides the action affordances.";
+
+/**
  * Bind the currently selected API model to the provider-neutral turn port.
  * Selection remains deliberately fixed to this adapter in frame/executor.ts;
  * native activation belongs to #666; the host ledger wraps this adapter.
+ *
+ * A turn is two provider calls (#863 Phase 1, S2):
+ * - RESOLVE — the tool loop. Its text is working-out: never streamed, never
+ *   narration. It may end on a tool call or at the step cap.
+ * - NARRATE — one tool-disabled call over the RESOLVE transcript plus
+ *   {@link NARRATE_PROMPT}, with the same system blocks. Its text is the
+ *   only thing streamed, and it is the narration. Because it starts after
+ *   RESOLVE ends, every live beat is published before the first prose delta.
  */
 export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
   return {
@@ -141,8 +155,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
       const messages: ModelMessage[] = request.messages;
       // Two ordered system blocks: the session-stable block carries the
       // Anthropic cache breakpoint, the per-turn block carries none. Reused
-      // verbatim by the narration recovery pass below so it reads the same
-      // cached prefix.
+      // verbatim by NARRATE below so it reads the same cached prefix.
       const system = toSystemMessages(request.system);
       const tools = toAISDKTools(request.tools, request.toolContext, request.executeTool, {
         name: "frame:tool",
@@ -159,6 +172,8 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
         turn: request.turn,
       };
 
+      // ── RESOLVE ──────────────────────────────────────────────────────
+      const resolveSpan = startChildSpan("frame:resolve", { "frame.phase": "RESOLVE" });
       const result = streamText({
         model,
         system,
@@ -185,26 +200,6 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
         abortSignal: request.signal,
         ...getTelemetryConfig("frame-turn", telemetryMetadata),
       });
-
-      // A step that ends in tool calls contains model working-out, not player
-      // narration. Buffer until finish-step classifies it. This same filter is
-      // used for both the live stream and the persisted narration below.
-      let visibleStreamed = false;
-      let stepBreakPending = false;
-      let stepBuffer = "";
-      let stepUsedTools = false;
-
-      const emitNarration = (chunk: string): void => {
-        let text = chunk;
-        if (!visibleStreamed || stepBreakPending) {
-          text = text.replace(/^\s+/, "");
-          if (!text) return;
-          if (stepBreakPending) request.stream.delta("\n\n");
-          stepBreakPending = false;
-          visibleStreamed = true;
-        }
-        request.stream.delta(text);
-      };
 
       // Child telemetry around each model step (#863 phase 0). Instrumentation
       // only — behaviour is identical with a no-op tracer. Spans open lazily on
@@ -238,100 +233,111 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
         stepIndex += 1;
       };
 
-      let streamError: unknown;
+      let steps: HostGMTurnStep[];
+      let finishReason: string;
+      let response: Awaited<typeof result.response>;
       try {
-        for await (const part of result.fullStream) {
-          if (part.type === "text-delta") {
-            openStepSpan();
-            stepBuffer += part.text;
-          } else if (part.type === "tool-call") {
-            openStepSpan();
-            stepUsedTools = true;
-            stepToolNames.push(part.toolName);
-          } else if (part.type === "finish-step") {
-            stepFinishReason = part.finishReason;
-            closeStepSpan("ok");
-            if (!stepUsedTools && stepBuffer.trim()) emitNarration(stepBuffer);
-            stepBuffer = "";
-            stepUsedTools = false;
-          } else if (part.type === "start-step") {
-            openStepSpan();
-            if (visibleStreamed) stepBreakPending = true;
-          } else if (part.type === "error") {
-            streamError = part.error;
+        // RESOLVE text is consumed but never forwarded: whether a step ends
+        // in tool calls or not, its prose is working-out, not narration.
+        let streamError: unknown;
+        try {
+          for await (const part of result.fullStream) {
+            if (part.type === "text-delta" || part.type === "start-step") {
+              openStepSpan();
+            } else if (part.type === "tool-call") {
+              openStepSpan();
+              stepToolNames.push(part.toolName);
+            } else if (part.type === "finish-step") {
+              stepFinishReason = part.finishReason;
+              closeStepSpan("ok");
+            } else if (part.type === "error") {
+              streamError = part.error;
+            }
           }
+        } catch (err) {
+          closeStepSpan(err);
+          throw err;
         }
+        closeStepSpan(streamError !== undefined ? streamError : "ok");
+        if (streamError !== undefined) throw toStreamError(streamError);
+
+        steps = normalizeSteps(await result.steps);
+        finishReason = await result.finishReason;
+        response = await result.response;
       } catch (err) {
-        closeStepSpan(err);
+        endChildSpan(resolveSpan, err);
         request.stream.flush();
         throw err;
       }
-      closeStepSpan(streamError !== undefined ? streamError : "ok");
-      request.stream.flush();
-
-      if (streamError !== undefined) {
-        throw toStreamError(streamError);
-      }
-
-      const sdkSteps = await result.steps;
-      const steps = normalizeSteps(sdkSteps);
-      const finishReason = await result.finishReason;
       const toolsUsed = steps.flatMap((step) => step.toolCalls.map((call) => call.toolName));
       const outcome =
         finishReason === "tool-calls" && steps.length >= request.stepCap ? "capped" : "ok";
+      resolveSpan.setAttribute("frame.outcome", outcome);
+      endChildSpan(resolveSpan, "ok");
 
-      let narration = steps
-        .filter((step) => step.toolCalls.length === 0)
-        .map((step) => step.text.trim())
-        .filter(Boolean)
-        .join("\n\n");
-
-      // A tool-only/capped turn receives one tool-disabled continuation. The
-      // provider-specific response transcript stays inside this adapter; the
-      // host only sees canonical messages, normalized steps and final prose.
-      if (!narration) {
-        setActiveSpanAttributes({ "frame.recovery_pass": true });
-        const recoverySpan = startChildSpan("frame:narration_recovery", {
-          "frame.phase": "NARRATE",
-        });
-        try {
-          const response = await result.response;
-          const followupMessages: ModelMessage[] = [
-            ...messages,
-            ...response.messages,
-            {
-              role: "user",
-              content:
-                "Write the narration beat for what just happened: 2–5 sentences " +
-                "of pure prose, second person, present tense. No tool calls, no " +
-                "headings, no questions.",
-            },
-          ];
-          const followup = streamText({
-            model,
-            experimental_transform: channelMarkerTransform(),
-            system,
-            messages: followupMessages,
-            tools,
-            activeTools: [],
-            toolChoice: "none",
-            abortSignal: request.signal,
-            ...getTelemetryConfig("frame-narration-recovery", telemetryMetadata),
-          });
-          for await (const part of followup.fullStream) {
-            if (part.type === "text-delta") emitNarration(part.text);
-          }
-          request.stream.flush();
-          narration = (await followup.text).trim();
-          endChildSpan(recoverySpan, "ok");
-        } catch (err) {
-          endChildSpan(recoverySpan, err);
-          if (request.signal?.aborted) throw err;
-          console.warn("[api-sdk-turn] narration recovery pass failed:", err);
+      // ── NARRATE ──────────────────────────────────────────────────────
+      // Runs every turn, capped ones included. The provider-specific
+      // response transcript stays inside this adapter; the host only sees
+      // canonical messages, normalized steps and final prose.
+      let visibleStreamed = false;
+      const emitNarration = (chunk: string): void => {
+        let text = chunk;
+        if (!visibleStreamed) {
+          text = text.replace(/^\s+/, "");
+          if (!text) return;
+          visibleStreamed = true;
         }
-      } else {
-        setActiveSpanAttributes({ "frame.recovery_pass": false });
+        request.stream.delta(text);
+      };
+
+      let narration = "";
+      const narrateSpan = startChildSpan("frame:narrate", { "frame.phase": "NARRATE" });
+      try {
+        // An abort that landed during RESOLVE ends the turn here, not in a
+        // NARRATE call that would only be cancelled.
+        request.signal?.throwIfAborted();
+        const followupMessages: ModelMessage[] = [
+          ...messages,
+          ...response.messages,
+          { role: "user", content: NARRATE_PROMPT },
+        ];
+        const followup = streamText({
+          model,
+          experimental_transform: channelMarkerTransform(),
+          system,
+          // The breakpoint walks onto the NARRATE prompt, the same way it
+          // walks forward over RESOLVE's steps (still two markers total).
+          // Caveat: Anthropic caches tools → system → messages, and NARRATE
+          // advertises no tools, so its prefix cannot match RESOLVE's tool
+          // block; the marker caches NARRATE's own prefix for a retry.
+          messages: withTrailingCacheBreakpoint(followupMessages),
+          tools,
+          activeTools: [],
+          toolChoice: "none",
+          abortSignal: request.signal,
+          ...getTelemetryConfig("frame-narrate", telemetryMetadata),
+        });
+        let followupError: unknown;
+        for await (const part of followup.fullStream) {
+          if (part.type === "text-delta") emitNarration(part.text);
+          else if (part.type === "error") followupError = part.error;
+        }
+        if (followupError !== undefined) throw toStreamError(followupError);
+        request.signal?.throwIfAborted();
+        narration = (await followup.text).trim();
+        endChildSpan(narrateSpan, "ok");
+      } catch (err) {
+        endChildSpan(narrateSpan, err);
+        if (request.signal?.aborted) {
+          request.stream.flush();
+          throw err;
+        }
+        // A failed NARRATE is not a failed turn: the rolls already landed.
+        // The executor commits its fallback line instead.
+        console.warn("[api-sdk-turn] NARRATE call failed:", err);
+        narration = "";
       }
+      request.stream.flush();
 
       return { steps, narration, finishReason, outcome, toolsUsed };
     },
