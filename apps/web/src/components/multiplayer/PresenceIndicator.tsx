@@ -31,7 +31,7 @@ export function PresenceIndicator({ status, playerName, className }: PresenceInd
       className={cn(
         "inline-block w-2 h-2 rounded-full shrink-0",
         status === "online" && "bg-[var(--success)]",
-        status === "idle" && "bg-[var(--warning,#f59e0b)] animate-pulse",
+        status === "idle" && "bg-[var(--warning)] animate-pulse",
         status === "offline" && "bg-[var(--foreground-muted)]/40",
         className
       )}
