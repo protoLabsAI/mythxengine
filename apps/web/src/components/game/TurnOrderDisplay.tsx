@@ -232,7 +232,7 @@ export function TurnOrderDisplay({
 }
 
 // ============================================================================
-// TurnOrderBar — Compact horizontal strip variant
+// TurnOrderBarMultiplayer — Compact horizontal strip variant
 // ============================================================================
 
 export interface TurnOrderBarMultiplayerProps {
@@ -247,8 +247,7 @@ export interface TurnOrderBarMultiplayerProps {
 /**
  * TurnOrderBarMultiplayer — Horizontal strip showing multiplayer turn order.
  *
- * Distinct from the combat TurnOrderBar (which uses CombatantSnapshot).
- * This component uses TurnSnapshot/TurnOrderEntry for the multiplayer layer.
+ * Uses TurnSnapshot/TurnOrderEntry from the multiplayer layer.
  */
 export function TurnOrderBarMultiplayer({
   turnSnapshot,
