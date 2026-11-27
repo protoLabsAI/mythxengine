@@ -448,11 +448,16 @@ export interface DriverSocket {
 
 /**
  * Open a WebSocket to `url`. Resolves once it is open, rejects when it
- * can't connect. `onMessage` receives each text frame as it arrives.
+ * can't connect. `onMessage` receives each text frame as it arrives;
+ * `onDisconnect` fires once if the socket closes or errors after it opened.
  */
 export type OpenSocket = (
   url: string,
-  init: { headers: Record<string, string>; onMessage: (data: string) => void }
+  init: {
+    headers: Record<string, string>;
+    onMessage: (data: string) => void;
+    onDisconnect: () => void;
+  }
 ) => Promise<DriverSocket>;
 
 /** Injectable I/O so the loop is testable with a scripted fetch and socket. */
@@ -659,6 +664,7 @@ export function gameSocketUrl(baseUrl: string, sessionId: string): string {
  */
 export class LiveTurnTimer {
   private connected = false;
+  private disconnected = false;
   private turn: {
     t0: number;
     requestIds: Set<string>;
@@ -671,6 +677,15 @@ export class LiveTurnTimer {
 
   markConnected(): void {
     this.connected = true;
+  }
+
+  /**
+   * The socket dropped after opening. Events can no longer be seen, so
+   * every turn from here on — including the one in flight — is unknown
+   * (all null), not a measured zero.
+   */
+  markDisconnected(): void {
+    this.disconnected = true;
   }
 
   startTurn(t0: number): void {
@@ -707,11 +722,11 @@ export class LiveTurnTimer {
     }
   }
 
-  /** The finished turn's timing; all null when the socket never connected. */
+  /** The finished turn's timing; all null when the socket isn't (or stopped being) connected. */
   finishTurn(): LiveTurnTiming {
     const turn = this.turn;
     this.turn = null;
-    if (!this.connected || turn === null) {
+    if (!this.connected || this.disconnected || turn === null) {
       return { firstBeatMs: null, firstNarrationMs: null, beatCount: null };
     }
     return {
@@ -1002,6 +1017,12 @@ export async function runTurns(t: DriverTransport, opts: TurnLoopOptions): Promi
     socket = await t.openSocket(socketUrl, {
       headers: opts.cookie === null ? {} : { Cookie: opts.cookie },
       onMessage: (data) => live.handle(data),
+      onDisconnect: () => {
+        live.markDisconnected();
+        opts.emitWarning?.(
+          `live event socket ${socketUrl} disconnected — firstBeatMs/firstNarrationMs/beatCount will be null from here on`
+        );
+      },
     });
     live.markConnected();
   } catch (err) {
@@ -1058,6 +1079,9 @@ function realTransport(): DriverTransport {
 const openUndiciSocket: OpenSocket = (url, init) =>
   new Promise<DriverSocket>((resolveOpen, rejectOpen) => {
     let settled = false;
+    let opened = false;
+    let closing = false;
+    let disconnected = false;
     const ws = new WebSocket(url, { headers: init.headers });
     const timer = setTimeout(() => {
       fail(new Error(`timed out after ${SOCKET_CONNECT_TIMEOUT_MS}ms`));
@@ -1073,10 +1097,28 @@ const openUndiciSocket: OpenSocket = (url, init) =>
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      resolveOpen({ close: () => ws.close() });
+      opened = true;
+      resolveOpen({
+        close: () => {
+          closing = true;
+          ws.close();
+        },
+      });
     });
-    ws.addEventListener("error", () => fail(new Error("connection failed")));
-    ws.addEventListener("close", () => fail(new Error("closed before opening")));
+    // After open, a close or error the driver didn't ask for is a drop.
+    function dropped(): void {
+      if (!opened || closing || disconnected) return;
+      disconnected = true;
+      init.onDisconnect();
+    }
+    ws.addEventListener("error", () => {
+      dropped();
+      fail(new Error("connection failed"));
+    });
+    ws.addEventListener("close", () => {
+      dropped();
+      fail(new Error("closed before opening"));
+    });
     ws.addEventListener("message", (event) => {
       if (typeof event.data === "string") init.onMessage(event.data);
     });

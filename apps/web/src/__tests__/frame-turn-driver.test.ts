@@ -21,6 +21,7 @@ import {
   planTurnTexts,
   queueFullDelayMs,
   gameSocketUrl,
+  LiveTurnTimer,
   runTurns,
   summarize,
   type DriverTransport,
@@ -674,11 +675,13 @@ describe("live turn timing", () => {
       requestId: string;
       setClock: (ms: number) => void;
       emit: (data: string) => void;
+      drop: () => void;
     }) => void;
     socketFails?: boolean;
   }) {
     let clock = 10_000;
     let onMessage: ((data: string) => void) | null = null;
+    let onDisconnect: (() => void) | null = null;
     const sockets: Array<{ url: string; headers: Record<string, string>; closed: boolean }> = [];
     const warnings: string[] = [];
     const openSocket: OpenSocket = async (url, init) => {
@@ -686,6 +689,7 @@ describe("live turn timing", () => {
       const socket = { url, headers: init.headers, closed: false };
       sockets.push(socket);
       onMessage = init.onMessage;
+      onDisconnect = init.onDisconnect;
       return { close: () => (socket.closed = true) };
     };
     let uuid = 0;
@@ -698,6 +702,7 @@ describe("live turn timing", () => {
             requestId: post.requestId,
             setClock: (ms) => (clock = 10_000 + ms),
             emit: (data) => onMessage?.(data),
+            drop: () => onDisconnect?.(),
           });
           return jsonResponse(200, { frame: frameFixture(post.expectedTurn + 1, "Prose.") });
         }
@@ -794,6 +799,47 @@ describe("live turn timing", () => {
     }
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("ECONNREFUSED");
+  });
+
+  it("a disconnect after open makes the in-flight turn's live fields null, not zero", () => {
+    let clock = 0;
+    const timer = new LiveTurnTimer(() => clock);
+    timer.markConnected();
+    timer.startTurn(0);
+    timer.addRequest("req-1");
+    clock = 500;
+    timer.handle(busEvent("FRAME_BEAT_COMMITTED", "req-1"));
+    timer.markDisconnected();
+    expect(timer.finishTurn()).toEqual({
+      firstBeatMs: null,
+      firstNarrationMs: null,
+      beatCount: null,
+    });
+    // Later turns stay unknown too — a reconnect is never assumed.
+    timer.startTurn(1_000);
+    expect(timer.finishTurn().beatCount).toBeNull();
+  });
+
+  it("a socket that drops mid-run nulls that turn and every later one, and warns", async () => {
+    let posts = 0;
+    const { transport, warnings } = liveServer({
+      onPost: ({ requestId, setClock, emit, drop }) => {
+        posts++;
+        setClock(posts * 1_000);
+        emit(busEvent("FRAME_BEAT_COMMITTED", requestId));
+        if (posts === 2) drop();
+      },
+    });
+    const result = await runTurns(transport, {
+      ...loopOptions(3, ["go"]),
+      emitWarning: (m) => warnings.push(m),
+    });
+
+    expect(result.records.map((r) => r.beatCount)).toEqual([1, null, null]);
+    expect(result.records.map((r) => r.firstBeatMs)).toEqual([expect.any(Number), null, null]);
+    expect(result.records.every((r) => r.outcome === "ok")).toBe(true);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/disconnected/);
   });
 
   it("builds ws:// from http:// and wss:// from https://", () => {
