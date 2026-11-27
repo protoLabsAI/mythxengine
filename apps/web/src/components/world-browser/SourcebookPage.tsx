@@ -268,12 +268,13 @@ export function SourcebookPage({ children, twoColumn = false, className }: Sourc
   return (
     <article
       className={cn(
-        // Parchment-tinted warm background — dark amber rather than plain dark
-        "bg-[#1c1409] text-(--foreground)",
+        // Parchment-tinted background — the secondary surface warmed by the
+        // preset's accent, so the cast follows each theme instead of one amber
+        "bg-[color-mix(in_srgb,var(--accent)_8%,var(--background-secondary))] text-(--foreground)",
         // Pixel border frame — 4px gold border with hard shadow for depth
         "border-4 border-(--accent)/70",
-        // Outer box-shadow gives a raised inset-frame effect
-        "shadow-[4px_4px_0_#000,inset_0_0_32px_rgba(0,0,0,0.4)]",
+        // Theme's hard raised shadow (no blurred glow — GlyphKit edges are hard)
+        "shadow-[var(--shadow-raised)]",
         // Comfortable interior padding
         "p-6",
         className
