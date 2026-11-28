@@ -214,7 +214,14 @@ describe("Dialog focus return waits for the exit animation", () => {
     await user.click(opener);
     await user.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(document.activeElement).toBe(opener);
-    expect(getTrapStackDepth()).toBe(0);
+    // AnimatePresence removes the surface node before it calls
+    // onExitComplete; focus is restored a commit later, when `present`
+    // flips false and the trap session's effect cleanup runs. So the
+    // removal can be observed while focus is still on <body> — wait for
+    // the restore rather than checking once (#1181).
+    await waitFor(() => {
+      expect(document.activeElement).toBe(opener);
+      expect(getTrapStackDepth()).toBe(0);
+    });
   });
 });
