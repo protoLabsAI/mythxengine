@@ -41,7 +41,7 @@ export const CreateCharacterInputSchema = z.object({
     .describe(
       "Ability scores keyed by ability id. Must cover every ability the session's world defines, each within its range (the default world: STR, AGI, WIT, CON, each -5..+5). Omit to start at the world's defaults."
     ),
-  hp: z.coerce.number().positive().optional().default(10).describe("Starting HP"),
+  hp: z.coerce.number().int().positive().optional().default(10).describe("Starting HP"),
   background: z.string().optional().default("").describe("Character background"),
   personality: z.array(z.string()).optional().default([]).describe("Personality traits"),
   weapons: z

@@ -38,39 +38,53 @@ function generateEnemyId(name: string, existingIds: string[]): string {
  * Inline enemy definition for start_combat.
  * Creates enemies on the fly without requiring pre-creation.
  */
-const InlineEnemySchema = z.object({
-  id: z.string().optional().describe("Unique enemy ID (auto-generated from the name when omitted)"),
-  name: z.string().describe("Enemy display name"),
-  hp: z.coerce
-    .number()
-    .positive()
-    .optional()
-    .describe("Current hit points (defaults to maxHp, then 10)"),
-  maxHp: z.coerce.number().positive().optional().describe("Max hit points (defaults to hp)"),
-  threat: z
-    .enum(["minion", "standard", "elite", "boss"])
-    .optional()
-    .default("standard")
-    .describe("Threat tier — drives encounter balance and frame display"),
-  armor: z.coerce.number().min(0).optional().default(0).describe("Armor/damage reduction"),
-  maxWounds: z.coerce
-    .number()
-    .int()
-    .positive()
-    .optional()
-    .describe("Max Wounds, in worlds with Health and Wounds (the world's maxWounds otherwise)"),
-  abilities: z
-    .record(z.string().min(1), z.coerce.number().int())
-    .optional()
-    .describe(
-      "Ability scores keyed by ability id. Must cover every ability the session's world defines, each within its range (the default world: STR, AGI, WIT, CON, each -5..+5). Omit to start at the world's defaults."
-    ),
-  attacks: z
-    .array(z.string())
-    .optional()
-    .default([])
-    .describe("Attack descriptions in format 'Name (damage)'"),
-});
+const InlineEnemySchema = z
+  .object({
+    id: z
+      .string()
+      .optional()
+      .describe("Unique enemy ID (auto-generated from the name when omitted)"),
+    name: z.string().describe("Enemy display name"),
+    hp: z.coerce
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe("Current hit points (defaults to maxHp, then 10; never above maxHp)"),
+    maxHp: z.coerce
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe("Max hit points (defaults to hp)"),
+    threat: z
+      .enum(["minion", "standard", "elite", "boss"])
+      .optional()
+      .default("standard")
+      .describe("Threat tier — drives encounter balance and frame display"),
+    armor: z.coerce.number().min(0).optional().default(0).describe("Armor/damage reduction"),
+    maxWounds: z.coerce
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe("Max Wounds, in worlds with Health and Wounds (the world's maxWounds otherwise)"),
+    abilities: z
+      .record(z.string().min(1), z.coerce.number().int())
+      .optional()
+      .describe(
+        "Ability scores keyed by ability id. Must cover every ability the session's world defines, each within its range (the default world: STR, AGI, WIT, CON, each -5..+5). Omit to start at the world's defaults."
+      ),
+    attacks: z
+      .array(z.string())
+      .optional()
+      .default([])
+      .describe("Attack descriptions in format 'Name (damage)'"),
+  })
+  .refine((e) => e.hp === undefined || e.maxHp === undefined || e.hp <= e.maxHp, {
+    message: "hp must not exceed maxHp",
+    path: ["hp"],
+  });
 
 /**
  * Input schema for start_combat

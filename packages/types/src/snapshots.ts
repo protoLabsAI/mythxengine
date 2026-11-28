@@ -21,36 +21,42 @@ import { CharacterInventorySchema } from "./game/inventory.js";
 /**
  * Compact character representation for frontend display
  */
-export const CharacterSnapshotSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  hp: z.number(),
-  maxHp: z.number(),
-  conditions: z.array(z.string()),
-  isPlayer: z.boolean(),
-  stress: z
-    .object({
-      current: z.number(),
-      max: z.number(),
-    })
-    .optional(),
-  /**
-   * Trauma list — scene-warping events accumulated when stress
-   * exceeded max. Surfaced via TraumaBadge so the player knows which
-   * scars the character carries; never auto-removed.
-   */
-  trauma: z
-    .array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        description: z.string().default(""),
-        acquiredAt: z.string().default(""),
+export const CharacterSnapshotSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    /** Current HP; never below 0 and never above maxHp (healing clamps to max). */
+    hp: z.number().int().nonnegative(),
+    maxHp: z.number().int().positive(),
+    conditions: z.array(z.string()),
+    isPlayer: z.boolean(),
+    stress: z
+      .object({
+        current: z.number(),
+        max: z.number(),
       })
-    )
-    .optional(),
-  inventory: CharacterInventorySchema.optional(),
-});
+      .optional(),
+    /**
+     * Trauma list — scene-warping events accumulated when stress
+     * exceeded max. Surfaced via TraumaBadge so the player knows which
+     * scars the character carries; never auto-removed.
+     */
+    trauma: z
+      .array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          description: z.string().default(""),
+          acquiredAt: z.string().default(""),
+        })
+      )
+      .optional(),
+    inventory: CharacterInventorySchema.optional(),
+  })
+  .refine((c) => c.hp <= c.maxHp, {
+    message: "hp must not exceed maxHp",
+    path: ["hp"],
+  });
 
 export type CharacterSnapshot = z.infer<typeof CharacterSnapshotSchema>;
 
@@ -61,14 +67,20 @@ export type CharacterSnapshot = z.infer<typeof CharacterSnapshotSchema>;
 /**
  * Individual combatant in combat
  */
-export const CombatantSnapshotSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  hp: z.number(),
-  maxHp: z.number(),
-  initiative: z.number(),
-  isEnemy: z.boolean(),
-});
+export const CombatantSnapshotSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    /** Current HP; never below 0 and never above maxHp (healing clamps to max). */
+    hp: z.number().int().nonnegative(),
+    maxHp: z.number().int().positive(),
+    initiative: z.number(),
+    isEnemy: z.boolean(),
+  })
+  .refine((c) => c.hp <= c.maxHp, {
+    message: "hp must not exceed maxHp",
+    path: ["hp"],
+  });
 
 export type CombatantSnapshot = z.infer<typeof CombatantSnapshotSchema>;
 

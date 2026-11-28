@@ -319,15 +319,21 @@ export type FrameRest = z.infer<typeof FrameRestSchema>;
 export const FrameEnemyTierSchema = z.enum(["minion", "standard", "elite", "boss"]);
 export type FrameEnemyTier = z.infer<typeof FrameEnemyTierSchema>;
 
-export const FrameEnemySchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  hp: z.number(),
-  maxHp: z.number(),
-  tier: FrameEnemyTierSchema.default("standard"),
-  conditions: z.array(z.string()).default([]),
-  portraitUrl: z.string().nullable().default(null),
-});
+export const FrameEnemySchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    /** Current HP; never below 0 and never above maxHp (healing clamps to max). */
+    hp: z.number().int().nonnegative(),
+    maxHp: z.number().int().positive(),
+    tier: FrameEnemyTierSchema.default("standard"),
+    conditions: z.array(z.string()).default([]),
+    portraitUrl: z.string().nullable().default(null),
+  })
+  .refine((e) => e.hp <= e.maxHp, {
+    message: "hp must not exceed maxHp",
+    path: ["hp"],
+  });
 export type FrameEnemy = z.infer<typeof FrameEnemySchema>;
 
 export const FrameCombatSchema = z.object({
