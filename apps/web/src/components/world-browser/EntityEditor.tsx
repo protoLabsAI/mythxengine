@@ -293,18 +293,6 @@ function FieldEditor({
 }
 
 /**
- * JSON textarea with local draft state. The previous implementation
- * bound the textarea value to `JSON.stringify(parsed)` and called
- * `onChange(JSON.parse(text))` — when the parse failed (mid-keystroke
- * on `{"foo`), we caught the error and discarded the input. Then on
- * the next render the parent's untouched value stringified back into
- * the textarea, wiping the user's progress.
- *
- * Fix: hold the raw text in local state. Commit to the parent only
- * when the parse succeeds. Sync from props when the upstream value
- * changes from outside our control (eg. a different entity prop).
- */
-/**
  * Number input that keeps the raw text while the user edits. A cleared
  * field stays empty instead of becoming 0 (`Number("")` is 0), and only
  * text that parses as a finite number is emitted upstream — so a blank
@@ -342,11 +330,28 @@ function NumberInput({
         const parsed = Number(next);
         if (Number.isFinite(parsed)) onChange(parsed);
       }}
+      onBlur={() => {
+        // Leaving a blank field restores the last valid number, so the
+        // field never shows empty while the stored value is still set.
+        if (draft.trim() === "") setDraft(String(value));
+      }}
       className={className}
     />
   );
 }
 
+/**
+ * JSON textarea with local draft state. The previous implementation
+ * bound the textarea value to `JSON.stringify(parsed)` and called
+ * `onChange(JSON.parse(text))` — when the parse failed (mid-keystroke
+ * on `{"foo`), we caught the error and discarded the input. Then on
+ * the next render the parent's untouched value stringified back into
+ * the textarea, wiping the user's progress.
+ *
+ * Fix: hold the raw text in local state. Commit to the parent only
+ * when the parse succeeds. Sync from props when the upstream value
+ * changes from outside our control (eg. a different entity prop).
+ */
 function JsonTextarea({
   value,
   onChange,
