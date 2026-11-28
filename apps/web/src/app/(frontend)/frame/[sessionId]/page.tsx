@@ -391,15 +391,21 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // Retain each frame's original deadline across pushes and history updates.
   React.useEffect(() => {
     const deadlines = artDeadlinesRef.current;
-    const frames = new Map(history.map((f) => [f.id, f]));
-    if (frame) frames.set(frame.id, frame);
+    // Every frame id still waiting on art, wherever it is held — the live
+    // frame, history, or a turn's beats (keyed by the same id
+    // `settleBeatsArt` looks up in `artOutcomesRef`).
+    const pending = new Set<string>();
+    const collect = (f: GameFrame) => {
+      if (f.image.status === "pending") pending.add(f.id);
+    };
+    history.forEach(collect);
+    if (frame) collect(frame);
+    for (const beats of Object.values(beatsByTurn)) beats.forEach(collect);
     for (const id of deadlines.keys()) {
-      if (frames.get(id)?.image.status !== "pending") deadlines.delete(id);
+      if (!pending.has(id)) deadlines.delete(id);
     }
-    for (const f of frames.values()) {
-      if (f.image.status === "pending" && !deadlines.has(f.id)) {
-        deadlines.set(f.id, Date.now() + SCENE_ART_PENDING_TIMEOUT_MS);
-      }
+    for (const id of pending) {
+      if (!deadlines.has(id)) deadlines.set(id, Date.now() + SCENE_ART_PENDING_TIMEOUT_MS);
     }
     if (!deadlines.size) return;
     const timer = setTimeout(
@@ -419,7 +425,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       Math.max(0, Math.min(...deadlines.values()) - Date.now())
     );
     return () => clearTimeout(timer);
-  }, [frame, history]);
+  }, [frame, history, beatsByTurn]);
 
   const persistPendingTurn = React.useCallback(
     (next: PendingTurn | null) => {
