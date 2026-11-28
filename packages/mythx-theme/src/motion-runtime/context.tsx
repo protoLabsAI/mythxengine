@@ -107,9 +107,23 @@ export interface GlyphMotionRuntime {
     children?: React.ReactNode;
     mode?: "sync" | "wait" | "popLayout";
     initial?: boolean;
-    /** Fires once every exiting child has finished its exit animation. */
+    /**
+     * Fires once every exiting child has finished its exit animation.
+     * Dialog and Drawer hold their focus trap (and defer the focus restore)
+     * until this fires, and stop waiting after {@link GlyphMotionRuntime.maxExitMs}.
+     */
     onExitComplete?: () => void;
   }>;
+  /**
+   * Longest exit animation this runtime runs, in milliseconds. Dialog and
+   * Drawer keep their focus trap through the exit until `onExitComplete`
+   * fires; if it never does, they end the exit on their own after this
+   * bound so the trap and focus restore always finish. A runtime whose
+   * exits can run longer than the default (1000ms) must set this to at
+   * least its longest exit, or focus is restored before the surface has
+   * left the screen.
+   */
+  maxExitMs?: number;
 }
 
 const MotionRuntimeContext = React.createContext<GlyphMotionRuntime | null>(null);

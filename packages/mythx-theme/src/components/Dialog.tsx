@@ -35,6 +35,7 @@ import { dialogVariantPresets, overlayVariants } from "../motion/variants/dialog
 import { useReducedMotion } from "../motion/hooks/useReducedMotion.js";
 import { useMotionRuntime } from "../motion-runtime/index.js";
 import { useFocusTrap } from "./focus-trap.js";
+import { useExitPresence } from "./use-exit-presence.js";
 
 /**
  * Motion preset names for Dialog. Literal list (not `keyof typeof
@@ -159,27 +160,14 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
       },
       [ref]
     );
-    // `present` outlives `open` by the exit animation: under a motion
-    // runtime AnimatePresence keeps the surface on screen after `open`
-    // turns false, so the trap (and with it focus restoration) must stay
-    // active until `onExitComplete`. Otherwise focus would jump back to the
-    // opener while the dialog is still visibly animating out. It turns true
-    // in the same render as `open`, so initial focus is unchanged.
-    const [exiting, setExiting] = React.useState(false);
-    const [wasOpen, setWasOpen] = React.useState(open);
-    if (open !== wasOpen) {
-      setWasOpen(open);
-      // Only an animated close leaves anything on screen; the static
-      // fallback unmounts at once and restores immediately.
-      setExiting(!open && runtime !== null);
-    }
-    const openRef = React.useRef(open);
-    openRef.current = open;
-    const handleExitComplete = React.useCallback(() => {
-      // A reopen mid-exit keeps the surface; don't end its trap session.
-      if (!openRef.current) setExiting(false);
-    }, []);
-    const present = open || (exiting && runtime !== null);
+    // `present` outlives `open` by the exit animation, so the trap (and
+    // focus restoration) stays active until the surface has left the
+    // screen — see useExitPresence (#1035/#1139).
+    const { present, onExitComplete: handleExitComplete } = useExitPresence(
+      open,
+      runtime !== null,
+      runtime?.maxExitMs
+    );
 
     // Escape goes through the shared trap stack: only the topmost modal
     // closes, and a held key's repeat never closes a second layer. A
