@@ -16,7 +16,7 @@ import {
 import type { WorldData } from "./types";
 
 /**
- * API response validation schema
+ * API response validation schema for `GET /api/worlds`
  */
 const WorldApiSchema = z.object({
   id: z.string(),
@@ -26,7 +26,7 @@ const WorldApiSchema = z.object({
   tier: z.string().optional(),
 });
 
-const WorldsResponseSchema = z.object({
+export const WorldsResponseSchema = z.object({
   worlds: z.array(WorldApiSchema),
 });
 
