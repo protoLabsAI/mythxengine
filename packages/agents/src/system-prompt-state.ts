@@ -11,6 +11,7 @@
  * lands).
  */
 
+import { z } from "zod";
 import { formatSessionSnapshot, toPromptDataBlock } from "./system-prompt-snapshot.js";
 import type { BuildSystemPromptOptions } from "./system-prompt-types.js";
 
@@ -115,6 +116,20 @@ function buildCompanionStates(opts: BuildSystemPromptOptions): string {
   return block;
 }
 
+/**
+ * The slice of `sessionSnapshot.players` the spotlight-deficit line reads.
+ * The snapshot is untyped session JSON, so it is parsed at this boundary
+ * rather than cast: a non-record value (a string, an array, a player that
+ * isn't an object) fails the parse and the spotlight line is skipped.
+ */
+const SpotlightPlayersSchema = z.record(
+  z.string(),
+  z.object({
+    name: z.string().optional(),
+    role: z.string().optional(),
+  })
+);
+
 function buildPacingState(opts: BuildSystemPromptOptions): string {
   if (!opts.pacingState || opts.phase !== "gameplay") return "";
 
@@ -125,10 +140,9 @@ function buildPacingState(opts: BuildSystemPromptOptions): string {
   block += `Scene beats: ${ps.sceneBeatCount}\n`;
 
   // Find spotlight deficit — ALL PCs (human + AI) with fewest beats
-  const players = opts.sessionSnapshot?.players as
-    | Record<string, { name?: string; controlType?: string; role?: string }>
-    | undefined;
-  if (players) {
+  const parsedPlayers = SpotlightPlayersSchema.safeParse(opts.sessionSnapshot?.players);
+  if (parsedPlayers.success) {
+    const players = parsedPlayers.data;
     const allPCIds = Object.entries(players)
       .filter(([, p]) => p.role !== "gm" && p.role !== "spectator")
       .map(([id]) => id);
