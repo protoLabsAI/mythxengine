@@ -1,11 +1,10 @@
 "use client";
 
-import { Card, Icon } from "@mythxengine/glyphkit";
+import { Card, ConditionList, Icon } from "@mythxengine/glyphkit";
 import type { CharacterSnapshot } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";
-import { ConditionList } from "./ConditionBadge";
 
 /**
  * Extended character type with AI party member specific fields
@@ -109,7 +108,7 @@ export function AIPartyMemberCard({
 
       {/* Conditions */}
       {conditions.length > 0 && (
-        <ConditionList conditions={conditions} variant="icon-only" className="mb-1.5" />
+        <ConditionList conditions={conditions} size="icon" className="mb-1.5" />
       )}
 
       {/* Current action hint */}
