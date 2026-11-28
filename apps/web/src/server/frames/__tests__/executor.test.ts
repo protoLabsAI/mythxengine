@@ -11,6 +11,7 @@ import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/sto
 import { rmSync } from "node:fs";
 import type { HostGMTurnPort, HostGMTurnRequest, HostGMTurnStep } from "../../gm-turn/host-turn";
 import { BOOKKEEPING_TOOLS } from "../../gm-turn/bookkeep";
+import type { RevealLeadOutput } from "@mythxengine/tools";
 
 const fixture = await vi.hoisted(async () => {
   const { mkdtempSync } = await import("node:fs");
@@ -1858,5 +1859,97 @@ describe("runFrameTurn stamps the clocks this turn revealed (#579)", () => {
     const reloaded = await projectGameFrame(sessionId);
     expect(reloaded?.clocks.map((c) => c.id)).toEqual(["tide"]);
     expect(reloaded?.revealedClockIds).toEqual([]);
+  });
+});
+
+describe("runFrameTurn stamps the leads this turn revealed (#580)", () => {
+  const harborLead: RevealLeadOutput = {
+    message: "Lead discovered!",
+    lead: {
+      id: "harbor-ledger",
+      information: "The harbormaster's ledger names the smuggler's ship.",
+      targetSituation: { id: "smugglers", name: "The Smugglers' Cove" },
+    },
+    discoveryMethod: "searched the harbor office",
+    totalDiscovered: 1,
+  };
+
+  // A host turn port returning the given reveal_lead envelopes, as a
+  // native transport would after running the tool.
+  function leadTurn(outputs: RevealLeadOutput[]): HostGMTurnPort {
+    const toolResults: HostGMTurnStep["toolResults"] = outputs.map((output, n) => ({
+      toolCallId: `reveal-${n}`,
+      toolName: "reveal_lead",
+      output,
+    }));
+    return {
+      transport: "native",
+      async run() {
+        return {
+          narration: "Ink and salt: the ledger gives up its secret.",
+          finishReason: "stop",
+          outcome: "ok",
+          toolsUsed: toolResults.map((r) => r.toolName),
+          steps: [
+            {
+              text: "",
+              toolCalls: toolResults.map((r) => ({
+                toolCallId: r.toolCallId ?? r.toolName,
+                toolName: r.toolName,
+              })),
+              toolResults,
+            },
+          ],
+        };
+      },
+    };
+  }
+
+  it("names a lead reveal_lead discovered, with its information and method", async () => {
+    const turnPort = leadTurn([harborLead]);
+
+    const { frame } = await runFrameTurn(sessionId, { text: "Search the office" }, { turnPort });
+
+    expect(frame.leadsRevealed).toEqual([
+      {
+        id: "harbor-ledger",
+        information: "The harbormaster's ledger names the smuggler's ship.",
+        targetSituationName: "The Smugglers' Cove",
+        discoveryMethod: "searched the harbor office",
+      },
+    ]);
+  });
+
+  it("names nothing for a lead already discovered", async () => {
+    const turnPort = leadTurn([
+      {
+        message: "Lead already discovered",
+        lead: { id: "harbor-ledger", information: harborLead.lead.information },
+        alreadyDiscovered: true,
+      },
+    ]);
+
+    const { frame } = await runFrameTurn(sessionId, { text: "Search the office" }, { turnPort });
+
+    expect(frame.leadsRevealed).toEqual([]);
+  });
+
+  it("names a lead revealed twice in one turn once", async () => {
+    const turnPort = leadTurn([harborLead, harborLead]);
+
+    const { frame } = await runFrameTurn(sessionId, { text: "Search the office" }, { turnPort });
+
+    expect(frame.leadsRevealed.map((l) => l.id)).toEqual(["harbor-ledger"]);
+  });
+
+  it("serves no lead reveal on reload after a turn that revealed one", async () => {
+    await runFrameTurn(
+      sessionId,
+      { text: "Search the office" },
+      { turnPort: leadTurn([harborLead]) }
+    );
+
+    const reloaded = await projectGameFrame(sessionId);
+    expect(reloaded?.leadsRevealed).toEqual([]);
   });
 });

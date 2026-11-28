@@ -452,6 +452,24 @@ export const FrameAwaitingSchema = z.discriminatedUnion("kind", [
 ]);
 export type FrameAwaiting = z.infer<typeof FrameAwaitingSchema>;
 
+/**
+ * A lead the party discovered this turn by `reveal_lead`: what they learned,
+ * where it points, and how they found it.
+ */
+export const FrameLeadRevealSchema = z
+  .object({
+    /** The lead's id in the world pack. */
+    id: z.string(),
+    /** What the party learned. */
+    information: z.string(),
+    /** The situation the lead points to, by name; null when unknown. */
+    targetSituationName: z.string().nullable(),
+    /** How the party found it, as the GM recorded it; null when unstated. */
+    discoveryMethod: z.string().nullable(),
+  })
+  .strict();
+export type FrameLeadReveal = z.infer<typeof FrameLeadRevealSchema>;
+
 export const GameFrameSchema = z.object({
   /** Stable id for this frame (frame-<turn>-<nonce>). */
   id: z.string(),
@@ -507,6 +525,14 @@ export const GameFrameSchema = z.object({
    * beat) carries `[]`, so a reload never replays a reveal.
    */
   revealedClockIds: z.array(z.string()).default([]),
+  /**
+   * The leads discovered during this turn by `reveal_lead`, one entry per
+   * lead, in call order — used to stage the reveal. A repeat reveal of a
+   * lead already discovered is no reveal. Stamped by the turn executor on
+   * the frames it commits; a state-only projection (GET /frame, including
+   * the re-served last beat) carries `[]`, so a reload never replays a reveal.
+   */
+  leadsRevealed: z.array(FrameLeadRevealSchema).default([]),
   time: TimeSnapshotSchema.optional(),
   actions: z.array(SuggestedActionSchema).default([]),
   /**

@@ -724,6 +724,7 @@ function frameAt(turn: number, actNumber = 1): GameFrame {
     party: [],
     clocks: [],
     revealedClockIds: [],
+    leadsRevealed: [],
     actions: [],
     allowFreeText: true,
     hints: [],

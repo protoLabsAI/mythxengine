@@ -82,6 +82,7 @@ function beat(id: string, overrides: Partial<GameFrame> = {}): GameFrame {
     party: [],
     clocks: [],
     revealedClockIds: [],
+    leadsRevealed: [],
     actions: [],
     allowFreeText: true,
     hints: [],

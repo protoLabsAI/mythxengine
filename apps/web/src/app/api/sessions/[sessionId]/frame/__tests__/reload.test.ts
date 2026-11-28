@@ -80,6 +80,7 @@ function frameAt(turn: number): GameFrame {
     party: [],
     clocks: [],
     revealedClockIds: [],
+    leadsRevealed: [],
     actions: [],
     allowFreeText: true,
     hints: [],

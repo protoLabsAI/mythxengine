@@ -33,6 +33,7 @@ import {
 } from "@mythxengine/agents";
 import type {
   FrameDialogue,
+  FrameLeadReveal,
   FrameResolution,
   FrameRest,
   FrameShop,
@@ -457,6 +458,40 @@ export function revealedClockIdsOf(
 ): string[] {
   const hidden = new Set([...hiddenBefore, ...clocksStartedHiddenOf(results)]);
   return frame.clocks.filter((c) => hidden.has(c.id)).map((c) => c.id);
+}
+
+/** The `reveal_lead` output fields a lead reveal reads. */
+interface RevealedLeadLike {
+  lead?: { id?: unknown; information?: unknown; targetSituation?: { name?: unknown } };
+  discoveryMethod?: unknown;
+  alreadyDiscovered?: unknown;
+}
+
+/**
+ * The leads this turn's `reveal_lead` calls discovered, once each, in call
+ * order. A repeat reveal (`alreadyDiscovered`) is no discovery, and an
+ * envelope without the lead's id and information (an errored call) is skipped.
+ */
+export function leadsRevealedOf(results: readonly ToolResultLike[]): FrameLeadReveal[] {
+  const leads: FrameLeadReveal[] = [];
+  const seen = new Set<string>();
+  for (const result of results) {
+    if (result.toolName !== "reveal_lead") continue;
+    const output = (result.output ?? result.result) as RevealedLeadLike | undefined;
+    if (!output || typeof output !== "object" || output.alreadyDiscovered) continue;
+    const { lead } = output;
+    if (typeof lead?.id !== "string" || typeof lead.information !== "string") continue;
+    if (seen.has(lead.id)) continue;
+    seen.add(lead.id);
+    const name = lead.targetSituation?.name;
+    leads.push({
+      id: lead.id,
+      information: lead.information,
+      targetSituationName: typeof name === "string" ? name : null,
+      discoveryMethod: typeof output.discoveryMethod === "string" ? output.discoveryMethod : null,
+    });
+  }
+  return leads;
 }
 
 /**
@@ -1239,6 +1274,7 @@ export async function runFrameTurn(
     const frameResults = [...results, ...resultsOf(bookkeeping)];
     // Before the beats are cut, so every beat of the turn carries it.
     frame.revealedClockIds = revealedClockIdsOf(frame, hiddenClocksBefore, frameResults);
+    frame.leadsRevealed = leadsRevealedOf(frameResults);
 
     applySceneBands(frame, frameResults);
 
@@ -1628,6 +1664,7 @@ export async function resumePendingTurn(
     // Same frame id the paused beats were cut from, so `${id}-b${n}` holds.
     frame.id = firstBeat.id.replace(/-b\d+$/, "");
     frame.revealedClockIds = revealedClockIdsOf(frame, hiddenClocksBefore, frameResults);
+    frame.leadsRevealed = leadsRevealedOf(frameResults);
     applySceneBands(frame, frameResults);
     const lastResolution = paused.beats.at(-1)?.resolution;
     if (lastResolution) frame.resolution = lastResolution;
