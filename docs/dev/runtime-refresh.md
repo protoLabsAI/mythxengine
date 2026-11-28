@@ -54,14 +54,12 @@ the refreshed lockfile reports zero. This is a dependency-advisory check, not a
 claim that the entire application is security-audited. CI now fails on production
 audit findings rather than ignoring them.
 
-LangGraph CLI 1.4.5 retains an upstream peer mismatch: `@hono/node-ws` declares
-node-server v1 compatibility, while LangGraph API uses node-server v2. Do not
-downgrade node-server or suppress that warning. Upstream intends native v2
-WebSockets to replace node-ws; track LangGraph adopting that integration.
-See [the upstream disposition](https://github.com/honojs/middleware/issues/1860).
-A local HTTP health check and WebSocket echo round-trip pass with those exact
-dependencies under Node 22.19.0; this does not cover the full LangGraph streaming
-protocol. Follow-up is tracked in [#638](https://github.com/protoLabsAI/mythxengine/issues/638).
+The LangGraph WebSocket peer mismatch is resolved. `@hono/node-ws` 1.3.2
+declares `@hono/node-server ^2.1.6`, so it matches the node-server v2 that
+LangGraph API uses, and a frozen install prints no peer warning (#1236). Do not
+downgrade node-server. Upstream still intends native v2 WebSockets to replace
+node-ws; see [the upstream disposition](https://github.com/honojs/middleware/issues/1860).
+Follow-up is tracked in [#638](https://github.com/protoLabsAI/mythxengine/issues/638).
 
 Local verification passed: frozen installation and all 15 build tasks (including
 the production web build), all 52 combined build/typecheck/test/lint tasks,
