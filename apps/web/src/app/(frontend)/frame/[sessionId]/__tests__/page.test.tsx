@@ -1,7 +1,7 @@
 import { SCENE_ART_PENDING_TIMEOUT_MS, SCENE_ART_GENERATION_TIMEOUT_MS } from "@/lib/frame-art";
 // @vitest-environment jsdom
 import React from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import type { GameFrame } from "@mythxengine/types";
@@ -71,9 +71,15 @@ function deferred<T>() {
   return { promise, resolve };
 }
 const response = (body: unknown, status = 200) => {
+  // A frame-bearing body gets what its route always sends with it: GET
+  // /frame's reviewToken and POST /frame/turn's beats (the frame alone).
   const value =
-    body && typeof body === "object" && "frame" in body && !("reviewToken" in body)
-      ? { ...body, reviewToken: "session-revision:1" }
+    body && typeof body === "object" && "frame" in body
+      ? {
+          ...("reviewToken" in body ? {} : { reviewToken: "session-revision:1" }),
+          ...("beats" in body ? {} : { beats: [(body as { frame: unknown }).frame] }),
+          ...body,
+        }
       : body;
   return new Response(JSON.stringify(value), { status });
 };
@@ -95,9 +101,14 @@ afterEach(() => {
 function mockServer(
   initial: GameFrame | Promise<Response>,
   turn: (body: Record<string, unknown>, init: RequestInit) => Response | Promise<Response>,
-  history: Response | Promise<Response> = response({ frames: [] })
+  history: Response | Promise<Response> = response({ frames: [] }),
+  decision?: (body: Record<string, unknown>) => Response | Promise<Response>
 ) {
   const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/frame/turn/decision") && init.method === "POST") {
+      if (!decision) throw new Error("unexpected decision POST");
+      return Promise.resolve(decision(JSON.parse(String(init.body))));
+    }
     if (url.endsWith("/frame/recovery")) {
       return Promise.resolve(response({ recoveryRequired: false }));
     }
@@ -116,8 +127,6 @@ function mockServer(
       );
     }
     if (url.endsWith("/frame/turn"))
-      return Promise.resolve(turn(JSON.parse(String(init.body)), init));
-    if (url.endsWith("/frame/push"))
       return Promise.resolve(turn(JSON.parse(String(init.body)), init));
     return initial instanceof Promise ? initial : Promise.resolve(response({ frame: initial }));
   });
@@ -856,106 +865,6 @@ it("reconciles when another tab finishes a turn", async () => {
   expect(await screen.findByText("Another tab advanced.")).toBeInTheDocument();
 });
 
-it("keeps the push decision modal and admits only one push", async () => {
-  const pending = deferred<Response>();
-  const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Promise<Response>>(
-    () => pending.promise
-  );
-  mockServer(
-    frame(2, {
-      party: [
-        {
-          id: "pc",
-          name: "Mara",
-          hp: 10,
-          maxHp: 10,
-          conditions: [],
-          isPlayer: true,
-          stress: { current: 0, max: 9 },
-        },
-      ],
-      resolution: {
-        tier: "failure",
-        summary: "Failed",
-        roll: { natural: 3, total: 3, margin: -3 },
-        position: "risky",
-        effect: "standard",
-        gmMoves: [],
-        clocksTicked: [],
-        pushAvailable: true,
-        actorId: "pc",
-      },
-    }),
-    submit
-  );
-  render(<FramePlayPage />);
-  const dialog = await screen.findByRole("dialog");
-  expect(dialog).toHaveAttribute("aria-modal", "true");
-  expect(screen.queryByText(/THE GM CONSIDERS/)).not.toBeInTheDocument();
-  const input = screen.getByRole("textbox", { hidden: true });
-  expect(input.closest("[inert]")).not.toBeNull();
-  fireEvent.change(input, { target: { value: "Bypass decision" } });
-  fireEvent.keyDown(input, { key: "Enter" });
-  expect(submit).not.toHaveBeenCalled();
-  const push = screen.getByRole("button", { name: /PUSH \(2 STRESS\)/ });
-  fireEvent.click(push);
-  fireEvent.click(push);
-  expect(submit).toHaveBeenCalledTimes(1);
-  expect(submit.mock.calls[0][0]).toEqual({ frameId: "frame-2" });
-  await act(async () => pending.resolve(response({ frame: frame(2) })));
-});
-
-it("keeps recovery unknown when a failed push cannot inspect the durable hold", async () => {
-  let recoveryReads = 0;
-  const live = frame(2, {
-    party: [
-      {
-        id: "pc",
-        name: "Mara",
-        hp: 10,
-        maxHp: 10,
-        conditions: [],
-        isPlayer: true,
-        stress: { current: 0, max: 9 },
-      },
-    ],
-    resolution: {
-      tier: "failure",
-      summary: "Failed",
-      roll: { natural: 3, total: 3, margin: -3 },
-      position: "risky",
-      effect: "standard",
-      gmMoves: [],
-      clocksTicked: [],
-      pushAvailable: true,
-      actorId: "pc",
-    },
-  });
-  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
-    if (url.endsWith("/recovery")) {
-      recoveryReads++;
-      return Promise.resolve(
-        recoveryReads === 1
-          ? response({ recoveryRequired: false })
-          : response({ error: "unavailable" }, 503)
-      );
-    }
-    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [live] }));
-    if (url.endsWith("/push") && init.method === "POST") {
-      return Promise.reject(new Error("connection lost"));
-    }
-    return Promise.resolve(response({ frame: live }));
-  });
-  vi.stubGlobal("fetch", fetcher);
-  render(<FramePlayPage />);
-
-  fireEvent.click(await screen.findByRole("button", { name: /PUSH \(2 STRESS\)/ }));
-
-  expect(await screen.findByText(/RECOVERY STATUS COULD NOT BE CONFIRMED/)).toBeInTheDocument();
-  expect(screen.queryByText(/PUSH STATUS RECONCILED/)).not.toBeInTheDocument();
-  expect(screen.getByRole("textbox", { hidden: true })).toBeDisabled();
-});
-
 it("ignores late load and turn responses from a previous session", async () => {
   const oldTurn = deferred<Response>();
   const oldHistory = deferred<Response>();
@@ -1134,49 +1043,6 @@ it("bounds a pending slot when storage or event delivery fails, and still accept
   expect(screen.getByRole("img")).toHaveAttribute("src", "/late.png");
 });
 
-it.each(["event", "existing"])(
-  "preserves %s art when a push returns a sanitized slot",
-  async (source) => {
-    const pending = deferred<Response>();
-    const initial = frame(2, {
-      image:
-        source === "existing"
-          ? { url: "/art.png", status: "ready" }
-          : { url: null, status: "pending" },
-      party: [
-        {
-          id: "pc",
-          name: "Mara",
-          hp: 10,
-          maxHp: 10,
-          conditions: [],
-          isPlayer: true,
-          stress: { current: 0, max: 9 },
-        },
-      ],
-      resolution: {
-        tier: "failure",
-        summary: "Failed",
-        roll: { natural: 3, total: 3, margin: -3 },
-        position: "risky",
-        effect: "standard",
-        gmMoves: [],
-        clocksTicked: [],
-        pushAvailable: true,
-        actorId: "pc",
-      },
-    });
-    mockServer(initial, () => pending.promise);
-    render(<FramePlayPage />);
-    fireEvent.click(await screen.findByRole("button", { name: /PUSH \(2 STRESS\)/ }));
-    if (source === "event")
-      emit(FrameStreamEventTypes.IMAGE_READY, { frameId: initial.id, url: "/art.png" });
-    await act(async () => pending.resolve(response({ frame: frame(2) })));
-    expect(screen.getByRole("img")).toHaveAttribute("src", "/art.png");
-    expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
-  }
-);
-
 it("keeps the original pending deadline when delayed history repeats the frame", async () => {
   vi.useFakeTimers();
   const history = deferred<Response>();
@@ -1197,4 +1063,250 @@ it("keeps the original pending deadline when delayed history repeats the frame",
     await vi.advanceTimersByTimeAsync(1);
   });
   expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+});
+
+// ── Beat-based turn (#863 Phase 1, W3b) ───────────────────────────────
+
+const MARA = {
+  id: "pc",
+  name: "Mara",
+  hp: 10,
+  maxHp: 10,
+  conditions: [],
+  isPlayer: true,
+  stress: { current: 2, max: 9 },
+};
+
+function outcomeBeat(
+  turn: number,
+  n: number,
+  summary: string,
+  overrides: Partial<GameFrame> = {}
+): GameFrame {
+  return frame(turn, {
+    id: `frame-${turn}-outcome-${n}`,
+    beatKind: "outcome",
+    narration: "",
+    party: [MARA],
+    resolution: {
+      tier: "partial",
+      summary,
+      roll: { natural: 9, total: 11, margin: -2 },
+      position: "risky",
+      effect: "standard",
+      gmMoves: [],
+      clocksTicked: [],
+      pushAvailable: false,
+      actorId: "pc",
+    },
+    ...overrides,
+  });
+}
+
+const pushOffer = {
+  kind: "push",
+  decisionId: "decision-push",
+  actorId: "pc",
+  bonusDice: 1,
+  stressCost: 2,
+  bestReachableTier: "success",
+  bestReachOdds: 0.5,
+  traumaCertain: false,
+} as const;
+
+const resistOffer = {
+  kind: "resist",
+  decisionId: "decision-resist",
+  actorId: "pc",
+  severity: "harm",
+  stressMin: 1,
+  stressMax: 3,
+  traumaCertain: false,
+} as const;
+
+/** POST /frame/turn's answer for a turn that paused on `awaiting`. */
+function pausedTurn(awaiting: GameFrame["awaiting"]) {
+  const beat = outcomeBeat(3, 1, "The rope frays.", { awaiting });
+  return response({ frame: beat, beats: [beat], requestId: "turn" });
+}
+
+/** The committed turn a decision resumes into: the outcome, then narration. */
+function resumedTurn() {
+  const narration = frame(3, {
+    id: "frame-3-narration",
+    beatKind: "narration",
+    narration: "You haul yourself over the ledge.",
+    party: [MARA],
+  });
+  return response({
+    frame: narration,
+    beats: [outcomeBeat(3, 1, "The rope frays."), narration],
+    requestId: "decision",
+  });
+}
+
+/** A beat's text, in the stacked reel (not its screen-reader announcement). */
+async function expectBeat(text: string) {
+  await waitFor(() => {
+    const beats = [...document.querySelectorAll("li[data-beat-kind]")];
+    expect(beats.some((beat) => beat.textContent?.includes(text))).toBe(true);
+  });
+}
+
+async function playTurn() {
+  const input = await screen.findByRole("textbox");
+  fireEvent.change(input, { target: { value: "Climb" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+}
+
+it("stacks every outcome beat a turn returns", async () => {
+  const narration = frame(3, {
+    id: "frame-3-narration",
+    beatKind: "narration",
+    narration: "Both doors give at once.",
+  });
+  mockServer(frame(2), () =>
+    response({
+      frame: narration,
+      beats: [
+        outcomeBeat(3, 1, "The lock gives."),
+        outcomeBeat(3, 2, "The hinge snaps."),
+        narration,
+      ],
+    })
+  );
+  render(<FramePlayPage />);
+  await playTurn();
+
+  expect(await screen.findByText("The lock gives.")).toBeInTheDocument();
+  expect(screen.getByText("The hinge snaps.")).toBeInTheDocument();
+  await expectBeat("Both doors give at once.");
+  expect(document.querySelectorAll('[data-beat-kind="outcome"]')).toHaveLength(2);
+});
+
+it("shows a past turn's beats from history while paging", async () => {
+  const past = frame(1, { id: "frame-1-narration", narration: "The gate was open." });
+  mockServer(
+    frame(2),
+    () => response({}),
+    response({
+      frames: [past, frame(2)],
+      beats: { "1": [outcomeBeat(1, 1, "The guard looked away."), past], "2": [frame(2)] },
+    })
+  );
+  render(<FramePlayPage />);
+  fireEvent.click(await screen.findByRole("button", { name: /previous turn/i }));
+
+  expect(await screen.findByText("The guard looked away.")).toBeInTheDocument();
+  await expectBeat("The gate was open.");
+});
+
+it("docks the push decision in place of the input and commits a push", async () => {
+  const decision = deferred<Response>();
+  const answer = vi.fn((_body: Record<string, unknown>) => decision.promise);
+  mockServer(frame(2), () => pausedTurn(pushOffer), undefined, answer);
+  render(<FramePlayPage />);
+  await playTurn();
+
+  const panel = await screen.findByRole("region", { name: "Push yourself?" });
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(screen.getByText("The rope frays.")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Push · 2 stress" }));
+  fireEvent.click(screen.getByRole("button", { name: "Push · 2 stress" }));
+  expect(answer).toHaveBeenCalledTimes(1);
+  const body = answer.mock.calls[0][0];
+  expect(body).toEqual({
+    requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    decisionId: "decision-push",
+    choice: "push",
+  });
+  expect(panel).toHaveAttribute("aria-busy", "true");
+
+  // The resume's narration streams in under the outcome, keyed by the
+  // decision's own requestId.
+  const requestId = String(body.requestId);
+  emit(FrameStreamEventTypes.TURN_STARTED, { requestId, turnToken: "t1", turn: 3 });
+  emit(FrameStreamEventTypes.NARRATION_DELTA, { requestId: "other", turnToken: "t1", delta: "X" });
+  emit(FrameStreamEventTypes.NARRATION_DELTA, { requestId, turnToken: "t1", delta: "You haul" });
+  expect(document.querySelector("[data-streaming]")).toHaveTextContent("You haul");
+  expect(document.querySelector("[data-streaming]")).not.toHaveTextContent("X");
+  expect(screen.getByText("Pushed · +1d6 · 2 stress")).toBeInTheDocument();
+
+  await act(async () => decision.resolve(resumedTurn()));
+
+  await expectBeat("You haul yourself over the ledge.");
+  expect(screen.getByText("The rope frays.")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Push yourself?" })).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toBeEnabled();
+});
+
+it("declines a push by accepting the roll", async () => {
+  const answer = vi.fn((_body: Record<string, unknown>) => resumedTurn());
+  mockServer(frame(2), () => pausedTurn(pushOffer), undefined, answer);
+  render(<FramePlayPage />);
+  await playTurn();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+
+  await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+  expect(answer.mock.calls[0][0]).toMatchObject({ decisionId: "decision-push", choice: "accept" });
+  await expectBeat("You haul yourself over the ledge.");
+});
+
+it("commits a resist offer as resist", async () => {
+  const answer = vi.fn((_body: Record<string, unknown>) => resumedTurn());
+  mockServer(frame(2), () => pausedTurn(resistOffer), undefined, answer);
+  render(<FramePlayPage />);
+  await playTurn();
+
+  await screen.findByRole("region", { name: "Resist the hook?" });
+  fireEvent.click(screen.getByRole("button", { name: "Resist" }));
+
+  await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+  expect(answer.mock.calls[0][0]).toMatchObject({
+    decisionId: "decision-resist",
+    choice: "resist",
+  });
+  await expectBeat("You haul yourself over the ledge.");
+});
+
+it("keeps the decision open with the error when its POST fails", async () => {
+  const answer = vi.fn((_body: Record<string, unknown>) =>
+    response({ error: "Frame decision failed" }, 500)
+  );
+  mockServer(frame(2), () => pausedTurn(pushOffer), undefined, answer);
+  render(<FramePlayPage />);
+  await playTurn();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Push · 2 stress" }));
+
+  const panel = await screen.findByRole("region", { name: "Push yourself?" });
+  await waitFor(() =>
+    expect(within(panel).getByRole("alert")).toHaveTextContent(
+      "THE DECISION COULD NOT BE COMPLETED — TRY AGAIN"
+    )
+  );
+  expect(within(panel).getByRole("button", { name: "Push · 2 stress" })).toBeEnabled();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+});
+
+it("lands a reload back on the paused turn's decision", async () => {
+  const beat = outcomeBeat(3, 1, "The rope frays.", { awaiting: pushOffer });
+  const submit = vi.fn(() => response({}));
+  mockServer(
+    Promise.resolve(
+      response({
+        frame: frame(2),
+        pending: { requestId: "turn", awaiting: pushOffer, beats: [beat] },
+      })
+    ),
+    submit
+  );
+  render(<FramePlayPage />);
+
+  expect(await screen.findByRole("region", { name: "Push yourself?" })).toBeInTheDocument();
+  expect(screen.getByText("The rope frays.")).toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(submit).not.toHaveBeenCalled();
 });
