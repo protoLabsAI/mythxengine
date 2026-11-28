@@ -4,7 +4,8 @@
  * A turn that pauses for a push/resist answer is saved as
  * `worldState.pendingTurn`. A reload must land back on that decision, so
  * GET /frame ships `pending: { requestId, awaiting, beats }` beside the
- * frame. No pending turn: the body is unchanged. A stored pendingTurn that
+ * frame, plus the recorded `answer` once the decision was answered but the
+ * turn has not yet committed. No pending turn: the body is unchanged. A stored pendingTurn that
  * fails its schema is logged with the session id and omitted, never a 500.
  *
  * Storage is a real SQLite file in a temp directory this test owns.
@@ -17,6 +18,7 @@ import {
   type FrameAwaiting,
   type GameFrame,
   type PendingTurn,
+  type PendingTurnAnswer,
 } from "@mythxengine/types";
 import { closeSqliteConnections } from "@mythxengine/storage";
 import { issueSessionToken, SESSION_COOKIE_NAME } from "@/lib/session-token";
@@ -60,6 +62,12 @@ const awaiting: FrameAwaiting = {
   bestReachableTier: "success",
   bestReachOdds: 0.5,
   traumaCertain: false,
+};
+
+const TOOL_RESULT = {
+  toolCallId: "call-push",
+  toolName: "push_roll",
+  output: { outcome: "success", total: 17 },
 };
 
 function beat(id: string, overrides: Partial<GameFrame> = {}): GameFrame {
@@ -130,6 +138,34 @@ describe("GET /frame with a turn paused at DECIDE", () => {
       awaiting: stored.awaiting,
       beats: stored.beats,
     });
+    expect("answer" in (body.pending as Record<string, unknown>)).toBe(false);
+  });
+
+  it("ships the recorded answer when the decision was answered but NARRATE has not committed", async () => {
+    const answer: PendingTurnAnswer = {
+      choice: "push",
+      toolResult: TOOL_RESULT,
+    };
+    const stored: PendingTurn = { ...pendingTurn(), answer };
+    await storePendingTurn(stored);
+
+    const { status, body } = await readFrame();
+
+    expect(status).toBe(200);
+    expect(body.pending).toEqual({
+      requestId: stored.requestId,
+      awaiting: stored.awaiting,
+      beats: stored.beats,
+      answer,
+    });
+  });
+
+  it("ships an accept answer, which carries no tool result", async () => {
+    await storePendingTurn({ ...pendingTurn(), answer: { choice: "accept" } });
+
+    const { body } = await readFrame();
+
+    expect((body.pending as { answer?: PendingTurnAnswer }).answer).toEqual({ choice: "accept" });
   });
 
   it("has no pending key when no turn is paused", async () => {

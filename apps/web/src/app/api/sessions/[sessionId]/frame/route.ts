@@ -11,9 +11,11 @@
  * a no-store 401 otherwise, before the session is looked up or projected.
  *
  * A turn paused at DECIDE (`worldState.pendingTurn`, #863 Phase 1, S3) also
- * ships as `pending: { requestId, awaiting, beats }`, read in the same
- * revision-checked attempt as the frame, so a reload lands back on the
- * decision. A stored pendingTurn that fails its schema is logged and omitted.
+ * ships as `pending: { requestId, awaiting, beats, answer? }`, read in the
+ * same revision-checked attempt as the frame, so a reload lands back on the
+ * decision. `answer` is present once the decision was answered (its tool ran)
+ * but NARRATE has not committed the turn, so the client knows the decision is
+ * already taken and only the recorded choice can resume it. A stored pendingTurn that fails its schema is logged and omitted.
  */
 
 import { NextResponse } from "next/server";
@@ -24,7 +26,7 @@ import { requireSession } from "@/lib/session-auth";
 
 const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 
-type PendingDecision = Pick<PendingTurn, "requestId" | "awaiting" | "beats">;
+type PendingDecision = Pick<PendingTurn, "requestId" | "awaiting" | "beats" | "answer">;
 
 /** The paused turn's decision as GET /frame ships it, or undefined. */
 function readPendingDecision(sessionId: string): PendingDecision | undefined {
@@ -44,8 +46,8 @@ function readPendingDecision(sessionId: string): PendingDecision | undefined {
     );
     return undefined;
   }
-  const { requestId, awaiting, beats } = parsed.data;
-  return { requestId, awaiting, beats };
+  const { requestId, awaiting, beats, answer } = parsed.data;
+  return { requestId, awaiting, beats, ...(answer ? { answer } : {}) };
 }
 
 export async function GET(
