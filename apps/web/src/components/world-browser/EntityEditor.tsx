@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, type AriaAttributes } from "react";
 import { PixelButton } from "@mythxengine/glyphkit/motion";
-import { Icon } from "@mythxengine/glyphkit";
+import { Field, Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { useEntitySchema, type FieldSchema } from "@/hooks/useEntitySchema";
@@ -22,7 +22,6 @@ export interface EntityEditorProps {
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-const labelClass = "text-[9px] text-(--foreground-muted) uppercase tracking-wider font-pixel";
 const inputClass = cn(
   "bg-(--surface) border-2 border-(--foreground-muted)/30 rounded-none",
   "font-pixel text-[length:var(--typo-body)] text-(--foreground)",
@@ -65,6 +64,18 @@ function defaultValueFor(type: FieldType): unknown {
 }
 
 /**
+ * Accessibility props GlyphKit `Field` injects into its child. FieldEditor
+ * is that child, so it forwards them to whichever control it renders.
+ */
+interface FieldControlProps {
+  id?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: AriaAttributes["aria-invalid"];
+  "aria-required"?: AriaAttributes["aria-required"];
+  required?: boolean;
+}
+
+/**
  * Render appropriate input for a given field value. Re-renders when
  * the user changes the field's type via the type-selector — null fields
  * gain a real editor as soon as a type is chosen.
@@ -75,7 +86,9 @@ function FieldEditor({
   onChange,
   onTypeChange,
   fieldSchema,
-}: {
+  required,
+  ...a11y
+}: FieldControlProps & {
   fieldKey: string;
   value: unknown;
   onChange: (val: unknown) => void;
@@ -90,6 +103,11 @@ function FieldEditor({
   fieldSchema?: FieldSchema;
 }) {
   const type = detectType(value);
+  // Form controls take every injected prop. The boolean toggle and the
+  // type-selector group take only the id and description link: native
+  // `required` and `aria-required` aren't valid on a button or a group.
+  const controlProps = { ...a11y, required };
+  const linkProps = { id: a11y.id, "aria-describedby": a11y["aria-describedby"] };
 
   // Schema-driven enum dropdown — wins over the freeform string input
   // when the schema constrains the value to a known set. Surfaces both
@@ -107,6 +125,7 @@ function FieldEditor({
     const currentIndex = options.findIndex((opt) => opt === value);
     return (
       <select
+        {...controlProps}
         value={currentIndex === -1 ? "" : String(currentIndex)}
         onChange={(e) => {
           const idx = Number(e.target.value);
@@ -139,7 +158,7 @@ function FieldEditor({
   // string "42" silently broke downstream consumers.
   if (type === "null") {
     return (
-      <div className="flex items-center gap-2">
+      <div role="group" {...linkProps} className="flex items-center gap-2">
         <span className="font-pixel text-[8px] text-(--foreground-muted)/60 italic">empty —</span>
         {(["string", "number", "boolean", "array", "object"] as const).map((t) => (
           <button
@@ -165,6 +184,7 @@ function FieldEditor({
     const isLong = sval.length > 80;
     return isLong ? (
       <textarea
+        {...controlProps}
         value={sval}
         onChange={(e) => onChange(e.target.value)}
         rows={Math.min(Math.max(3, Math.ceil(sval.length / 60)), 10)}
@@ -172,6 +192,7 @@ function FieldEditor({
       />
     ) : (
       <input
+        {...controlProps}
         type="text"
         value={sval}
         onChange={(e) => onChange(e.target.value)}
@@ -183,6 +204,7 @@ function FieldEditor({
   if (type === "number") {
     return (
       <input
+        {...controlProps}
         type="number"
         value={value as number}
         onChange={(e) => onChange(Number(e.target.value))}
@@ -195,6 +217,7 @@ function FieldEditor({
     const bval = value as boolean;
     return (
       <button
+        {...linkProps}
         type="button"
         onClick={() => onChange(!bval)}
         className={cn(
@@ -216,6 +239,7 @@ function FieldEditor({
     if (arr.length === 0 || typeof arr[0] === "string") {
       return (
         <input
+          {...controlProps}
           type="text"
           value={(arr as string[]).join(", ")}
           onChange={(e) =>
@@ -234,6 +258,7 @@ function FieldEditor({
     // Array of objects → JSON textarea
     return (
       <JsonTextarea
+        {...controlProps}
         value={arr}
         onChange={onChange}
         rows={Math.min(Math.max(4, arr.length * 3), 12)}
@@ -245,6 +270,7 @@ function FieldEditor({
     const obj = value as Record<string, unknown>;
     return (
       <JsonTextarea
+        {...controlProps}
         value={obj}
         onChange={onChange}
         rows={Math.min(Math.max(4, Object.keys(obj).length * 2), 12)}
@@ -271,7 +297,8 @@ function JsonTextarea({
   value,
   onChange,
   rows,
-}: {
+  ...controlProps
+}: FieldControlProps & {
   value: unknown;
   onChange: (val: unknown) => void;
   rows: number;
@@ -292,6 +319,7 @@ function JsonTextarea({
 
   return (
     <textarea
+      {...controlProps}
       value={draft}
       onChange={(e) => {
         const next = e.target.value;
@@ -494,12 +522,11 @@ export function EntityEditor({
 
       {/* ID label (read-only) */}
       {entityId && (
-        <div className="mb-3">
-          <label className={labelClass}>ID</label>
-          <div className="font-mono text-[10px] text-(--foreground-muted) mt-0.5 truncate">
+        <Field label="ID" className="mb-3">
+          <output className="block font-mono text-[10px] text-(--foreground-muted) truncate">
             {entityId}
-          </div>
-        </div>
+          </output>
+        </Field>
       )}
 
       {/* Fields */}
@@ -510,34 +537,20 @@ export function EntityEditor({
             const fieldSchema = entitySchema.properties[key];
             const isRequired = fieldSchema?.required === true;
             return (
-              <div key={key}>
-                <label className={labelClass}>
-                  {key.replace(/([A-Z])/g, " $1").trim()}
-                  {isRequired && (
-                    <span
-                      className="ml-1 text-(--destructive)"
-                      title="Required field"
-                      aria-label="Required field"
-                    >
-                      *
-                    </span>
-                  )}
-                </label>
-                <div className="mt-0.5">
-                  <FieldEditor
-                    fieldKey={key}
-                    value={fields[key]}
-                    onChange={(val) => updateField(key, val)}
-                    onTypeChange={(newType) => recastField(key, newType)}
-                    fieldSchema={fieldSchema}
-                  />
-                </div>
-                {fieldSchema?.description && (
-                  <p className="mt-1 font-pixel text-[8px] text-(--foreground-muted)/70 italic leading-relaxed">
-                    {fieldSchema.description}
-                  </p>
-                )}
-              </div>
+              <Field
+                key={key}
+                label={key.replace(/([A-Z])/g, " $1").trim()}
+                hint={fieldSchema?.description}
+                required={isRequired}
+              >
+                <FieldEditor
+                  fieldKey={key}
+                  value={fields[key]}
+                  onChange={(val) => updateField(key, val)}
+                  onTypeChange={(newType) => recastField(key, newType)}
+                  fieldSchema={fieldSchema}
+                />
+              </Field>
             );
           })}
 
@@ -545,23 +558,21 @@ export function EntityEditor({
         {showAddField ? (
           <div className="border border-dashed border-(--primary)/40 p-3 bg-(--primary)/5">
             <div className="grid grid-cols-[1fr_auto_auto] gap-2 items-end">
-              <div>
-                <label className={labelClass}>Field name</label>
+              <Field label="Field name">
                 <input
                   type="text"
                   autoFocus
                   value={newFieldName}
                   onChange={(e) => setNewFieldName(e.target.value)}
                   placeholder="e.g. goals"
-                  className={cn(inputClass, "mt-0.5")}
+                  className={inputClass}
                 />
-              </div>
-              <div>
-                <label className={labelClass}>Type</label>
+              </Field>
+              <Field label="Type">
                 <select
                   value={newFieldType}
                   onChange={(e) => setNewFieldType(e.target.value as FieldType)}
-                  className={cn(inputClass, "mt-0.5 w-28")}
+                  className={cn(inputClass, "w-28")}
                 >
                   <option value="string">string</option>
                   <option value="number">number</option>
@@ -569,7 +580,7 @@ export function EntityEditor({
                   <option value="array">array</option>
                   <option value="object">object</option>
                 </select>
-              </div>
+              </Field>
               <PixelButton
                 onClick={handleAddField}
                 disabled={!newFieldName.trim()}

@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useCallback } from "react";
-import { Button, Icon } from "@mythxengine/glyphkit";
+import { useState, useCallback, type ComponentProps } from "react";
+import { Button, Field, Icon, Input } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
-import { Input } from "@mythxengine/glyphkit";
 import type { NameSuggestions } from "./useNameSuggestions";
 
 /**
@@ -49,6 +48,30 @@ function validateName(name: string): string | null {
     return "Name can only contain letters, numbers, spaces, hyphens, and apostrophes";
   }
   return null;
+}
+
+/**
+ * The name input plus its valid-name check mark. GlyphKit `Field` injects
+ * the id and aria props into its single child, so this wrapper takes them
+ * and hands them to the Input rather than to the positioning div.
+ */
+function NameInput({
+  showCheck,
+  ...inputProps
+}: ComponentProps<typeof Input> & { showCheck: boolean }) {
+  return (
+    <div className="relative">
+      <Input {...inputProps} />
+      {showCheck && (
+        <Icon
+          name="ui-check"
+          size="sm"
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-(--success)"
+          aria-hidden
+        />
+      )}
+    </div>
+  );
 }
 
 /**
@@ -144,47 +167,24 @@ export function CharacterNameStep({
       )}
 
       {/* Name input */}
-      <div className="space-y-2">
-        <label
-          htmlFor="character-name"
-          className={cn("block", typo.bodyPixel, "text-(--foreground-muted)")}
-        >
-          Character Name
-        </label>
-        <div className="relative">
-          <Input
-            id="character-name"
-            type="text"
-            value={characterName}
-            onChange={handleChange}
-            onBlur={handleBlur}
-            placeholder="Leave blank to auto-generate..."
-            variant="pixel"
-            pixelFont
-            className={cn(
-              "w-full text-[length:var(--typo-title)]",
-              validationError && "border-(--destructive) focus-visible:ring-(--destructive)"
-            )}
-            aria-invalid={!!validationError}
-            aria-describedby={validationError ? "name-error" : undefined}
-            autoComplete="off"
-            autoFocus
-          />
-          {isValid && characterName.trim() && (
-            <Icon
-              name="ui-check"
-              size="sm"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-(--success)"
-              aria-hidden
-            />
+      <Field label="Character Name" id="character-name" error={validationError}>
+        <NameInput
+          type="text"
+          value={characterName}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          placeholder="Leave blank to auto-generate..."
+          variant="pixel"
+          pixelFont
+          className={cn(
+            "w-full text-[length:var(--typo-title)]",
+            validationError && "border-(--destructive) focus-visible:ring-(--destructive)"
           )}
-        </div>
-        {validationError && (
-          <p id="name-error" className={cn(typo.bodyPixel, "text-(--destructive)")} role="alert">
-            {validationError}
-          </p>
-        )}
-      </div>
+          autoComplete="off"
+          autoFocus
+          showCheck={isValid && !!characterName.trim()}
+        />
+      </Field>
 
       {/* Name suggestions */}
       {suggestions.status !== "idle" && (
