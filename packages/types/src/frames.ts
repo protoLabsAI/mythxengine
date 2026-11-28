@@ -233,19 +233,29 @@ export const FrameStressCostsSchema = z.object({
   /** Stress a flashback spends. */
   flashback: z.number().int().nonnegative(),
   /** The range a resist spends, cheapest to dearest severity. */
-  resist: z.object({
-    min: z.number().int().nonnegative(),
-    max: z.number().int().nonnegative(),
-  }),
+  resist: z
+    .object({
+      min: z.number().int().nonnegative(),
+      max: z.number().int().nonnegative(),
+    })
+    .refine((r) => r.min <= r.max, {
+      message: "resist.min must not exceed resist.max",
+      path: ["min"],
+    }),
   /**
    * The tracker a character without one gets on their first spend (the
    * world's starting stress and stress max), so a cost can be previewed
    * against it.
    */
-  newTracker: z.object({
-    current: z.number().int().nonnegative(),
-    max: z.number().int().positive(),
-  }),
+  newTracker: z
+    .object({
+      current: z.number().int().nonnegative(),
+      max: z.number().int().positive(),
+    })
+    .refine((t) => t.current <= t.max, {
+      message: "newTracker.current must not exceed newTracker.max",
+      path: ["current"],
+    }),
 });
 export type FrameStressCosts = z.infer<typeof FrameStressCostsSchema>;
 
@@ -382,8 +392,8 @@ const AwaitingPushSchema = z
     kind: z.literal("push"),
     decisionId: z.string(),
     actorId: z.string(),
-    bonusDice: z.number().int(),
-    stressCost: z.number().int(),
+    bonusDice: z.number().int().nonnegative(),
+    stressCost: z.number().int().nonnegative(),
     /** The best tier the pushed roll can reach. */
     bestReachableTier: OutcomeTierSchema,
     /** Probability (0–1) of reaching `bestReachableTier` when pushing. */
