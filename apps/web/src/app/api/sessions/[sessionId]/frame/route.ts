@@ -6,19 +6,29 @@
  * location + pack scene art, scene type). Narration / dialogue / shop /
  * rest bands and GM-curated actions arrive via the turn flow, not this
  * route; see apps/web/src/server/frames/project.ts.
+ *
+ * The caller must hold this session's identity cookie (`requireSession`):
+ * a no-store 401 otherwise, before the session is looked up or projected.
  */
 
 import { NextResponse } from "next/server";
 import { projectGameFrame } from "@/server/frames/project";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
+import { requireSession } from "@/lib/session-auth";
 
 const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const { sessionId } = await params;
+
+  const auth = await requireSession(request, sessionId);
+  if ("response" in auth) {
+    auth.response.headers.set("Cache-Control", NO_STORE["Cache-Control"]);
+    return auth.response;
+  }
 
   const revision = () =>
     getSharedDb().prepare("SELECT revision FROM sessions WHERE id = ?").get(sessionId) as
