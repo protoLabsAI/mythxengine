@@ -267,6 +267,52 @@ describe("startGameplayEventSink", () => {
     }
   );
 
+  it.each([
+    [
+      "STRESS_CHANGED",
+      {
+        characterId: "rook",
+        previousStress: 2,
+        newStress: 4,
+        maxStress: 9,
+        reason: "push",
+        cost: 2,
+      },
+    ],
+    [
+      "CHARACTER_UPDATED",
+      {
+        characterId: "rook",
+        changes: { hpDelta: -3 },
+        character: { id: "rook", hp: 4, maxHp: 7, conditions: [], isPlayer: true },
+      },
+    ],
+  ])("records %s from the character channel with its meta.causedBy turn id", (busType, payload) => {
+    const sink = startGameplayEventSink({
+      db,
+      psubscribe: makeSubscribe(),
+      privacy: "full",
+    });
+    const channel = `session:${SESSION_ID}:character`;
+    emit(channel, {
+      id: "ev1",
+      type: busType,
+      channel,
+      timestamp: 1000,
+      sessionId: SESSION_ID,
+      payload,
+      source: { type: "tool", actorId: "push_roll" },
+      meta: { causedBy: "turn-42" },
+    });
+    const rows = listGameplayEventsBySession(db, SESSION_ID);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].event_type).toBe("character_event");
+    expect(rows[0].actor).toBe("system");
+    expect(rows[0].turn_id).toBe("turn-42");
+    expect(JSON.parse(rows[0].payload)).toEqual(payload);
+    sink.stop();
+  });
+
   it("ignores event types not in the mapper", () => {
     const sink = startGameplayEventSink({
       db,

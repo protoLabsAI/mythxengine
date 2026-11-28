@@ -102,6 +102,9 @@ const TYPE_MAP: Record<string, { eventType: GameplayEventType; actor: GameplayAc
   DAMAGE_TAKEN: { eventType: "combat_event", actor: "system" },
   CONDITION_APPLIED: { eventType: "combat_event", actor: "system" },
   CONDITION_REMOVED: { eventType: "combat_event", actor: "system" },
+  // character (emitted on `session:<id>:character`)
+  STRESS_CHANGED: { eventType: "character_event", actor: "system" },
+  CHARACTER_UPDATED: { eventType: "character_event", actor: "system" },
   // clocks
   CLOCK_TICKED: { eventType: "clock_ticked", actor: "system" },
   // Clock priming from the onSessionStart hook (no tool call). Map
@@ -224,18 +227,21 @@ export function startGameplayEventSink(opts: SinkOptions): GameplayEventSink {
   //   - `chat`    — CHAT_STREAM_TOOL_RESULT (server-side tool-call corpus)
   //   - `dice`    — DICE_ROLLED, TEST_RESOLVED, CUSTOM_TEST_RESOLVED
   //   - `gm`      — CLOCK_TICKED, LEAD_REVEALED, RELATIONSHIP_UPDATED
-  //   - `character` (future) — CHARACTER_UPDATED, STRESS_CHANGED, etc.
+  //   - `character` — CHARACTER_UPDATED, STRESS_CHANGED
   //   - `inventory` (future) — ITEM_PURCHASED, ITEM_SOLD, INVENTORY_UPGRADED
   //
   // dice + gm specifically were missing pre-#418/#421 — DICE_ROLLED and
   // CLOCK_TICKED were in TYPE_MAP but never reached the sink because the
   // emitters fire on `:dice` / `:gm` channels respectively, not state.
+  // `character` was missing the same way until #1153: STRESS_CHANGED (and
+  // its meta.causedBy turn id) never reached the corpus.
   const subscriptions = [
     psubscribe("session:*:state", handler),
     psubscribe("session:*:combat", handler),
     psubscribe("session:*:chat", handler),
     psubscribe("session:*:dice", handler),
     psubscribe("session:*:gm", handler),
+    psubscribe("session:*:character", handler),
     psubscribe("session:*:training", handler),
   ];
 
