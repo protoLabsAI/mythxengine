@@ -32,6 +32,7 @@ import {
 } from "@mythxengine/storage";
 import { getEventBus, closeEventBus, Channels, type BusEvent } from "./src/server/eventBus";
 import { startImageGenHandler } from "./src/server/imagegen/handler";
+import { stateEventForRole } from "./src/server/game-loop/sync";
 import {
   ImageGenServiceCorrelation,
   isImageGenClientCommand,
@@ -245,10 +246,19 @@ async function main() {
         verifySessionToken(token).then((identity) => {
           const role: ConnectionRole = identity?.isHost ? "gm" : identity ? "player" : "shared";
           const actorId = identity?.playerId;
+          // Only a signed cookie naming this session as its host may receive
+          // the GM snapshot (hidden characters, #1234).
+          const gmVerified = identity?.isHost === true && identity.sessionId === sessionId;
 
           wss.handleUpgrade(req, socket, head, (ws) => {
             wss.emit("connection", ws, req);
-            handleGameWebSocketConnection(ws as ExtendedWebSocket, sessionId, role, actorId);
+            handleGameWebSocketConnection(
+              ws as ExtendedWebSocket,
+              sessionId,
+              role,
+              actorId,
+              gmVerified
+            );
           });
         });
       } else {
@@ -340,7 +350,8 @@ async function main() {
     ws: ExtendedWebSocket,
     sessionId: string,
     role: ConnectionRole = "shared",
-    actorId?: string
+    actorId?: string,
+    gmVerified = false
   ) {
     console.log(
       `[Game-WS] Client connected: id=${sessionId} role=${role} actorId=${actorId ?? "none"}`
@@ -383,9 +394,14 @@ async function main() {
 
     // Always subscribe to session state events — the session may be created
     // after the WebSocket connects (race condition with session creation)
+    // The broadcast STATE_SYNC snapshot is player-safe; a verified GM socket
+    // gets its own snapshot with hidden characters included (#1234). An
+    // unverified "gm" role (query-param fallback, or a host cookie for a
+    // different session) is treated as "shared" for state sync.
+    const stateRole: ConnectionRole = role === "gm" && !gmVerified ? "shared" : role;
     const unsubState = eventBus.subscribe(Channels.state(sessionId), (event) => {
       if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify(event));
+        ws.send(JSON.stringify(stateEventForRole(event, stateRole, sessionId)));
       }
     });
 

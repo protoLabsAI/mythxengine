@@ -38,6 +38,7 @@ import { createNativeControlHost } from "./src/server/native/control-host";
 import { createNativeLifetimeShutdown } from "./src/server/native/shutdown";
 import { rejectNativeUpgrade, resolveServerBinding } from "./src/server/native/request-guard";
 import { isStandaloneImageGenSessionId } from "./src/lib/imagegen-session";
+import { stateEventForRole } from "./src/server/game-loop/sync";
 import {
   ImageGenServiceCorrelation,
   isImageGenClientCommand,
@@ -217,6 +218,7 @@ async function main() {
     if (gameMatch) {
       const sessionId = gameMatch[1];
       const params = parseConnectionParams(req.url || "");
+      // The desktop server trusts the local query-string role (no host-cookie check).
       const role: ConnectionRole = (params.role as ConnectionRole) || "player";
       const actorId = params.actorId;
 
@@ -262,7 +264,13 @@ async function main() {
           eventBus.subscribe(ch, (event) => {
             if (ws.readyState === WebSocket.OPEN) {
               try {
-                ws.send(JSON.stringify(event));
+                // The broadcast STATE_SYNC snapshot is player-safe; a GM
+                // socket gets its own snapshot with hidden characters (#1234).
+                const out =
+                  ch === Channels.state(sessionId)
+                    ? stateEventForRole(event, role, sessionId)
+                    : event;
+                ws.send(JSON.stringify(out));
               } catch {
                 // socket may be closing
               }
