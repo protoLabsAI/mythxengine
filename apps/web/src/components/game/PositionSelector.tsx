@@ -1,6 +1,5 @@
 "use client";
 
-import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { Label } from "@mythxengine/glyphkit";
 import type { Position, EffectLevel } from "@mythxengine/types";
@@ -83,18 +82,20 @@ export function PositionSelector({
     return (
       <div className={cn("flex gap-2", className)}>
         {POSITION_OPTIONS.map((option) => (
-          <PixelButton
+          <button
             key={option.value}
-            variant={value === option.value ? "pixel" : "ghost"}
+            type="button"
+            aria-pressed={value === option.value}
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "px-3 py-1.5 text-[length:var(--typo-body)]",
-              value === option.value && option.activeColor
+              "px-3 py-1.5 text-[length:var(--typo-body)] rounded-none border border-transparent transition-none",
+              value === option.value && option.activeColor,
+              disabled && "opacity-50 cursor-not-allowed"
             )}
           >
             {option.label}
-          </PixelButton>
+          </button>
         ))}
       </div>
     );
@@ -229,18 +230,20 @@ export function EffectSelector({
     return (
       <div className={cn("flex gap-2", className)}>
         {EFFECT_OPTIONS.map((option) => (
-          <PixelButton
+          <button
             key={option.value}
-            variant={value === option.value ? "pixel" : "ghost"}
+            type="button"
+            aria-pressed={value === option.value}
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "px-3 py-1.5 text-[length:var(--typo-body)]",
-              value === option.value && option.activeColor
+              "px-3 py-1.5 text-[length:var(--typo-body)] rounded-none border border-transparent transition-none",
+              value === option.value && option.activeColor,
+              disabled && "opacity-50 cursor-not-allowed"
             )}
           >
             {option.label}
-          </PixelButton>
+          </button>
         ))}
       </div>
     );
