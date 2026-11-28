@@ -253,6 +253,7 @@ interface ResolutionEnvelopeLike {
  * Shape 1 — a partial/failure roll, then harm on the actor afterwards.
  * Shape 2 — the resolution IS an enemy attack that hit a party member;
  * there is no "later" damage call because the attack itself is the harm.
+ * The offer is the defender's, so shape 2 also carries their `actorId`.
  */
 function resistableFor(
   results: ToolResultLike[],
@@ -260,7 +261,7 @@ function resistableFor(
   env: ResolutionEnvelopeLike,
   toolName: string,
   party?: Array<{ id: string; name: string }>
-): { resistable: { severity: string; damage?: number } } | undefined {
+): { resistable: { severity: string; damage?: number }; actorId?: string } | undefined {
   const roster = party ?? [];
 
   // Shape 1: the consequence of a failed roll.
@@ -278,10 +279,13 @@ function resistableFor(
 
   // Shape 2: an enemy swung and connected with someone in the party.
   if (toolName === "attack") {
+    // The attack result names its defender, not a characterId, so the
+    // RESIST belongs to the defender's roster id (#1026).
     const defender = env.result?.defender;
-    if (defender && roster.some((c) => c.name === defender)) {
+    const defenderId = defender ? roster.find((c) => c.name === defender)?.id : undefined;
+    if (defender && defenderId) {
       const hit = resistableOf([results[index]], defender);
-      if (hit) return { resistable: hit };
+      if (hit) return { resistable: hit, actorId: defenderId };
     }
   }
 
@@ -407,7 +411,8 @@ export function resolutionsOf(
       ),
       pushAvailable: env.state_delta?.push_available ?? false,
       actorId: env.result?.characterId,
-      // RESIST spends stress, so only worlds with stress spends offer it
+      // RESIST spends stress, so only worlds with stress spends offer it.
+      // An enemy attack's offer carries the defender's actorId, overriding.
       ...((fitd.stressSpends && resistableFor(results, i, env, toolName, party)) || {}),
     });
   }
