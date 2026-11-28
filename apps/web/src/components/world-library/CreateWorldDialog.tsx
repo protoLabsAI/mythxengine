@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Field,
   Icon,
 } from "@mythxengine/glyphkit";
 import { PixelButton } from "@mythxengine/glyphkit/motion";
@@ -31,7 +32,8 @@ export interface CreateWorldDialogProps {
  *
  * Body: `{ name, tagline?, tier? }`. The server derives the slug-id
  * from `name` and rejects unsluggable inputs (pure emoji, etc.) — we
- * surface those errors verbatim from the response. On success the
+ * surface those errors verbatim from the response, as the Name field's
+ * error. On success the
  * caller navigates the user into the new world's browser to start
  * filling in entities.
  */
@@ -119,13 +121,7 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
 
         <DialogBody className="px-6 pt-4 pb-0">
           <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="create-world-name"
-                className="block font-pixel text-[9px] uppercase text-(--foreground-muted) tracking-wider mb-1"
-              >
-                Name
-              </label>
+            <Field label="Name" required error={error}>
               <input
                 ref={nameInputRef}
                 id="create-world-name"
@@ -144,15 +140,15 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
                   "disabled:opacity-50"
                 )}
               />
-            </div>
+            </Field>
 
-            <div>
-              <label
-                htmlFor="create-world-tagline"
-                className="block font-pixel text-[9px] uppercase text-(--foreground-muted) tracking-wider mb-1"
-              >
-                Tagline <span className="opacity-50">(optional)</span>
-              </label>
+            <Field
+              label={
+                <>
+                  Tagline <span className="opacity-50">(optional)</span>
+                </>
+              }
+            >
               <input
                 id="create-world-tagline"
                 type="text"
@@ -168,13 +164,10 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
                   "disabled:opacity-50"
                 )}
               />
-            </div>
+            </Field>
 
-            <div>
-              <span className="block font-pixel text-[9px] uppercase text-(--foreground-muted) tracking-wider mb-1">
-                Size
-              </span>
-              <div className="grid grid-cols-3 gap-2">
+            <Field label="Size" id="create-world-size">
+              <div role="group" aria-label="Size" className="grid grid-cols-3 gap-2">
                 {TIERS.map((opt) => (
                   <button
                     key={opt.value}
@@ -195,18 +188,8 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
                   </button>
                 ))}
               </div>
-            </div>
+            </Field>
           </div>
-
-          {error && (
-            <div
-              role="alert"
-              aria-live="assertive"
-              className="mt-4 p-2 bg-(--destructive)/10 border border-(--destructive)/30 rounded-none"
-            >
-              <p className="font-pixel text-[9px] text-(--destructive)">{error}</p>
-            </div>
-          )}
         </DialogBody>
 
         <DialogFooter className="mx-6 mt-5 px-0 pt-4 pb-6 border-t border-(--foreground-muted)/20">

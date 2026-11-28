@@ -6,7 +6,7 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { Button, Spinner } from "@mythxengine/glyphkit";
+import { Button, Field, Spinner } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";
@@ -163,21 +163,23 @@ export function AddAICompanion({
       {/* Name + actions */}
       <PixelWindow variant="simple" className="flex-shrink-0">
         <div className="space-y-3">
-          <input
-            type="text"
-            value={characterName}
-            onChange={(e) => setCharacterName(e.target.value)}
-            placeholder={archetypes.find((a) => a.id === selectedId)?.name ?? "Name (optional)"}
-            maxLength={50}
-            className={cn(
-              "w-full px-3 py-2",
-              pixelSurface,
-              "font-pixel text-[length:var(--typo-body)]",
-              "text-[var(--foreground)] placeholder-[var(--foreground-muted)]",
-              "bg-[var(--surface-elevated)]",
-              "focus:outline-none focus:border-[var(--primary)]/60"
-            )}
-          />
+          <Field label="Name">
+            <input
+              type="text"
+              value={characterName}
+              onChange={(e) => setCharacterName(e.target.value)}
+              placeholder={archetypes.find((a) => a.id === selectedId)?.name ?? "Name (optional)"}
+              maxLength={50}
+              className={cn(
+                "w-full px-3 py-2",
+                pixelSurface,
+                "font-pixel text-[length:var(--typo-body)]",
+                "text-[var(--foreground)] placeholder-[var(--foreground-muted)]",
+                "bg-[var(--surface-elevated)]",
+                "focus:outline-none focus:border-[var(--primary)]/60"
+              )}
+            />
+          </Field>
           {error && <p className="font-pixel text-[9px] text-[var(--destructive)]">{error}</p>}
           <div className="flex items-center justify-between">
             <button

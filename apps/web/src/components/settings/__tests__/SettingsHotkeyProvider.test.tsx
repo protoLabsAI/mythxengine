@@ -81,7 +81,7 @@ async function openCreateWorldDialog(): Promise<HTMLElement> {
   const dialog = screen.getByRole("dialog", { name: "New World" });
   // The dialog focuses its name field in a microtask — Escape then comes
   // from inside the dialog, exactly as a user's keypress would.
-  await waitFor(() => expect(screen.getByLabelText("Name")).toHaveFocus());
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus());
   return dialog;
 }
 
