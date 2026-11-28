@@ -14,7 +14,8 @@
  * name), the cost previewed on the actor's own stress bar, only the
  * numbers needed to decide, then commit and decline. Initial focus is the
  * safe choice (decline) whenever stress is on the line, so a stray Enter
- * never spends it; for stakes it is Roll.
+ * never spends it; for stakes it is Roll, unless the roll can break the
+ * actor, then Rethink.
  */
 
 import * as React from "react";
@@ -68,7 +69,7 @@ interface PanelContent {
   stressPreview: number;
   /** Whether the commit is certain to break the actor. */
   traumaCertain: boolean;
-  /** Whether the decline button takes initial focus (anything that spends stress). */
+  /** Whether the decline button takes initial focus (anything that spends stress or risks trauma). */
   focusDecline: boolean;
   showBar: boolean;
   details: React.ReactNode;
@@ -91,11 +92,14 @@ function contentFor(
         declineLabel: "Rethink",
         stressPreview: 0,
         traumaCertain: awaiting.traumaCertain,
-        focusDecline: false,
+        // A roll that can break the actor focuses Rethink, so a stray
+        // Enter never rolls into trauma.
+        focusDecline: awaiting.traumaCertain,
         showBar: false,
         details: (
           <div className="flex flex-wrap items-center gap-2">
-            <StakesChips variant="chips" stakes={awaiting.stakes} />
+            {/* testLabel replaces the chips' own test line, so it shows once. */}
+            <StakesChips variant="chips" stakes={awaiting.stakes} showTest={!awaiting.testLabel} />
             {awaiting.testLabel && (
               <span className="font-pixel text-[length:var(--typo-label)] uppercase text-[var(--info)]">
                 {awaiting.testLabel}
@@ -126,7 +130,7 @@ function contentFor(
         focusDecline: true,
         showBar: true,
         details: (
-          <div className="text-[11px] leading-relaxed text-[var(--foreground)]">
+          <div className="text-[length:var(--typo-label)] leading-relaxed text-[var(--foreground)]">
             <div>
               PUSH ADDS +{awaiting.bonusDice} {awaiting.bonusDice === 1 ? "DIE" : "DICE"}
             </div>
@@ -154,7 +158,7 @@ function contentFor(
         focusDecline: true,
         showBar: true,
         details: (
-          <div className="text-[11px] leading-relaxed text-[var(--foreground)]">
+          <div className="text-[length:var(--typo-label)] leading-relaxed text-[var(--foreground)]">
             <span className="uppercase">{awaiting.severity}</span> consequence · costs{" "}
             {awaiting.stressMin === awaiting.stressMax
               ? awaiting.stressMin
@@ -181,7 +185,7 @@ function contentFor(
         focusDecline: true,
         showBar: stressCost > 0,
         details: (
-          <div className="text-[11px] leading-relaxed text-[var(--foreground)]">
+          <div className="text-[length:var(--typo-label)] leading-relaxed text-[var(--foreground)]">
             <div>{awaiting.offer}</div>
             {parts.length > 0 && (
               <div className="text-[var(--warning)]">Cost: {parts.join(" · ")}</div>
@@ -244,7 +248,7 @@ function DecisionPanelBody({
     >
       <h2
         id={headingId}
-        className={`font-pixel text-[11px] tracking-widest ${
+        className={`font-pixel text-[length:var(--typo-label)] tracking-widest ${
           danger ? "text-[var(--outcome-failure)]" : "text-[var(--accent)]"
         }`}
       >
@@ -279,7 +283,7 @@ function DecisionPanelBody({
       )}
 
       {error && !submitting && (
-        <p role="alert" className="text-[11px] text-[var(--error)]">
+        <p role="alert" className="text-[length:var(--typo-label)] text-[var(--error)]">
           {error}
         </p>
       )}
