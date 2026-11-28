@@ -1,7 +1,16 @@
-/** Inspect or deliberately clear a durable frame-session recovery hold. */
+/**
+ * GET/POST /api/sessions/:sessionId/frame/recovery
+ *
+ * Inspect or deliberately clear a durable frame-session recovery hold.
+ *
+ * The caller must hold this session's identity cookie (`requireSession`):
+ * a no-store 401 otherwise, before the body is read or the recovery hold
+ * is inspected or resolved.
+ */
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getFrameTurnRequestManager } from "@/lib/sqlite-tool-context";
+import { requireSession } from "@/lib/session-auth";
 
 const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 const ResolveSchema = z
@@ -15,10 +24,15 @@ const ResolveSchema = z
   .strict();
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const { sessionId } = await params;
+  const auth = await requireSession(request, sessionId);
+  if ("response" in auth) {
+    auth.response.headers.set("Cache-Control", NO_STORE["Cache-Control"]);
+    return auth.response;
+  }
   const hold = await getFrameTurnRequestManager().inspectSessionRecovery(sessionId);
   return NextResponse.json(
     hold
@@ -38,6 +52,12 @@ export async function POST(
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const { sessionId } = await params;
+  const auth = await requireSession(request, sessionId);
+  if ("response" in auth) {
+    auth.response.headers.set("Cache-Control", NO_STORE["Cache-Control"]);
+    return auth.response;
+  }
+
   const parsed = ResolveSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(

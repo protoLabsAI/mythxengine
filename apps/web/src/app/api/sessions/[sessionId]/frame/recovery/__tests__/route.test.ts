@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { issueSessionToken, SESSION_COOKIE_NAME } from "@/lib/session-token";
 
 const mocks = vi.hoisted(() => ({
   inspect: vi.fn(),
@@ -14,6 +15,19 @@ vi.mock("@/lib/sqlite-tool-context", () => ({
 import { GET, POST } from "../route";
 
 const params = { params: Promise.resolve({ sessionId: "s1" }) };
+const NO_STORE = "no-store, max-age=0";
+
+async function cookieFor(sessionId: string): Promise<string> {
+  const token = await issueSessionToken({
+    sessionId,
+    playerId: "player-1",
+    isHost: true,
+    role: "pc",
+  });
+  return `${SESSION_COOKIE_NAME}=${token}`;
+}
+
+let sessionCookie = "";
 const hold = {
   sessionId: "s1",
   operationId: "opaque-operation",
@@ -24,11 +38,15 @@ const hold = {
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:01.000Z",
 };
-const request = (body: unknown) =>
+const request = (body: unknown, cookie: string | null = sessionCookie) =>
   new Request("http://localhost/api/sessions/s1/frame/recovery", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(cookie ? { cookie } : {}) },
     body: JSON.stringify(body),
+  });
+const statusRequest = (cookie: string | null = sessionCookie) =>
+  new Request("http://localhost/api/sessions/s1/frame/recovery", {
+    headers: cookie ? { cookie } : {},
   });
 const review = {
   recoveryId: "opaque-operation",
@@ -38,15 +56,39 @@ const review = {
   reviewed: true,
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
+  sessionCookie = await cookieFor("s1");
   mocks.inspect.mockResolvedValue(hold);
   mocks.resolve.mockResolvedValue("resolved");
 });
 
+describe("frame session recovery requires the session identity cookie", () => {
+  const CASES: Array<[string, () => Promise<string | null>]> = [
+    ["no session cookie", async () => null],
+    ["another session's cookie", () => cookieFor("other-session")],
+  ];
+
+  it.each(CASES)("GET answers %s with a no-store 401", async (_case, cookie) => {
+    const response = await GET(statusRequest(await cookie()), params);
+    expect(response.status).toBe(401);
+    expect(response.headers.get("cache-control")).toBe(NO_STORE);
+    expect(await response.json()).toEqual({ error: "Not authenticated" });
+    expect(mocks.inspect).not.toHaveBeenCalled();
+  });
+
+  it.each(CASES)("POST answers %s with a no-store 401", async (_case, cookie) => {
+    const response = await POST(request(review, await cookie()), params);
+    expect(response.status).toBe(401);
+    expect(response.headers.get("cache-control")).toBe(NO_STORE);
+    expect(await response.json()).toEqual({ error: "Not authenticated" });
+    expect(mocks.resolve).not.toHaveBeenCalled();
+  });
+});
+
 describe("frame session recovery", () => {
   it("returns only the safe, non-cacheable hold projection", async () => {
-    const response = await GET(new Request("http://localhost/status"), params);
+    const response = await GET(statusRequest(), params);
     expect(response.headers.get("cache-control")).toContain("no-store");
     const body = await response.json();
     expect(body).toEqual({
@@ -58,7 +100,7 @@ describe("frame session recovery", () => {
     expect(JSON.stringify(body)).not.toMatch(/secret|errorCode|errorMessage|ownerToken/i);
 
     mocks.inspect.mockResolvedValueOnce(null);
-    expect(await (await GET(new Request("http://localhost/status"), params)).json()).toEqual({
+    expect(await (await GET(statusRequest(), params)).json()).toEqual({
       recoveryRequired: false,
     });
   });

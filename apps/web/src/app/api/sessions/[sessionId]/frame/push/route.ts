@@ -7,6 +7,10 @@
  * Body: { frameId: string }, identifying the displayed frame.
  * 404 unknown session; 409 when the resolution can't be pushed
  * (no resolution, already pushed, no margin/actor).
+ *
+ * The caller must hold this session's identity cookie (`requireSession`):
+ * a no-store 401 otherwise, before the body is read, the durable lease is
+ * taken or the session is looked up.
  */
 
 import { NextResponse } from "next/server";
@@ -20,7 +24,9 @@ import {
   getFrameTurnRequestManager,
   getSessionManager,
 } from "@/lib/sqlite-tool-context";
+import { requireSession } from "@/lib/session-auth";
 
+const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 const BodySchema = z.object({ frameId: z.string().min(1) }).strict();
 
 class FramePushRecoveryRequiredError extends Error {
@@ -35,6 +41,13 @@ export async function POST(
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const { sessionId } = await params;
+
+  const auth = await requireSession(request, sessionId);
+  if ("response" in auth) {
+    auth.response.headers.set("Cache-Control", NO_STORE["Cache-Control"]);
+    return auth.response;
+  }
+
   const parsed = BodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
