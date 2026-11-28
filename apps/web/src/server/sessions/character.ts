@@ -2,6 +2,7 @@
 import { getWorldCompiled, type Database } from "@mythxengine/storage";
 import type { SessionState, WorldRulesConfig } from "@mythxengine/types";
 import { newStressTracker } from "./world-stress";
+import { ArchetypeAbilitiesSchema, buildCharacterAbilities } from "./archetype-abilities";
 import { z } from "zod";
 
 export const SetupCharacterSchema = z
@@ -24,7 +25,7 @@ export function addSessionCharacter(
   // Try to fetch archetype data from the world pack
   let archetypeData: {
     starting?: {
-      abilities?: { STR?: number; AGI?: number; WIT?: number; CON?: number };
+      abilities?: unknown;
       hp?: number;
       maxHp?: number;
     };
@@ -43,7 +44,7 @@ export function addSessionCharacter(
             string,
             {
               starting?: {
-                abilities?: { STR?: number; AGI?: number; WIT?: number; CON?: number };
+                abilities?: unknown;
                 hp?: number;
                 maxHp?: number;
               };
@@ -66,7 +67,10 @@ export function addSessionCharacter(
 
   // Build character sheet from archetype data
   const starting = archetypeData?.starting;
-  const abilities = starting?.abilities ?? {};
+  const abilities = buildCharacterAbilities(
+    ArchetypeAbilitiesSchema.parse(starting?.abilities),
+    worldRules
+  );
   const hp = starting?.hp ?? 10;
   const maxHp = starting?.maxHp ?? hp;
 
@@ -80,12 +84,7 @@ export function addSessionCharacter(
     name,
     archetypeId,
     hp: { current: hp, max: maxHp },
-    abilities: {
-      STR: abilities.STR ?? 0,
-      AGI: abilities.AGI ?? 0,
-      WIT: abilities.WIT ?? 0,
-      CON: abilities.CON ?? 0,
-    },
+    abilities,
     conditions: [],
     flags: [],
     // Engine's resolveTest does `character.skills.find(...)`; an

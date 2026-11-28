@@ -16,6 +16,10 @@ import { z } from "zod";
 import { getDb, getWorldCompiled } from "@mythxengine/storage";
 import type { WorldRulesConfig } from "@mythxengine/types";
 import { newStressTracker } from "@/server/sessions/world-stress";
+import {
+  ArchetypeAbilitiesSchema,
+  buildCharacterAbilities,
+} from "@/server/sessions/archetype-abilities";
 import { DB_PATH } from "@/lib/data-paths";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireSession } from "@/lib/session-auth";
@@ -75,7 +79,7 @@ export async function POST(
 
     // Fetch archetype data from the world pack for starting stats
     let archetypeStarting: {
-      abilities?: { STR?: number; AGI?: number; WIT?: number; CON?: number };
+      abilities?: unknown;
       hp?: number;
       maxHp?: number;
     } = {};
@@ -100,7 +104,10 @@ export async function POST(
     }
 
     // Build character
-    const abilities = archetypeStarting.abilities ?? {};
+    const abilities = buildCharacterAbilities(
+      ArchetypeAbilitiesSchema.parse(archetypeStarting.abilities),
+      worldRules
+    );
     const hp = archetypeStarting.hp ?? 10;
     const maxHp = archetypeStarting.maxHp ?? hp;
     const characterId = crypto.randomUUID();
@@ -110,12 +117,7 @@ export async function POST(
       name,
       archetypeId,
       hp: { current: hp, max: maxHp },
-      abilities: {
-        STR: abilities.STR ?? 0,
-        AGI: abilities.AGI ?? 0,
-        WIT: abilities.WIT ?? 0,
-        CON: abilities.CON ?? 0,
-      },
+      abilities,
       conditions: [],
       flags: [],
       skills: [],
