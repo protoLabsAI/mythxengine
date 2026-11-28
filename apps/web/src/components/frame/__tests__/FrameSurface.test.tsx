@@ -741,7 +741,8 @@ describe("FrameSurface — standing affordances and chrome (#579, #580)", () => 
     ]);
     render(<FrameSurface frame={frame} instantNarration />);
 
-    expect(screen.getByLabelText(/Trauma: Haunted/)).toBeDefined();
+    expect(screen.getByRole("group", { name: "Trauma: Haunted" })).toBeDefined();
+    expect(screen.getByRole("img", { name: "Trauma: Haunted" }).tabIndex).toBe(0);
     expect(screen.queryByText("1✖")).toBeNull();
   });
 });

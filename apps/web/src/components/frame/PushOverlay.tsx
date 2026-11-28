@@ -128,7 +128,7 @@ export function PushOverlay({
       {/* The stress purchase, on the same bar the party panel uses.
             The segments about to burn flash via the preview row. */}
       <div className="mb-3 flex items-center gap-2">
-        <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+        <span className="font-pixel text-[length:var(--typo-label)] uppercase text-[var(--foreground-muted)]">
           {actor.name} · ST {stress.current}/{stress.max}
         </span>
         <span className="text-[var(--error)]">
@@ -139,7 +139,9 @@ export function PushOverlay({
             className="[&>div]:!h-2 [&>div]:!w-2"
           />
         </span>
-        <span className="animate-pulse font-pixel text-[8px] text-[var(--error)]">+{pushCost}</span>
+        <span className="animate-pulse font-pixel text-[length:var(--typo-label)] text-[var(--error)]">
+          +{pushCost}
+        </span>
       </div>
 
       {/* The odds, precomputed — the decision is an odds-reading moment. */}
@@ -161,7 +163,7 @@ export function PushOverlay({
       </div>
 
       {traumaCertain && (
-        <div className="mb-3 border-pixel border-[var(--error)] bg-[var(--error)]/10 p-2 font-pixel text-[9px] uppercase leading-relaxed tracking-wider text-[var(--error)]">
+        <div className="mb-3 border-pixel border-[var(--error)] bg-[var(--error)]/10 p-2 font-pixel text-[length:var(--typo-label)] uppercase leading-relaxed tracking-wider text-[var(--error)]">
           ⚠ This push WILL break {actor.name} — trauma is certain
         </div>
       )}
@@ -171,7 +173,7 @@ export function PushOverlay({
           type="button"
           disabled={busy}
           onClick={onPush}
-          className={`flex-1 border-pixel p-2 font-pixel text-[9px] uppercase tracking-widest disabled:opacity-40 ${
+          className={`flex-1 border-pixel p-2 font-pixel text-[length:var(--typo-label)] uppercase tracking-widest disabled:opacity-40 ${
             traumaCertain
               ? "border-[var(--outcome-failure)] bg-[var(--outcome-failure)] text-[var(--outcome-failure-foreground)]"
               : "border-[var(--accent)] bg-[var(--primary)] text-[var(--primary-foreground)]"
@@ -183,7 +185,7 @@ export function PushOverlay({
           type="button"
           disabled={busy}
           onClick={onAccept}
-          className="flex-1 border-pixel border-[var(--foreground-muted)] bg-[var(--surface)] p-2 font-pixel text-[9px] uppercase tracking-widest text-[var(--foreground)] disabled:opacity-40"
+          className="flex-1 border-pixel border-[var(--foreground-muted)] bg-[var(--surface)] p-2 font-pixel text-[length:var(--typo-label)] uppercase tracking-widest text-[var(--foreground)] disabled:opacity-40"
         >
           ACCEPT THE {TIER_LABEL[resolution.tier]}
         </button>
