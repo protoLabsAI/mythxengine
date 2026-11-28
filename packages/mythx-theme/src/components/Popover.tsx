@@ -19,6 +19,7 @@
  *       onOpenChange={setOpen}
  *       trigger={<Button>Filters</Button>}
  *       placement="bottom"
+ *       aria-label="Filters"
  *     >
  *       <div className="p-3">
  *         <Label>Genre</Label>
@@ -43,7 +44,7 @@ const placementClass: Record<PopoverPlacement, string> = {
   right: "left-full top-1/2 -translate-y-1/2 ml-2",
 };
 
-export interface PopoverProps {
+interface PopoverBaseProps {
   /** Trigger element. Click toggles open state. */
   trigger: React.ReactElement;
   /** Controlled open state. */
@@ -62,6 +63,25 @@ export interface PopoverProps {
   children: React.ReactNode;
 }
 
+/**
+ * The popover surface is `role="dialog"`, which needs an accessible name:
+ * pass exactly one of `aria-label` or `aria-labelledby` (the id of an
+ * element inside the popover, e.g. its heading).
+ */
+export type PopoverProps = PopoverBaseProps &
+  (
+    | {
+        /** Accessible name for the popover dialog. */
+        "aria-label": string;
+        "aria-labelledby"?: never;
+      }
+    | {
+        /** Id of the element that names the popover dialog. */
+        "aria-labelledby": string;
+        "aria-label"?: never;
+      }
+  );
+
 export function Popover({
   trigger,
   open,
@@ -71,6 +91,8 @@ export function Popover({
   closeOnEscape = true,
   className,
   children,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
 }: PopoverProps) {
   const popoverId = React.useId();
   const popoverRef = React.useRef<HTMLDivElement | null>(null);
@@ -148,6 +170,8 @@ export function Popover({
           ref={popoverRef}
           id={popoverId}
           role="dialog"
+          aria-label={ariaLabel}
+          aria-labelledby={ariaLabelledBy}
           className={cn(
             "absolute z-40 min-w-[10rem]",
             "bg-[var(--surface-elevated)] text-[var(--foreground)]",
