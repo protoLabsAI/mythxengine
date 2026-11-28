@@ -3,8 +3,7 @@
 import { Card, CardContent } from "@mythxengine/glyphkit";
 import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
-import { OutcomeBadge, isSuccessful } from "@mythxengine/glyphkit";
-import { PositionBadge, EffectBadge } from "./OutcomeBadge";
+import { OutcomeBadge, StakesChips, isSuccessful } from "@mythxengine/glyphkit";
 import { GMMovesSuggestion } from "./GMMovesSuggestion";
 import { DiceRollInline } from "./DiceDisplay";
 import type { OutcomeType, Position, EffectLevel, GMMove } from "@mythxengine/types";
@@ -138,11 +137,11 @@ export function OutcomeDisplay({
           <OutcomeBadge outcome={outcome.outcome} variant="default" />
         </div>
         {showPositionEffect && outcome.position && outcome.effectLevel && (
-          <div className="flex items-center gap-1">
-            <PositionBadge position={outcome.position} variant="compact" />
-            <span className="text-[var(--foreground-muted)]">/</span>
-            <EffectBadge effect={outcome.effectLevel} variant="compact" />
-          </div>
+          <StakesChips
+            variant="tinted"
+            stakes={{ position: outcome.position, effect: outcome.effectLevel }}
+            showTest={false}
+          />
         )}
       </div>
 
