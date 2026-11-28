@@ -847,6 +847,18 @@ function frameMemoryMessages(worldState: Record<string, unknown>): HostGMTurnMes
 }
 
 /**
+ * The turn port a fresh turn and a resumed one both use when the caller
+ * injects none: RESOLVE on the orchestrator role, NARRATE on gm-narrator.
+ * One definition, so a resumed turn never narrates on a different model.
+ */
+function defaultTurnPort(): HostGMTurnPort {
+  return createApiSdkGMTurnPort({
+    resolve: getModel(undefined, "orchestrator"),
+    narrate: getModel(undefined, "gm-narrator"),
+  });
+}
+
+/**
  * Run one GM turn for the session and return the next frame with the beats
  * it committed (one outcome beat per roll, then the narration beat).
  * Throws on unknown session ("Session not found: …") and on credential
@@ -939,12 +951,7 @@ export async function runFrameTurn(
   const worldState = (session.worldState ?? {}) as Record<string, unknown>;
   const turn = (typeof worldState.frameTurn === "number" ? worldState.frameTurn : 0) + 1;
 
-  const turnPort =
-    options.turnPort ??
-    createApiSdkGMTurnPort({
-      resolve: getModel(undefined, "orchestrator"),
-      narrate: getModel(undefined, "gm-narrator"),
-    });
+  const turnPort = options.turnPort ?? defaultTurnPort();
 
   const { stableSystem, perTurnSystem, fullSystemPrompt, snapshot } = await frameSystemPrompt({
     sessionId,
@@ -1463,12 +1470,7 @@ export async function resumePendingTurn(
   const paused = PendingTurnSchema.parse(pendingTurn);
   const { turn } = paused;
 
-  const turnPort =
-    options.turnPort ??
-    createApiSdkGMTurnPort({
-      resolve: getModel(undefined, "orchestrator"),
-      narrate: getModel(undefined, "gm-narrator"),
-    });
+  const turnPort = options.turnPort ?? defaultTurnPort();
   if (!turnPort.narrate) {
     throw new Error(`The ${turnPort.transport} turn port cannot resume a paused turn`);
   }
