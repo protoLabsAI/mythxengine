@@ -829,7 +829,7 @@ describe("FrameSurface — beats and decisions (#863 Phase 1)", () => {
     expect(screen.getByText(beats[2].narration)).toBeDefined();
   });
 
-  it("docks a decision in the action bar, drops the parser and makes the rest inert", () => {
+  it("docks a decision in the action bar, drops the parser and locks the status column", () => {
     const { container } = render(
       <FrameSurface
         frame={withStress(baseFrame)}
@@ -841,16 +841,134 @@ describe("FrameSurface — beats and decisions (#863 Phase 1)", () => {
     expect(screen.getByTestId("decision")).toBeDefined();
     expect(screen.queryByPlaceholderText("what do you do?")).toBeNull();
     expect(screen.queryByText("Flashback")).toBeNull();
-    const play = screen
-      .getByText("Iron screams, then gives way to black water.", { selector: "p" })
-      .closest("[inert]");
-    expect(play).not.toBeNull();
     expect(
       screen.getByRole("complementary", { name: "Party and world status" }).hasAttribute("inert")
     ).toBe(true);
     // The decision itself stays interactive.
     expect(screen.getByTestId("decision").closest("[inert]")).toBeNull();
-    expect(container.querySelectorAll("[inert]")).toHaveLength(2);
+    expect(container.querySelectorAll("[inert]")).toHaveLength(1);
+  });
+
+  it("keeps the narration scrollable and focusable while a decision is open (#1100)", () => {
+    render(
+      <FrameSurface
+        frame={baseFrame}
+        instantNarration
+        beats={beats}
+        decision={<div data-testid="decision">Push yourself?</div>}
+      />
+    );
+    const narration = screen.getByRole("region", { name: "Narration" });
+    // Not inside any inert subtree: wheel and touch scrolling hit-test it.
+    expect(narration.closest("[inert]")).toBeNull();
+    expect(
+      screen
+        .getByText("Iron screams, then gives way to black water.", { selector: "p" })
+        .closest("[inert]")
+    ).toBeNull();
+    expect(narration.className).toContain("overflow-y-auto");
+    // Focusable, so the keyboard can scroll it.
+    expect(narration.tabIndex).toBe(0);
+    narration.focus();
+    expect(document.activeElement).toBe(narration);
+  });
+
+  it("locks the play column's state-changing controls while a decision is open", () => {
+    const onTargetEnemy = vi.fn();
+    const onSelectDialogueResponse = vi.fn();
+    const onSelectRestOption = vi.fn();
+    const turnNav = {
+      current: 2,
+      total: 3,
+      canPrev: true,
+      canNext: true,
+      onPrev: vi.fn(),
+      onNext: vi.fn(),
+    };
+    const decision = <div data-testid="decision">Push yourself?</div>;
+    const combat: GameFrame = {
+      ...baseFrame,
+      sceneType: "combat",
+      combat: {
+        round: 1,
+        enemies: [
+          {
+            id: "enf",
+            name: "Enforcer",
+            hp: 5,
+            maxHp: 5,
+            tier: "standard",
+            conditions: [],
+            portraitUrl: null,
+          },
+        ],
+        initiative: [],
+      },
+    };
+    const { rerender } = render(
+      <FrameSurface
+        frame={combat}
+        instantNarration
+        turnNav={turnNav}
+        onTargetEnemy={onTargetEnemy}
+        decision={decision}
+      />
+    );
+    // The parser input (the action bar) is replaced by the decision.
+    expect(screen.queryByPlaceholderText(/what do you do|pick a target/)).toBeNull();
+    // Turn paging is disabled.
+    expect(screen.getByRole("button", { name: "Previous turn" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Next turn" })).toHaveProperty("disabled", true);
+    // Targeting is disabled.
+    const target = screen.getByText("Enforcer").closest("button");
+    expect(target).not.toBeNull();
+    expect(target).toHaveProperty("disabled", true);
+    fireEvent.click(target!);
+    expect(onTargetEnemy).not.toHaveBeenCalled();
+
+    rerender(
+      <FrameSurface
+        frame={{
+          ...baseFrame,
+          sceneType: "dialogue",
+          dialogue: {
+            npcName: "Harbormaster",
+            npcPortraitUrl: null,
+            text: "State your business.",
+            responses: [{ id: "r1", text: "Just passing through." }],
+          },
+        }}
+        instantNarration
+        onSelectDialogueResponse={onSelectDialogueResponse}
+        decision={decision}
+      />
+    );
+    // Skip the NPC line's typewriter so the responses render.
+    fireEvent.click(screen.getByText("Harbormaster"));
+    const reply = screen.getByText("Just passing through.").closest("button");
+    expect(reply).toHaveProperty("disabled", true);
+    fireEvent.click(reply!);
+    expect(onSelectDialogueResponse).not.toHaveBeenCalled();
+
+    rerender(
+      <FrameSurface
+        frame={{
+          ...baseFrame,
+          sceneType: "rest",
+          rest: {
+            haven: "The Salt Cellar",
+            options: [{ id: "short", label: "Short rest", cost: "", effect: "" }],
+          },
+        }}
+        instantNarration
+        onSelectRestOption={onSelectRestOption}
+        decision={decision}
+      />
+    );
+    const rest = screen.getByText("Short rest").closest("button");
+    expect(rest).toHaveProperty("disabled", true);
+    fireEvent.click(rest!);
+    expect(onSelectRestOption).not.toHaveBeenCalled();
   });
 
   it("without a decision nothing is inert and the parser is back", () => {
