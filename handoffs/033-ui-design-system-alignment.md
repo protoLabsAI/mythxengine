@@ -27,7 +27,7 @@ Each file needs `text-[Xpx]` replaced with the appropriate `typo.*` class from `
 - [ ] `components/game/CharacterCard.tsx`
 - [ ] `components/game/CharacterBar.tsx`
 - [ ] `components/game/HPBar.tsx`
-- [ ] `components/game/PartyPanel.tsx`
+- [x] ~~`components/game/` party panel~~ — file deleted as dead code (#1206); the play surface uses `components/frame/PartyPanel.tsx`
 - [ ] `components/game/CombatantCard.tsx` — has 7px/8px/9px/10px mix
 - [ ] `components/game/OutcomePanel.tsx` — has 7px/11px outliers
 - [ ] `components/game/AIPartyMemberCard.tsx` — has 6px/12px outliers
