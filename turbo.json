@@ -78,7 +78,9 @@
         "$TURBO_ROOT$/scripts/engine-stress.ts",
         "$TURBO_ROOT$/scripts/bake-pack.ts",
         "$TURBO_ROOT$/scripts/generate-bundled-packs.ts",
-        "$TURBO_ROOT$/scripts/lib/offline-imagegen.ts"
+        "$TURBO_ROOT$/scripts/lib/offline-imagegen.ts",
+        "$TURBO_ROOT$/scripts/frame-turn-driver.ts",
+        "$TURBO_ROOT$/scripts/__tests__/**"
       ],
       "outputs": []
     },
@@ -92,7 +94,9 @@
         "$TURBO_ROOT$/scripts/engine-stress.ts",
         "$TURBO_ROOT$/scripts/bake-pack.ts",
         "$TURBO_ROOT$/scripts/generate-bundled-packs.ts",
-        "$TURBO_ROOT$/scripts/lib/offline-imagegen.ts"
+        "$TURBO_ROOT$/scripts/lib/offline-imagegen.ts",
+        "$TURBO_ROOT$/scripts/frame-turn-driver.ts",
+        "$TURBO_ROOT$/scripts/__tests__/**"
       ],
       "outputs": []
     }

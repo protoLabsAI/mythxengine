@@ -179,6 +179,7 @@ describe("frame driver CLI options", () => {
       turns: 5,
       inputsFile: "inputs.txt",
       archetype: "warrior",
+      decide: "alternate",
       json: true,
       help: false,
     });
@@ -637,6 +638,8 @@ describe("summary", () => {
       p50FirstNarrationMs: null,
       p90FirstNarrationMs: null,
       turnsWithBeats: 0,
+      decisionsAnswered: 0,
+      decisionsFailed: 0,
       startedAt: "2026-11-12T10:00:00.000Z",
       endedAt: "2026-11-12T10:12:34.567Z",
     });
@@ -648,6 +651,14 @@ describe("summary", () => {
     expect(exitCodeForRun(3, records)).toBe(1);
     expect(exitCodeForRun(2, [records[0], { ...records[1], outcome: "failed" }])).toBe(1);
     expect(exitCodeForRun(0, [])).toBe(0);
+  });
+
+  it("exit code is 1 when the run stopped early with every record ok", () => {
+    // The decision cap stops the run on the last requested turn: the turn
+    // record committed, but the session still awaits a decision.
+    const records = [okRecord(1, 100), okRecord(2, 200)];
+    expect(exitCodeForRun(2, records, [], false)).toBe(0);
+    expect(exitCodeForRun(2, records, [], true)).toBe(1);
   });
 });
 
