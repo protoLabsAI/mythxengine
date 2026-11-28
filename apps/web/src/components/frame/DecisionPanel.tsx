@@ -110,9 +110,12 @@ function contentFor(
         ),
       };
     case "push": {
+      // An upgrade is only one the player can see: a critical failure the
+      // dice can lift no further than failure still reads "FAILURE" (#1135).
       const cannotImprove =
         awaiting.bestReachOdds === 0 ||
-        (currentTier !== undefined && awaiting.bestReachableTier === currentTier);
+        (currentTier !== undefined &&
+          TIER_LABEL[awaiting.bestReachableTier] === TIER_LABEL[currentTier]);
       const stuckAt = currentTier ?? awaiting.bestReachableTier;
       return {
         heading: "Push yourself?",
