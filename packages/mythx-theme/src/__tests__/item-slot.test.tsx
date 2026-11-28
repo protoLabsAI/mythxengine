@@ -12,6 +12,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
+  DEFAULT_ITEM_ICON,
   ItemSlot,
   ITEM_SLOT_RARITIES,
   ITEM_SLOT_RARITY_TOKENS,
@@ -135,7 +136,7 @@ describe("ItemSlot states and accessible names", () => {
   it("an item with no icon renders the default glyph and keeps its name", () => {
     render(<ItemSlot item={{ name: "Mystery bundle" }} />);
     const slot = screen.getByRole("button", { name: /Mystery bundle/ });
-    expect(slot.textContent).toContain("📦");
+    expect(slot.textContent).toContain(DEFAULT_ITEM_ICON);
   });
 
   it("a locked item keeps its name", () => {
