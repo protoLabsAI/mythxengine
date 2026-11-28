@@ -259,4 +259,28 @@ describe("DecisionPanel", () => {
     );
     expect(screen.getByText(/This will break Marlowe/)).toBeInTheDocument();
   });
+  it("sets DecisionPanel's own labels, trauma line and buttons at the type floor (#998)", () => {
+    const floor = "text-[length:var(--typo-label)]";
+    const belowFloor = /text-\[(8|9|10)px\]/;
+    const atFloor = (el: HTMLElement) => {
+      expect(el.className).toContain(floor);
+      expect(el.className).not.toMatch(belowFloor);
+    };
+
+    renderPanel({
+      ...stakes,
+      testLabel: "GRIT test",
+      bestReachableTier: "success",
+      traumaCertain: true,
+    });
+    atFloor(screen.getByText("GRIT test"));
+    atFloor(screen.getByText(/Best case/));
+    atFloor(screen.getByText(/If this goes badly/));
+    atFloor(screen.getByRole("button", { name: "Roll" }));
+    atFloor(screen.getByRole("button", { name: "Rethink" }));
+    cleanup();
+
+    renderPanel(push);
+    atFloor(screen.getByText(/Marlowe · ST 3\/9/));
+  });
 });

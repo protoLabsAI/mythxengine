@@ -97,12 +97,12 @@ function contentFor(
           <div className="flex flex-wrap items-center gap-2">
             <StakesChips variant="chips" stakes={awaiting.stakes} />
             {awaiting.testLabel && (
-              <span className="font-pixel text-[8px] uppercase text-[var(--info)]">
+              <span className="font-pixel text-[length:var(--typo-label)] uppercase text-[var(--info)]">
                 {awaiting.testLabel}
               </span>
             )}
             {awaiting.bestReachableTier && (
-              <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+              <span className="font-pixel text-[length:var(--typo-label)] uppercase text-[var(--foreground-muted)]">
                 Best case {TIER_LABEL[awaiting.bestReachableTier]}
               </span>
             )}
@@ -250,7 +250,7 @@ function DecisionPanelBody({
 
       {content.showBar && stress && (
         <div className="flex items-center gap-2">
-          <span className="font-pixel text-[8px] uppercase text-[var(--foreground-muted)]">
+          <span className="font-pixel text-[length:var(--typo-label)] uppercase text-[var(--foreground-muted)]">
             {actor.name} · ST {stress.current}/{stress.max}
           </span>
           <span className="text-[var(--error)]">
@@ -268,7 +268,7 @@ function DecisionPanelBody({
       {content.details}
 
       {danger && (
-        <p className="font-pixel text-[9px] uppercase leading-relaxed tracking-wider text-[var(--outcome-failure)]">
+        <p className="font-pixel text-[length:var(--typo-label)] uppercase leading-relaxed tracking-wider text-[var(--outcome-failure)]">
           {awaiting.kind === "stakes_confirm"
             ? `If this goes badly, ${actor.name} breaks: trauma.`
             : `This will break ${actor.name} — trauma is certain.`}
@@ -287,7 +287,7 @@ function DecisionPanelBody({
           type="button"
           disabled={submitting}
           onClick={onCommit}
-          className={`flex-1 border-pixel p-2 font-pixel text-[9px] uppercase tracking-widest disabled:opacity-40 ${
+          className={`flex-1 border-pixel p-2 font-pixel text-[length:var(--typo-label)] uppercase tracking-widest disabled:opacity-40 ${
             danger
               ? "border-[var(--outcome-failure)] bg-[var(--outcome-failure)] text-[var(--outcome-failure-foreground)]"
               : "border-[var(--accent)] bg-[var(--primary)] text-[var(--primary-foreground)]"
@@ -300,7 +300,7 @@ function DecisionPanelBody({
           type="button"
           disabled={submitting}
           onClick={onDecline}
-          className="flex-1 border-pixel border-[var(--foreground-muted)] bg-[var(--surface)] p-2 font-pixel text-[9px] uppercase tracking-widest text-[var(--foreground)] disabled:opacity-40"
+          className="flex-1 border-pixel border-[var(--foreground-muted)] bg-[var(--surface)] p-2 font-pixel text-[length:var(--typo-label)] uppercase tracking-widest text-[var(--foreground)] disabled:opacity-40"
         >
           {content.declineLabel}
         </button>
