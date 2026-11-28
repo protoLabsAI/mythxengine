@@ -297,6 +297,9 @@ function responseMessage(status: number, body: unknown): string {
   const code = responseCode(body);
   if (code === "FRAME_STALE") return "THE GAME ADVANCED ELSEWHERE — CURRENT STATE RESTORED";
   if (code === "FRAME_BUSY") return "ANOTHER FRAME CHANGE IS STILL IN PROGRESS";
+  // GET /frame and /history answer 401 before they look the session up, so a
+  // missing or foreign session surfaces here (after the identity re-claim).
+  if (status === 401) return "THIS RUN BELONGS TO ANOTHER PLAYER OR NO LONGER EXISTS";
   if (status === 404) return "THIS RUN IS NO LONGER AVAILABLE";
   if (status === 503) return "THE GM SERVICE IS UNAVAILABLE — CHECK SETTINGS AND TRY AGAIN";
   return "THE TURN COULD NOT BE COMPLETED";

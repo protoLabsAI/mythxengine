@@ -283,6 +283,30 @@ it.each(["http", "schema"])("shows a retryable initial %s failure", async (failu
   expect(frameReads).toBe(2);
 });
 
+it("names a 401 that survives the identity claim instead of a generic failure", async () => {
+  let frameReads = 0;
+  const fetcher = vi.fn((url: string) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    // The claim is refused: the session is missing or belongs to another player.
+    if (url.endsWith("/token")) return Promise.resolve(response({ error: "Forbidden" }, 403));
+    if (url.endsWith("/history"))
+      return Promise.resolve(response({ error: "Not authenticated" }, 401));
+    if (url.endsWith("/frame")) {
+      frameReads++;
+      return Promise.resolve(response({ error: "Not authenticated" }, 401));
+    }
+    return Promise.resolve(response({ error: "Not authenticated" }, 401));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  expect(
+    await screen.findByText("THIS RUN BELONGS TO ANOTHER PLAYER OR NO LONGER EXISTS")
+  ).toBeInTheDocument();
+  expect(screen.queryByText("THE TURN COULD NOT BE COMPLETED")).not.toBeInTheDocument();
+  expect(frameReads).toBeGreaterThanOrEqual(1);
+});
+
 it("claims the session's identity once when history answers 401, then reads it again", async () => {
   let historyReads = 0;
   const claims: RequestInit[] = [];
