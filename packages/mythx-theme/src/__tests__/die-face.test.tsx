@@ -7,6 +7,7 @@
  * driven by a flag.
  */
 
+import * as React from "react";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
@@ -62,6 +63,40 @@ describe("DieFace", () => {
     expect(expected).toEqual(["18", "19", "20", "1", "2", "3", "4", "5"]);
     expect(seen.at(-1)).toBe("17");
     expect(screen.getByRole("img").dataset.tumbling).toBe("false");
+  });
+
+  it("a new roll on a mounted die never commits its final value before the tumble", () => {
+    const committed: string[] = [];
+    function Probe() {
+      React.useLayoutEffect(() => {
+        committed.push(faceOf().textContent ?? "");
+      });
+      return null;
+    }
+    const { rerender } = render(
+      <>
+        <DieFace value={17} />
+        <Probe />
+      </>
+    );
+    act(() => {
+      vi.advanceTimersByTime(DIE_FACE_STEP_MS * (DIE_FACE_TUMBLE_STEPS + 2));
+    });
+    expect(faceOf().textContent).toBe("17");
+    committed.length = 0;
+    rerender(
+      <>
+        <DieFace value={5} />
+        <Probe />
+      </>
+    );
+    expect(committed[0]).toBe(String(dieFaceTumbleValue(5, 20, 0)));
+    expect(committed[0]).not.toBe("5");
+    expect(screen.getByRole("img").dataset.tumbling).toBe("true");
+    act(() => {
+      vi.advanceTimersByTime(DIE_FACE_STEP_MS * (DIE_FACE_TUMBLE_STEPS + 2));
+    });
+    expect(faceOf().textContent).toBe("5");
   });
 
   it("is stable: two tumbles of the same roll show the same faces", () => {
