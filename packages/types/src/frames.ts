@@ -557,6 +557,37 @@ export const PendingTurnAnswerSchema = z
 export type PendingTurnAnswer = z.infer<typeof PendingTurnAnswerSchema>;
 
 /**
+ * The turn-1 framing the `onSessionStart` hook produced: where the party
+ * starts, the pack's opening-scene hint and the clocks it primed. The
+ * frame GM's prompt carries it on the session's first turn.
+ */
+export const FrameFramingContextSchema = z
+  .object({
+    locationId: z.string(),
+    locationName: z.string().nullable(),
+    locationDescription: z.string().nullable(),
+    openingSceneHint: z.string().nullable(),
+    activeClockNames: z.array(z.string()),
+  })
+  .strict();
+export type FrameFramingContext = z.infer<typeof FrameFramingContextSchema>;
+
+/**
+ * What the session's first turn got from `onSessionStart`, kept on a paused
+ * turn 1 so its resumed NARRATE reads the same framing and its narration
+ * frame carries the same opening scene art. The hook runs once per session,
+ * so a resume cannot ask it again.
+ */
+export const PendingTurnOpeningSchema = z
+  .object({
+    framingContext: FrameFramingContextSchema,
+    /** The opening scene card's art; absent when the card had none. */
+    imageUrl: z.string().optional(),
+  })
+  .strict();
+export type PendingTurnOpening = z.infer<typeof PendingTurnOpeningSchema>;
+
+/**
  * A turn paused at DECIDE (#863 Phase 1, S3): RESOLVE ended on a roll the
  * player can push or resist, so NARRATE waits for their answer. Saved as
  * `worldState.pendingTurn` in the same write that commits the beats so far;
@@ -582,6 +613,8 @@ export const PendingTurnSchema = z
      * already carry the answered outcome. Absent while the turn waits.
      */
     answer: PendingTurnAnswerSchema.optional(),
+    /** Set when the paused turn is the one `onSessionStart` ran on. */
+    opening: PendingTurnOpeningSchema.optional(),
   })
   .strict();
 export type PendingTurn = z.infer<typeof PendingTurnSchema>;
