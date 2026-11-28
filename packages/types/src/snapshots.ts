@@ -13,6 +13,7 @@
 
 import { z } from "zod";
 import { CharacterInventorySchema } from "./game/inventory.js";
+import { OutcomeTierSchema } from "./outcome-tier.js";
 
 // ============================================================================
 // Character Snapshot
@@ -30,10 +31,15 @@ export const CharacterSnapshotSchema = z
     maxHp: z.number().int().positive(),
     conditions: z.array(z.string()),
     isPlayer: z.boolean(),
+    /** Stress tracker; whole counts, current never above max (the engine clamps). */
     stress: z
       .object({
-        current: z.number(),
-        max: z.number(),
+        current: z.number().int().nonnegative(),
+        max: z.number().int().nonnegative(),
+      })
+      .refine((s) => s.current <= s.max, {
+        message: "stress current must not exceed max",
+        path: ["current"],
       })
       .optional(),
     /**
@@ -74,7 +80,7 @@ export const CombatantSnapshotSchema = z
     /** Current HP; never below 0 and never above maxHp (healing clamps to max). */
     hp: z.number().int().nonnegative(),
     maxHp: z.number().int().positive(),
-    initiative: z.number(),
+    initiative: z.number().int(),
     isEnemy: z.boolean(),
   })
   .refine((c) => c.hp <= c.maxHp, {
@@ -93,7 +99,7 @@ export type CombatantSnapshot = z.infer<typeof CombatantSnapshotSchema>;
  */
 export const CombatSnapshotSchema = z.object({
   active: z.boolean(),
-  round: z.number(),
+  round: z.number().int().nonnegative(),
   currentTurnId: z.string().nullable(),
   combatants: z.array(CombatantSnapshotSchema),
 });
@@ -108,9 +114,9 @@ export type CombatSnapshot = z.infer<typeof CombatSnapshotSchema>;
  * Time state snapshot
  */
 export const TimeSnapshotSchema = z.object({
-  day: z.number(),
-  hour: z.number(),
-  minute: z.number(),
+  day: z.number().int().nonnegative(),
+  hour: z.number().int().nonnegative(),
+  minute: z.number().int().nonnegative(),
   formatted: z.string(),
 });
 
@@ -272,15 +278,20 @@ const TimeAdvancedEventSchema = BaseEventSchema.extend({
 /**
  * Clock events
  */
-const ClockEventSchema = BaseEventSchema.extend({
+export const ClockEventSchema = BaseEventSchema.extend({
   type: z.enum([GameEventTypes.CLOCK_TICKED, GameEventTypes.CLOCK_STARTED]),
-  payload: z.object({
-    clockId: z.string(),
-    clockName: z.string(),
-    totalSegments: z.number(),
-    filled: z.number(),
-    clockType: z.enum(["countdown", "progress"]),
-  }),
+  payload: z
+    .object({
+      clockId: z.string(),
+      clockName: z.string(),
+      totalSegments: z.number().int().nonnegative(),
+      filled: z.number().int().nonnegative(),
+      clockType: z.enum(["countdown", "progress"]),
+    })
+    .refine((p) => p.filled <= p.totalSegments, {
+      message: "filled must not exceed totalSegments",
+      path: ["filled"],
+    }),
 });
 
 /**
@@ -299,14 +310,14 @@ const DamageTakenEventSchema = BaseEventSchema.extend({
 /**
  * Stress changed event
  */
-const StressChangedEventSchema = BaseEventSchema.extend({
+export const StressChangedEventSchema = BaseEventSchema.extend({
   type: z.literal(GameEventTypes.STRESS_CHANGED),
   payload: z.object({
     characterId: z.string(),
     characterName: z.string().optional(),
-    previousStress: z.number(),
-    newStress: z.number(),
-    maxStress: z.number(),
+    previousStress: z.number().int().nonnegative(),
+    newStress: z.number().int().nonnegative(),
+    maxStress: z.number().int().nonnegative(),
     reason: z.string().optional(),
   }),
 });
@@ -327,13 +338,13 @@ const DiceRolledEventSchema = BaseEventSchema.extend({
 /**
  * Test resolved event
  */
-const TestResolvedEventSchema = BaseEventSchema.extend({
+export const TestResolvedEventSchema = BaseEventSchema.extend({
   type: z.literal(GameEventTypes.TEST_RESOLVED),
   payload: z.object({
     characterId: z.string().optional(),
     characterName: z.string(),
     skill: z.string(),
-    outcome: z.enum(["critical_success", "success", "partial", "failure", "critical_failure"]),
+    outcome: OutcomeTierSchema,
     margin: z.number(),
     roll: z.number().optional(),
     difficulty: z.number().optional(),

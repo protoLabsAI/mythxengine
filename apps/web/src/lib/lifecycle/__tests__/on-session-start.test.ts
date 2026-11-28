@@ -20,7 +20,7 @@ import type {
   ActiveClock,
 } from "@mythxengine/types";
 import { getDefaultRulesContext } from "@mythxengine/engine";
-import { runOnSessionStart } from "../on-session-start";
+import { rebuildOpeningFraming, runOnSessionStart } from "../on-session-start";
 import type { OnSessionStartRanResult } from "../on-session-start";
 
 function pc(id: string): Character {
@@ -81,12 +81,19 @@ function createCtx(opts: { session?: SessionState | null; worldPack?: unknown | 
     save: vi.fn(async (s: SessionState) => {
       sessions.set(s.metadata.id, s);
     }),
+    // Compare-and-set, like the real managers: hand `change` a detached
+    // draft and commit only if no other write landed meanwhile; retry
+    // otherwise.
     mutate: vi.fn(async (id: string, change) => {
-      const current = sessions.get(id) ?? null;
-      if (!current) return null;
-      const next = (await change(current)) ?? current;
-      sessions.set(id, next);
-      return next;
+      for (;;) {
+        const current = sessions.get(id) ?? null;
+        if (!current) return null;
+        const draft = structuredClone(current);
+        const next = (await change(draft)) ?? draft;
+        if (sessions.get(id) !== current) continue;
+        sessions.set(id, next);
+        return next;
+      }
     }),
     delete: vi.fn(async (id: string) => {
       sessions.delete(id);
@@ -197,11 +204,125 @@ describe("runOnSessionStart — idempotency", () => {
 
     expect(result.ran).toBe(false);
     if (!result.ran) expect(result.reason).toBe("already-completed");
-    expect(ctx.sessions.save).toHaveBeenCalledTimes(1);
+    expect(ctx.sessions.mutate).toHaveBeenCalledTimes(1);
     const flag = (
-      sessions.get("s1")?.worldState as { lifecycle?: { onSessionStart?: { locationId?: string } } }
+      sessions.get("s1")?.worldState as {
+        lifecycle?: {
+          onSessionStart?: { locationId?: string; resolvedFrom?: string; clockIds?: string[] };
+        };
+      }
     )?.lifecycle?.onSessionStart;
     expect(flag?.locationId).toBe("loc-a");
+    expect(flag?.resolvedFrom).toBe("retroactive");
+    expect(flag?.clockIds).toEqual(["c1"]);
+  });
+});
+
+describe("runOnSessionStart — concurrency", () => {
+  it("primes clocks and emits start events once when two calls race on one session", async () => {
+    const session = createSession("s1");
+    const pack = {
+      locations: { tavern: { name: "Tavern" } },
+      situations: {
+        "sit-a": {
+          id: "sit-a",
+          name: "A",
+          status: "active" as const,
+          locations: { primary: ["tavern"] },
+          clock: clockStub("c-a", "Clock A"),
+        },
+      },
+    };
+    const { ctx, sessions, eventBus } = createCtx({ session, worldPack: pack });
+
+    const results = await Promise.all([
+      runOnSessionStart(ctx, { worldPackId: "pack-1" }),
+      runOnSessionStart(ctx, { worldPackId: "pack-1" }),
+    ]);
+
+    // Both calls passed the fast-path read before either wrote.
+    expect(ctx.sessions.get).toHaveBeenCalledTimes(2);
+    expect(results.filter((r) => r.ran)).toHaveLength(1);
+    const loser = results.find((r) => !r.ran);
+    expect(loser).toEqual({ ran: false, reason: "already-completed" });
+
+    const stored = sessions.get("s1")!;
+    expect(stored.activeClocks?.map((c) => c.clockId)).toEqual(["c-a"]);
+
+    const eventTypes = (eventBus.publish as ReturnType<typeof vi.fn>).mock.calls.map(
+      (call) => (call[1] as { type?: string } | undefined)?.type
+    );
+    expect(eventTypes.filter((t) => t === "CLOCK_STARTED")).toHaveLength(1);
+    expect(eventTypes.filter((t) => t === "FRAMING_CONTEXT_READY")).toHaveLength(1);
+  });
+});
+
+describe("rebuildOpeningFraming", () => {
+  const pack = {
+    locations: {
+      tavern: {
+        name: "Tavern",
+        description: "A worn tavern",
+        atmosphere: "smoky",
+        features: ["hearth", "long bar"],
+      },
+    },
+    narrativeGuidance: { openingScenes: ["Lanterns flicker."] },
+  };
+  const clock = {
+    clockId: "c1",
+    situationId: "sit-1",
+    name: "Rising Tide",
+    doom: "",
+    currentStage: 0,
+    startedAt: { day: 1, hour: 8, minute: 0 },
+    paused: false,
+    playerVisible: false,
+    totalStages: 2,
+    stages: [],
+  } as ActiveClock;
+
+  it("returns null when the session has no currentLocationId", async () => {
+    const session = createSession("s1", { currentLocationId: null });
+    const { ctx } = createCtx({ session, worldPack: pack });
+
+    expect(await rebuildOpeningFraming(ctx, { worldPackId: "pack-1", session })).toBeNull();
+    expect(ctx.worldPacks.get).not.toHaveBeenCalled();
+  });
+
+  it("returns null when the world pack is missing", async () => {
+    const session = createSession("s1", { currentLocationId: "tavern" });
+    const { ctx } = createCtx({ session, worldPack: null });
+
+    expect(await rebuildOpeningFraming(ctx, { worldPackId: "pack-1", session })).toBeNull();
+  });
+
+  it("returns null when the pack has no entry for the current location", async () => {
+    const session = createSession("s1", { currentLocationId: "crypt" });
+    const { ctx } = createCtx({ session, worldPack: pack });
+
+    expect(await rebuildOpeningFraming(ctx, { worldPackId: "pack-1", session })).toBeNull();
+  });
+
+  it("rebuilds the framing context and scene card from pack + session", async () => {
+    const session = createSession("s1", { currentLocationId: "tavern", activeClocks: [clock] });
+    const { ctx } = createCtx({ session, worldPack: pack });
+
+    const result = await rebuildOpeningFraming(ctx, { worldPackId: "pack-1", session });
+
+    expect(result).not.toBeNull();
+    expect(result!.currentLocationId).toBe("tavern");
+    expect(result!.framingContext).toEqual({
+      locationId: "tavern",
+      locationName: "Tavern",
+      locationDescription: "A worn tavern",
+      openingSceneHint: "Lanterns flicker.",
+      activeClockNames: ["Rising Tide"],
+    });
+    expect(result!.sceneCard.framing.location).toBe("Tavern");
+    expect(result!.sceneCard.framing.timeContext).toBe("Day 1, 8:00 AM - morning");
+    expect(result!.sceneCard.layout).toBe("splash");
+    expect(result!.sceneCard.description.details).toBe("hearth. long bar");
   });
 });
 

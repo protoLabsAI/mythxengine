@@ -27,8 +27,10 @@ export const RecoverStressInputSchema = z.object({
     ),
   bonuses: z
     .number()
+    .int()
+    .nonnegative()
     .optional()
-    .describe("Additional recovery from abilities, conditions, or circumstances"),
+    .describe("Additional whole-stress recovery from abilities, conditions, or circumstances"),
 });
 
 export type RecoverStressInput = z.infer<typeof RecoverStressInputSchema>;
