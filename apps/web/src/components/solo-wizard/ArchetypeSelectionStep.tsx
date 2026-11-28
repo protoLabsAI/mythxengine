@@ -1,46 +1,12 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { z } from "zod";
 import { Button, Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import type { ArchetypeData } from "./types";
 import { ArchetypePortrait } from "./ArchetypePortrait";
-
-/**
- * API response validation schema
- */
-const ArchetypeApiSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  tagline: z.string(),
-  description: z.string(),
-  playstyle: z.string(),
-  imageUrl: z.string().optional(),
-  starting: z.object({
-    abilities: z.object({
-      STR: z.number(),
-      AGI: z.number(),
-      WIT: z.number(),
-      CON: z.number(),
-    }),
-    hp: z.number(),
-    maxHp: z.number(),
-  }),
-  startingItems: z.array(z.string()),
-  features: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      description: z.string(),
-    })
-  ),
-});
-
-const ArchetypesResponseSchema = z.object({
-  archetypes: z.array(ArchetypeApiSchema),
-});
+import { ArchetypesResponseSchema } from "./archetype-schema";
 
 /**
  * Props for ArchetypeSelectionStep component
