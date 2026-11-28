@@ -135,6 +135,46 @@ describe("PushOverlay", () => {
     expect(screen.getByText(/BEST CASE: STILL FAILURE/)).toBeDefined();
   });
 
+  it("shows no upgrade from a critical failure the dice can only lift to failure (#1036)", () => {
+    render(
+      <PushOverlay
+        resolution={{
+          ...resolution,
+          tier: "critical_failure",
+          roll: { natural: 1, total: 1, margin: -11 },
+        }}
+        actor={actor(0)}
+        costs={costs}
+        onPush={vi.fn()}
+        onAccept={vi.fn()}
+      />
+    );
+
+    // Margin -11 + 6 at best = -5: still a failure, which reads the same.
+    expect(screen.queryByText(/→/)).toBeNull();
+    expect(screen.getByText(/BEST CASE: STILL FAILURE/)).toBeDefined();
+  });
+
+  it("shows the odds when a critical failure can reach partial (#1036)", () => {
+    render(
+      <PushOverlay
+        resolution={{
+          ...resolution,
+          tier: "critical_failure",
+          roll: { natural: 1, total: 4, margin: -8 },
+        }}
+        actor={actor(0)}
+        costs={costs}
+        onPush={vi.fn()}
+        onAccept={vi.fn()}
+      />
+    );
+
+    // Margin -8 needs 4+ on 1d6 to reach -4 (partial): 3 in 6.
+    expect(screen.getByText(/3 IN 6 → PARTIAL/)).toBeDefined();
+    expect(screen.queryByText(/BEST CASE/)).toBeNull();
+  });
+
   it("prices the push from the world's cost and bonus dice, not the defaults (#804)", () => {
     // A world where a push costs 3 stress for +1d4.
     const world: FrameStressCosts = {
