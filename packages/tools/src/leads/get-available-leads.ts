@@ -5,9 +5,10 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type GameTime } from "@mythxengine/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { type Lead, getSituations, getAllLeads } from "./helpers.js";
 import { oneLineHook } from "../shared/result-caps.js";
+import { checkPrerequisites } from "../shared/prerequisites.js";
 
 /**
  * Most leads returned in one page. The result is re-sent on every later
@@ -160,65 +161,6 @@ function toDetail(lead: Lead, situationMap: Map<string, string>): LeadDetail {
 }
 
 /**
- * Check if a lead's prerequisites are met
- */
-function checkPrerequisites(
-  lead: Lead,
-  flags: string[],
-  gameTime: GameTime
-): { available: boolean; reason?: string } {
-  if (!lead.prerequisites) {
-    return { available: true };
-  }
-
-  // Check required flags
-  if (lead.prerequisites.requiredFlags) {
-    for (const flag of lead.prerequisites.requiredFlags) {
-      if (!flags.includes(flag)) {
-        return { available: false, reason: `Missing required flag: ${flag}` };
-      }
-    }
-  }
-
-  // Check blocked flags
-  if (lead.prerequisites.blockedByFlags) {
-    for (const flag of lead.prerequisites.blockedByFlags) {
-      if (flags.includes(flag)) {
-        return { available: false, reason: `Blocked by flag: ${flag}` };
-      }
-    }
-  }
-
-  // Check time window
-  if (lead.prerequisites.timeWindow) {
-    const { after, before } = lead.prerequisites.timeWindow;
-
-    if (after) {
-      if (gameTime.day < after.day || (gameTime.day === after.day && gameTime.hour < after.hour)) {
-        return {
-          available: false,
-          reason: `Not yet available (after Day ${after.day}, ${after.hour}:00)`,
-        };
-      }
-    }
-
-    if (before) {
-      if (
-        gameTime.day > before.day ||
-        (gameTime.day === before.day && gameTime.hour >= before.hour)
-      ) {
-        return {
-          available: false,
-          reason: `No longer available (before Day ${before.day}, ${before.hour}:00)`,
-        };
-      }
-    }
-  }
-
-  return { available: true };
-}
-
-/**
  * Get available leads tool definition
  */
 export const getAvailableLeadsTool = defineSharedTool({
@@ -256,8 +198,7 @@ export const getAvailableLeadsTool = defineSharedTool({
 
     // A lead is readable/listable only while undiscovered and unlocked.
     const isAvailable = (lead: Lead): boolean =>
-      !discoveredIds.includes(lead.id) &&
-      checkPrerequisites(lead, session.flags, session.gameTime).available;
+      !discoveredIds.includes(lead.id) && checkPrerequisites(lead.prerequisites, session).available;
 
     // Single-lead full-detail read — side-effect free. Still gated on
     // availability, so a discovered or locked lead is not readable here.
