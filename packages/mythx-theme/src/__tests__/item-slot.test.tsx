@@ -132,6 +132,12 @@ describe("ItemSlot states and accessible names", () => {
     expect(btn.querySelector("[data-slot-lock]")).not.toBeNull();
   });
 
+  it("an item with no icon renders the default glyph and keeps its name", () => {
+    render(<ItemSlot item={{ name: "Mystery bundle" }} />);
+    const slot = screen.getByRole("button", { name: /Mystery bundle/ });
+    expect(slot.textContent).toContain("📦");
+  });
+
   it("a locked item keeps its name", () => {
     render(<ItemSlot item={sword} locked />);
     expect(screen.getByRole("button", { name: "Iron sword, locked" })).toBeTruthy();
