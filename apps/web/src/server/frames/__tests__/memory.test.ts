@@ -23,6 +23,7 @@ import {
 } from "@mythxengine/types";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
 import { rmSync } from "node:fs";
+import { issueSessionToken, SESSION_COOKIE_NAME } from "../../../lib/session-token";
 
 const fixture = await vi.hoisted(async () => {
   const { mkdtempSync } = await import("node:fs");
@@ -252,11 +253,22 @@ function history(): GameFrame[] {
   return (stored().worldState as { frameHistory: GameFrame[] }).frameHistory;
 }
 
-function post(text: string, expectedTurn: number, requestId = crypto.randomUUID()) {
+/** This session's identity cookie — the turn routes refuse a request without it. */
+async function sessionCookie(id: string): Promise<string> {
+  const token = await issueSessionToken({
+    sessionId: id,
+    playerId: "player-1",
+    isHost: true,
+    role: "pc",
+  });
+  return `${SESSION_COOKIE_NAME}=${token}`;
+}
+
+async function post(text: string, expectedTurn: number, requestId = crypto.randomUUID()) {
   return app.route.POST(
     new Request("http://localhost/api/frame/turn", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", cookie: await sessionCookie(sessionId) },
       body: JSON.stringify({ requestId, text, expectedTurn }),
     }),
     { params: Promise.resolve({ sessionId }) }

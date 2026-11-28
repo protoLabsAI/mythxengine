@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameFrame } from "@mythxengine/types";
 
-const mocks = vi.hoisted(() => ({ inspect: vi.fn() }));
+const mocks = vi.hoisted(() => ({ inspect: vi.fn(), requireSession: vi.fn() }));
 vi.mock("@/lib/sqlite-tool-context", () => ({
   getFrameTurnRequestManager: () => ({ inspect: mocks.inspect }),
 }));
+vi.mock("@/lib/session-auth", () => ({ requireSession: mocks.requireSession }));
 
 import { GET } from "../route";
 
@@ -44,7 +45,10 @@ function record(status: string, extra: Record<string, unknown> = {}) {
   };
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.requireSession.mockResolvedValue({ identity: { sessionId: "s1", isHost: true } });
+});
 
 describe("frame request recovery status", () => {
   it.each([

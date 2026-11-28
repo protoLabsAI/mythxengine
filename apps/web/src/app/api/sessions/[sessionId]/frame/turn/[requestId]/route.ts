@@ -1,15 +1,26 @@
-/** Safe, non-cacheable recovery view of one durable frame-turn request. */
+/**
+ * Safe, non-cacheable recovery view of one durable frame-turn request.
+ * The caller must hold this session's identity cookie (`requireSession`):
+ * a no-store 401 otherwise, before the ledger is read.
+ */
 import { NextResponse } from "next/server";
 import { FrameTurnResultSchema } from "@/server/frames/turn-result";
 import { getFrameTurnRequestManager } from "@/lib/sqlite-tool-context";
+import { requireSession } from "@/lib/session-auth";
 
 const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 
 export async function GET(
-  _request: Request,
+  httpRequest: Request,
   { params }: { params: Promise<{ sessionId: string; requestId: string }> }
 ) {
   const { sessionId, requestId } = await params;
+  const auth = await requireSession(httpRequest, sessionId);
+  if ("response" in auth) {
+    auth.response.headers.set("Cache-Control", NO_STORE["Cache-Control"]);
+    return auth.response;
+  }
+
   const inspected = await getFrameTurnRequestManager().inspect(requestId, sessionId);
   if (!inspected) {
     return NextResponse.json(

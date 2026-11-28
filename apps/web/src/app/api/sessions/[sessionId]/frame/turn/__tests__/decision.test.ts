@@ -187,11 +187,22 @@ async function pauseTurn(script: ScriptStep[]) {
   return PendingTurnSchema.parse(stored().worldState.pendingTurn);
 }
 
-function decide(body: unknown): Promise<Response> {
+/** This session's identity cookie — the turn routes refuse a request without it. */
+async function sessionCookie(id: string): Promise<string> {
+  const token = await issueSessionToken({
+    sessionId: id,
+    playerId: "player-1",
+    isHost: true,
+    role: "pc",
+  });
+  return `${SESSION_COOKIE_NAME}=${token}`;
+}
+
+async function decide(body: unknown): Promise<Response> {
   return POST(
     new Request(`http://localhost/api/sessions/${sessionId}/frame/turn/decision`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", cookie: await sessionCookie(sessionId) },
       body: JSON.stringify(body),
     }),
     { params: Promise.resolve({ sessionId }) }
@@ -199,15 +210,9 @@ function decide(body: unknown): Promise<Response> {
 }
 
 async function history(): Promise<{ frames: GameFrame[]; beats: Record<string, GameFrame[]> }> {
-  const token = await issueSessionToken({
-    sessionId,
-    playerId: "player-1",
-    isHost: true,
-    role: "pc",
-  });
   const response = await getHistory(
     new Request(`http://localhost/api/sessions/${sessionId}/frame/history`, {
-      headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` },
+      headers: { cookie: await sessionCookie(sessionId) },
     }),
     { params: Promise.resolve({ sessionId }) }
   );
@@ -425,6 +430,7 @@ describe("POST /frame/turn/decision", () => {
     const response = await POST(
       new Request("http://localhost/api/sessions/nope/frame/turn/decision", {
         method: "POST",
+        headers: { cookie: await sessionCookie("nope") },
         body: JSON.stringify({ requestId: randomUUID(), decisionId: "d", choice: "accept" }),
       }),
       { params: Promise.resolve({ sessionId: "nope" }) }
