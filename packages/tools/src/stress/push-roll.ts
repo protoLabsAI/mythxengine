@@ -240,7 +240,8 @@ export const pushRollTool = defineSharedTool({
         reason: "push",
         cost: result.stressCost,
       },
-      "push_roll"
+      "push_roll",
+      ctx.currentTurnId
     );
 
     if (result.traumaTriggered && traumaName) {

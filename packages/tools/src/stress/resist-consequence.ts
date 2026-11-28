@@ -303,7 +303,8 @@ export const resistConsequenceTool = defineSharedTool({
         reason: "resist",
         cost: result.stressCost,
       },
-      "resist_consequence"
+      "resist_consequence",
+      ctx.currentTurnId
     );
 
     if (result.traumaTriggered && traumaName) {
