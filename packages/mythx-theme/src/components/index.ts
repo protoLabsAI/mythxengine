@@ -90,7 +90,7 @@ export {
   type AvatarSize,
 } from "./Avatar.js";
 export { Switch, type SwitchProps, type SwitchSize } from "./Switch.js";
-export { Alert, type AlertProps, type AlertVariant } from "./Alert.js";
+export { Alert, type AlertDensity, type AlertProps, type AlertVariant } from "./Alert.js";
 export { Kbd, type KbdProps } from "./Kbd.js";
 export { EmptyState, type EmptyStateProps } from "./EmptyState.js";
 export { Stat, type StatProps } from "./Stat.js";
