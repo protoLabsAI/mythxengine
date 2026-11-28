@@ -100,8 +100,16 @@ export function GameViewport({
   const aspectPadding =
     aspectRatio === "4:3" ? "75%" : aspectRatio === "16:9" ? "56.25%" : undefined;
 
+  // A fixed-ratio box gets its height from its width (padding-bottom), so
+  // CSS max-height cannot cap it. Cap the width instead: at the ratio, a
+  // width of maxHeight × (w/h) is exactly maxHeight tall.
+  const ratio = aspectRatio === "4:3" ? 4 / 3 : aspectRatio === "16:9" ? 16 / 9 : undefined;
+  const effectiveMaxWidth = ratio
+    ? Math.min(gridMaxWidth, Math.floor(gridMaxHeight * ratio))
+    : gridMaxWidth;
+
   const viewportStyle: CSSProperties = {
-    maxWidth: gridMaxWidth,
+    maxWidth: effectiveMaxWidth,
     maxHeight: aspectPadding ? undefined : gridMaxHeight,
     minWidth: gridMinWidth,
     width: "100%",
