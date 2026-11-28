@@ -102,9 +102,9 @@ export function AlertDialog({
   return (
     <Dialog
       open={open}
-      // Dialog owns the focus trap; initial focus lands on the
-      // least-destructive action (cancel when present, confirm otherwise)
-      // per the APG alertdialog pattern.
+      // Dialog always traps focus while open (no opt-in), so this only
+      // picks initial focus: the least-destructive action (cancel when
+      // present, confirm otherwise) per the APG alertdialog pattern.
       initialFocusRef={cancelLabel !== null ? cancelRef : confirmRef}
       onClose={handleCancel}
       closeOnEscape={closeOnEscape}
