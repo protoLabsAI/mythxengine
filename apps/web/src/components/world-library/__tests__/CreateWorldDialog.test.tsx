@@ -85,6 +85,14 @@ describe("CreateWorldDialog", () => {
     expect(screen.getByLabelText(/tagline/i)).toBeInTheDocument();
   });
 
+  it("has no size picker (#1086)", () => {
+    render(<CreateWorldDialog open={true} onClose={vi.fn()} onCreated={vi.fn()} />);
+    expect(screen.queryByRole("group", { name: /size/i })).not.toBeInTheDocument();
+    for (const size of [/small/i, /medium/i, /large/i]) {
+      expect(screen.queryByRole("button", { name: size })).not.toBeInTheDocument();
+    }
+  });
+
   it("POSTs to /api/worlds with the form values and calls onCreated", async () => {
     const onCreated = vi.fn();
     const { calls } = setupFetch(({ url, method }) => {
@@ -102,9 +110,6 @@ describe("CreateWorldDialog", () => {
     fireEvent.change(screen.getByLabelText(/tagline/i), {
       target: { value: "Salt and steel" },
     });
-    // Pick "Small" tier
-    fireEvent.click(screen.getByRole("button", { name: /small/i }));
-
     fireEvent.click(screen.getByRole("button", { name: /create world/i }));
 
     await waitFor(() => {
@@ -114,8 +119,10 @@ describe("CreateWorldDialog", () => {
       expect(calls[0].body).toEqual({
         name: "The Ravensbridge Chronicles",
         tagline: "Salt and steel",
-        tier: "small",
       });
+      // The server owns the tier (always "custom"); the dialog never
+      // sends a campaign size as it once did (#1086).
+      expect(calls[0].body).not.toHaveProperty("tier");
     });
     expect(onCreated).toHaveBeenCalledWith("the-ravensbridge-chronicles");
   });

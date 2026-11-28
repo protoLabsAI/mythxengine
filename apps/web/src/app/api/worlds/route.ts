@@ -5,21 +5,38 @@ import { listWorldsMeta, getWorldCompiled, worldExists } from "@mythxengine/stor
 import { slugify } from "@/lib/world-entities";
 import { requireLicense } from "@/lib/license/server";
 
-const VALID_TIERS = ["small", "medium", "large"] as const;
-type Tier = (typeof VALID_TIERS)[number];
+/**
+ * Provenance tier stored on every world created through this route. The
+ * library reads `world_packs.tier` as provenance (starter / community /
+ * premium / custom — see `WorldCard`), so a world the user creates here
+ * is always "custom". The caller cannot choose it.
+ */
+const CREATED_WORLD_TIER = "custom";
+
+/** Length caps for the user-entered name and tagline. */
+const MAX_NAME_LENGTH = 80;
+const MAX_TAGLINE_LENGTH = 200;
 
 /**
  * Body schema for POST /api/worlds. Centralized so the same validation
- * fires on bad name (empty), bad tier (out-of-enum), and unknown fields.
- * `name` is trimmed and required non-empty; `tagline` defaults to ""
- * so the route handler doesn't deal with undefined; `tier` defaults to
- * "medium" matching the storage stub.
+ * fires on bad name (empty or too long), a too-long tagline, and unknown
+ * fields (the schema is strict). `name` is trimmed and required
+ * non-empty; `tagline` defaults to "" so the route handler doesn't deal
+ * with undefined.
  */
-const CreateWorldBodySchema = z.object({
-  name: z.string().trim().min(1, "name is required and must be non-empty"),
-  tagline: z.string().default(""),
-  tier: z.enum(VALID_TIERS).default("medium"),
-});
+const CreateWorldBodySchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, "name is required and must be non-empty")
+      .max(MAX_NAME_LENGTH, `name must be at most ${MAX_NAME_LENGTH} characters`),
+    tagline: z
+      .string()
+      .max(MAX_TAGLINE_LENGTH, `tagline must be at most ${MAX_TAGLINE_LENGTH} characters`)
+      .default(""),
+  })
+  .strict();
 
 /**
  * Minimal compiled JSON for a brand-new world. Empty buckets for every
@@ -28,7 +45,7 @@ const CreateWorldBodySchema = z.object({
  * makes the on-disk shape inspectable and matches what generation
  * pipelines emit. `meta.contentCounts` starts at zero across the board.
  */
-function emptyCompiled(opts: { id: string; name: string; tagline: string; tier: Tier }): string {
+function emptyCompiled(opts: { id: string; name: string; tagline: string }): string {
   return JSON.stringify({
     meta: {
       id: opts.id,
@@ -167,7 +184,8 @@ export async function GET() {
  * accepted from the caller — keeps pack ids consistent with how the
  * generation pipeline names them and prevents id-spoofing.
  *
- * Body: `{ name: string, tagline?: string, tier?: "small" | "medium" | "large" }`
+ * Body: `{ name: string (≤80), tagline?: string (≤200) }`. The pack is
+ * stored with tier "custom" (provenance — the user made it).
  *
  * The new pack ships with empty entity buckets so the world-browser UI
  * can render it immediately; users fill it in via the entity CRUD routes
@@ -211,7 +229,8 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  const { name, tagline, tier } = parsed.data;
+  const { name, tagline } = parsed.data;
+  const tier = CREATED_WORLD_TIER;
 
   try {
     // Slug derivation. If the name is unsluggable (pure emoji, etc.), we
@@ -250,7 +269,7 @@ export async function POST(request: Request) {
         tagline,
         tier,
         "draft",
-        emptyCompiled({ id: candidate, name, tagline, tier: tier as Tier }),
+        emptyCompiled({ id: candidate, name, tagline }),
         now,
         now
       );
