@@ -10,7 +10,7 @@ import { render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import type { FrameAwaiting, GameFrame } from "@mythxengine/types";
-import { BeatReel } from "../BeatReel";
+import { BeatReel, type BeatDecisionChoice } from "../BeatReel";
 
 const PUSH: FrameAwaiting = {
   kind: "push",
@@ -165,5 +165,77 @@ describe("BeatReel", () => {
     expect(live).toHaveAttribute("aria-live", "polite");
     expect(live).toHaveTextContent("Success. The lantern holds.");
     expect(live).not.toHaveTextContent("Iron scre");
+  });
+});
+
+/** A consequence beat waiting on `awaiting`, then the prose the turn moved on to. */
+function decidedTurn(awaiting: FrameAwaiting): GameFrame[] {
+  return [{ ...base, id: "b-decide", beatKind: "consequence", narration: "", awaiting }, prose];
+}
+
+function decisionLineOf(
+  awaiting: FrameAwaiting,
+  choice: BeatDecisionChoice | undefined
+): string | null {
+  const { container } = render(
+    <BeatReel
+      beats={decidedTurn(awaiting)}
+      choices={choice ? { [awaiting.decisionId]: choice } : undefined}
+    />
+  );
+  const lines = container.querySelectorAll("[data-decision-line]");
+  expect(lines).toHaveLength(1);
+  return lines[0]?.textContent ?? null;
+}
+
+function resist(stressMin: number, stressMax: number): FrameAwaiting {
+  return {
+    kind: "resist",
+    decisionId: "dec-resist-1",
+    actorId: "pc-1",
+    severity: "severe",
+    stressMin,
+    stressMax,
+    traumaCertain: false,
+  };
+}
+
+function bargain(cost: Extract<FrameAwaiting, { kind: "bargain" }>["cost"]): FrameAwaiting {
+  return {
+    kind: "bargain",
+    decisionId: "dec-bargain-1",
+    actorId: "pc-1",
+    offer: "The ferryman takes you across, for a price.",
+    cost,
+  };
+}
+
+describe("BeatReel decision line: resist", () => {
+  it.each<[string, FrameAwaiting, BeatDecisionChoice | undefined, string]>([
+    ["single stress, commit", resist(2, 2), "commit", "Resisted · severe · 2 stress"],
+    ["single stress, decline", resist(2, 2), "decline", "Took the hit · severe"],
+    ["single stress, no choice", resist(2, 2), undefined, "Resist · severe"],
+    ["ranged stress, commit", resist(1, 3), "commit", "Resisted · severe · 1–3 stress"],
+    ["ranged stress, decline", resist(1, 3), "decline", "Took the hit · severe"],
+    ["ranged stress, no choice", resist(1, 3), undefined, "Resist · severe"],
+  ])("%s", (_name, awaiting, choice, expected) => {
+    expect(decisionLineOf(awaiting, choice)).toBe(expected);
+  });
+});
+
+describe("BeatReel decision line: bargain", () => {
+  it.each<[string, FrameAwaiting, BeatDecisionChoice | undefined, string]>([
+    [
+      "commit, stress and clock cost",
+      bargain({ stress: 2, clockId: "clk-tide", clockTicks: 1 }),
+      "commit",
+      "Took the bargain · 2 stress · 1 tick",
+    ],
+    ["commit, stress cost only", bargain({ stress: 1 }), "commit", "Took the bargain · 1 stress"],
+    ["commit, no stated cost", bargain({}), "commit", "Took the bargain"],
+    ["decline", bargain({ stress: 2 }), "decline", "Refused the bargain"],
+    ["no choice", bargain({ stress: 2 }), undefined, "Bargain"],
+  ])("%s", (_name, awaiting, choice, expected) => {
+    expect(decisionLineOf(awaiting, choice)).toBe(expected);
   });
 });
