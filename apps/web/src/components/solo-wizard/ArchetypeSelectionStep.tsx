@@ -56,92 +56,91 @@ export function ArchetypeCard({ archetype, selected, onClick }: ArchetypeCardPro
   const { starting } = archetype;
   const hpPercent = (starting.hp / starting.maxHp) * 100;
 
-  const handleToggleExpand = useCallback((e: React.MouseEvent | React.KeyboardEvent) => {
-    e.stopPropagation();
-    if ("key" in e && e.key !== "Enter" && e.key !== " ") {
-      return;
-    }
-    if ("key" in e) {
-      e.preventDefault();
-    }
+  const handleToggleExpand = useCallback(() => {
     setExpanded((prev) => !prev);
   }, []);
 
+  // The select control and the features toggle are siblings inside the
+  // card surface — interactive content nested in a <button> is invalid
+  // HTML and screen readers flatten it (#1092).
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <div
       className={cn(
         pixelSurface,
         "rounded-none p-4 w-full text-left",
-        "cursor-pointer transition-none",
+        "transition-none",
         "hover:border-(--primary)/50",
         selected && "ring-2 ring-(--accent) border-(--accent)"
       )}
     >
-      {/* Header */}
-      <div className="flex items-start justify-between mb-2">
-        <div className="flex items-center gap-3">
-          <ArchetypePortrait archetypeName={archetype.name} imageUrl={archetype.imageUrl} />
-          <div>
-            <h3 className="font-pixel text-[length:var(--typo-heading)] text-(--foreground)">
-              {archetype.name}
-            </h3>
-            <p className={cn(typo.body, "text-(--foreground-muted)")}>{archetype.tagline}</p>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={selected}
+        className="block w-full text-left cursor-pointer"
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between mb-2">
+          <div className="flex items-center gap-3">
+            <ArchetypePortrait archetypeName={archetype.name} imageUrl={archetype.imageUrl} />
+            <div>
+              <h3 className="font-pixel text-[length:var(--typo-heading)] text-(--foreground)">
+                {archetype.name}
+              </h3>
+              <p className={cn(typo.body, "text-(--foreground-muted)")}>{archetype.tagline}</p>
+            </div>
+          </div>
+          {selected && (
+            <Icon
+              name="ui-check"
+              size="sm"
+              className="text-(--accent) flex-shrink-0"
+              aria-label="Selected"
+            />
+          )}
+        </div>
+
+        {/* Ability scores */}
+        <div className="flex gap-2 mb-3 flex-wrap">
+          {(["STR", "AGI", "WIT", "CON"] as const).map((ability) => (
+            <span
+              key={ability}
+              className={cn(
+                typo.secondary,
+                "px-1.5 py-0.5",
+                "bg-(--surface-elevated) border border-(--foreground-muted)/20",
+                "rounded-none"
+              )}
+            >
+              <span className="text-(--foreground-muted)">{ability}</span>{" "}
+              <span className={getModifierColor(starting.abilities[ability])}>
+                {formatModifier(starting.abilities[ability])}
+              </span>
+            </span>
+          ))}
+        </div>
+
+        {/* HP bar */}
+        <div className="mb-3">
+          <div className="flex items-center gap-2 mb-1">
+            <span className={cn(typo.secondary, "text-(--foreground-muted)")}>HP</span>
+            <span className={cn(typo.secondary, "text-(--foreground)")}>{starting.hp}</span>
+          </div>
+          <div className="h-2 bg-(--surface-elevated) border border-(--foreground-muted)/20 rounded-none overflow-hidden">
+            <div
+              className="h-full bg-(--success) transition-none"
+              style={{ width: `${hpPercent}%` }}
+            />
           </div>
         </div>
-        {selected && (
-          <Icon
-            name="ui-check"
-            size="sm"
-            className="text-(--accent) flex-shrink-0"
-            aria-label="Selected"
-          />
-        )}
-      </div>
-
-      {/* Ability scores */}
-      <div className="flex gap-2 mb-3 flex-wrap">
-        {(["STR", "AGI", "WIT", "CON"] as const).map((ability) => (
-          <span
-            key={ability}
-            className={cn(
-              typo.secondary,
-              "px-1.5 py-0.5",
-              "bg-(--surface-elevated) border border-(--foreground-muted)/20",
-              "rounded-none"
-            )}
-          >
-            <span className="text-(--foreground-muted)">{ability}</span>{" "}
-            <span className={getModifierColor(starting.abilities[ability])}>
-              {formatModifier(starting.abilities[ability])}
-            </span>
-          </span>
-        ))}
-      </div>
-
-      {/* HP bar */}
-      <div className="mb-3">
-        <div className="flex items-center gap-2 mb-1">
-          <span className={cn(typo.secondary, "text-(--foreground-muted)")}>HP</span>
-          <span className={cn(typo.secondary, "text-(--foreground)")}>{starting.hp}</span>
-        </div>
-        <div className="h-2 bg-(--surface-elevated) border border-(--foreground-muted)/20 rounded-none overflow-hidden">
-          <div
-            className="h-full bg-(--success) transition-none"
-            style={{ width: `${hpPercent}%` }}
-          />
-        </div>
-      </div>
+      </button>
 
       {/* Features (collapsible) */}
       {archetype.features.length > 0 && (
         <div className="border-t border-(--foreground-muted)/20 pt-2 mt-2">
-          <div
-            role="button"
-            tabIndex={0}
+          <button
+            type="button"
             onClick={handleToggleExpand}
-            onKeyDown={handleToggleExpand}
             className={cn(
               typo.bodyPixel,
               "flex items-center gap-1 text-(--foreground-muted) hover:text-(--foreground) w-full cursor-pointer"
@@ -150,7 +149,7 @@ export function ArchetypeCard({ archetype, selected, onClick }: ArchetypeCardPro
           >
             <Icon name={expanded ? "ui-arrow-down" : "ui-arrow-right"} size="xs" aria-hidden />
             {archetype.features.length} Feature{archetype.features.length !== 1 ? "s" : ""}
-          </div>
+          </button>
 
           {expanded && (
             <ul className="mt-2 space-y-1">
@@ -165,7 +164,7 @@ export function ArchetypeCard({ archetype, selected, onClick }: ArchetypeCardPro
           )}
         </div>
       )}
-    </button>
+    </div>
   );
 }
 
