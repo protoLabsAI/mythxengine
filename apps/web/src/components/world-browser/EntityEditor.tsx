@@ -212,11 +212,10 @@ function FieldEditor({
 
   if (type === "number") {
     return (
-      <input
+      <NumberInput
         {...controlProps}
-        type="number"
         value={value as number}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={onChange}
         className={cn(inputClass, "w-32")}
       />
     );
@@ -305,6 +304,49 @@ function FieldEditor({
  * when the parse succeeds. Sync from props when the upstream value
  * changes from outside our control (eg. a different entity prop).
  */
+/**
+ * Number input that keeps the raw text while the user edits. A cleared
+ * field stays empty instead of becoming 0 (`Number("")` is 0), and only
+ * text that parses as a finite number is emitted upstream — so a blank
+ * never lands in the stored entity as a 0. The last valid number stays
+ * the field's value until a new one is typed.
+ */
+function NumberInput({
+  value,
+  onChange,
+  className,
+  ...controlProps
+}: FieldControlProps & {
+  value: number;
+  onChange: (val: unknown) => void;
+  className?: string;
+}) {
+  const [draft, setDraft] = useState<string>(() => String(value));
+
+  // Re-sync from the prop only when it no longer matches the draft (eg.
+  // a different entity loaded), so an in-progress "1." or "" isn't
+  // clobbered by the value the draft itself just emitted.
+  useEffect(() => {
+    setDraft((prev) => (prev.trim() !== "" && Number(prev) === value ? prev : String(value)));
+  }, [value]);
+
+  return (
+    <input
+      {...controlProps}
+      type="number"
+      value={draft}
+      onChange={(e) => {
+        const next = e.target.value;
+        setDraft(next);
+        if (next.trim() === "") return;
+        const parsed = Number(next);
+        if (Number.isFinite(parsed)) onChange(parsed);
+      }}
+      className={className}
+    />
+  );
+}
+
 function JsonTextarea({
   value,
   onChange,
@@ -456,11 +498,17 @@ export function EntityEditor({
     setShowAddField(false);
   }, [newFieldName, newFieldType]);
 
+  // Ids are pack-authored, so a `/` or `?` in one must not reshape the
+  // route or the query string.
+  const entityUrl = `/api/worlds/${encodeURIComponent(worldId)}/entities/${encodeURIComponent(
+    String(entityId)
+  )}?type=${encodeURIComponent(entityType)}`;
+
   const handleSave = async () => {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/worlds/${worldId}/entities/${entityId}?type=${entityType}`, {
+      const res = await fetch(entityUrl, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(fields),
@@ -481,7 +529,7 @@ export function EntityEditor({
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/worlds/${worldId}/entities/${entityId}?type=${entityType}`, {
+      const res = await fetch(entityUrl, {
         method: "DELETE",
       });
       if (!res.ok) {

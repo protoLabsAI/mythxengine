@@ -106,6 +106,7 @@ export function LicenseActivationModal({
         return;
       }
       setStatus({ kind: "verifying" });
+      let activated: ActivatedInfo | null = null;
       try {
         const next = await activateLicense(trimmed);
         const info: ActivatedInfo = {
@@ -113,7 +114,7 @@ export function LicenseActivationModal({
           updatesUntil: next.updatesUntil ?? "",
         };
         setStatus({ kind: "success", info });
-        onActivated?.(info);
+        activated = info;
       } catch (err) {
         if (err instanceof LicenseError) {
           setStatus({
@@ -126,6 +127,18 @@ export function LicenseActivationModal({
             kind: "error",
             message: err instanceof Error ? err.message : "Activation failed.",
           });
+        }
+      }
+      // Notify the parent outside the activation try/catch: the license
+      // is already activated, so a throw from the parent's callback must
+      // not be reported as "Activation failed." It's logged instead of
+      // rethrown because every caller fires `submit` with `void`, where a
+      // rethrow would only become an unhandled rejection.
+      if (activated) {
+        try {
+          onActivated?.(activated);
+        } catch (callbackErr) {
+          console.error("LicenseActivationModal: onActivated threw", callbackErr);
         }
       }
     },
@@ -306,11 +319,7 @@ function SuccessPanel({ info, onClose }: { info: ActivatedInfo; onClose: () => v
         </p>
       </div>
       <div className="flex justify-end">
-        <Button
-          variant="pixel"
-          onClick={onClose}
-          className="px-4 py-1.5 font-pixel"
-        >
+        <Button variant="pixel" onClick={onClose} className="px-4 py-1.5 font-pixel">
           Continue
         </Button>
       </div>

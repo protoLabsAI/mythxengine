@@ -15,6 +15,8 @@ import * as React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
+import { LicenseError } from "@mythxengine/license-kit";
+import { activateLicense } from "@/hooks/useLicense";
 import { LicenseActivationModal } from "../LicenseActivationModal";
 import { UpsellModal } from "../UpsellModal";
 
@@ -46,6 +48,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.mocked(activateLicense).mockReset();
 });
 
 function overlayOf(dialog: HTMLElement): Element {
@@ -106,6 +109,58 @@ describe("LicenseActivationModal on GlyphKit Dialog", () => {
     render(<LicenseActivationModal open onClose={onClose} />);
     fireEvent.click(overlayOf(screen.getByRole("dialog")));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("LicenseActivationModal submit outcomes (#1209)", () => {
+  function activate() {
+    fireEvent.change(screen.getByLabelText("License token"), { target: { value: "tok" } });
+    fireEvent.click(screen.getByRole("button", { name: "Activate" }));
+  }
+
+  it("shows a plain Error's message", async () => {
+    vi.mocked(activateLicense).mockRejectedValue(new Error("boom"));
+    render(<LicenseActivationModal open onClose={() => {}} />);
+    activate();
+    expect(await screen.findByText("boom")).toBeInTheDocument();
+  });
+
+  it("falls back to 'Activation failed.' for a non-Error throw", async () => {
+    vi.mocked(activateLicense).mockRejectedValue("nope");
+    render(<LicenseActivationModal open onClose={() => {}} />);
+    activate();
+    expect(await screen.findByText("Activation failed.")).toBeInTheDocument();
+  });
+
+  it("keeps the success state when onActivated throws", async () => {
+    vi.mocked(activateLicense).mockResolvedValue({
+      tier: "lifetime",
+      id: "lic-1",
+      updatesUntil: "2027-01-01",
+      expired: false,
+      payload: null,
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const onActivated = vi.fn(() => {
+      throw new Error("parent broke");
+    });
+    render(<LicenseActivationModal open onClose={() => {}} onActivated={onActivated} />);
+    activate();
+    expect(await screen.findByText(/Activated/)).toBeInTheDocument();
+    expect(onActivated).toHaveBeenCalledWith({ licenseId: "lic-1", updatesUntil: "2027-01-01" });
+    expect(screen.queryByText("parent broke")).not.toBeInTheDocument();
+    expect(screen.queryByText("Activation failed.")).not.toBeInTheDocument();
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it("does not call onActivated when activation fails", async () => {
+    vi.mocked(activateLicense).mockRejectedValue(new LicenseError("BAD_SIGNATURE", "bad"));
+    const onActivated = vi.fn();
+    render(<LicenseActivationModal open onClose={() => {}} onActivated={onActivated} />);
+    activate();
+    expect(await screen.findByText(/Error · BAD_SIGNATURE/)).toBeInTheDocument();
+    expect(onActivated).not.toHaveBeenCalled();
   });
 });
 
