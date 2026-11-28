@@ -112,9 +112,9 @@ export function GameViewport({
     none: "",
     simple: "border-2 border-[var(--foreground-muted)]/30",
     ornate:
-      "border-2 border-[var(--primary)]/40 shadow-[0_0_12px_rgba(var(--color-primary-rgb,139,92,246),0.15)]",
+      "border-2 border-[var(--primary)]/40 shadow-[3px_3px_0_color-mix(in_srgb,var(--primary)_15%,transparent)]",
     terminal:
-      "border-2 border-[var(--accent)]/50 shadow-[0_0_8px_rgba(var(--color-accent-rgb,139,92,246),0.2)]",
+      "border-2 border-[var(--accent)]/50 shadow-[3px_3px_0_color-mix(in_srgb,var(--accent)_20%,transparent)]",
   };
 
   return (
