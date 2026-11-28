@@ -41,6 +41,7 @@ import {
 import { useReducedMotion } from "../motion/hooks/useReducedMotion.js";
 import { useMotionRuntime } from "../motion-runtime/index.js";
 import { useFocusTrap } from "./focus-trap.js";
+import { useExitPresence } from "./use-exit-presence.js";
 
 const drawerClassVariants = cva(
   [
@@ -146,28 +147,10 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
       },
       [ref]
     );
-    // `present` outlives `open` by the exit animation (same as Dialog,
-    // #1035/#1139): under a motion runtime AnimatePresence keeps the panel
-    // on screen after `open` turns false, so the trap (and with it focus
-    // restoration) stays active until `onExitComplete`. Otherwise Tab would
-    // escape and focus would jump to the opener while the drawer is still
-    // sliding out. It turns true in the same render as `open`, so initial
-    // focus is unchanged.
-    const [exiting, setExiting] = React.useState(false);
-    const [wasOpen, setWasOpen] = React.useState(open);
-    if (open !== wasOpen) {
-      setWasOpen(open);
-      // Only an animated close leaves anything on screen; the static
-      // fallback unmounts at once and restores immediately.
-      setExiting(!open && runtime !== null);
-    }
-    const openRef = React.useRef(open);
-    openRef.current = open;
-    const handleExitComplete = React.useCallback(() => {
-      // A reopen mid-exit keeps the surface; don't end its trap session.
-      if (!openRef.current) setExiting(false);
-    }, []);
-    const present = open || (exiting && runtime !== null);
+    // `present` outlives `open` by the exit animation, so the trap (and
+    // focus restoration) stays active until the surface has left the
+    // screen — see useExitPresence (#1035/#1139).
+    const { present, onExitComplete: handleExitComplete } = useExitPresence(open, runtime !== null);
 
     // Escape goes through the shared trap stack: only the topmost modal
     // (e.g. a Dialog opened over this drawer) closes on one press (#1015).
