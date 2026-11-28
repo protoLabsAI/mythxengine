@@ -5,7 +5,7 @@
  *   1. User assignment role override         (connections-config: roles[role])
  *   2. User assignment tier                  (connections-config: tiers[ROLE_TO_TIER[role]],
  *                                             then a tier it may borrow — TIER_BORROW_ORDER)
- *   3. Legacy llm-config.json                (resolveTierConfig from llm-config-schema.ts)
+ *   3. Legacy llm-config.json                (findConfiguredTierConfig from llm-config-schema.ts)
  *   4. Hardcoded FALLBACK_TIERS              (panic path; emits a warning)
  *
  * Steps 1+2 produce a real Connection from the user's config. Steps 3+4
@@ -32,7 +32,7 @@ import {
 import { ROLE_TO_TIER, type RPGAgentRole, type TierName } from "@mythxengine/types";
 import {
   FALLBACK_TIERS,
-  resolveTierConfig as resolveLegacyTierConfig,
+  findConfiguredTierConfig as resolveLegacyTierConfig,
   resolveModelId as resolveLegacyModelId,
   type TierConfig,
 } from "./llm-config-schema.js";
