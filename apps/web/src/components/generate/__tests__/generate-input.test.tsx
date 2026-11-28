@@ -51,3 +51,35 @@ describe("GenerateInput submit button (#998)", () => {
     expect(screen.getByRole("button", { name: /Generating/ })).toBeDisabled();
   });
 });
+
+describe("GenerateInput keyboard submit (#1049)", () => {
+  it("Enter submits the trimmed prompt", () => {
+    const onSubmit = vi.fn();
+    render(<GenerateInput onSubmit={onSubmit} />);
+    const textbox = screen.getByRole("textbox");
+
+    fireEvent.change(textbox, { target: { value: "  a drowned city  " } });
+    fireEvent.keyDown(textbox, { key: "Enter" });
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith("a drowned city");
+  });
+
+  it("Shift+Enter does not submit", () => {
+    const onSubmit = vi.fn();
+    render(<GenerateInput onSubmit={onSubmit} />);
+    const textbox = screen.getByRole("textbox");
+
+    fireEvent.change(textbox, { target: { value: "a drowned city" } });
+    fireEvent.keyDown(textbox, { key: "Enter", shiftKey: true });
+
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("Enter does not submit an empty prompt", () => {
+    const onSubmit = vi.fn();
+    render(<GenerateInput onSubmit={onSubmit} />);
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});

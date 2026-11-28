@@ -108,6 +108,7 @@ export function PositionSelector({
           <button
             key={option.value}
             type="button"
+            aria-pressed={value === option.value}
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
@@ -130,6 +131,7 @@ export function PositionSelector({
         <button
           key={option.value}
           type="button"
+          aria-pressed={value === option.value}
           disabled={disabled}
           onClick={() => onChange(option.value)}
           className={cn(
@@ -256,6 +258,7 @@ export function EffectSelector({
           <button
             key={option.value}
             type="button"
+            aria-pressed={value === option.value}
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
@@ -280,6 +283,7 @@ export function EffectSelector({
         <button
           key={option.value}
           type="button"
+          aria-pressed={value === option.value}
           disabled={disabled}
           onClick={() => onChange(option.value)}
           className={cn(
