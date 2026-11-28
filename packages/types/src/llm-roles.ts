@@ -64,11 +64,15 @@ export function isRPGAgentRole(value: string): value is RPGAgentRole {
  * downstream consumer can't accidentally clobber a role's tier.
  */
 const roleToTierMap = {
-  // The orchestrator is the frame turn's RESOLVE call (flow + mechanics +
-  // tool calls). It runs on the creative tier (Sonnet-class): the smart
-  // tier (Opus-class) cost 4-9 s per model call and made turns too slow
-  // (#863 latency). Users can still point it at the smart tier via
-  // assignment.roles in connections config.
+  // The orchestrator drives the frame turn (flow + mechanics + tool
+  // calls; today it also writes the prose). It defaults to the creative
+  // tier (Sonnet-class): the smart tier (Opus-class) cost 4-9 s per model
+  // call and made turns too slow (#863 latency). Users can still point it
+  // at the smart tier via assignment.roles in connections config; with
+  // only the smart tier assigned, the resolver borrows it (see
+  // TIER_BORROW_ORDER in packages/agents connections-resolver.ts). The
+  // shipped gateway configs pin it with roles.orchestrator, because their
+  // creative tier is the cheap protolabs/fast model.
   orchestrator: "creative",
   "player-researcher": "fast",
   "world-generator": "creative",
@@ -89,9 +93,12 @@ const roleToTierMap = {
   "combat-narrator": "fast",
   "scene-framer": "fast",
   "ambient-narrator": "fast",
-  // gm-narrator writes the frame turn's NARRATE prose after the
-  // orchestrator has resolved the turn. Prose is the latency-critical
-  // path to first visible text, so it runs on the fast tier (#863).
+  // gm-narrator is reserved for the frame turn's NARRATE prose, written
+  // after the orchestrator has resolved the turn. Prose is the
+  // latency-critical path to first visible text, so it defaults to the
+  // fast tier (#863). Nothing resolves this role yet: the frame turn
+  // still writes its prose on the orchestrator model until the turn
+  // port is split (#863 latency, part 2).
   "gm-narrator": "fast",
 } as const satisfies Record<RPGAgentRole, TierName>;
 

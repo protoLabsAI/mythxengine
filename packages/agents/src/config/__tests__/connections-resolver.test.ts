@@ -6,7 +6,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync, statSync } from "fs";
 import { tmpdir } from "os";
-import { join } from "path";
+import { dirname, join, resolve } from "path";
+import { fileURLToPath } from "url";
 
 import {
   resolveModelForRole,
@@ -17,6 +18,8 @@ import {
 } from "../connections-resolver.js";
 import { ConnectionsConfigSchema } from "../connections-schema.js";
 import { resetConfigCache } from "../llm-config-schema.js";
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../..");
 
 describe("connections-resolver", () => {
   let dataDir: string;
@@ -110,6 +113,31 @@ describe("connections-resolver", () => {
     });
   });
 
+  describe("shipped gateway config (config/llm-config.staging.json)", () => {
+    // The shipped protoLabs configs map the creative tier to the cheap
+    // protolabs/fast model, so moving the orchestrator to the creative tier
+    // must not drag the GM down with it: roles.orchestrator pins it to
+    // protolabs/smart, as before (#863).
+    beforeEach(() => {
+      process.env.RPG_LLM_CONFIG = join(REPO_ROOT, "config/llm-config.staging.json");
+      resetConfigCache();
+    });
+
+    it("keeps the orchestrator on protolabs/smart", () => {
+      const result = resolveModelForRole("orchestrator");
+      expect(result.source).toBe("legacy-config");
+      expect(result.modelId).toBe("protolabs/smart");
+    });
+
+    it("puts gm-narrator on protolabs/fast", () => {
+      expect(resolveModelForRole("gm-narrator").modelId).toBe("protolabs/fast");
+    });
+
+    it("leaves world-generator on the creative tier (protolabs/fast)", () => {
+      expect(resolveModelForRole("world-generator").modelId).toBe("protolabs/fast");
+    });
+  });
+
   // -------------------------------------------------------------------------
   // Step 2: user tier assignment
   // -------------------------------------------------------------------------
@@ -141,6 +169,83 @@ describe("connections-resolver", () => {
       expect(result.modelId).toBe("claude-opus-4-7");
       expect(result.providerKind).toBe("anthropic");
       expect(result.auth).toEqual({ type: "apiKey", value: "sk-test" });
+    });
+
+    it("orchestrator borrows the user's smart tier when creative is unassigned", () => {
+      saveConnectionsConfig(
+        ConnectionsConfigSchema.parse({
+          connections: [
+            {
+              id: "c1",
+              kind: "anthropic",
+              name: "Smart only",
+              apiKey: "sk-test",
+              availableModels: ["claude-opus-4-7"],
+              enabled: true,
+            },
+          ],
+          assignment: {
+            tiers: { smart: { connectionId: "c1", modelId: "claude-opus-4-7" } },
+            roles: {},
+          },
+        })
+      );
+
+      const result = resolveModelForRole("orchestrator");
+      expect(result.source).toBe("user-tier");
+      expect(result.connectionId).toBe("c1");
+      expect(result.modelId).toBe("claude-opus-4-7");
+    });
+
+    it("prefers the role's own tier over a borrowable one", () => {
+      saveConnectionsConfig(
+        ConnectionsConfigSchema.parse({
+          connections: [
+            {
+              id: "c1",
+              kind: "anthropic",
+              name: "Anthropic",
+              apiKey: "sk-test",
+              availableModels: ["claude-opus-4-7", "claude-sonnet-4-6"],
+              enabled: true,
+            },
+          ],
+          assignment: {
+            tiers: {
+              smart: { connectionId: "c1", modelId: "claude-opus-4-7" },
+              creative: { connectionId: "c1", modelId: "claude-sonnet-4-6" },
+            },
+            roles: {},
+          },
+        })
+      );
+
+      expect(resolveModelForRole("orchestrator").modelId).toBe("claude-sonnet-4-6");
+    });
+
+    it("fast roles never borrow a more expensive tier", () => {
+      saveConnectionsConfig(
+        ConnectionsConfigSchema.parse({
+          connections: [
+            {
+              id: "c1",
+              kind: "anthropic",
+              name: "Smart only",
+              apiKey: "sk-test",
+              availableModels: ["claude-opus-4-7"],
+              enabled: true,
+            },
+          ],
+          assignment: {
+            tiers: { smart: { connectionId: "c1", modelId: "claude-opus-4-7" } },
+            roles: {},
+          },
+        })
+      );
+
+      const result = resolveModelForRole("gm-narrator");
+      expect(result.source).not.toBe("user-tier");
+      expect(result.modelId).toBe("claude-haiku-4-5");
     });
 
     it("skips disabled connections (falls through to next step)", () => {

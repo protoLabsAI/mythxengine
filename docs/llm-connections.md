@@ -69,13 +69,23 @@ fallback (the project's hardcoded `claude-haiku-4-5` / `claude-opus-4-6`
 
 Each tier has a hint underneath explaining which roles default to it:
 
-- **fast** — `gm-narrator` (frame turn NARRATE prose), `player-researcher`,
-  `ai-player`, `deep-roleplay`, `combat-narrator`, `scene-framer`,
-  `ambient-narrator`. Quick responses, low cost.
+- **fast** — `player-researcher`, `ai-player`, `deep-roleplay`,
+  `combat-narrator`, `scene-framer`, `ambient-narrator`, and `gm-narrator`.
+  Quick responses, low cost. `gm-narrator` is reserved for the frame turn's
+  NARRATE prose; nothing resolves it yet (the frame turn still writes its
+  prose on the orchestrator model until #863 part 2 splits the turn), so
+  overriding it has no effect today.
 - **smart** — no role defaults here; point a role at it with a role override.
-  Maximum capability.
-- **creative** — `orchestrator` (frame turn RESOLVE: flow, mechanics, tool
-  calls), `world-generator`.
+  Maximum capability. If you assign the smart tier but leave creative unset,
+  the orchestrator uses your smart-tier connection rather than falling back
+  to the shipped defaults (fast-tier roles never borrow a pricier tier).
+- **creative** — `orchestrator` (the main GM: flow, mechanics, tool calls,
+  and for now the prose), `world-generator`.
+
+The shipped gateway configs (`config/llm-config.staging.json` and the
+desktop build's `llm-config.json`) map `creative` to `protolabs/fast`, so
+they pin the orchestrator to `protolabs/smart` with a `roles.orchestrator`
+entry.
 
 ### Role overrides
 

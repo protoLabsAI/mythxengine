@@ -39,9 +39,10 @@ import { SettingsSection } from "../SettingsSection";
 // Display metadata is the only thing this UI owns — the tier id list and
 // the role-to-tier mapping come from @mythxengine/types so they can't drift.
 const TIER_HINTS: Record<TierName, string> = {
-  fast: "Quick responses, low cost. Used for GM narration prose, lookups, and companions.",
-  smart: "Maximum capability. No role defaults here; assign one via role overrides.",
-  creative: "Used for the orchestrator (GM turn resolution) and world generation.",
+  fast: "Quick responses, low cost. Used for lookups and companions; reserved for GM narration.",
+  smart:
+    "Maximum capability. No role defaults here; the orchestrator uses it if creative is unset.",
+  creative: "Used for the orchestrator (main GM) and world generation.",
 };
 
 const TIER_LABELS: Record<TierName, string> = {

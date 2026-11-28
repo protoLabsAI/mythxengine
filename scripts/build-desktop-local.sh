@@ -82,6 +82,13 @@ cat > "$STAGE/llm-config.json" <<'JSON'
       "model": "protolabs/fast",
       "baseUrl": "https://api.proto-labs.ai/v1"
     }
+  },
+  "roles": {
+    "orchestrator": {
+      "provider": "openai-compatible",
+      "model": "protolabs/smart",
+      "baseUrl": "https://api.proto-labs.ai/v1"
+    }
   }
 }
 JSON
