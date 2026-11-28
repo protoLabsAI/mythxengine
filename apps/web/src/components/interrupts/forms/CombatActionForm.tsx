@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Card } from "@mythxengine/glyphkit";
-import { PixelButton, PixelMotion } from "@mythxengine/glyphkit/motion";
+import { Button, Card } from "@mythxengine/glyphkit";
+import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import type { InterruptFormProps } from "../types";
 import { cn } from "@/lib/utils";
 
@@ -146,18 +146,18 @@ export function CombatActionForm({ interrupt, onSubmit, onCancel }: InterruptFor
 
       {/* Buttons */}
       <div className="flex gap-2 justify-end">
-        <PixelButton type="button" variant="ghost" onClick={onCancel} className="px-4 py-2">
+        <Button type="button" variant="ghost" onClick={onCancel} className="px-4 py-2">
           Cancel
-        </PixelButton>
-        <PixelButton
+        </Button>
+        <Button
           type="button"
-          variant="pixel"
+          variant="destructive"
           disabled={!selectedAction}
           onClick={handleSubmit}
           className="px-4 py-2 bg-[var(--error)] text-[var(--foreground)]"
         >
           Execute Action
-        </PixelButton>
+        </Button>
       </div>
     </div>
   );

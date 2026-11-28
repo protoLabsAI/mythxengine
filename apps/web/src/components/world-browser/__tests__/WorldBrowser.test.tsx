@@ -395,7 +395,13 @@ describe("WorldBrowser — CRUD bug fixes", () => {
 
     render(<WorldBrowser worldId="world-1" worldName="Test" />);
 
-    const addFirst = await screen.findByRole("button", { name: /^Add First Classe$/ });
+    // The label is derived as `label.slice(0, -1)`, which drops only the
+    // last character: "Classes" -> "Classe". Assert the exact rendered name
+    // (verified against the DOM) rather than the grammatical singular.
+    const addFirst = await screen.findByRole("button", {
+      name: `Add First ${"Classes".slice(0, -1)}`,
+    });
+    expect(addFirst).toHaveTextContent(/^Add First Classe$/);
     expect(calls.filter((c) => c.method === "POST").length).toBe(0);
 
     fireEvent.click(addFirst);
