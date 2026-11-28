@@ -6,8 +6,9 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, type GameTime } from "@mythxengine/types";
+import { defineSharedTool } from "@mythxengine/types";
 import { resolveRawSituations } from "../situations/index.js";
+import { checkPrerequisites } from "../shared/prerequisites.js";
 
 /**
  * Input schema for suggest_lead_opportunity
@@ -93,62 +94,6 @@ export interface SuggestLeadOpportunityOutput {
 }
 
 /**
- * Check if a lead's prerequisites are met
- */
-function checkPrerequisites(
-  lead: Lead,
-  flags: string[],
-  gameTime: GameTime
-): { available: boolean; reason?: string } {
-  if (!lead.prerequisites) {
-    return { available: true };
-  }
-
-  if (lead.prerequisites.requiredFlags) {
-    for (const flag of lead.prerequisites.requiredFlags) {
-      if (!flags.includes(flag)) {
-        return { available: false, reason: `Missing required flag: ${flag}` };
-      }
-    }
-  }
-
-  if (lead.prerequisites.blockedByFlags) {
-    for (const flag of lead.prerequisites.blockedByFlags) {
-      if (flags.includes(flag)) {
-        return { available: false, reason: `Blocked by flag: ${flag}` };
-      }
-    }
-  }
-
-  if (lead.prerequisites.timeWindow) {
-    const { after, before } = lead.prerequisites.timeWindow;
-
-    if (after) {
-      if (gameTime.day < after.day || (gameTime.day === after.day && gameTime.hour < after.hour)) {
-        return {
-          available: false,
-          reason: `Not yet available (after Day ${after.day}, ${after.hour}:00)`,
-        };
-      }
-    }
-
-    if (before) {
-      if (
-        gameTime.day > before.day ||
-        (gameTime.day === before.day && gameTime.hour >= before.hour)
-      ) {
-        return {
-          available: false,
-          reason: `No longer available (before Day ${before.day}, ${before.hour}:00)`,
-        };
-      }
-    }
-  }
-
-  return { available: true };
-}
-
-/**
  * Suggest lead opportunity tool definition
  */
 export const suggestLeadOpportunityTool = defineSharedTool({
@@ -184,7 +129,7 @@ export const suggestLeadOpportunityTool = defineSharedTool({
       for (const lead of situation.outgoingLeads || []) {
         if (lead.targetSituationId === input.targetSituationId) {
           const isDiscovered = discoveredIds.includes(lead.id);
-          const prereqCheck = checkPrerequisites(lead, session.flags, session.gameTime);
+          const prereqCheck = checkPrerequisites(lead.prerequisites, session);
 
           leadsToTarget.push({
             lead,

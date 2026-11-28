@@ -6,7 +6,8 @@
 
 import { z } from "zod";
 import { defineSharedTool } from "@mythxengine/types";
-import { SIGNIFICANCE_LEVELS, getClues, checkPrerequisites } from "./types.js";
+import { SIGNIFICANCE_LEVELS, getClues } from "./types.js";
+import { checkPrerequisites } from "../shared/prerequisites.js";
 
 /**
  * Input schema for get_unrevealed_clues
@@ -65,10 +66,15 @@ export const getUnrevealedCluesTool = defineSharedTool({
     let filtered = clues.filter((c) => !c.revealed);
 
     // Check prerequisites
-    filtered = filtered.filter((c) => {
-      const check = checkPrerequisites(c, session.flags, session.gameTime, investigations);
-      return check.available;
-    });
+    const evidenceIds = investigations.flatMap((i) => i.evidence.map((e) => e.id));
+    filtered = filtered.filter(
+      (c) =>
+        checkPrerequisites(c.prerequisites, {
+          flags: session.flags,
+          gameTime: session.gameTime,
+          evidenceIds,
+        }).available
+    );
 
     // Apply filters
     if (input.significance) {
