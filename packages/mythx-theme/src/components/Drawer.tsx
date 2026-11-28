@@ -8,8 +8,9 @@
  *
  * Animation comes from the existing dialog motion variants
  * (`slideTop/Bottom/Left/Right`), so the timing matches everything else
- * in the lib. Sets `aria-modal="true"` and traps Escape; click on the
- * overlay closes by default.
+ * in the lib. Sets `aria-modal="true"` and traps focus while open, on the
+ * same module-level trap stack as `Dialog`: Escape closes only the
+ * topmost stacked modal surface. Click on the overlay closes by default.
  *
  * @example
  * <Drawer
@@ -39,6 +40,7 @@ import {
 } from "../motion/variants/dialog.js";
 import { useReducedMotion } from "../motion/hooks/useReducedMotion.js";
 import { useMotionRuntime } from "../motion-runtime/index.js";
+import { useFocusTrap } from "./focus-trap.js";
 
 const drawerClassVariants = cva(
   [
@@ -133,14 +135,20 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
     const shouldReduceMotion = useReducedMotion();
     const runtime = useMotionRuntime();
 
-    React.useEffect(() => {
-      if (!open || !closeOnEscape || !onClose) return;
-      const handler = (e: KeyboardEvent) => {
-        if (e.key === "Escape") onClose();
-      };
-      window.addEventListener("keydown", handler);
-      return () => window.removeEventListener("keydown", handler);
-    }, [open, closeOnEscape, onClose]);
+    // Internal handle on the surface for the focus trap, composed with the
+    // forwarded ref so consumers still get the node.
+    const surfaceRef = React.useRef<HTMLDivElement | null>(null);
+    const composedRef = React.useCallback(
+      (node: HTMLDivElement | null) => {
+        surfaceRef.current = node;
+        if (typeof ref === "function") ref(node);
+        else if (ref) ref.current = node;
+      },
+      [ref]
+    );
+    // Escape goes through the shared trap stack: only the topmost modal
+    // (e.g. a Dialog opened over this drawer) closes on one press (#1015).
+    useFocusTrap(surfaceRef, open, undefined, closeOnEscape && onClose ? onClose : undefined);
 
     const composedClass = cn(drawerClassVariants({ side, size, className }));
 
@@ -166,7 +174,7 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
           )}
           <div
             key="drawer-surface"
-            ref={ref}
+            ref={composedRef}
             role="dialog"
             aria-modal="true"
             className={composedClass}
@@ -206,7 +214,7 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
             )}
             <MotionDiv
               key="drawer-surface"
-              ref={ref}
+              ref={composedRef}
               role="dialog"
               aria-modal="true"
               variants={drawerMotion}
