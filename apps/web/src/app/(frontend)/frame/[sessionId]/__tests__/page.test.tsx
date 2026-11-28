@@ -290,6 +290,36 @@ it("claims the session's identity once when history answers 401, then reads it a
   expect(fetcher).toHaveBeenCalledWith("/api/sessions/session-a/token", expect.anything());
 });
 
+it("shares one identity claim when the frame and history both answer 401", async () => {
+  let claimed = false;
+  let frameReads = 0;
+  const claims: RequestInit[] = [];
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/token")) {
+      claims.push(init);
+      claimed = true;
+      return Promise.resolve(response({ ok: true }));
+    }
+    const denied = response({ error: "Not authenticated" }, 401);
+    if (url.endsWith("/history")) {
+      return Promise.resolve(claimed ? response({ frames: [frame(2)] }) : denied);
+    }
+    if (url.endsWith("/frame")) {
+      frameReads++;
+      return Promise.resolve(claimed ? response({ frame: frame(2) }) : denied);
+    }
+    return Promise.resolve(response({ frame: frame(2) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  expect(await screen.findByText("TURN 2")).toBeInTheDocument();
+  expect(frameReads).toBe(2);
+  expect(claims).toHaveLength(1);
+  expect(claims[0]!.method).toBe("POST");
+});
+
 it("restores a committed turn after its POST response is dropped", async () => {
   let live = frame(2);
   let posts = 0;

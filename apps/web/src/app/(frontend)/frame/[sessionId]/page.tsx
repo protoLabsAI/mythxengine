@@ -353,11 +353,34 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         setLoadError(null);
       }
 
-      const getFrame = async (): Promise<{ frame: GameFrame; reviewToken: string }> => {
-        const response = await fetch(`/api/sessions/${sessionId}/frame`, {
+      // GET /frame and GET /frame/history need this session's identity
+      // cookie. A session opened on this device without one (another
+      // browser, a cleared cookie, the cookie held for a different session)
+      // claims the host seat once per refresh — the same claim the lobby
+      // makes — shared by both reads, which then read again.
+      let claim: Promise<boolean> | null = null;
+      const claimIdentity = (): Promise<boolean> => {
+        claim ??= fetch(`/api/sessions/${sessionId}/token`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "",
           signal: refresh.signal,
-          cache: "no-store",
-        });
+        }).then((response) => response.ok);
+        return claim;
+      };
+      const readAsSession = async (read: () => Promise<Response>): Promise<Response> => {
+        const response = await read();
+        if (response.status !== 401) return response;
+        return (await claimIdentity()) ? read() : response;
+      };
+
+      const getFrame = async (): Promise<{ frame: GameFrame; reviewToken: string }> => {
+        const response = await readAsSession(() =>
+          fetch(`/api/sessions/${sessionId}/frame`, {
+            signal: refresh.signal,
+            cache: "no-store",
+          })
+        );
         const body = (await response.json().catch(() => null)) as unknown;
         if (!response.ok) throw new Error(responseMessage(response.status, body));
         const candidate =
@@ -380,20 +403,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
             signal: refresh.signal,
             cache: "no-store",
           });
-        let response = await readHistory();
-        if (response.status === 401) {
-          // History needs this session's identity cookie. A session opened
-          // on this device without one (another browser, a cleared cookie,
-          // the cookie held for a different session) claims the host seat
-          // once — the same claim the lobby makes — then reads again.
-          const claim = await fetch(`/api/sessions/${sessionId}/token`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: "",
-            signal: refresh.signal,
-          });
-          if (claim.ok) response = await readHistory();
-        }
+        const response = await readAsSession(readHistory);
         const body = (await response.json().catch(() => null)) as unknown;
         if (!response.ok) throw new Error(responseMessage(response.status, body));
         const entries =
