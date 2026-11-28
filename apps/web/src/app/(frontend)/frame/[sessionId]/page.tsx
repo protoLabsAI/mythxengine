@@ -134,11 +134,13 @@ function artOutcomeOf(event: BusEvent): { frameId: string; image: GameFrame["ima
 }
 
 /** GET /frame's paused-turn decision (#863 Phase 1, S3c). */
-const PendingDecisionSchema = z.object({
-  requestId: z.string(),
-  awaiting: FrameAwaitingSchema,
-  beats: z.array(GameFrameSchema).min(1),
-});
+const PendingDecisionSchema = z
+  .object({
+    requestId: z.string(),
+    awaiting: FrameAwaitingSchema,
+    beats: z.array(GameFrameSchema).min(1),
+  })
+  .strict();
 
 /** GET /frame/history's beats map: turn number (as a JSON key) → that turn's beats. */
 const HistoryBeatsSchema = z.record(z.string(), z.array(GameFrameSchema).min(1));
@@ -519,11 +521,14 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         // so it stands in for the live frame (as the paused POST's did).
         const pending = PendingDecisionSchema.safeParse(candidate.pending);
         if (!pending.success) throw new Error("THE SAVED FRAME COULD NOT BE READ");
-        const awaitingBeat = pending.data.beats[pending.data.beats.length - 1];
+        // `pending.awaiting` is the decision the server waits on; the last
+        // beat carries it too, and the panel reads it from there.
+        const { awaiting, beats: pausedBeats } = pending.data;
+        const awaitingBeat: GameFrame = { ...pausedBeats[pausedBeats.length - 1], awaiting };
         return {
           frame: awaitingBeat,
           reviewToken: candidate.reviewToken,
-          beats: pending.data.beats,
+          beats: [...pausedBeats.slice(0, -1), awaitingBeat],
         };
       };
 
@@ -996,6 +1001,20 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           requestIdRef.current = null;
           await refreshAuthoritative();
           await inspectSessionRecovery();
+          return false;
+        }
+        if (r.status === 409 && responseCode(body) === "FRAME_DECISION_PENDING") {
+          // A turn paused at DECIDE (this tab missed it — another tab, or a
+          // dropped response) owns the next turn. Nothing ran; re-read the
+          // live frame so the decision panel takes the input's place. The
+          // draft stays for after the decision.
+          busyRef.current = false;
+          setBusy(false);
+          setPendingPlayerLine(null);
+          resetStream();
+          persistPendingTurn(null);
+          requestIdRef.current = null;
+          await refreshAuthoritative();
           return false;
         }
         const result = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
