@@ -730,6 +730,41 @@ describe("Command — standalone input accessible name (#1035)", () => {
   });
 });
 
+describe("CommandDialog — accessible name", () => {
+  const items: CommandItem[] = [{ label: "Roll", onSelect: () => {} }];
+
+  it('defaults both the dialog and the palette input to "Command palette"', () => {
+    render(<CommandDialog open onClose={() => {}} items={items} />);
+    expect(screen.getByRole("dialog", { name: "Command palette" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Command palette" })).toBeTruthy();
+  });
+
+  it("honours aria-label on both the dialog and the palette input", () => {
+    render(<CommandDialog open onClose={() => {}} items={items} aria-label="Jump to" />);
+    expect(screen.getByRole("dialog", { name: "Jump to" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Jump to" })).toBeTruthy();
+  });
+
+  it("honours aria-labelledby on both the dialog and the palette input (no default label overrides it)", () => {
+    render(
+      <>
+        <h2 id="palette-heading">Quick actions</h2>
+        <CommandDialog
+          open
+          onClose={() => {}}
+          items={items}
+          aria-labelledby="palette-heading"
+        />
+      </>
+    );
+    const dialog = screen.getByRole("dialog", { name: "Quick actions" });
+    expect(dialog.getAttribute("aria-labelledby")).toBe("palette-heading");
+    expect(dialog.hasAttribute("aria-label")).toBe(false);
+    const input = screen.getByRole("combobox", { name: "Quick actions" });
+    expect(input.hasAttribute("aria-label")).toBe(false);
+  });
+});
+
 describe("Combobox — abandoned-edit blur semantics", () => {
   it("Tab-out with an edited draft reverts to the selected label; value unchanged, no onValueChange", async () => {
     const user = userEvent.setup();

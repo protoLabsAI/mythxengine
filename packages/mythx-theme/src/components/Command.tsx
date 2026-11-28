@@ -384,8 +384,12 @@ export interface CommandDialogProps extends Omit<
   CommandBaseProps,
   "autoFocus" | "bordered" | "className"
 > {
-  /** Names both the dialog and the palette. Default "Command palette". */
+  /**
+   * Names both the dialog and the palette. Default "Command palette" —
+   * applied only when `aria-labelledby` is absent.
+   */
   "aria-label"?: string;
+  /** ID of an element that names both the dialog and the palette. */
   "aria-labelledby"?: string;
 
   /** Controlled open state. */
@@ -419,9 +423,16 @@ export function CommandDialog({
   closeOnSelect = true,
   onItemSelect,
   dialogClassName,
-  "aria-label": ariaLabel = "Command palette",
+  "aria-label": ariaLabelProp,
+  "aria-labelledby": ariaLabelledBy,
   ...commandProps
 }: CommandDialogProps) {
+  // `aria-labelledby` wins over `aria-label` in name computation, so the
+  // "Command palette" default applies only when no labelledby is given.
+  const ariaLabel = ariaLabelProp ?? (ariaLabelledBy ? undefined : "Command palette");
+  const accessibleName: CommandAccessibleName = ariaLabelledBy
+    ? { "aria-labelledby": ariaLabelledBy, "aria-label": ariaLabel }
+    : { "aria-label": ariaLabel ?? "Command palette" };
   return (
     <Dialog
       open={open}
@@ -429,6 +440,7 @@ export function CommandDialog({
       size="lg"
       variant="primary"
       aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       className={cn("p-0", dialogClassName)}
     >
       {/* No `autoFocus` here: the Dialog focus trap provides initial
@@ -437,7 +449,7 @@ export function CommandDialog({
           — document.activeElement would already be inside the dialog. */}
       <Command
         {...commandProps}
-        aria-label={ariaLabel}
+        {...accessibleName}
         bordered={false}
         onItemSelect={(item) => {
           onItemSelect?.(item);
