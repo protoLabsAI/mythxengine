@@ -340,3 +340,68 @@ describe("EntityImageEditModal", () => {
     });
   });
 });
+
+describe("EntityImageEditModal on GlyphKit Dialog (#998)", () => {
+  function renderOpen(onClose: () => void) {
+    return render(
+      <EntityImageEditModal
+        open
+        onClose={onClose}
+        worldId="w1"
+        entityType="npcs"
+        entityId="captain-ravens"
+        entityName="Captain Ravens"
+      />
+    );
+  }
+
+  it("is a labelled modal dialog centred by Dialog, with initial focus on the close button", async () => {
+    renderOpen(() => {});
+    const dialog = screen.getByRole("dialog", { name: "Edit image — Captain Ravens" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog.className).toContain("m-auto");
+    expect(dialog.className).not.toMatch(/translate|shadow-2xl/);
+    await waitFor(() => {
+      expect(within(dialog).getByRole("button", { name: /^close$/i })).toHaveFocus();
+    });
+  });
+
+  it("closes on Escape but not on an overlay click", async () => {
+    const onClose = vi.fn();
+    renderOpen(onClose);
+    const dialog = screen.getByRole("dialog");
+    const overlay = dialog.previousElementSibling;
+    expect(overlay).not.toBeNull();
+    if (overlay) fireEvent.click(overlay);
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("ignores Escape while a generation is in flight", async () => {
+    let release: (res: Response) => void = () => {};
+    setupFetch(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        })
+    );
+    const onClose = vi.fn();
+    renderOpen(onClose);
+
+    fireEvent.click(screen.getByRole("button", { name: /^generate/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /generating/i })).toBeDisabled();
+    });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+
+    release(jsonResponse({ imageUrl: "/x.png", mediaId: "m1" }));
+    await waitFor(() => {
+      expect(screen.getByAltText(/preview/i)).toBeInTheDocument();
+    });
+  });
+});

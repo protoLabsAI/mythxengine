@@ -16,7 +16,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PixelDialog, PixelButton } from "@mythxengine/glyphkit/motion";
+import { PixelButton } from "@mythxengine/glyphkit/motion";
+import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@mythxengine/glyphkit";
 import { LicenseError } from "@mythxengine/license-kit";
 import { activateLicense } from "@/hooks/useLicense";
 import { cn } from "@/lib/utils";
@@ -65,13 +66,10 @@ export function LicenseActivationModal({
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Focus the input on open (but not when initialToken is present —
-  // the auto-submit path takes over).
-  useEffect(() => {
-    if (open && !initialToken) {
-      // Defer to next frame so the dialog is mounted.
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
-  }, [open, initialToken]);
+  // the auto-submit path takes over and the dialog's default initial
+  // focus applies). Dialog's focus trap moves focus here on open and
+  // returns it to the opener on close.
+  const initialFocusRef = initialToken ? undefined : inputRef;
 
   // Reset state when reopened so a previous error doesn't linger.
   // Always clear the token field too — the prior path (only setting
@@ -141,118 +139,110 @@ export function LicenseActivationModal({
   }, [open, initialToken, status.kind, submit]);
 
   return (
-    <PixelDialog
+    <Dialog
       open={open}
       onClose={onClose}
       aria-label="Activate license"
-      variant="scale"
-      className="max-w-lg"
+      motion="scale"
+      size="md"
+      variant="primary"
+      initialFocusRef={initialFocusRef}
     >
-      <div className="bg-[var(--surface-elevated)] border-2 border-[var(--accent)]/40">
-        {/* Header */}
-        <div
-          className={cn("px-4 py-2 border-b-2 border-[var(--accent)]/30", "bg-[var(--primary)]/15")}
-        >
-          <h2
-            className={cn(
-              "font-pixel text-[length:var(--typo-heading)]",
-              "uppercase tracking-wider text-[var(--accent)]"
-            )}
-          >
-            Activate License
-          </h2>
-        </div>
-
-        {/* Body */}
-        <div className="px-4 py-4 space-y-3">
-          {status.kind === "success" ? (
-            <SuccessPanel info={status.info} onClose={onClose} />
-          ) : (
-            <>
-              <p className="text-[length:var(--typo-body)] text-[var(--foreground)] leading-relaxed">
-                Paste the license token from your purchase email below.
-              </p>
-
-              <textarea
-                ref={inputRef}
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                disabled={status.kind === "verifying"}
-                placeholder="v1.…"
-                rows={3}
-                className={cn(
-                  "w-full font-pixel text-[10px]",
-                  "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
-                  "text-[var(--foreground)] placeholder:text-[var(--foreground-muted)]/50",
-                  "p-2 resize-none rounded-none",
-                  "focus:outline-none focus:border-[var(--accent)]",
-                  "disabled:opacity-60"
-                )}
-                aria-label="License token"
-                aria-invalid={status.kind === "error"}
-                aria-describedby={status.kind === "error" ? "license-error" : undefined}
-              />
-
-              {status.kind === "error" && (
-                <div
-                  id="license-error"
-                  role="alert"
-                  className={cn(
-                    "px-3 py-2 border-2",
-                    "border-[var(--destructive)]/50 bg-[var(--destructive)]/10",
-                    "text-[length:var(--typo-body)] text-[var(--destructive)]"
-                  )}
-                >
-                  <div className="font-pixel uppercase tracking-wider text-[8px] mb-1">
-                    {status.code ? `Error · ${status.code}` : "Error"}
-                  </div>
-                  <div>{status.message}</div>
-                </div>
-              )}
-            </>
+      <DialogHeader>
+        <DialogTitle
+          className={cn(
+            "text-[length:var(--typo-heading)]",
+            "uppercase tracking-wider text-[var(--accent)]"
           )}
-        </div>
+        >
+          Activate License
+        </DialogTitle>
+      </DialogHeader>
 
-        {/* Footer */}
-        {status.kind !== "success" && (
-          <div
-            className={cn(
-              "px-4 py-3 border-t-2 border-[var(--accent)]/20",
-              "flex items-center justify-end gap-2"
-            )}
-          >
-            {showDemoEscape && (
-              <PixelButton
-                variant="ghost"
-                onClick={onClose}
-                disabled={status.kind === "verifying"}
-                className="px-3 py-1.5 font-pixel text-[length:var(--typo-body)]"
-              >
-                Try the demo
-              </PixelButton>
-            )}
-            {!showDemoEscape && (
-              <PixelButton
-                variant="ghost"
-                onClick={onClose}
-                disabled={status.kind === "verifying"}
-                className="px-3 py-1.5 font-pixel text-[length:var(--typo-body)]"
-              >
-                Cancel
-              </PixelButton>
-            )}
-            <PixelButton
-              variant="pixel"
-              onClick={() => void submit()}
+      {/* Body */}
+      <DialogBody className="space-y-3">
+        {status.kind === "success" ? (
+          <SuccessPanel info={status.info} onClose={onClose} />
+        ) : (
+          <>
+            <p className="text-[length:var(--typo-body)] text-[var(--foreground)] leading-relaxed">
+              Paste the license token from your purchase email below.
+            </p>
+
+            <textarea
+              ref={inputRef}
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
               disabled={status.kind === "verifying"}
-              className="px-4 py-1.5 font-pixel text-[length:var(--typo-body)]"
-            >
-              {status.kind === "verifying" ? "Verifying…" : "Activate"}
-            </PixelButton>
-          </div>
+              placeholder="v1.…"
+              rows={3}
+              className={cn(
+                "w-full font-pixel text-[10px]",
+                "bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30",
+                "text-[var(--foreground)] placeholder:text-[var(--foreground-muted)]/50",
+                "p-2 resize-none rounded-none",
+                "focus:outline-none focus:border-[var(--accent)]",
+                "disabled:opacity-60"
+              )}
+              aria-label="License token"
+              aria-invalid={status.kind === "error"}
+              aria-describedby={status.kind === "error" ? "license-error" : undefined}
+            />
+
+            {status.kind === "error" && (
+              <div
+                id="license-error"
+                role="alert"
+                className={cn(
+                  "px-3 py-2 border-2",
+                  "border-[var(--destructive)]/50 bg-[var(--destructive)]/10",
+                  "text-[length:var(--typo-body)] text-[var(--destructive)]"
+                )}
+              >
+                <div className="font-pixel uppercase tracking-wider text-[8px] mb-1">
+                  {status.code ? `Error · ${status.code}` : "Error"}
+                </div>
+                <div>{status.message}</div>
+              </div>
+            )}
+          </>
         )}
-      </div>
-    </PixelDialog>
+      </DialogBody>
+
+      {/* Footer */}
+      {status.kind !== "success" && (
+        <DialogFooter>
+          {showDemoEscape && (
+            <PixelButton
+              variant="ghost"
+              onClick={onClose}
+              disabled={status.kind === "verifying"}
+              className="px-3 py-1.5 font-pixel text-[length:var(--typo-body)]"
+            >
+              Try the demo
+            </PixelButton>
+          )}
+          {!showDemoEscape && (
+            <PixelButton
+              variant="ghost"
+              onClick={onClose}
+              disabled={status.kind === "verifying"}
+              className="px-3 py-1.5 font-pixel text-[length:var(--typo-body)]"
+            >
+              Cancel
+            </PixelButton>
+          )}
+          <PixelButton
+            variant="pixel"
+            onClick={() => void submit()}
+            disabled={status.kind === "verifying"}
+            className="px-4 py-1.5 font-pixel text-[length:var(--typo-body)]"
+          >
+            {status.kind === "verifying" ? "Verifying…" : "Activate"}
+          </PixelButton>
+        </DialogFooter>
+      )}
+    </Dialog>
   );
 }
 
