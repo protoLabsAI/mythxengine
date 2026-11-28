@@ -15,7 +15,9 @@
  * The answer (choice + tool output) is written to pendingTurn before NARRATE
  * runs. If narration fails, the turn stays paused but answered: a later
  * request for the same decision — any requestId — resumes over the stored
- * output and runs no tool, and a different choice is refused (409).
+ * output and runs no tool, and a different choice is refused (409). An
+ * accept runs no tool, so a recorded accept keeps the paused beats as they
+ * were (offer intact) and may still be replaced by a push or resist.
  */
 import { getFitd, type RulesContext } from "@mythxengine/engine";
 import {
@@ -175,11 +177,17 @@ export async function runFrameDecision(
 
   // Answered before, but NARRATE never committed: the tool already ran and
   // its result is stored with the answer. Resume over it rather than
-  // spending (or refunding) a second time.
-  if (pending.answer) {
+  // spending (or refunding) a second time. A stored accept ran no tool, so a
+  // push or resist replacing it falls through and runs its tool.
+  if (pending.answer && (pending.answer.choice !== "accept" || input.choice === "accept")) {
     options.onExecutionStart?.();
     const toolResult = pending.answer.toolResult;
-    return resumePendingTurn(session!, pending, toolResult ? [toolResult] : [], {
+    // A stored accept keeps the paused beats as they were; answer them now.
+    const resumed =
+      pending.answer.choice === "accept"
+        ? { ...answeredPendingTurn(pending, "accept", session!, undefined), answer: pending.answer }
+        : pending;
+    return resumePendingTurn(session!, resumed, toolResult ? [toolResult] : [], {
       turnPort: options.turnPort,
       signal: options.signal,
       writeFence: options.writeFence,
@@ -268,12 +276,16 @@ export async function runFrameDecision(
   // Record the answer before NARRATE runs, in a revision-checked write under
   // the decision's fence: if narration fails the turn stays paused but
   // answered, and a later request resumes it without re-running the tool.
+  // An accept is recorded over the beats as they were, offer intact, so a
+  // push or resist can still replace it (it ran no tool).
+  const record: PendingTurn =
+    input.choice === "accept" ? { ...pending, answer: { choice: "accept" } } : answered;
   await ctx.sessions.mutate(sessionId, (current) => {
     const stored = current.worldState?.pendingTurn;
     if (
       stored?.requestId !== pending.requestId ||
       stored.awaiting.decisionId !== input.decisionId ||
-      stored.answer
+      stored.answer?.choice !== pending.answer?.choice
     ) {
       throw new FrameRequestError(
         "That decision is no longer waiting on this session. Reload before acting.",
@@ -281,7 +293,7 @@ export async function runFrameDecision(
         "FRAME_DECISION_STALE"
       );
     }
-    current.worldState = { ...(current.worldState ?? {}), pendingTurn: answered };
+    current.worldState = { ...(current.worldState ?? {}), pendingTurn: record };
   });
   return resumePendingTurn(fresh, answered, extra, {
     turnPort: options.turnPort,

@@ -20,7 +20,7 @@ import {
   type SessionState,
 } from "@mythxengine/types";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
-import { pushRollTool } from "@mythxengine/tools";
+import { pushRollTool, resistConsequenceTool } from "@mythxengine/tools";
 import { issueSessionToken, SESSION_COOKIE_NAME } from "@/lib/session-token";
 
 const fixture = await vi.hoisted(async () => {
@@ -401,6 +401,23 @@ describe("POST /frame/turn/decision", () => {
       expect(session.characters.hero.stress?.current).toBe(2);
     });
 
+    it("resist after the failed push is still a 409 that changes nothing", async () => {
+      const { pending, push } = await pushWithFailedNarrate();
+      const before = stored();
+
+      const model = scriptedModel([]);
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "resist",
+      });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: "FRAME_DECISION_MISMATCH" });
+      expect(push).not.toHaveBeenCalled();
+      expect(model.doStreamCalls).toHaveLength(0);
+      expect(stored()).toEqual(before);
+    });
+
     it("a different choice for the answered decision is a 409 that changes nothing", async () => {
       const { pending, push } = await pushWithFailedNarrate();
       const before = stored();
@@ -416,6 +433,133 @@ describe("POST /frame/turn/decision", () => {
       expect(push).not.toHaveBeenCalled();
       expect(model.doStreamCalls).toHaveLength(0);
       expect(stored()).toEqual(before);
+    });
+  });
+
+  describe("a NARRATE failure after an accept (#1053)", () => {
+    /** Accept, with NARRATE failing; then clear the recovery hold as a reviewer would. */
+    async function acceptWithFailedNarrate(script: ScriptStep[]) {
+      const pending = await pauseTurn(script);
+      const failedRequestId = randomUUID();
+      // No scripted step: the model throws on the narration call.
+      scriptedModel([]);
+      const failed = await decide({
+        requestId: failedRequestId,
+        decisionId: pending.awaiting.decisionId,
+        choice: "accept",
+      });
+      expect(failed.status).toBe(500);
+      expect(await failed.json()).toMatchObject({ code: "FRAME_RECOVERY_REQUIRED" });
+
+      const afterFailure = stored();
+      const answered = PendingTurnSchema.parse(afterFailure.worldState.pendingTurn);
+      expect(answered.answer).toEqual({ choice: "accept" });
+      // Accept ran no tool: the paused beats keep their offer.
+      expect(answered.beats).toEqual(pending.beats);
+
+      const { revision } = getDb(fixture.dbPath)
+        .prepare("SELECT revision FROM sessions WHERE id = ?")
+        .get(sessionId) as { revision: number };
+      expect(
+        await getFrameTurnRequestManager().resolveSessionRecovery({
+          sessionId,
+          recoveryId: failedRequestId,
+          reviewToken: `session-revision:${revision}`,
+          frameId: "",
+          turn: 0,
+        })
+      ).toBe("resolved");
+      return { pending, before: afterFailure };
+    }
+
+    it("a new accept request resumes and commits, spending nothing", async () => {
+      const { pending, before } = await acceptWithFailedNarrate([roll(), {}]);
+      const push = vi.spyOn(pushRollTool, "handler");
+      onTestFinished(() => push.mockRestore());
+
+      const model = scriptedModel([{ text: "The pick snaps, at last." }]);
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "accept",
+      });
+      expect(response.status).toBe(200);
+      const { frame, beats } = (await response.json()) as { frame: GameFrame; beats: GameFrame[] };
+      expect(push).not.toHaveBeenCalled();
+      expect(narratePrompt(model)).not.toContain("push_roll");
+      expect(frame.narration).toBe("The pick snaps, at last.");
+      expect(beats.map((b) => b.beatKind)).toEqual(["outcome", "narration"]);
+      expect(beats[0].resolution).toMatchObject({
+        tier: pending.beats[0].resolution!.tier,
+        pushAvailable: false,
+      });
+      expect(beats[0].resolution?.pushed).toBeUndefined();
+
+      const session = stored();
+      expect(session.worldState).not.toHaveProperty("pendingTurn");
+      expect(session.worldState.frameTurn).toBe(pending.turn);
+      expect(session.characters.hero.stress).toEqual(before.characters.hero.stress);
+      expect(session.rng).toEqual(before.rng);
+    });
+
+    it("a push with a new request replaces the accept and runs push_roll", async () => {
+      const { pending } = await acceptWithFailedNarrate([roll(), {}]);
+      expect(pending.awaiting.kind).toBe("push");
+      const original = pending.beats.at(-1)!.resolution!;
+      const push = vi.spyOn(pushRollTool, "handler");
+      onTestFinished(() => push.mockRestore());
+
+      const model = scriptedModel([{ text: "Marlowe thinks better of it and leans in." }]);
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "push",
+      });
+      expect(response.status).toBe(200);
+      const { frame, beats } = (await response.json()) as { frame: GameFrame; beats: GameFrame[] };
+      expect(push).toHaveBeenCalledTimes(1);
+      expect(narratePrompt(model)).toContain("push_roll");
+      expect(frame.narration).toBe("Marlowe thinks better of it and leans in.");
+      const pushed = beats[0].resolution!;
+      expect(pushed.pushed).toMatchObject({ stressCost: 2 });
+      expect(pushed.roll.total).toBe(original.roll.total + pushed.pushed!.bonus);
+
+      const session = stored();
+      expect(session.worldState).not.toHaveProperty("pendingTurn");
+      expect(session.worldState.frameTurn).toBe(pending.turn);
+      expect(session.characters.hero.stress?.current).toBe(2);
+    });
+
+    it("a resist with a new request replaces the accept and runs resist_consequence", async () => {
+      const { pending, before } = await acceptWithFailedNarrate([loadCombat, roll(), harm(), {}]);
+      expect(pending.awaiting.kind).toBe("resist");
+      const damage = pending.beats.at(-1)!.resolution!.resistable?.damage;
+      expect(damage).toBeGreaterThanOrEqual(1);
+      const resist = vi.spyOn(resistConsequenceTool, "handler");
+      onTestFinished(() => resist.mockRestore());
+
+      const model = scriptedModel([{ text: "Marlowe rolls with the blow after all." }]);
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "resist",
+      });
+      expect(response.status).toBe(200);
+      const { beats } = (await response.json()) as { beats: GameFrame[] };
+      expect(narratePrompt(model)).toContain("resist_consequence");
+      expect(beats[0].resolution?.resistable).toBeUndefined();
+
+      const session = stored();
+      expect(session.worldState).not.toHaveProperty("pendingTurn");
+      expect(session.characters.hero.stress?.current).toBeGreaterThan(
+        before.characters.hero.stress?.current ?? 0
+      );
+      // The stored accept kept the offer intact, so the resist still pays for
+      // the harm RESOLVE already applied.
+      expect(resist).toHaveBeenCalledTimes(1);
+      expect(resist.mock.calls[0][0]).toMatchObject({
+        damage: { amount: Math.round(damage!), alreadyApplied: true },
+      });
     });
   });
 

@@ -15,7 +15,8 @@
  * same revision-checked attempt as the frame, so a reload lands back on the
  * decision. `answer` is present once the decision was answered (its tool ran)
  * but NARRATE has not committed the turn, so the client knows the decision is
- * already taken and only the recorded choice can resume it. A stored pendingTurn that fails its schema is logged and omitted.
+ * already taken and only the recorded choice can resume it (a recorded accept,
+ * which ran no tool, may still be replaced by a push or resist). A stored pendingTurn that fails its schema is logged and omitted.
  */
 
 import { NextResponse } from "next/server";

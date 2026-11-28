@@ -73,7 +73,8 @@ export type FrameDecisionChoice = "push" | "resist" | "accept";
  * the decision id is not the one the turn waits on (unknown, or already
  * answered), or the choice is not the offer's: a push answers only a push
  * offer, a resist only a resist offer; accept answers either. A turn whose
- * answer is recorded (its narration failed) takes only that same answer.
+ * push or resist answer is recorded (its narration failed) takes only that
+ * same answer; a recorded accept may be replaced, since it ran no tool.
  */
 export function assertFrameDecision(
   session: SessionState | null,
@@ -100,9 +101,11 @@ export function assertFrameDecision(
       "FRAME_DECISION_MISMATCH"
     );
   }
-  // Answered already, but its narration never committed: only the same
-  // answer may resume it — the choice's tool has already run.
-  if (pending.answer && pending.answer.choice !== choice) {
+  // Answered already, but its narration never committed. A push or resist
+  // answer locks the decision — its tool has already run, so only the same
+  // answer may resume it. An accept ran no tool and spent nothing, so a push
+  // or resist may still replace it.
+  if (pending.answer && pending.answer.choice !== "accept" && pending.answer.choice !== choice) {
     throw new FrameRequestError(
       `This decision was already answered with "${pending.answer.choice}"; "${choice}" cannot replace it.`,
       409,
