@@ -305,6 +305,15 @@ function responseMessage(status: number, body: unknown): string {
   return "THE TURN COULD NOT BE COMPLETED";
 }
 
+/** Why the identity claim (POST /token) failed, when it wasn't an ownership refusal. */
+function claimFailureMessage(status: number): string {
+  // The token route answers 404 for a missing session and for one still in
+  // setup (no human host to claim yet).
+  if (status === 404) return "THIS RUN HAS NO PLAYER YET OR NO LONGER EXISTS";
+  // A 5xx or a failed request is transient: the load can be retried.
+  return "THE RUN COULD NOT BE LOADED — TRY AGAIN";
+}
+
 function decisionErrorMessage(status: number, body: unknown): string {
   if (status === 503) return "THE GM SERVICE IS UNAVAILABLE — CHECK SETTINGS AND TRY AGAIN";
   if (responseCode(body) === "FRAME_BUSY") return "ANOTHER FRAME CHANGE IS STILL IN PROGRESS";
@@ -486,20 +495,30 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       // browser, a cleared cookie, the cookie held for a different session)
       // claims the host seat once per refresh — the same claim the lobby
       // makes — shared by both reads, which then read again.
-      let claim: Promise<boolean> | null = null;
-      const claimIdentity = (): Promise<boolean> => {
+      // The claim resolves to the token route's status (0 when the request
+      // itself failed), so a refused claim and a transient one read apart.
+      let claim: Promise<number> | null = null;
+      const claimIdentity = (): Promise<number> => {
         claim ??= fetch(`/api/sessions/${sessionId}/token`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: "",
           signal: refresh.signal,
-        }).then((response) => response.ok);
+        }).then(
+          (response) => response.status,
+          () => 0
+        );
         return claim;
       };
       const readAsSession = async (read: () => Promise<Response>): Promise<Response> => {
         const response = await read();
         if (response.status !== 401) return response;
-        return (await claimIdentity()) ? read() : response;
+        const claimStatus = await claimIdentity();
+        // Claimed: a re-read that still answers 401 names the foreign run.
+        if (claimStatus >= 200 && claimStatus < 300) return read();
+        // Refused for ownership: the original 401 names the foreign run.
+        if (claimStatus === 401 || claimStatus === 403) return response;
+        throw new Error(claimFailureMessage(claimStatus));
       };
 
       type LiveRead = { frame: GameFrame; reviewToken: string; beats?: GameFrame[] };
