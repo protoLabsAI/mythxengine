@@ -11,12 +11,18 @@
  * Framer-free: segments are plain DOM, the doom pulse uses the
  * `animate-pixel-pulse` utility keyframe, and the pie arc animates with a
  * stepped CSS transition.
+ *
+ * Cost preview (`preview`): the segments a pending choice would fill render
+ * dashed in `--warning` (`--error` when the choice runs the clock past
+ * `total`) with the same stepped pulse; reduced motion and paused clocks
+ * keep the dashed preview static.
  */
 
 "use client";
 
 import * as React from "react";
 import { cn } from "../lib/cn.js";
+import { useReducedMotion } from "../motion/hooks/useReducedMotion.js";
 
 /** Redacted label served for hidden clocks (matches the frame executor). */
 export const REDACTED_CLOCK_LABEL = "▓▓▓▓▓";
@@ -47,6 +53,16 @@ export interface SegmentClockProps extends Omit<React.HTMLAttributes<HTMLDivElem
    * withheld, segments render unknown — an ominous unnamed advance.
    */
   redacted?: boolean;
+  /**
+   * Cost preview: the next `preview` segments after `filled` render in an
+   * "about to fill" style (dashed `--warning` outline, stepped flash). When
+   * filled + preview exceeds `total`, the root sets
+   * `data-preview-overflow="true"` and the preview segments render in
+   * `--error`. The root carries `data-preview-count`. The flash is static
+   * under `prefers-reduced-motion` and on paused clocks. Redacted clocks
+   * ignore it. Omit (or pass 0) for a plain clock — markup is unchanged.
+   */
+  preview?: number;
   /** Doom text (what happens when the clock fills) — shown as a tooltip. */
   doom?: string;
   /**
@@ -69,17 +85,39 @@ function segmentFillClass(mode: SegmentClockMode): string {
   return mode === "countdown" ? "bg-[var(--warning)]" : "bg-[var(--info)]";
 }
 
+/** Border/background classes for a preview segment (dashed, unfilled). */
+function previewSegmentClass(overflow: boolean, animate: boolean): string {
+  return cn(
+    "border-dashed bg-transparent",
+    overflow ? "border-[var(--error)]" : "border-[var(--warning)]",
+    animate && "animate-pixel-pulse"
+  );
+}
+
+/** Resolved preview state; `count` 0 means no preview at all. */
+interface ClockPreview {
+  count: number;
+  /** filled + preview > total. */
+  overflow: boolean;
+  /** Index one past the last visible preview segment. */
+  end: number;
+  /** Preview segments flash (not reduced motion, not paused). */
+  animate: boolean;
+}
+
 /** SVG pie/ring form of the clock. */
 function PieClock({
   filled,
   total,
   mode,
   redacted,
+  preview,
 }: {
   filled: number;
   total: number;
   mode: SegmentClockMode;
   redacted: boolean;
+  preview: ClockPreview;
 }) {
   const percentage = total > 0 ? (filled / total) * 100 : 0;
   const color = mode === "countdown" ? "var(--error)" : "var(--success)";
@@ -94,6 +132,36 @@ function PieClock({
   const radius = 32;
   const circumference = 2 * Math.PI * radius;
   const offset = redacted ? circumference : circumference - (percentage / 100) * circumference;
+
+  // Preview arc: a dashed stroke from the filled edge to the preview end.
+  // The svg is rotated -90deg, so angle 0 sits at 12 o'clock on screen.
+  let previewArc: React.ReactNode = null;
+  if (preview.count > 0 && total > 0) {
+    const start = Math.max(0, Math.min(filled, total));
+    const end = Math.max(start, Math.min(preview.end, total));
+    if (end > start) {
+      const tau = 2 * Math.PI;
+      const a1 = (start / total) * tau;
+      // A full-circle arc degenerates; stop just short of the start point.
+      const a2 = Math.min((end / total) * tau, a1 + tau - 0.001);
+      const x1 = 40 + radius * Math.cos(a1);
+      const y1 = 40 + radius * Math.sin(a1);
+      const x2 = 40 + radius * Math.cos(a2);
+      const y2 = 40 + radius * Math.sin(a2);
+      const largeArc = a2 - a1 > Math.PI ? 1 : 0;
+      previewArc = (
+        <path
+          data-preview="true"
+          d={`M ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}`}
+          fill="none"
+          stroke={preview.overflow ? "var(--error)" : "var(--warning)"}
+          strokeWidth="8"
+          strokeDasharray="4 3"
+          className={cn(preview.animate && "animate-pixel-pulse")}
+        />
+      );
+    }
+  }
 
   return (
     <svg width="80" height="80" viewBox="0 0 80 80" className="-rotate-90 transform">
@@ -110,6 +178,7 @@ function PieClock({
         strokeLinecap="round"
         style={{ transition: "stroke-dashoffset 0.1s steps(4, end)" }}
       />
+      {previewArc}
       <text
         x="40"
         y="40"
@@ -145,6 +214,7 @@ export function SegmentClock({
   paused = false,
   redacted = false,
   doom,
+  preview,
   onClick,
   onKeyDown,
   className,
@@ -157,12 +227,37 @@ export function SegmentClock({
     ? "text-[var(--foreground-muted)]"
     : clockColorClass(mode, isComplete);
   const title = redacted ? undefined : doom;
+  const shouldReduceMotion = useReducedMotion();
+
+  // Cost preview — redacted clocks never reveal what a choice would cost.
+  const previewCount =
+    !redacted && preview !== undefined && Number.isFinite(preview)
+      ? Math.max(0, Math.floor(preview))
+      : 0;
+  const clockPreview: ClockPreview = {
+    count: previewCount,
+    overflow: previewCount > 0 && filled + previewCount > total,
+    end: Math.min(total, Math.max(0, filled) + previewCount),
+    animate: !shouldReduceMotion && !paused,
+  };
+  const hasPreview = previewCount > 0;
+  const previewRootProps: Record<string, string> = hasPreview
+    ? {
+        "data-preview-count": String(previewCount),
+        "data-preview-overflow": String(clockPreview.overflow),
+      }
+    : {};
+  const isPreviewSegment = (i: number) => hasPreview && i >= Math.max(0, filled) && i < clockPreview.end;
 
   // Accessible name conveying fill state in every variant. Redacted clocks
   // stay ominous but announced; paused state is included.
   const ariaLabel = redacted
     ? `Hidden clock: progress unknown${paused ? ", paused" : ""}`
-    : `${label}: ${filled} of ${total} segments filled${paused ? ", paused" : ""}`;
+    : `${label}: ${filled} of ${total} segments filled${paused ? ", paused" : ""}${
+        hasPreview
+          ? `, ${previewCount} more if chosen${clockPreview.overflow ? ", overflows" : ""}`
+          : ""
+      }`;
 
   // With an onClick the clock is a real control (role="button", focusable,
   // Enter/Space operable). Without one it's a labelled graphic.
@@ -197,9 +292,16 @@ export function SegmentClock({
           className
         )}
         {...a11yProps}
+        {...previewRootProps}
         {...props}
       >
-        <PieClock filled={filled} total={total} mode={mode} redacted={redacted} />
+        <PieClock
+          filled={filled}
+          total={total}
+          mode={mode}
+          redacted={redacted}
+          preview={clockPreview}
+        />
         {showLabel && (
           <span
             className={cn(
@@ -228,6 +330,7 @@ export function SegmentClock({
           className
         )}
         {...a11yProps}
+        {...previewRootProps}
         {...props}
       >
         {showLabel && (
@@ -245,11 +348,14 @@ export function SegmentClock({
           {Array.from({ length: total }, (_, i) => (
             <div
               key={i}
+              {...(isPreviewSegment(i) ? { "data-preview": "true" } : {})}
               className={cn(
                 "h-2 w-2 rounded-none",
-                !redacted && i < filled
-                  ? segmentFillClass(mode)
-                  : "bg-[color-mix(in_srgb,var(--foreground-muted)_30%,transparent)]"
+                isPreviewSegment(i)
+                  ? cn("border", previewSegmentClass(clockPreview.overflow, clockPreview.animate))
+                  : !redacted && i < filled
+                    ? segmentFillClass(mode)
+                    : "bg-[color-mix(in_srgb,var(--foreground-muted)_30%,transparent)]"
               )}
             />
           ))}
@@ -271,6 +377,7 @@ export function SegmentClock({
         className
       )}
       {...a11yProps}
+      {...previewRootProps}
       {...props}
     >
       {/* Header */}
@@ -296,13 +403,16 @@ export function SegmentClock({
         {Array.from({ length: total }, (_, i) => (
           <div
             key={i}
+            {...(isPreviewSegment(i) ? { "data-preview": "true" } : {})}
             className={cn(
               "h-4 w-4 rounded-none border-2",
-              !redacted && i < filled
-                ? mode === "countdown"
-                  ? "border-[var(--warning)] bg-[var(--warning)]"
-                  : "border-[var(--info)] bg-[var(--info)]"
-                : "border-[color-mix(in_srgb,var(--foreground-muted)_30%,transparent)] bg-[var(--surface)]"
+              isPreviewSegment(i)
+                ? previewSegmentClass(clockPreview.overflow, clockPreview.animate)
+                : !redacted && i < filled
+                  ? mode === "countdown"
+                    ? "border-[var(--warning)] bg-[var(--warning)]"
+                    : "border-[var(--info)] bg-[var(--info)]"
+                  : "border-[color-mix(in_srgb,var(--foreground-muted)_30%,transparent)] bg-[var(--surface)]"
             )}
           />
         ))}
