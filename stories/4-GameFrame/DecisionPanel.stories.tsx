@@ -21,6 +21,8 @@ import {
   AWAITING_PUSH_TRAUMA,
   AWAITING_RESIST,
   AWAITING_STAKES,
+  AWAITING_STAKES_TEST_ONLY,
+  AWAITING_STAKES_TRAUMA,
   DECISION_ACTOR,
   DECISION_ACTOR_FRAYED,
 } from "./fixtures";
@@ -71,6 +73,43 @@ export const Stakes: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("button", { name: "Roll" })).toHaveFocus();
     await expect(canvas.getByRole("button", { name: "Rethink" })).toBeInTheDocument();
+  },
+};
+
+export const StakesKingdomQuest: Story = {
+  ...Stakes,
+  name: "Stakes (kingdom-quest)",
+  globals: { theme: "kingdom-quest" },
+};
+export const StakesNeonTerminal: Story = {
+  ...Stakes,
+  name: "Stakes (neon-terminal)",
+  globals: { theme: "neon-terminal" },
+};
+
+export const StakesTraumaCertain: Story = {
+  args: { awaiting: AWAITING_STAKES_TRAUMA, actor: DECISION_ACTOR_FRAYED },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // A roll that can break the actor focuses Rethink: a stray Enter never rolls into trauma.
+    await expect(canvas.getByRole("button", { name: "Rethink" })).toHaveFocus();
+    await expect(canvas.getByRole("button", { name: "Roll" })).toBeInTheDocument();
+    await expect(canvas.getByText(/If this goes badly, Wren breaks/)).toBeInTheDocument();
+    // The test line shows once: testLabel replaces the chips' own.
+    await expect(canvas.getAllByText(/GRACE/)).toHaveLength(1);
+  },
+};
+
+export const StakesNoPositionEffect: Story = {
+  name: "Stakes, no position/effect",
+  args: { awaiting: AWAITING_STAKES_TEST_ONLY },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("button", { name: "Roll" })).toHaveFocus();
+    // Only the chips' test line renders: no position or effect chip.
+    await expect(canvas.getByText("WIT · hard")).toBeInTheDocument();
+    await expect(canvas.queryByText(/risky|controlled|desperate/i)).toBeNull();
+    await expect(canvas.queryByText(/limited|standard|great/i)).toBeNull();
   },
 };
 
