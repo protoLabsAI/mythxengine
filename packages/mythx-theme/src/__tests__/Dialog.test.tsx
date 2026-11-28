@@ -6,91 +6,18 @@
  * a second time — the same guard Escape already has.
  */
 
-import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Dialog, DialogBody, DialogHeader, DialogTitle } from "../components/Dialog.js";
-import {
-  MotionRuntimeProvider,
-  stripMotionProps,
-  type GlyphMotionPassthroughProps,
-  type GlyphMotionRuntime,
-} from "../motion-runtime/index.js";
-
-/*
- * A hand-driven stand-in for framer-motion: its AnimatePresence keeps the
- * last children mounted after they are removed and finishes the exit only
- * when the test calls `finishExit()`, so the "still exiting" window is
- * deterministic.
- */
-
-let pendingExit: (() => void) | null = null;
+import { MotionRuntimeProvider } from "../motion-runtime/index.js";
+import { finishExit, getPendingExit, heldExitRuntime, resetPendingExit } from "./motion-harness.js";
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  pendingExit = null;
+  resetPendingExit();
 });
-
-/** Complete the exit animation currently held by the fake AnimatePresence. */
-function finishExit() {
-  const complete = pendingExit;
-  pendingExit = null;
-  if (!complete) throw new Error("no exit animation is pending");
-  act(() => complete());
-}
-
-function FakeAnimatePresence({
-  children,
-  onExitComplete,
-}: {
-  children?: React.ReactNode;
-  onExitComplete?: () => void;
-}) {
-  const hasChildren = children !== false && children !== null && children !== undefined;
-  const lastChildren = React.useRef<React.ReactNode>(null);
-  const [, forceRender] = React.useReducer((n: number) => n + 1, 0);
-  if (hasChildren) lastChildren.current = children;
-
-  React.useEffect(() => {
-    if (hasChildren) {
-      pendingExit = null;
-      return;
-    }
-    if (lastChildren.current === null) return;
-    pendingExit = () => {
-      lastChildren.current = null;
-      forceRender();
-      onExitComplete?.();
-    };
-  }, [hasChildren, onExitComplete]);
-
-  return <>{hasChildren ? children : lastChildren.current}</>;
-}
-
-const FakeDiv = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement> & GlyphMotionPassthroughProps
->((props, ref) => <div ref={ref} {...stripMotionProps(props)} />);
-FakeDiv.displayName = "FakeDiv";
-
-const FakeSpan = React.forwardRef<
-  HTMLSpanElement,
-  React.HTMLAttributes<HTMLSpanElement> & GlyphMotionPassthroughProps
->((props, ref) => <span ref={ref} {...stripMotionProps(props)} />);
-FakeSpan.displayName = "FakeSpan";
-
-const FakeButton = React.forwardRef<
-  HTMLButtonElement,
-  React.ButtonHTMLAttributes<HTMLButtonElement> & GlyphMotionPassthroughProps
->((props, ref) => <button ref={ref} {...stripMotionProps(props)} />);
-FakeButton.displayName = "FakeButton";
-
-const heldExitRuntime: GlyphMotionRuntime = {
-  motion: { div: FakeDiv, span: FakeSpan, button: FakeButton },
-  AnimatePresence: FakeAnimatePresence,
-};
 
 function OverlayHarness({
   open,
@@ -147,7 +74,7 @@ describe("Dialog overlay click", () => {
     const view = render(<OverlayHarness open onClose={onClose} />);
     view.rerender(<OverlayHarness open={false} onClose={onClose} />);
     // Mid-exit: the overlay is still mounted.
-    expect(pendingExit).not.toBeNull();
+    expect(getPendingExit()).not.toBeNull();
     await user.click(getOverlay());
     expect(onClose).not.toHaveBeenCalled();
     finishExit();

@@ -12,12 +12,8 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Drawer, DrawerBody, DrawerHeader, DrawerTitle } from "../components/Drawer.js";
 import { getTrapStackDepth } from "../components/focus-trap.js";
-import {
-  MotionRuntimeProvider,
-  stripMotionProps,
-  type GlyphMotionPassthroughProps,
-  type GlyphMotionRuntime,
-} from "../motion-runtime/index.js";
+import { MotionRuntimeProvider } from "../motion-runtime/index.js";
+import { finishExit, getPendingExit, heldExitRuntime, resetPendingExit } from "./motion-harness.js";
 
 afterEach(() => {
   cleanup();
@@ -156,68 +152,8 @@ describe("Drawer modal behaviour", () => {
  * stand-in for framer-motion: its AnimatePresence keeps the last children
  * mounted after they are removed and finishes the exit only when the test
  * calls `finishExit()`, so the "still exiting" window is deterministic.
+ * The stand-in lives in ./motion-harness.tsx, shared with Dialog's tests.
  */
-
-let pendingExit: (() => void) | null = null;
-
-/** Complete the exit animation currently held by the fake AnimatePresence. */
-function finishExit() {
-  const complete = pendingExit;
-  pendingExit = null;
-  if (!complete) throw new Error("no exit animation is pending");
-  act(() => complete());
-}
-
-function FakeAnimatePresence({
-  children,
-  onExitComplete,
-}: {
-  children?: React.ReactNode;
-  onExitComplete?: () => void;
-}) {
-  const hasChildren = children !== false && children !== null && children !== undefined;
-  const lastChildren = React.useRef<React.ReactNode>(null);
-  const [, forceRender] = React.useReducer((n: number) => n + 1, 0);
-  if (hasChildren) lastChildren.current = children;
-
-  React.useEffect(() => {
-    if (hasChildren) {
-      pendingExit = null;
-      return;
-    }
-    if (lastChildren.current === null) return;
-    pendingExit = () => {
-      lastChildren.current = null;
-      forceRender();
-      onExitComplete?.();
-    };
-  }, [hasChildren, onExitComplete]);
-
-  return <>{hasChildren ? children : lastChildren.current}</>;
-}
-
-const FakeDiv = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement> & GlyphMotionPassthroughProps
->((props, ref) => <div ref={ref} {...stripMotionProps(props)} />);
-FakeDiv.displayName = "FakeDiv";
-
-const FakeSpan = React.forwardRef<
-  HTMLSpanElement,
-  React.HTMLAttributes<HTMLSpanElement> & GlyphMotionPassthroughProps
->((props, ref) => <span ref={ref} {...stripMotionProps(props)} />);
-FakeSpan.displayName = "FakeSpan";
-
-const FakeButton = React.forwardRef<
-  HTMLButtonElement,
-  React.ButtonHTMLAttributes<HTMLButtonElement> & GlyphMotionPassthroughProps
->((props, ref) => <button ref={ref} {...stripMotionProps(props)} />);
-FakeButton.displayName = "FakeButton";
-
-const heldExitRuntime: GlyphMotionRuntime = {
-  motion: { div: FakeDiv, span: FakeSpan, button: FakeButton },
-  AnimatePresence: FakeAnimatePresence,
-};
 
 function StatefulHarness({ onCloseSpy }: { onCloseSpy?: () => void }) {
   const [open, setOpen] = React.useState(false);
@@ -251,7 +187,7 @@ function StatefulHarness({ onCloseSpy }: { onCloseSpy?: () => void }) {
 
 describe("Drawer keeps its trap through the exit animation", () => {
   afterEach(() => {
-    pendingExit = null;
+    resetPendingExit();
   });
 
   it("keeps focus trapped and off the opener until onExitComplete, then restores it", async () => {
@@ -272,7 +208,7 @@ describe("Drawer keeps its trap through the exit animation", () => {
     // Still on screen, mid-exit: focus has not jumped to the opener and the
     // trap is still registered.
     const surface = screen.getByRole("dialog", { name: "Inventory" });
-    expect(pendingExit).not.toBeNull();
+    expect(getPendingExit()).not.toBeNull();
     expect(document.activeElement).not.toBe(opener);
     expect(document.activeElement).toBe(close);
     expect(getTrapStackDepth()).toBe(1);
@@ -319,10 +255,10 @@ describe("Drawer keeps its trap through the exit animation", () => {
     const opener = screen.getByRole("button", { name: "Open drawer" });
     await user.click(opener);
     await user.click(screen.getByRole("button", { name: "Close" }));
-    expect(pendingExit).not.toBeNull();
+    expect(getPendingExit()).not.toBeNull();
 
     act(() => screen.getByRole("button", { name: "Reopen" }).click());
-    expect(pendingExit).toBeNull();
+    expect(getPendingExit()).toBeNull();
     expect(getTrapStackDepth()).toBe(1);
 
     await user.click(screen.getByRole("button", { name: "Close" }));
@@ -381,7 +317,7 @@ function getOverlay(): HTMLElement {
 
 describe("Drawer overlay click", () => {
   afterEach(() => {
-    pendingExit = null;
+    resetPendingExit();
   });
 
   it("calls onClose once when open (closeOnOverlayClick defaults to true)", async () => {
@@ -406,7 +342,7 @@ describe("Drawer overlay click", () => {
     const view = render(<OverlayHarness open onClose={onClose} />);
     view.rerender(<OverlayHarness open={false} onClose={onClose} />);
     // Mid-exit: the overlay is still mounted.
-    expect(pendingExit).not.toBeNull();
+    expect(getPendingExit()).not.toBeNull();
     await user.click(getOverlay());
     expect(onClose).not.toHaveBeenCalled();
     finishExit();
