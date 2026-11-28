@@ -11,6 +11,7 @@ import {
   classifyTurnResponse,
   exitCodeForRun,
   formatDecisionLine,
+  MAX_DECISIONS_PER_TURN,
   parseCli,
   pickDecision,
   runTurns,
@@ -417,6 +418,26 @@ describe("runTurns answers paused decisions", () => {
     const result = await runTurns(transport, opts(1));
     expect(result.records).toHaveLength(1);
     expect(exitCodeForRun(1, result.records, result.decisions)).toBe(1);
+  });
+
+  it("a decision-cap stop on the last turn exits 1 though every record is ok", async () => {
+    // Every decision answer pauses again, so the turn never settles.
+    const transport = pausingServer([PUSH], (req) => {
+      const again = rawFrame(5, { beatKind: "outcome", awaiting: PUSH });
+      return jsonResponse(200, { frame: again, beats: [again], requestId: req.body?.requestId });
+    });
+    const warnings: string[] = [];
+    const result = await runTurns(transport, {
+      ...opts(1),
+      emitWarning: (w) => warnings.push(w),
+    });
+
+    expect(result.stoppedEarly).toBe(true);
+    expect(result.records.map((r) => r.outcome)).toEqual(["ok"]);
+    expect(result.decisions).toHaveLength(MAX_DECISIONS_PER_TURN);
+    expect(result.decisions.every((d) => d.outcome === "ok")).toBe(true);
+    expect(warnings.at(-1)).toContain("still awaits a decision");
+    expect(exitCodeForRun(1, result.records, result.decisions, result.stoppedEarly)).toBe(1);
   });
 
   it("settles a queued decision through the requestId status route", async () => {

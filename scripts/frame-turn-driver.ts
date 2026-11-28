@@ -548,15 +548,22 @@ export function summarize(
   };
 }
 
-/** 0 only when every requested turn committed and no decision failed. */
+/**
+ * 0 only when every requested turn committed, no decision failed, and the
+ * run was not stopped early — a run the decision cap stopped on its last
+ * turn leaves every record ok but the session still awaiting a decision.
+ */
 export function exitCodeForRun(
   requested: number,
   records: readonly TurnRecord[],
-  decisions: readonly DecisionRecord[] = []
+  decisions: readonly DecisionRecord[] = [],
+  stoppedEarly = false
 ): 0 | 1 {
   const committed = records.filter((r) => r.outcome === "ok").length;
   const decisionFailed = decisions.some((d) => d.outcome === "failed");
-  return records.length === requested && committed === requested && !decisionFailed ? 0 : 1;
+  return records.length === requested && committed === requested && !decisionFailed && !stoppedEarly
+    ? 0
+    : 1;
 }
 
 export function formatTurnLine(record: TurnRecord, total: number): string {
@@ -1565,7 +1572,7 @@ export async function main(argv: string[]): Promise<number> {
     result.decisions
   );
   printSummary(summary, cli.json);
-  return exitCodeForRun(cli.turns, result.records, result.decisions);
+  return exitCodeForRun(cli.turns, result.records, result.decisions, result.stoppedEarly);
 }
 
 // Importing this module (tests) must not run the CLI.

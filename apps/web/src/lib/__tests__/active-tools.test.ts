@@ -17,6 +17,7 @@ import {
   getToolDefinitionsForPhases,
   type GamePhase,
 } from "../active-tools";
+import { BOOKKEEPING_TOOLS } from "../../server/gm-turn/bookkeep";
 
 const STRESS_SPEND = ["push_roll", "resist_consequence", "flashback"];
 const PHASES: GamePhase[] = ["exploration", "combat", "dialogue"];
@@ -92,19 +93,27 @@ describe("gameplay hot set (#907 L2)", () => {
     );
   });
 
-  it.each(PHASES)(
-    "keeps the director state-tracking tools the system prompt instructs in %s",
-    (phase) => {
-      // The system prompt instructs calling these after each beat
-      // (update_companion_state after loyalty/mood shifts; update_pacing_state
-      // in the pacing slab). Dropping either from the hot set makes the
-      // instruction dead text or a tool-call error at runtime — the #907
-      // regression this asserts against.
-      expect(getActiveToolNames(phase)).toEqual(
-        expect.arrayContaining(["update_companion_state", "update_pacing_state"])
-      );
-    }
-  );
+  it.each(PHASES)("keeps the director state-tracking tools in %s", (phase) => {
+    // update_companion_state: the companion-state slab instructs calling it
+    // when a loyalty trigger fires or loyalty/opinions shift, and RESOLVE
+    // offers it. update_pacing_state: a bookkeeping tool RESOLVE never offers,
+    // but BOOKKEEP selects its tools from the definitions registered from this
+    // active set, so dropping it here means pacing is never recorded — the
+    // #907 regression this asserts against.
+    expect(getActiveToolNames(phase)).toEqual(
+      expect.arrayContaining(["update_companion_state", "update_pacing_state"])
+    );
+  });
+
+  it("registers every bookkeeping tool for the frame turn's phases", () => {
+    // BOOKKEEP offers only BOOKKEEPING_TOOLS among the definitions the
+    // executor registers via getToolDefinitionsForPhases(exploration, combat).
+    const registered = getToolDefinitionsForPhases(
+      [...BOOKKEEPING_TOOLS].map((name) => ({ name })),
+      ["exploration", "combat"]
+    ).map((definition) => definition.name);
+    expect(registered).toEqual([...BOOKKEEPING_TOOLS]);
+  });
 
   it("keeps the load-bearing phase tools the frame prompt instructs", () => {
     expect(getActiveToolNames("exploration")).toEqual(
