@@ -46,6 +46,7 @@
 import React from "react";
 import { Frame } from "@mythxengine/glyphkit";
 import type { GameFrame } from "@mythxengine/types";
+import { BeatReel, type BeatDecisionChoice } from "./BeatReel";
 import { CombatBand } from "./bands/CombatBand";
 import { DialogueBand } from "./bands/DialogueBand";
 import { RestBand } from "./bands/RestBand";
@@ -115,6 +116,23 @@ export interface FrameSurfaceProps {
   readOnly?: boolean;
   /** Turn-history navigation — omit to hide the nav controls. */
   turnNav?: FrameTurnNav;
+  /**
+   * The turn's beats in commit order (#863 Phase 1). When non-empty they
+   * render stacked in the narration frame (BeatReel) in place of the single
+   * outcome card and prose paragraph; `streamingText` becomes the beat still
+   * arriving.
+   */
+  beats?: GameFrame[];
+  /** The player's answer per `decisionId`, passed to BeatReel. */
+  beatChoices?: Record<string, BeatDecisionChoice>;
+  /** History paging inside the reel: the beat being looked at. */
+  focusedBeat?: number;
+  /**
+   * An open decision (the page passes a DecisionPanel). Docks in the
+   * action-bar slot in place of the parser input, and the rest of the
+   * surface goes inert until it is answered. Ignored when `readOnly`.
+   */
+  decision?: React.ReactNode;
   className?: string;
 }
 
@@ -267,8 +285,15 @@ export function FrameSurface({
   instantNarration = false,
   readOnly = false,
   turnNav,
+  beats,
+  beatChoices,
+  focusedBeat,
+  decision,
   className,
 }: FrameSurfaceProps) {
+  const hasBeats = !!beats && beats.length > 0;
+  // A decision only docks on the live turn — a past frame keeps its banner.
+  const showDecision = !readOnly && decision !== undefined && decision !== null;
   // Streaming replaces the settled narration only once VISIBLE prose
   // arrives — whitespace-only deltas must not swap the panel to a bare
   // cursor.
@@ -277,10 +302,12 @@ export function FrameSurface({
   // streamed character and carries straight on into the settled frame,
   // which holds the same prose. Streamed text is always this turn's new
   // beat, so it animates even when the settled view would be instant.
+  // The beat reel draws its own prose, so with beats there is nothing to
+  // type out here and the bands must not wait on a hidden reveal.
   const tw = useProgressiveReveal(
     streaming ? (streamingText ?? "") : frame.narration,
     4,
-    streaming || !instantNarration
+    !hasBeats && (streaming || !instantNarration)
   );
   // Pips show for the whole turn, not only before the first prose: once
   // the stream goes quiet (the GM is in a tool step between beats) they
@@ -290,7 +317,7 @@ export function FrameSurface({
   const disabled = busy || controlsDisabled;
 
   React.useEffect(() => {
-    if (!turnNav || disabled) return;
+    if (!turnNav || disabled || showDecision) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const el = document.activeElement;
       if (
@@ -309,7 +336,7 @@ export function FrameSurface({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [turnNav, disabled]);
+  }, [turnNav, disabled, showDecision]);
 
   // Past frames render their bands inert — selections are no-ops.
   const handleTargetEnemy = readOnly ? undefined : onTargetEnemy;
@@ -396,7 +423,7 @@ export function FrameSurface({
       {/* Main play column. On narrow/short screens it keeps the first row,
           followed immediately by the action bar; status panels reflow below
           both so they cannot squeeze narration into an unreadable strip. */}
-      <div className="flex min-w-0 flex-col gap-2 md:min-h-0">
+      <div className="flex min-w-0 flex-col gap-2 md:min-h-0" inert={showDecision}>
         <SceneViewport
           key={`${frame.id}:${frame.image.status}:${frame.image.url ?? ""}`}
           image={frame.image}
@@ -446,15 +473,29 @@ export function FrameSurface({
               </div>
             )}
 
-            {!streaming && frame.resolution && (
-              <OutcomeCard
-                resolution={frame.resolution}
-                resistCost={frame.stressCosts?.resist}
-                animateRoll={!turnNav || !turnNav.canNext}
-              />
+            {hasBeats ? (
+              <>
+                {streaming && playerEcho}
+                <BeatReel
+                  beats={beats}
+                  streamingText={streaming ? streamingText : undefined}
+                  choices={beatChoices}
+                  focusedIndex={focusedBeat}
+                />
+                {!streaming && playerEcho}
+              </>
+            ) : (
+              !streaming &&
+              frame.resolution && (
+                <OutcomeCard
+                  resolution={frame.resolution}
+                  resistCost={frame.stressCosts?.resist}
+                  animateRoll={!turnNav || !turnNav.canNext}
+                />
+              )
             )}
 
-            {streaming ? (
+            {hasBeats ? null : streaming ? (
               <>
                 {playerEcho}
                 <p className="break-words whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)] [overflow-wrap:anywhere]">
@@ -517,6 +558,8 @@ export function FrameSurface({
           <div className="flex flex-shrink-0 items-center justify-center border-pixel border-[var(--accent)] bg-[var(--surface)] p-3 font-pixel text-[10px] tracking-widest text-[var(--accent)]">
             VIEWING TURN {frame.turn} — ▶ TO RETURN
           </div>
+        ) : showDecision ? (
+          decision
         ) : (
           <ParserInput
             key={frame.id}
@@ -540,6 +583,7 @@ export function FrameSurface({
           viewports, where the surface itself scrolls. */}
       <aside
         aria-label="Party and world status"
+        inert={showDecision}
         className="grid min-h-0 min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 md:col-start-2 md:row-start-1 md:flex md:w-[230px] md:flex-col"
       >
         <PartyPanel

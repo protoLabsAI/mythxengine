@@ -18,16 +18,30 @@
 
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
+import { expect, within } from "storybook/test";
 import type { GameFrame } from "@mythxengine/types";
-import { FrameSurface } from "../../apps/web/src/components/frame";
+import {
+  DecisionPanel,
+  FrameSurface,
+  type BeatDecisionChoice,
+} from "../../apps/web/src/components/frame";
 import {
   ALL_FRAMES,
+  AWAITING_PUSH,
+  AWAITING_TURN_BEATS,
+  BEAT_NARRATION,
+  BEAT_OUTCOME_GRATE,
+  BEAT_OUTCOME_LANTERN,
   COMBAT_FRAME,
+  DECISION_ACTOR,
   DIALOGUE_FRAME,
   EXPLORATION_FRAME,
   PENDING_IMAGE_FRAME,
   REST_FRAME,
   SHOP_FRAME,
+  STACKED_TURN_CHOICES,
+  STREAMING_TEXT,
+  STREAMING_TURN_BEATS,
 } from "./fixtures";
 
 /** No scene art at all — a pack without art, or a generation that failed. */
@@ -54,11 +68,19 @@ function Harness({
   width = 1024,
   height = 768,
   withNav = false,
+  beats,
+  beatChoices,
+  streamingText,
+  decision,
 }: {
   frame: GameFrame;
   width?: number;
   height?: number;
   withNav?: boolean;
+  beats?: GameFrame[];
+  beatChoices?: Record<string, BeatDecisionChoice>;
+  streamingText?: string;
+  decision?: React.ReactNode;
 }) {
   const [targetEnemyId, setTargetEnemyId] = React.useState<string | null>(null);
   const [selectedChoiceId, setSelectedChoiceId] = React.useState<string | null>(null);
@@ -77,6 +99,11 @@ function Harness({
         onSubmit={(s) => console.log("[story] submit", s)}
         turnNav={withNav ? turnNav : undefined}
         instantNarration
+        beats={beats}
+        beatChoices={beatChoices}
+        streamingText={streamingText}
+        busy={streamingText !== undefined}
+        decision={decision}
       />
     </div>
   );
@@ -164,5 +191,54 @@ export const FloorSize: Story = {
           "when height gets tight; narration holds a floor of roughly three lines.",
       },
     },
+  },
+};
+
+// ------------------------------------------------ beat-based turn (#863)
+
+/** Two rolls, no decision on either, then the prose. */
+const MULTI_BEAT_TURN: GameFrame[] = [
+  BEAT_OUTCOME_LANTERN,
+  { ...BEAT_OUTCOME_GRATE, awaiting: undefined },
+  BEAT_NARRATION,
+];
+
+export const MultiBeatTurn: Story = {
+  name: "Multi-beat turn (two outcomes, then prose, stacked)",
+  args: { frame: BEAT_NARRATION, beats: MULTI_BEAT_TURN },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole("img", { name: /^d20 rolled/ })).toHaveLength(2);
+  },
+};
+
+export const StreamingAfterBeats: Story = {
+  name: "Streaming after beats (prose arriving under the dice)",
+  args: {
+    frame: BEAT_OUTCOME_GRATE,
+    beats: STREAMING_TURN_BEATS,
+    beatChoices: STACKED_TURN_CHOICES,
+    streamingText: STREAMING_TEXT,
+  },
+};
+
+export const AwaitingPush: Story = {
+  name: "Awaiting push (DecisionPanel docks in the action bar)",
+  args: {
+    frame: BEAT_OUTCOME_GRATE,
+    beats: AWAITING_TURN_BEATS,
+    decision: (
+      <DecisionPanel
+        awaiting={AWAITING_PUSH}
+        actor={DECISION_ACTOR}
+        currentTier={BEAT_OUTCOME_GRATE.resolution?.tier}
+        onCommit={() => console.log("[story] push")}
+        onDecline={() => console.log("[story] accept")}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByPlaceholderText("what do you do?")).not.toBeInTheDocument();
   },
 };

@@ -744,3 +744,146 @@ describe("FrameSurface — standing affordances and chrome (#579, #580)", () => 
     expect(screen.queryByText("1✖")).toBeNull();
   });
 });
+
+describe("FrameSurface — beats and decisions (#863 Phase 1)", () => {
+  const outcomeBeat = (id: string, natural: number, summary: string): GameFrame => ({
+    ...baseFrame,
+    id,
+    beatKind: "outcome",
+    narration: "",
+    resolution: {
+      tier: "success",
+      summary,
+      testLabel: "MIGHT · DC 10",
+      roll: { natural, total: natural + 2, margin: natural - 8 },
+      position: "risky",
+      effect: "standard",
+      gmMoves: [],
+      clocksTicked: [],
+      pushAvailable: false,
+    },
+  });
+  const beats: GameFrame[] = [
+    outcomeBeat("beat-1", 14, "The lantern holds."),
+    outcomeBeat("beat-2", 17, "The grate gives."),
+    {
+      ...baseFrame,
+      id: "beat-3",
+      beatKind: "narration",
+      narration: "Iron screams, then gives way to black water.",
+    },
+  ];
+  // The settled frame carries its own resolution: with beats it must not
+  // add a third card.
+  const settled: GameFrame = {
+    ...baseFrame,
+    narration: beats[2].narration,
+    resolution: {
+      ...beats[0].resolution!,
+      roll: { natural: 3, total: 5, margin: -5 },
+      tier: "failure",
+    },
+  };
+  const dice = () => screen.queryAllByRole("img", { name: /^d20 rolled/ });
+
+  it("stacks the beats in order: two outcome cards, then the prose, and no card from frame.resolution", () => {
+    const { container } = render(<FrameSurface frame={settled} beats={beats} />);
+    expect(dice().map((d) => d.getAttribute("aria-label"))).toEqual([
+      "d20 rolled 14",
+      "d20 rolled 17",
+    ]);
+    const items = Array.from(container.querySelectorAll("li[data-beat-kind]"));
+    expect(items.map((li) => li.getAttribute("data-beat-kind"))).toEqual([
+      "outcome",
+      "outcome",
+      "narration",
+    ]);
+    expect(items[0].textContent).toContain("The lantern holds.");
+    expect(items[1].textContent).toContain("The grate gives.");
+    expect(items[2].textContent).toContain("Iron screams, then gives way to black water.");
+    // The prose renders once — the reel's, not the old paragraph's too (the
+    // reel's sr-only live region is a div, so `p` scopes it out).
+    expect(
+      screen.getAllByText("Iron screams, then gives way to black water.", { selector: "p" })
+    ).toHaveLength(1);
+  });
+
+  it("passes streaming text through to the reel, under the committed beats", () => {
+    const { container } = render(
+      <FrameSurface
+        frame={settled}
+        beats={beats.slice(0, 2)}
+        busy
+        streamingText="Iron screams"
+        pendingPlayerLine="Pry the grate"
+      />
+    );
+    expect(dice()).toHaveLength(2);
+    expect(container.querySelector("[data-streaming]")?.textContent).toContain("Iron screams");
+    expect(screen.getByText(/> Pry the grate/)).toBeDefined();
+  });
+
+  it("an empty beats array renders as today", () => {
+    render(<FrameSurface frame={settled} beats={[]} instantNarration />);
+    expect(dice().map((d) => d.getAttribute("aria-label"))).toEqual(["d20 rolled 3"]);
+    expect(screen.getByText(beats[2].narration)).toBeDefined();
+  });
+
+  it("docks a decision in the action bar, drops the parser and makes the rest inert", () => {
+    const { container } = render(
+      <FrameSurface
+        frame={withStress(baseFrame)}
+        instantNarration
+        beats={beats}
+        decision={<div data-testid="decision">Push yourself?</div>}
+      />
+    );
+    expect(screen.getByTestId("decision")).toBeDefined();
+    expect(screen.queryByPlaceholderText("what do you do?")).toBeNull();
+    expect(screen.queryByText("Flashback")).toBeNull();
+    const play = screen
+      .getByText("Iron screams, then gives way to black water.", { selector: "p" })
+      .closest("[inert]");
+    expect(play).not.toBeNull();
+    expect(
+      screen.getByRole("complementary", { name: "Party and world status" }).hasAttribute("inert")
+    ).toBe(true);
+    // The decision itself stays interactive.
+    expect(screen.getByTestId("decision").closest("[inert]")).toBeNull();
+    expect(container.querySelectorAll("[inert]")).toHaveLength(2);
+  });
+
+  it("without a decision nothing is inert and the parser is back", () => {
+    const { container } = render(<FrameSurface frame={baseFrame} instantNarration />);
+    expect(screen.getByPlaceholderText("what do you do?")).toBeDefined();
+    expect(container.querySelectorAll("[inert]")).toHaveLength(0);
+  });
+
+  it("ignores the decision on a read-only past turn", () => {
+    const { container } = render(
+      <FrameSurface
+        frame={baseFrame}
+        readOnly
+        instantNarration
+        decision={<div data-testid="decision">Push yourself?</div>}
+      />
+    );
+    expect(screen.queryByTestId("decision")).toBeNull();
+    expect(screen.getByText(/VIEWING TURN 2/)).toBeDefined();
+    expect(container.querySelectorAll("[inert]")).toHaveLength(0);
+  });
+
+  it("arrow keys don't page turns while a decision is open", () => {
+    const onPrev = vi.fn();
+    render(
+      <FrameSurface
+        frame={baseFrame}
+        instantNarration
+        turnNav={{ current: 2, total: 2, canPrev: true, canNext: false, onPrev, onNext: () => {} }}
+        decision={<div>Push yourself?</div>}
+      />
+    );
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(onPrev).not.toHaveBeenCalled();
+  });
+});
