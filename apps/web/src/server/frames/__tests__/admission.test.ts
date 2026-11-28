@@ -18,7 +18,9 @@ const mocks = vi.hoisted(() => ({
   heartbeatSessionLock: vi.fn(),
   requireSessionRecovery: vi.fn(),
   runTool: vi.fn(),
+  requireSession: vi.fn(),
 }));
+vi.mock("@/lib/session-auth", () => ({ requireSession: mocks.requireSession }));
 vi.mock("@/lib/sqlite-tool-context", () => ({
   getSessionManager: () => ({ get: mocks.get }),
   createSqliteToolContext: () => ({ sessions: {} }),
@@ -126,6 +128,9 @@ beforeEach(() => {
   mocks.releaseSessionLock.mockResolvedValue(true);
   mocks.heartbeatSessionLock.mockResolvedValue(true);
   mocks.requireSessionRecovery.mockResolvedValue(true);
+  mocks.requireSession.mockImplementation(async (_request: Request, sessionId: string) => ({
+    identity: { sessionId, isHost: true },
+  }));
 });
 
 describe("frame mutation HTTP admission", () => {

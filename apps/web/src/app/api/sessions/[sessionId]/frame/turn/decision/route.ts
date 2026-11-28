@@ -14,6 +14,10 @@
  * session, 409 when nothing is paused, the decision id is not the one the
  * turn waits on (unknown or already answered), the choice does not answer
  * the offer, or the decision's tool refuses — all before anything changes.
+ *
+ * The caller must hold this session's identity cookie (`requireSession`):
+ * a no-store 401 otherwise, before the body is read, a ledger request is
+ * registered or the session is looked up.
  */
 
 import { NextResponse } from "next/server";
@@ -26,6 +30,7 @@ import { runFrameDecision } from "@/server/frames/decision";
 import { FrameTurnResultSchema, type FrameTurnResult } from "@/server/frames/turn-result";
 import { scheduleFrameMemory } from "@/server/frames/schedule-memory";
 import { getFrameTurnRequestManager, getSessionManager } from "@/lib/sqlite-tool-context";
+import { requireSession } from "@/lib/session-auth";
 import {
   assertFrameDecision,
   FrameRequestError,
@@ -42,6 +47,8 @@ import {
   frameChatChannel,
   type FrameTurnQueuedPayload,
 } from "@/server/frames/stream-events";
+
+const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 
 const BodySchema = z
   .object({
@@ -65,6 +72,12 @@ export async function POST(
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const { sessionId } = await params;
+
+  const auth = await requireSession(request, sessionId);
+  if ("response" in auth) {
+    auth.response.headers.set("Cache-Control", NO_STORE["Cache-Control"]);
+    return auth.response;
+  }
 
   const parsed = BodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
