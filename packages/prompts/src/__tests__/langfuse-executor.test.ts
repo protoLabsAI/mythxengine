@@ -1,5 +1,12 @@
-import { describe, it, expect } from "vitest";
-import { compileTemplate, getRawPrompt, getAvailablePrompts } from "../langfuse-executor.js";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import type { Langfuse } from "langfuse";
+import {
+  compileTemplate,
+  executeTrackedPrompt,
+  getRawPrompt,
+  getAvailablePrompts,
+} from "../langfuse-executor.js";
 import { PromptName } from "../generated/prompt-names.js";
 
 describe("compileTemplate", () => {
@@ -54,6 +61,11 @@ describe("compileTemplate", () => {
     const template = "Value is {{NAME}}";
     const result = compileTemplate(template, { NAME: "$& and $1" });
     expect(result).toBe("Value is $& and $1");
+  });
+
+  it("should insert a value containing another key's placeholder verbatim (single pass)", () => {
+    const result = compileTemplate("{{A}} {{B}}", { A: "{{B}}", B: "x" });
+    expect(result).toBe("{{B}} x");
   });
 
   describe("{{#if}} conditionals", () => {
@@ -185,5 +197,61 @@ describe("PromptName enum", () => {
     expect(PromptName.CombatNarration).toBe("RPG MCP Combat Narration");
     expect(PromptName.SeedReview).toBe("RPG MCP Seed Review");
     expect(PromptName.ToneGuide).toBe("RPG MCP Tone Guide");
+  });
+});
+
+describe("executeTrackedPrompt flush handling", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function makeClient(flushError: Error): Langfuse {
+    const trace = { generation: vi.fn(), update: vi.fn() };
+    const client = {
+      trace: vi.fn(() => trace),
+      flushAsync: vi.fn(() => Promise.reject(flushError)),
+    };
+    return client as unknown as Langfuse;
+  }
+
+  function makeModel(invoke: () => Promise<{ content: string }>): BaseChatModel {
+    return { name: "fake-model", invoke: vi.fn(invoke) } as unknown as BaseChatModel;
+  }
+
+  const promptName = getAvailablePrompts()[0];
+
+  it("rethrows the model error when flush also fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const modelError = new Error("model failed");
+    const client = makeClient(new Error("flush failed"));
+
+    await expect(
+      executeTrackedPrompt({
+        promptName,
+        variables: {},
+        model: makeModel(() => Promise.reject(modelError)),
+        langfuseClient: client,
+        useLocalFallback: true,
+      })
+    ).rejects.toBe(modelError);
+    expect(client.flushAsync).toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("flush failed"));
+  });
+
+  it("returns the model result when flush fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const client = makeClient(new Error("flush failed"));
+
+    const result = await executeTrackedPrompt({
+      promptName,
+      variables: {},
+      model: makeModel(() => Promise.resolve({ content: "model output" })),
+      langfuseClient: client,
+      useLocalFallback: true,
+    });
+
+    expect(result).toBe("model output");
+    expect(client.flushAsync).toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("flush failed"));
   });
 });

@@ -127,18 +127,23 @@ export function compileTemplate(
   template: string,
   variables: Record<string, string | number | boolean>
 ): string {
-  let compiled = resolveConditionals(template, variables);
+  const compiled = resolveConditionals(template, variables);
 
-  for (const [key, value] of Object.entries(variables)) {
-    const placeholder = new RegExp(`\\{\\{${escapeRegExp(key)}\\}\\}`, "g");
-    // Pass a function so the replacement is inserted verbatim — a value
-    // containing "$&", "$1", etc. is treated as literal text, not a
-    // replacement-pattern reference.
-    const replacement = String(value);
-    compiled = compiled.replace(placeholder, () => replacement);
-  }
+  const keys = Object.keys(variables);
+  if (keys.length === 0) return compiled;
 
-  return compiled;
+  // One pass over the template with a single regex matching any provided
+  // `{{KEY}}`, so a substituted value is never scanned again — a value that
+  // itself contains `{{OTHER}}` is inserted verbatim. Keys are escaped (their
+  // metacharacters are literal) and ordered longest-first so the alternation
+  // never prefers a shorter key. Placeholders with no matching key are left
+  // untouched. The function replacement also keeps "$&", "$1", etc. literal.
+  const alternation = [...keys]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegExp)
+    .join("|");
+  const placeholder = new RegExp(`\\{\\{(${alternation})\\}\\}`, "g");
+  return compiled.replace(placeholder, (_match, key: string) => String(variables[key]));
 }
 
 /**
@@ -184,6 +189,19 @@ export interface ExecutePromptOptions<T = string> {
 
   /** Force use of local markdown (skip Langfuse lookup) */
   useLocalFallback?: boolean;
+}
+
+/**
+ * Flush the Langfuse client, logging (never throwing) a flush failure, so
+ * tracing problems can't mask the model's result or error.
+ */
+async function flushSafely(client: Langfuse | null | undefined): Promise<void> {
+  if (!client) return;
+  try {
+    await client.flushAsync();
+  } catch (flushError) {
+    console.warn(`Failed to flush Langfuse client: ${flushError}`);
+  }
 }
 
 /**
@@ -309,10 +327,9 @@ export async function executeTrackedPrompt<T = string>(
     // Apply parser if provided
     const result = parser ? parser(content) : (content as unknown as T);
 
-    // Flush client
-    if (client) {
-      await client.flushAsync();
-    }
+    // Flush client — a flush failure is logged, never turns a good result
+    // into an error.
+    await flushSafely(client);
 
     return result;
   } catch (error) {
@@ -323,9 +340,8 @@ export async function executeTrackedPrompt<T = string>(
       });
     }
 
-    if (client) {
-      await client.flushAsync();
-    }
+    // A flush failure must never replace the model error.
+    await flushSafely(client);
 
     throw error;
   }
