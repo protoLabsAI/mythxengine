@@ -252,3 +252,4 @@ export {
   type TableHeaderCellProps,
   type TableCellProps,
 } from "./Table.js";
+export { Field, type FieldProps } from "./Field.js";
