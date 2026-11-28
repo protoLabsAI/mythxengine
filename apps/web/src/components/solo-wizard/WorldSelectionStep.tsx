@@ -167,6 +167,9 @@ export function WorldSelectionStep({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [worlds, setWorlds] = useState<WorldData[]>([]);
+  // Bumped by Retry so the fetch effect re-runs in place (never a page
+  // reload, which would throw away the wizard's progress).
+  const [reloadKey, setReloadKey] = useState(0);
   const [filters, setFilters] = useState<WorldFiltersState>({
     search: "",
     genre: null,
@@ -229,7 +232,7 @@ export function WorldSelectionStep({
     return () => {
       controller.abort();
     };
-  }, []);
+  }, [reloadKey]);
 
   // Filter and sort worlds
   const filteredWorlds = useMemo(() => {
@@ -271,10 +274,9 @@ export function WorldSelectionStep({
   const handleRetry = useCallback(() => {
     setLoading(true);
     setError(null);
-    // Trigger re-fetch by updating a state
     setWorlds([]);
-    // The useEffect will re-run
-    window.location.reload();
+    // Re-run the fetch effect in place
+    setReloadKey((key) => key + 1);
   }, []);
 
   return (
