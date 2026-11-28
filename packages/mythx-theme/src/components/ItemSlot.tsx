@@ -150,7 +150,9 @@ export const ItemSlot = React.forwardRef<HTMLButtonElement, ItemSlotProps>(funct
   const rarity: ItemSlotRarity = item?.rarity ?? "common";
   const state = locked ? "locked" : isEmpty ? "empty" : "filled";
   const quantity = item?.quantity;
-  const showBadge = !isEmpty && showQuantity && quantity !== undefined && quantity > 1;
+  // Narrowed to `number` here so the badge render never sees `undefined`.
+  const badgeQuantity =
+    !isEmpty && showQuantity && quantity !== undefined && quantity > 1 ? quantity : null;
 
   return (
     <button
@@ -169,7 +171,7 @@ export const ItemSlot = React.forwardRef<HTMLButtonElement, ItemSlotProps>(funct
         "relative flex items-center justify-center rounded-none p-1",
         "border-[length:var(--border-thick)] bg-[var(--surface)]",
         "[box-shadow:var(--shadow-inset)]",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
         state === "filled" && [
           "border-solid cursor-pointer",
           ITEM_SLOT_RARITY_BORDER_CLASSES[rarity],
@@ -182,7 +184,7 @@ export const ItemSlot = React.forwardRef<HTMLButtonElement, ItemSlotProps>(funct
         ],
         state === "locked" && [
           "border-solid cursor-not-allowed opacity-50",
-          "border-[var(--border)] bg-[var(--background-tertiary)]",
+          "border-[color-mix(in_srgb,var(--foreground-muted)_50%,transparent)] bg-[var(--background-tertiary)]",
         ],
         selected && "ring-2 ring-[var(--accent)]",
         className
@@ -220,7 +222,7 @@ export const ItemSlot = React.forwardRef<HTMLButtonElement, ItemSlotProps>(funct
         </span>
       )}
 
-      {showBadge && (
+      {badgeQuantity !== null && (
         <span
           aria-hidden="true"
           data-slot-quantity
@@ -231,7 +233,7 @@ export const ItemSlot = React.forwardRef<HTMLButtonElement, ItemSlotProps>(funct
             "border border-[color-mix(in_srgb,var(--foreground-muted)_30%,transparent)]"
           )}
         >
-          {quantity > 99 ? "99+" : quantity}
+          {badgeQuantity > 99 ? "99+" : badgeQuantity}
         </span>
       )}
     </button>

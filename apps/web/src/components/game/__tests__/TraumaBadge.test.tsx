@@ -8,6 +8,9 @@
  * @vitest-environment jsdom
  */
 
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
@@ -60,6 +63,13 @@ describe("TraumaBadge (compact)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("tints the badge background from --error via color-mix, like GlyphKit Alert", () => {
+    render(<TraumaBadge trauma={TRAUMA} compact />);
+    const badge = screen.getByRole("button", { name: /trauma/i });
+    expect(badge).toHaveClass("bg-[color-mix(in_srgb,var(--error)_10%,transparent)]");
+    expect(badge.className).not.toContain("bg-[var(--error)]/10");
+  });
+
   it("renders nothing without trauma", () => {
     const { container } = render(<TraumaBadge trauma={[]} compact />);
     expect(container).toBeEmptyDOMElement();
@@ -73,5 +83,16 @@ describe("TraumaBadge (full)", () => {
     expect(screen.getByText("Cold")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("TraumaBadge source", () => {
+  it("contains no rgba() or hex colour literal — colours come from theme tokens", () => {
+    const source = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), "../TraumaBadge.tsx"),
+      "utf8"
+    );
+    expect(source).not.toMatch(/rgba?\(/);
+    expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 });

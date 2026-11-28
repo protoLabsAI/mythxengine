@@ -18,6 +18,8 @@ import {
   itemSlotAccessibleName,
   type ItemSlotRarity,
 } from "../components/index.js";
+import { generateFullStylesheet } from "../generator/css-generator.js";
+import { themeRegistry } from "../registry/theme-registry.js";
 
 afterEach(cleanup);
 
@@ -68,6 +70,29 @@ describe("ItemSlot rarity colour", () => {
     const btn = screen.getByRole("button");
     expect(btn.className).toContain("border-[length:var(--border-thick)]");
     expect(btn.className).toContain("[box-shadow:var(--shadow-inset)]");
+  });
+
+  it("focus ring uses a defined theme token", () => {
+    render(<ItemSlot item={sword} />);
+    expect(screen.getByRole("button").className).toContain(
+      "focus-visible:ring-[var(--accent)]"
+    );
+  });
+
+  it("every CSS variable it references is emitted by the theme stylesheet", () => {
+    const source = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), "../components/ItemSlot.tsx"),
+      "utf8"
+    );
+    const used = new Set([...source.matchAll(/var\((--[a-z0-9-]+)\)/g)].map((m) => m[1]));
+    expect(used.size).toBeGreaterThan(0);
+    const css = generateFullStylesheet(themeRegistry["cassette-retro"], "dark");
+    // The --typo-* type scale is the host app's token set (#998 type floor),
+    // not part of the generated theme stylesheet.
+    const undefinedVars = [...used].filter(
+      (v) => !v.startsWith("--typo-") && !css.includes(`${v}:`)
+    );
+    expect(undefinedVars).toEqual([]);
   });
 
   it("source uses no hex, rgb, Tailwind palette colour or @mythxengine/types", () => {
