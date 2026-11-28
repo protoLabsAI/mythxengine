@@ -123,6 +123,22 @@ describe("BeatReel", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
+  it("sets the attempt and decision lines at the --typo-label floor (#998)", () => {
+    const { container } = render(
+      <BeatReel beats={TURN} choices={{ [PUSH.decisionId]: "commit" }} />
+    );
+    const label = "text-[length:var(--typo-label)]";
+    const attempt = screen.getByText("Pry the grate");
+    expect(attempt).toHaveClass(label);
+    expect(attempt.className).not.toMatch(/text-\[\d+px\]/);
+    const decisions = Array.from(container.querySelectorAll<HTMLElement>("[data-decision-line]"));
+    expect(decisions.length).toBeGreaterThan(0);
+    for (const line of decisions) {
+      expect(line).toHaveClass(label);
+      expect(line.className).not.toMatch(/text-\[\d+px\]/);
+    }
+  });
+
   it("dims every beat but the focused one, without a banner", () => {
     const { container } = render(<BeatReel beats={TURN} focusedIndex={1} />);
     const items = beatItems(container);

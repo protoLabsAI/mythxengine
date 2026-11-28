@@ -139,7 +139,7 @@ function BeatBody({ beat }: { beat: GameFrame }) {
       const { attempt, stakes } = stakesOf(beat);
       return (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-pixel text-[9px] uppercase tracking-widest text-[var(--foreground)]">
+          <span className="font-pixel text-[length:var(--typo-label)] uppercase tracking-widest text-[var(--foreground)]">
             {attempt}
           </span>
           {stakes && <StakesChips variant="chips" stakes={stakes} />}
@@ -193,7 +193,7 @@ export function BeatReel({
               {line && (
                 <p
                   data-decision-line
-                  className="font-pixel text-[8px] uppercase tracking-widest text-[var(--foreground-muted)]"
+                  className="font-pixel text-[length:var(--typo-label)] uppercase tracking-widest text-[var(--foreground-muted)]"
                 >
                   {line}
                 </p>
