@@ -18,6 +18,7 @@ import {
   SetupFailureNotice,
   wizardReducer,
   initialWizardState,
+  WorldsResponseSchema,
   canProceed,
   canResumeSoloSetup,
   discardSoloSetup,
@@ -88,25 +89,44 @@ export default function NewSoloClient() {
     };
   }, []);
 
-  // Pre-select world from query param (e.g., /new-game?worldId=abc)
+  // Pre-select world from query param (e.g., /new-game?worldId=abc).
+  // The fetch is aborted on unmount, and PRESELECT_WORLD is a no-op once
+  // a world is selected — a player who picks a world while the fetch is
+  // in flight keeps their choice and isn't skipped a step (#1029).
   const preselectedRef = useRef(false);
+  const preselectAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    return () => {
+      preselectAbortRef.current?.abort();
+      preselectAbortRef.current = null;
+      // Let a remount (React Strict Mode) run the pre-selection again.
+      preselectedRef.current = false;
+    };
+  }, []);
   useEffect(() => {
     if (preselectedRef.current) return;
     const worldId = searchParams.get("worldId");
     if (worldId && !state.worldId) {
       preselectedRef.current = true;
+      const controller = new AbortController();
+      preselectAbortRef.current = controller;
+      const { signal } = controller;
       // Fetch world name for display
-      fetch(`/api/worlds/${worldId}/archetypes`)
-        .then((r) => (r.ok ? fetch(`/api/worlds`).then((r2) => r2.json()) : null))
-        .then((data) => {
-          if (!data?.worlds) return;
-          const world = data.worlds.find((w: { id: string }) => w.id === worldId);
+      fetch(`/api/worlds/${worldId}/archetypes`, { signal })
+        .then((r) => (r.ok ? fetch(`/api/worlds`, { signal }).then((r2) => r2.json()) : null))
+        .then((data: unknown) => {
+          if (signal.aborted || data === null) return;
+          const parsed = WorldsResponseSchema.safeParse(data);
+          if (!parsed.success) return;
+          const world = parsed.data.worlds.find((w) => w.id === worldId);
           if (world) {
-            dispatch({ type: "SELECT_WORLD", worldId, worldName: world.name });
-            dispatch({ type: "NEXT" });
+            dispatch({ type: "PRESELECT_WORLD", worldId, worldName: world.name });
           }
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          if (preselectAbortRef.current === controller) preselectAbortRef.current = null;
+        });
     }
   }, [searchParams, state.worldId]);
 

@@ -163,7 +163,11 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
     // `present` outlives `open` by the exit animation, so the trap (and
     // focus restoration) stays active until the surface has left the
     // screen — see useExitPresence (#1035/#1139).
-    const { present, onExitComplete: handleExitComplete } = useExitPresence(open, runtime !== null);
+    const { present, onExitComplete: handleExitComplete } = useExitPresence(
+      open,
+      runtime !== null,
+      runtime?.maxExitMs
+    );
 
     // Escape goes through the shared trap stack: only the topmost modal
     // closes, and a held key's repeat never closes a second layer. A

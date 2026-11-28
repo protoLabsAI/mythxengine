@@ -98,6 +98,20 @@ describe("useExitPresence", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("a custom fallbackMs longer than the default keeps present through a long exit", () => {
+    const { result, rerender } = renderHook(
+      (props: { open: boolean }) => useExitPresence(props.open, true, EXIT_FALLBACK_MS * 3),
+      { initialProps: { open: true } }
+    );
+    rerender({ open: false });
+
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS * 2));
+    expect(result.current.present).toBe(true);
+
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS));
+    expect(result.current.present).toBe(false);
+  });
+
   it("a non-animated close turns present false at once", () => {
     const { result, rerender } = renderPresence(true, false);
     rerender({ open: false, animated: false });
@@ -137,6 +151,80 @@ const neverEndingRuntime: GlyphMotionRuntime = {
   motion: { div: FakeDiv, span: FakeSpan, button: FakeButton },
   AnimatePresence: NeverEndingAnimatePresence,
 };
+
+// A custom runtime with a long exit: it keeps the last children mounted
+// after removal and calls onExitComplete SLOW_EXIT_MS later, declaring that
+// bound through maxExitMs.
+const SLOW_EXIT_MS = EXIT_FALLBACK_MS * 2;
+
+function SlowAnimatePresence({
+  children,
+  onExitComplete,
+}: {
+  children?: React.ReactNode;
+  onExitComplete?: () => void;
+}) {
+  const hasChildren = children !== false && children !== null && children !== undefined;
+  const lastChildren = React.useRef<React.ReactNode>(null);
+  const [exited, setExited] = React.useState(false);
+  if (hasChildren) lastChildren.current = children;
+  React.useEffect(() => {
+    if (hasChildren) {
+      setExited(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setExited(true);
+      onExitComplete?.();
+    }, SLOW_EXIT_MS);
+    return () => clearTimeout(timer);
+  }, [hasChildren, onExitComplete]);
+  return <>{hasChildren ? children : exited ? null : lastChildren.current}</>;
+}
+
+const slowRuntime: GlyphMotionRuntime = {
+  motion: { div: FakeDiv, span: FakeSpan, button: FakeButton },
+  AnimatePresence: SlowAnimatePresence,
+  maxExitMs: SLOW_EXIT_MS * 2,
+};
+
+describe.each([
+  ["Dialog", Dialog],
+  ["Drawer", Drawer],
+] as const)("%s under a runtime with exits longer than EXIT_FALLBACK_MS", (_name, Surface) => {
+  function Harness({ open }: { open: boolean }) {
+    return (
+      <MotionRuntimeProvider runtime={slowRuntime}>
+        <button type="button">Opener</button>
+        <Surface open={open} aria-label="Surface">
+          <button type="button">Inside</button>
+        </Surface>
+      </MotionRuntimeProvider>
+    );
+  }
+
+  it("keeps its focus trap until the runtime's own onExitComplete", () => {
+    const view = render(<Harness open={false} />);
+    const opener = screen.getByRole("button", { name: "Opener" });
+    opener.focus();
+
+    view.rerender(<Harness open />);
+    const inside = screen.getByRole("button", { name: "Inside" });
+    expect(document.activeElement).toBe(inside);
+
+    view.rerender(<Harness open={false} />);
+
+    // Past the default fallback, but the declared maxExitMs holds the trap
+    // while the surface is still animating out.
+    act(() => vi.advanceTimersByTime(EXIT_FALLBACK_MS));
+    expect(getTrapStackDepth()).toBe(1);
+    expect(document.activeElement).toBe(inside);
+
+    act(() => vi.advanceTimersByTime(SLOW_EXIT_MS - EXIT_FALLBACK_MS));
+    expect(getTrapStackDepth()).toBe(0);
+    expect(document.activeElement).toBe(opener);
+  });
+});
 
 describe.each([
   ["Dialog", Dialog],

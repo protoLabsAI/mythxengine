@@ -150,7 +150,11 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
     // `present` outlives `open` by the exit animation, so the trap (and
     // focus restoration) stays active until the surface has left the
     // screen — see useExitPresence (#1035/#1139).
-    const { present, onExitComplete: handleExitComplete } = useExitPresence(open, runtime !== null);
+    const { present, onExitComplete: handleExitComplete } = useExitPresence(
+      open,
+      runtime !== null,
+      runtime?.maxExitMs
+    );
 
     // Escape goes through the shared trap stack: only the topmost modal
     // (e.g. a Dialog opened over this drawer) closes on one press (#1015).

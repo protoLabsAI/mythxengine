@@ -39,16 +39,7 @@
 
 import * as React from "react";
 import { cn } from "../lib/cn.js";
-
-const POPOVER_FOCUSABLE = [
-  "a[href]",
-  "button:not([disabled])",
-  "input:not([disabled])",
-  "select:not([disabled])",
-  "textarea:not([disabled])",
-  '[contenteditable="true"]',
-  '[tabindex]:not([tabindex="-1"])',
-].join(", ");
+import { FOCUSABLE_SELECTOR } from "./focus-trap.js";
 
 export type PopoverPlacement = "top" | "bottom" | "left" | "right";
 
@@ -114,6 +105,11 @@ export function Popover({
   const triggerRef = React.useRef<HTMLElement | null>(null);
   const wrapperRef = React.useRef<HTMLSpanElement | null>(null);
 
+  // Latest onOpenChange, read by the document listeners so an inline arrow
+  // prop doesn't re-subscribe them on every render.
+  const onOpenChangeRef = React.useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+
   React.useEffect(() => {
     if (!open) return;
 
@@ -123,7 +119,7 @@ export function Popover({
       if (!target) return;
       if (popoverRef.current?.contains(target)) return;
       if (triggerRef.current?.contains(target)) return;
-      onOpenChange(false);
+      onOpenChangeRef.current(false);
     };
 
     // Escape with focus OUTSIDE the popover (body, or another control in a
@@ -138,7 +134,7 @@ export function Popover({
       if (target && wrapperRef.current?.contains(target)) return;
       e.preventDefault();
       e.stopPropagation();
-      onOpenChange(false);
+      onOpenChangeRef.current(false);
     };
 
     document.addEventListener("mousedown", handleClickOutside);
@@ -147,7 +143,7 @@ export function Popover({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleEscape, true);
     };
-  }, [open, closeOnOutsideClick, closeOnEscape, onOpenChange]);
+  }, [open, closeOnOutsideClick, closeOnEscape]);
 
   // Non-modal focus management: on open, move focus into the content; on
   // close, hand it back to whatever held it before (usually the trigger).
@@ -170,7 +166,7 @@ export function Popover({
     const previouslyFocused = openedFromRef.current;
     const surface = popoverRef.current;
     if (surface && !surface.contains(document.activeElement)) {
-      const first = Array.from(surface.querySelectorAll<HTMLElement>(POPOVER_FOCUSABLE)).find(
+      const first = Array.from(surface.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(
         (element) => element.tabIndex >= 0 && !element.matches(":disabled")
       );
       (first ?? surface).focus();

@@ -5,7 +5,11 @@
  */
 
 export { WizardProgress, type WizardProgressProps } from "./WizardProgress";
-export { WorldSelectionStep, type WorldSelectionStepProps } from "./WorldSelectionStep";
+export {
+  WorldSelectionStep,
+  WorldsResponseSchema,
+  type WorldSelectionStepProps,
+} from "./WorldSelectionStep";
 export {
   ArchetypeSelectionStep,
   ArchetypeCard,
