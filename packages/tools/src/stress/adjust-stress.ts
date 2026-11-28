@@ -165,7 +165,8 @@ export const adjustStressTool = defineSharedTool({
           maxStress: tracker.max,
           reason: "adjusted",
         },
-        "adjust_stress"
+        "adjust_stress",
+        ctx.currentTurnId
       );
     }
     if (abilityReduced) {

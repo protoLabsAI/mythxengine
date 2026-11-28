@@ -334,13 +334,16 @@ export function emitStressChanged(
     cost?: number;
     recovered?: number;
   },
-  toolId: string
+  toolId: string,
+  /** Chat-turn id for gameplay-events grouping. Pass `ctx.currentTurnId`. */
+  causedBy?: string
 ): void {
   const channel = GameChannels.character(sessionId);
   const event = createEvent(EventTypes.STRESS_CHANGED, channel, payload, {
     sessionId,
     sourceType: "tool",
     sourceId: toolId,
+    causedBy,
   });
   eventBus.publish(channel, event);
 }

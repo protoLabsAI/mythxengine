@@ -379,7 +379,8 @@ export const rollTestTool = defineSharedTool({
           maxStress: stressGained.max,
           reason: "failure",
         },
-        "roll_test"
+        "roll_test",
+        ctx.currentTurnId
       );
       if (stressGained.abilityReduced) {
         emitCharacterUpdatedFor(
