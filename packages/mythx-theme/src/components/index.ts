@@ -227,6 +227,7 @@ export { useReducedMotion, getReducedMotionPreference } from "../motion/hooks/us
 export { useFocusTrap } from "./focus-trap.js";
 export {
   ItemSlot,
+  DEFAULT_ITEM_ICON,
   ITEM_SLOT_RARITIES,
   ITEM_SLOT_RARITY_TOKENS,
   ITEM_SLOT_RARITY_BORDER_CLASSES,
