@@ -1176,6 +1176,16 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         ...all,
         [awaiting.decisionId]: choice === "accept" ? "decline" : "commit",
       }));
+      // A failed answer reopens the decision in the reel (#1106). An abort
+      // (unmount, lifetime end) never rolls back — nothing is left to show it.
+      const decisionId = awaiting.decisionId;
+      const rollBack = () =>
+        setDecisionChoices((all) => {
+          if (!(decisionId in all)) return all;
+          const rest = { ...all };
+          delete rest[decisionId];
+          return rest;
+        });
       const settle = () => {
         if (requestIdRef.current === requestId) requestIdRef.current = null;
         busyRef.current = false;
@@ -1194,6 +1204,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         if (lifetime.signal.aborted || request.signal.aborted) return;
         if (!r.ok) {
           settle();
+          rollBack();
           const code = responseCode(body);
           const recoveryRequired =
             code === "SESSION_RECOVERY_REQUIRED" ||
@@ -1221,6 +1232,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         const beats = parsed.success ? parseTurnBeats(parsed.data, result.beats) : null;
         if (!parsed.success || !beats) {
           settle();
+          rollBack();
           setDecisionError("THE DECISION RESPONSE COULD NOT BE READ");
           await refreshAuthoritative();
           return;
@@ -1241,6 +1253,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       } catch {
         if (lifetime.signal.aborted || request.signal.aborted) return;
         settle();
+        rollBack();
         setDecisionError("THE DECISION COULD NOT BE SENT — TRY AGAIN");
       } finally {
         if (requestRef.current === request) requestRef.current = null;

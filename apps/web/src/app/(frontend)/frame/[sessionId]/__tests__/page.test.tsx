@@ -1292,6 +1292,109 @@ it("keeps the decision open with the error when its POST fails", async () => {
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
 
+it("reopens a failed decision in the reel and lets it be answered again", async () => {
+  let calls = 0;
+  const answer = vi.fn((_body: Record<string, unknown>) =>
+    ++calls === 1 ? response({ error: "Frame decision failed" }, 500) : resumedTurn()
+  );
+  mockServer(frame(2), () => pausedTurn(pushOffer), undefined, answer);
+  render(<FramePlayPage />);
+  await playTurn();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Push · 2 stress" }));
+  const panel = await screen.findByRole("region", { name: "Push yourself?" });
+  await waitFor(() =>
+    expect(within(panel).getByRole("alert")).toHaveTextContent(
+      "THE DECISION COULD NOT BE COMPLETED — TRY AGAIN"
+    )
+  );
+  // Offered again: both choices are live and the reel holds no answered line.
+  expect(within(panel).getByRole("button", { name: "Push · 2 stress" })).toBeEnabled();
+  expect(within(panel).getByRole("button", { name: "Accept" })).toBeEnabled();
+  expect(document.querySelector("[data-decision-line]")).toBeNull();
+
+  fireEvent.click(within(panel).getByRole("button", { name: "Accept" }));
+  await waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
+  expect(answer.mock.calls[1][0]).toMatchObject({ decisionId: "decision-push", choice: "accept" });
+  await expectBeat("You haul yourself over the ledge.");
+});
+
+it("keeps a stale decision open when the restored state still waits on it", async () => {
+  const beat = outcomeBeat(3, 1, "The rope frays.", { awaiting: pushOffer });
+  const answer = vi.fn((_body: Record<string, unknown>) =>
+    response({ error: "Decision already answered", code: "FRAME_DECISION_STALE" }, 409)
+  );
+  const fetcher = mockServer(frame(2), () => pausedTurn(pushOffer), undefined, answer);
+  const base = fetcher.getMockImplementation();
+  let reads = 0;
+  fetcher.mockImplementation((url: string, init: RequestInit = {}) => {
+    // The first GET /frame is the page load; the refresh after the 409
+    // reads the turn still paused on the same decision.
+    if (url.endsWith("/frame") && init.method !== "POST" && ++reads > 1) {
+      return Promise.resolve(
+        response({
+          frame: frame(2),
+          pending: { requestId: "turn", awaiting: pushOffer, beats: [beat] },
+        })
+      );
+    }
+    if (!base) throw new Error("mockServer has no implementation");
+    return base(url, init);
+  });
+  render(<FramePlayPage />);
+  await playTurn();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Push · 2 stress" }));
+  await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+  expect(
+    await screen.findByText("THE DECISION WAS ALREADY ANSWERED — CURRENT STATE RESTORED")
+  ).toBeInTheDocument();
+  const panel = await screen.findByRole("region", { name: "Push yourself?" });
+  expect(within(panel).getByRole("button", { name: "Push · 2 stress" })).toBeEnabled();
+  expect(within(panel).getByRole("button", { name: "Accept" })).toBeEnabled();
+  expect(document.querySelector("[data-decision-line]")).toBeNull();
+});
+
+it("collapses a decision answered elsewhere to what was actually chosen", async () => {
+  const outcome = outcomeBeat(3, 1, "The rope frays.", { awaiting: pushOffer });
+  const narration = frame(3, {
+    id: "frame-3-narration",
+    beatKind: "narration",
+    narration: "You let the rope go.",
+    party: [MARA],
+  });
+  let answered = false;
+  const answer = vi.fn((_body: Record<string, unknown>) => {
+    answered = true;
+    return response({ error: "Decision already answered", code: "FRAME_DECISION_STALE" }, 409);
+  });
+  const fetcher = mockServer(frame(2), () => pausedTurn(pushOffer), undefined, answer);
+  const base = fetcher.getMockImplementation();
+  fetcher.mockImplementation((url: string, init: RequestInit = {}) => {
+    // Another tab accepted the roll: after the 409 the turn is committed.
+    if (answered && url.endsWith("/frame") && init.method !== "POST") {
+      return Promise.resolve(response({ frame: narration }));
+    }
+    if (answered && url.endsWith("/frame/history")) {
+      return Promise.resolve(
+        response({ frames: [frame(2), narration], beats: { "3": [outcome, narration] } })
+      );
+    }
+    if (!base) throw new Error("mockServer has no implementation");
+    return base(url, init);
+  });
+  render(<FramePlayPage />);
+  await playTurn();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Push · 2 stress" }));
+  await expectBeat("You let the rope go.");
+  // The failed push must not be remembered as the answer.
+  await waitFor(() =>
+    expect(document.querySelector("[data-decision-line]")).toHaveTextContent("Accepted the roll")
+  );
+  expect(screen.queryByText("Pushed · +1d6 · 2 stress")).not.toBeInTheDocument();
+});
+
 it("lands a reload back on the paused turn's decision", async () => {
   const beat = outcomeBeat(3, 1, "The rope frays.", { awaiting: pushOffer });
   const submit = vi.fn(() => response({}));

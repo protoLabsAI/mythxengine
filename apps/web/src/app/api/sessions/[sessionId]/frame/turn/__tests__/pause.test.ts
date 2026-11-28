@@ -68,14 +68,14 @@ beforeEach(() => {
   mocks.runFrameTurn.mockResolvedValue({ frame: paused, beats: [paused] });
 });
 
-it("asks runFrameTurn to pause for decisions", async () => {
+async function postTurn(): Promise<Response> {
   const token = await issueSessionToken({
     sessionId: SESSION_ID,
     playerId: "player-1",
     isHost: true,
     role: "pc",
   });
-  const response = await POST(
+  return POST(
     new Request(`http://localhost/api/sessions/${SESSION_ID}/frame/turn`, {
       method: "POST",
       headers: {
@@ -86,6 +86,10 @@ it("asks runFrameTurn to pause for decisions", async () => {
     }),
     { params: Promise.resolve({ sessionId: SESSION_ID }) }
   );
+}
+
+it("asks runFrameTurn to pause for decisions", async () => {
+  const response = await postTurn();
 
   expect(response.status).toBe(200);
   expect(mocks.runFrameTurn).toHaveBeenCalledTimes(1);
@@ -94,4 +98,27 @@ it("asks runFrameTurn to pause for decisions", async () => {
     { text: "Climb the wall" },
     expect.objectContaining({ pauseForDecisions: true, requestId: REQUEST_ID })
   );
+});
+
+it("marks a successful turn response no-store", async () => {
+  const response = await postTurn();
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toBe("no-store, max-age=0");
+});
+
+it("marks a replayed turn response no-store as well as replayed", async () => {
+  const done = frame();
+  mocks.register.mockResolvedValue({
+    kind: "duplicate",
+    request: { status: "completed", frame: { frame: done, beats: [done] } },
+  });
+
+  const response = await postTurn();
+
+  expect(response.status).toBe(200);
+  expect(mocks.runFrameTurn).not.toHaveBeenCalled();
+  expect(response.headers.get("x-frame-request-replayed")).toBe("true");
+  expect(response.headers.get("Cache-Control")).toBe("no-store, max-age=0");
+  expect(await response.json()).toMatchObject({ requestId: REQUEST_ID, replayed: true });
 });
