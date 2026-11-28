@@ -317,10 +317,104 @@ describe("EntityEditor — JsonTextarea draft", () => {
   it("renders secondary actions without the primary fill (#1209)", () => {
     render(<EntityEditor {...BASE_PROPS} entity={{ id: "x", name: "X" }} />);
     expect(screen.getByRole("button", { name: /^save$/i })).toHaveClass("bg-[var(--primary)]");
-    expect(screen.getByRole("button", { name: /^cancel$/i })).not.toHaveClass("bg-[var(--primary)]");
+    expect(screen.getByRole("button", { name: /^cancel$/i })).not.toHaveClass(
+      "bg-[var(--primary)]"
+    );
     const nameInput = document.querySelector('input[type="text"]') as HTMLInputElement;
     fireEvent.change(nameInput, { target: { value: "Changed" } });
     fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
-    expect(screen.getByRole("button", { name: /keep editing/i })).not.toHaveClass("bg-[var(--primary)]");
+    expect(screen.getByRole("button", { name: /keep editing/i })).not.toHaveClass(
+      "bg-[var(--primary)]"
+    );
+  });
+});
+
+describe("EntityEditor — number field and encoded URLs (#1209)", () => {
+  function stubFetch() {
+    const fetchMock = vi.fn(
+      async (_url: string | URL | Request, _init?: RequestInit) =>
+        new Response("{}", { status: 200 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  function callFor(fetchMock: ReturnType<typeof stubFetch>, method: string) {
+    return fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === method
+    );
+  }
+
+  it("clearing a number field keeps it empty and never saves a 0", async () => {
+    const fetchMock = stubFetch();
+    const onSave = vi.fn();
+    render(<EntityEditor {...BASE_PROPS} onSave={onSave} entity={{ id: "x", name: "X", hp: 7 }} />);
+    const numInput = document.querySelector('input[type="number"]') as HTMLInputElement;
+    expect(numInput.value).toBe("7");
+
+    fireEvent.change(numInput, { target: { value: "" } });
+    expect(numInput.value).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const body = JSON.parse(callFor(fetchMock, "PATCH")![1]!.body as string);
+    expect(body.hp).not.toBe(0);
+    expect(body.hp).toBe(7);
+  });
+
+  it("emits the number once the cleared field is typed into again", async () => {
+    const fetchMock = stubFetch();
+    const onSave = vi.fn();
+    render(<EntityEditor {...BASE_PROPS} onSave={onSave} entity={{ id: "x", name: "X", hp: 7 }} />);
+    const numInput = document.querySelector('input[type="number"]') as HTMLInputElement;
+    fireEvent.change(numInput, { target: { value: "" } });
+    fireEvent.change(numInput, { target: { value: "12" } });
+    expect(numInput.value).toBe("12");
+
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const body = JSON.parse(callFor(fetchMock, "PATCH")![1]!.body as string);
+    expect(body.hp).toBe(12);
+  });
+
+  const ODD = { worldId: "w/1?x", entityType: "npcs&a=b", id: "a/b?c" };
+  const ENCODED_URL = `/api/worlds/${encodeURIComponent(ODD.worldId)}/entities/${encodeURIComponent(
+    ODD.id
+  )}?type=${encodeURIComponent(ODD.entityType)}`;
+
+  it("encodes worldId, entity id and type in the PATCH URL", async () => {
+    const fetchMock = stubFetch();
+    const onSave = vi.fn();
+    render(
+      <EntityEditor
+        {...BASE_PROPS}
+        worldId={ODD.worldId}
+        entityType={ODD.entityType}
+        onSave={onSave}
+        entity={{ id: ODD.id, name: "X" }}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(callFor(fetchMock, "PATCH")![0]).toBe(ENCODED_URL);
+    expect(ENCODED_URL).toBe("/api/worlds/w%2F1%3Fx/entities/a%2Fb%3Fc?type=npcs%26a%3Db");
+  });
+
+  it("encodes worldId, entity id and type in the DELETE URL", async () => {
+    const fetchMock = stubFetch();
+    const onSave = vi.fn();
+    render(
+      <EntityEditor
+        {...BASE_PROPS}
+        worldId={ODD.worldId}
+        entityType={ODD.entityType}
+        onSave={onSave}
+        entity={{ id: ODD.id, name: "X" }}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^yes$/i }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(callFor(fetchMock, "DELETE")![0]).toBe(ENCODED_URL);
   });
 });
