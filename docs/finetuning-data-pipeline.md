@@ -109,7 +109,7 @@ The enum is closed. Anything that doesn't fit one of these is either (a) not int
 | `narrator_generated` | narrator        | One narrator output. Payload: `{ trigger_tool, text, prompt }`.                   |
 | `dice_rolled`        | system          | Every roll. Payload: `{ expression, total, components, outcome, position }`.      |
 | `combat_event`       | system          | start/end/turn/damage. Payload: `{ subtype, combatant_id, hp_before, hp_after }`. |
-| `character_event`    | system          | `CHARACTER_UPDATED`: `{ characterId, characterName, changes }`. `STRESS_CHANGED`: `{ characterId, previousStress, newStress, maxStress, reason, cost? }`. |
+| `character_event`    | system          | `CHARACTER_UPDATED`: `{ characterId, characterName, changes }`. `STRESS_CHANGED`: `{ characterId, characterName, previousStress, newStress, maxStress, reason, cost?, recovered? }`. |
 | `clock_ticked`       | system          | Situation clock advance. Payload: `{ clock_id, stage_before, stage_after }`.      |
 | `time_advanced`      | system          | `advance_time` resolved. Payload: `{ minutes, day_before, day_after }`.           |
 | `scene_framed`       | gm              | `frame_scene` output. Payload: `{ location_id, description }`.                    |
