@@ -93,12 +93,17 @@ export function DieFace({
   // `step` counts tumble faces shown; reaching DIE_FACE_TUMBLE_STEPS settles.
   const [step, setStep] = React.useState(animate ? 0 : DIE_FACE_TUMBLE_STEPS);
 
+  // A new roll resets the tumble during render, not in an effect: an effect
+  // runs after paint, so the new final value would flash for one frame first.
+  const rollKey = `${animate ? 1 : 0}:${sides}:${value}`;
+  const [prevRollKey, setPrevRollKey] = React.useState(rollKey);
+  if (prevRollKey !== rollKey) {
+    setPrevRollKey(rollKey);
+    setStep(animate ? 0 : DIE_FACE_TUMBLE_STEPS);
+  }
+
   React.useEffect(() => {
-    if (!animate) {
-      setStep(DIE_FACE_TUMBLE_STEPS);
-      return;
-    }
-    setStep(0);
+    if (!animate) return;
     const id = setInterval(() => {
       setStep((s) => {
         if (s + 1 >= DIE_FACE_TUMBLE_STEPS) clearInterval(id);
