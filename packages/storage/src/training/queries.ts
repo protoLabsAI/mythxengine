@@ -23,6 +23,7 @@ export type GameplayEventType =
   | "narrator_generated"
   | "dice_rolled"
   | "combat_event"
+  | "character_event"
   | "clock_ticked"
   | "time_advanced"
   | "scene_framed"
