@@ -64,35 +64,51 @@ function buildCompanionStates(opts: BuildSystemPromptOptions): string {
   let block = "### PC Internal States (GM Notes — hidden from players)\n\n";
   block +=
     "These are your GM notes about each PC's inner world. Use them to write authentic character-specific prompts, reveal private observations, and create meaningful narrative moments.\n\n";
+
+  // Grievances, disagreements, mood, behavior hints and trigger conditions
+  // are written by tools from play, so the per-companion data goes inside a
+  // fenced data block (same prompt-injection boundary as the session
+  // snapshot). The tool-call instructions stay outside the fence, so the
+  // "treat as data" note never mutes them.
+  const lines: string[] = [];
+  let hasPendingTriggers = false;
   for (const c of opts.companionStates) {
-    block += `**${c.characterName}** (${c.playstyle})\n`;
-    block += `- Loyalty to party: ${c.loyalty}/100\n`;
-    block += `- Mood: ${c.mood}\n`;
+    lines.push(`**${c.characterName}** (${c.playstyle}) — characterId: ${c.characterId}`);
+    lines.push(`- Loyalty to party: ${c.loyalty}/100`);
+    lines.push(`- Mood: ${c.mood}`);
     if (c.grievances.length > 0) {
-      block += `- Grievances: ${c.grievances.join("; ")}\n`;
+      lines.push(`- Grievances: ${c.grievances.join("; ")}`);
     }
     if (c.disagreements.length > 0) {
-      block += `- Disagreements: ${c.disagreements.join("; ")}\n`;
+      lines.push(`- Disagreements: ${c.disagreements.join("; ")}`);
     }
-    block += `- Likely behavior: ${c.behaviorHint}\n`;
+    lines.push(`- Likely behavior: ${c.behaviorHint}`);
     const pendingTriggers = (c.loyaltyTriggers ?? []).filter((t) => !t.fired);
     const activeBetrayals = (c.loyaltyTriggers ?? []).filter(
       (t) => t.fired && t.effect === "betray"
     );
     if (pendingTriggers.length > 0) {
-      block += `- Loyalty Triggers (evaluate after each narrative beat):\n`;
+      hasPendingTriggers = true;
+      lines.push(`- Pending loyalty triggers:`);
       for (const trigger of pendingTriggers) {
-        block += `  - [${trigger.condition}] → ${trigger.effect} (magnitude: ${trigger.magnitude}) — call \`update_companion_state\` with sessionId, characterId: "${c.characterId}", fireTrigger: "${trigger.id}"\n`;
+        lines.push(
+          `  - trigger id: ${trigger.id} — [${trigger.condition}] → ${trigger.effect} (magnitude: ${trigger.magnitude})`
+        );
       }
-      block += `  Betrayals should be subtle and build over multiple scenes.\n`;
     }
     if (activeBetrayals.length > 0) {
-      block += `- Active Betrayals (in progress):\n`;
+      lines.push(`- Active betrayals (in progress):`);
       for (const trigger of activeBetrayals) {
-        block += `  - [${trigger.condition}] — pursuing hidden agenda\n`;
+        lines.push(`  - [${trigger.condition}] — pursuing hidden agenda`);
       }
     }
-    block += "\n";
+    lines.push("");
+  }
+  block += toPromptDataBlock("Companion States", lines.join("\n").trimEnd());
+
+  if (hasPendingTriggers) {
+    block +=
+      "Evaluate each pending loyalty trigger after each narrative beat. When one's condition is met, call `update_companion_state` with sessionId, that companion's characterId, and fireTrigger: the trigger id. Betrayals should be subtle and build over multiple scenes.\n";
   }
   block += `Reflect these internal states when writing prompts for each PC. Use \`update_companion_state\` after events that would shift loyalty or opinions.\n`;
 
