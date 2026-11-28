@@ -8,7 +8,8 @@
  * A modal dialog always contains focus: while open, Tab/Shift+Tab cycle
  * inside the dialog (initial focus lands on `initialFocusRef` or the first
  * focusable element) and focus returns to the previously focused element
- * on close. The trap shares the module-level trap stack with
+ * once the dialog has left the screen — after its exit animation when a
+ * motion runtime is mounted. The trap shares the module-level trap stack with
  * `AlertDialog`, so stacked modal surfaces compose (topmost owns Tab).
  *
  * @example
@@ -158,13 +159,36 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
       },
       [ref]
     );
+    // `present` outlives `open` by the exit animation: under a motion
+    // runtime AnimatePresence keeps the surface on screen after `open`
+    // turns false, so the trap (and with it focus restoration) must stay
+    // active until `onExitComplete`. Otherwise focus would jump back to the
+    // opener while the dialog is still visibly animating out. It turns true
+    // in the same render as `open`, so initial focus is unchanged.
+    const [exiting, setExiting] = React.useState(false);
+    const [wasOpen, setWasOpen] = React.useState(open);
+    if (open !== wasOpen) {
+      setWasOpen(open);
+      // Only an animated close leaves anything on screen; the static
+      // fallback unmounts at once and restores immediately.
+      setExiting(!open && runtime !== null);
+    }
+    const openRef = React.useRef(open);
+    openRef.current = open;
+    const handleExitComplete = React.useCallback(() => {
+      // A reopen mid-exit keeps the surface; don't end its trap session.
+      if (!openRef.current) setExiting(false);
+    }, []);
+    const present = open || (exiting && runtime !== null);
+
     // Escape goes through the shared trap stack: only the topmost modal
-    // closes, and a held key's repeat never closes a second layer.
+    // closes, and a held key's repeat never closes a second layer. A
+    // closing (exiting) dialog no longer requests close on Escape.
     useFocusTrap(
       surfaceRef,
-      open,
+      present,
       initialFocusRef,
-      closeOnEscape && onClose ? onClose : undefined
+      open && closeOnEscape && onClose ? onClose : undefined
     );
 
     const handleOverlayClick = () => {
@@ -215,7 +239,7 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
     const MotionDiv = motion.div;
 
     return (
-      <AnimatePresence>
+      <AnimatePresence onExitComplete={handleExitComplete}>
         {open && (
           <>
             {showOverlay && (

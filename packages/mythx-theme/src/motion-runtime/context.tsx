@@ -107,6 +107,8 @@ export interface GlyphMotionRuntime {
     children?: React.ReactNode;
     mode?: "sync" | "wait" | "popLayout";
     initial?: boolean;
+    /** Fires once every exiting child has finished its exit animation. */
+    onExitComplete?: () => void;
   }>;
 }
 
