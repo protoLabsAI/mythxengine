@@ -105,9 +105,10 @@ type ScriptStep = {
   finishReason?: "stop" | "length";
 };
 
-function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
+/** A model that plays `script`, one entry per provider call; touches no fixture slot. */
+function buildScriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
   let step = 0;
-  const model = new MockLanguageModelV3({
+  return new MockLanguageModelV3({
     doStream: async () => {
       const next = script[step++];
       if (!next) throw new Error("Unexpected extra model step");
@@ -153,15 +154,18 @@ function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
       };
     },
   });
+}
+
+/** The scripted GM model every role shares unless a test splits one off. */
+function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
+  const model = buildScriptedModel(script);
   fixture.model = model;
   return model;
 }
 
 /** A scripted model for NARRATE alone, served for the gm-narrator role. */
 function scriptedNarrateModel(script: ScriptStep[]): MockLanguageModelV3 {
-  const resolve = fixture.model;
-  const narrate = scriptedModel(script);
-  fixture.model = resolve;
+  const narrate = buildScriptedModel(script);
   fixture.narrateModel = narrate;
   return narrate;
 }
@@ -1372,9 +1376,7 @@ describe("the frame turn runs RESOLVE and NARRATE on separate roles (#863 latenc
 
 /** A scripted model for BOOKKEEP alone (the narrate model's post-prose call). */
 function scriptedBookkeepModel(script: ScriptStep[]): MockLanguageModelV3 {
-  const resolve = fixture.model;
-  const bookkeep = scriptedModel(script);
-  fixture.model = resolve;
+  const bookkeep = buildScriptedModel(script);
   fixture.bookkeepModel = bookkeep;
   return bookkeep;
 }
@@ -1561,6 +1563,97 @@ describe("BOOKKEEP runs after the narration (#863 latency, part 3)", () => {
     expect(providerToolNames(bookkeep, 0).sort()).toEqual([...BOOKKEEPING_TOOLS].sort());
     expect(frame.narration).toBe("The pick slips.");
     expect(frame.actions.map((action) => action.label)).toEqual(["Descend the stair", "Call out"]);
+  });
+
+  it("keeps the actions of a BOOKKEEP step that ran before a later step failed (#1187)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    scriptedModel([{}]);
+    scriptedNarrateModel([{ text: "The stair drops into the dark." }]);
+    const bookkeep = scriptedBookkeepModel([
+      descend(),
+      { error: new Error("Synthetic BOOKKEEP step-2 failure") },
+    ]);
+
+    const { frame } = await runFrameTurn(sessionId, { text: "Look down" });
+
+    expect(bookkeep.doStreamCalls).toHaveLength(2);
+    expect(frame.narration).toBe("The stair drops into the dark.");
+    // Step 1's suggest_actions already ran; the frame reads its result.
+    expect(frame.actions.map((action) => action.label)).toEqual(["Descend the stair", "Call out"]);
+    expect(stored().worldState).toMatchObject({ lastFrame: { actions: frame.actions } });
+    expect(finished()[0].payload).toMatchObject({
+      outcome: "ok",
+      toolsUsed: expect.arrayContaining(["suggest_actions"]),
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(`BOOKKEEP failed for session ${sessionId}`),
+      expect.any(Error)
+    );
+    warn.mockRestore();
+  });
+
+  it("runs a resumed turn's BOOKKEEP tools through the request ledger (#1187)", async () => {
+    scriptedModel([
+      {
+        call: {
+          name: "roll_test",
+          input: { sessionId, characterId: "hero", ability: "WIT", difficulty: "extreme" },
+        },
+      },
+      {},
+    ]);
+    await runFrameTurn(sessionId, { text: "Pick the lock" }, { pauseForDecisions: true });
+    const pending = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+
+    scriptedNarrateModel([{ text: "The pick slips." }]);
+    scriptedBookkeepModel([descend(), {}]);
+    const ledgered: string[] = [];
+    const executeTool = vi.fn<NonNullable<HostGMTurnRequest["executeTool"]>>(async (call) => {
+      ledgered.push(call.tool.name);
+      return call.execute();
+    });
+    const { frame } = await resumePendingTurn(
+      stored(),
+      pending,
+      [{ toolName: "push_roll", output: { declined: true } }],
+      { executeTool }
+    );
+
+    expect(ledgered).toEqual(["suggest_actions"]);
+    expect(executeTool).toHaveBeenCalledWith(
+      expect.objectContaining({ toolCallId: "tool-1", input: expect.anything() })
+    );
+    // The ledger's result is the one the frame reads.
+    expect(frame.actions.map((action) => action.label)).toEqual(["Descend the stair", "Call out"]);
+  });
+
+  it("keeps a resumed turn's BOOKKEEP actions from before a later step failed (#1187)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    scriptedModel([
+      {
+        call: {
+          name: "roll_test",
+          input: { sessionId, characterId: "hero", ability: "WIT", difficulty: "extreme" },
+        },
+      },
+      {},
+    ]);
+    await runFrameTurn(sessionId, { text: "Pick the lock" }, { pauseForDecisions: true });
+    const pending = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+
+    scriptedNarrateModel([{ text: "The pick slips." }]);
+    scriptedBookkeepModel([descend(), { error: new Error("Synthetic BOOKKEEP step-2 failure") }]);
+    const { frame } = await resumePendingTurn(stored(), pending, [
+      { toolName: "push_roll", output: { declined: true } },
+    ]);
+
+    expect(frame.actions.map((action) => action.label)).toEqual(["Descend the stair", "Call out"]);
+    expect(stored().worldState).not.toHaveProperty("pendingTurn");
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(`BOOKKEEP failed for session ${sessionId}`),
+      expect.any(Error)
+    );
+    warn.mockRestore();
   });
 
   it("still commits a resumed turn when its BOOKKEEP throws", async () => {

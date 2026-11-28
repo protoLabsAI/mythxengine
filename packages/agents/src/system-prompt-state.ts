@@ -141,7 +141,9 @@ function buildPacingState(opts: BuildSystemPromptOptions): string {
     decompression: "Wind down — celebrate victories, acknowledge losses, set up future threads",
   };
   block += `Pacing guidance: ${phaseGuidance[ps.currentPhase] ?? "Follow the story's natural rhythm"}\n`;
-  block += `\nAfter each narrative beat, call \`update_pacing_state\` to track tension and spotlight.\n`;
+  // No tool instruction here: the turn's pacing is recorded by BOOKKEEP,
+  // after the narration (apps/web/src/server/gm-turn/bookkeep.ts), and the
+  // turn's tool loop is never offered `update_pacing_state`.
 
   return block;
 }

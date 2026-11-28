@@ -47,7 +47,10 @@ export interface FrameDecisionInput {
 }
 
 export interface FrameDecisionOptions extends ResumePendingTurnOptions {
-  /** Durable dispatch wrapper — the route's request ledger. */
+  /**
+   * Durable dispatch wrapper — the route's request ledger. Runs the
+   * decision's tool, and the resumed turn's BOOKKEEP tools after it.
+   */
   executeTool?: HostGMTurnToolExecutor;
   /** Called once the decision's tool is about to run, or the resume starts. */
   onExecutionStart?: () => void;
@@ -193,6 +196,7 @@ export async function runFrameDecision(
       signal: options.signal,
       writeFence: options.writeFence,
       requestId: options.requestId,
+      executeTool: options.executeTool,
     });
   }
 
@@ -301,5 +305,6 @@ export async function runFrameDecision(
     signal: options.signal,
     writeFence: options.writeFence,
     requestId: options.requestId,
+    executeTool: options.executeTool,
   });
 }

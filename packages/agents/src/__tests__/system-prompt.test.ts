@@ -436,3 +436,25 @@ describe("buildSystemPrompt — session snapshot block", () => {
     expect(prompt).not.toContain("### Session State");
   });
 });
+
+describe("buildSystemPrompt — narrative pacing block (#1187)", () => {
+  it("shows the pacing state but never asks the GM to call update_pacing_state", async () => {
+    // The turn's tool loop is never offered update_pacing_state: BOOKKEEP
+    // records pacing after the narration, so the prompt must not ask for it.
+    const prompt = await buildSystemPrompt({
+      sessionId: "s1",
+      worldPackId: "test-pack",
+      phase: "gameplay",
+      pacingState: {
+        currentPhase: "rising",
+        tensionLevel: 40,
+        perPlayerSpotlight: {},
+        sceneBeatCount: 3,
+      },
+    });
+
+    expect(prompt).toContain("## Narrative Pacing\nCurrent phase: RISING\nTension: 40/100");
+    expect(prompt).toContain("Pacing guidance: Escalate tension");
+    expect(prompt).not.toContain("update_pacing_state");
+  });
+});
