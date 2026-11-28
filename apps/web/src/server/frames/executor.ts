@@ -614,6 +614,80 @@ function applyActions(frame: GameFrame, results: ToolResultLike[], fitd: FitdCon
 type FrameToolContext = ReturnType<typeof createSqliteToolContext> & { sessionId: string };
 
 /**
+ * A turn's live stream on the session chat channel: lifecycle markers and
+ * narration deltas, the deltas batched to at most one publish per
+ * DELTA_FLUSH_INTERVAL_MS. Publish failures are swallowed: the live preview
+ * is best-effort, the turn must still resolve. Shared by a fresh turn and a
+ * resumed one so both stream the same way.
+ */
+interface FrameTurnStream {
+  publish<T>(type: string, payload: T): void;
+  /** Queue a narration chunk; `onFirstProse` runs on the first non-empty one. */
+  delta(chunk: string): void;
+  /** Publish whatever narration is queued, now. */
+  flush(): void;
+  /** Stop a scheduled flush (the turn failed; nothing more goes out as prose). */
+  cancel(): void;
+}
+
+function createFrameTurnStream({
+  sessionId,
+  requestId,
+  turnToken,
+  onFirstProse,
+}: {
+  sessionId: string;
+  requestId: string;
+  turnToken: string;
+  onFirstProse?: () => void;
+}): FrameTurnStream {
+  const channel = frameChatChannel(sessionId);
+  const publish = <T>(type: string, payload: T): void => {
+    try {
+      getEventBus().publish(
+        channel,
+        createEvent(type, channel, payload, { type: "server" }, sessionId)
+      );
+    } catch (err) {
+      console.warn(`[frame-executor] failed to publish ${type}:`, err);
+    }
+  };
+
+  let pendingDelta = "";
+  let lastFlushAt = 0;
+  let flushTimer: ReturnType<typeof setTimeout> | null = null;
+  let sawProse = false;
+
+  const cancel = (): void => {
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+  };
+  const flush = (): void => {
+    cancel();
+    if (!pendingDelta) return;
+    const payload: FrameNarrationDeltaPayload = { requestId, turnToken, delta: pendingDelta };
+    pendingDelta = "";
+    lastFlushAt = Date.now();
+    publish(FrameStreamEventTypes.NARRATION_DELTA, payload);
+  };
+  const delta = (chunk: string): void => {
+    if (!sawProse && chunk) {
+      sawProse = true;
+      onFirstProse?.();
+    }
+    pendingDelta += chunk;
+    if (flushTimer) return;
+    const elapsed = Date.now() - lastFlushAt;
+    if (elapsed >= DELTA_FLUSH_INTERVAL_MS) flush();
+    else flushTimer = setTimeout(flush, DELTA_FLUSH_INTERVAL_MS - elapsed);
+  };
+
+  return { publish, delta, flush, cancel };
+}
+
+/**
  * The frame GM's system prompt, split by cache lifetime (#907), plus the
  * game snapshot it was built from. Shared by a fresh turn and a resumed one,
  * so NARRATE after a DECIDE pause reads the same prompt RESOLVE did.
@@ -924,24 +998,25 @@ export async function runFrameTurn(
     return getActiveToolDefinitions(tools, phase, fitd).map((definition) => definition.name);
   };
 
-  // ── Streaming plumbing ───────────────────────────────────────────────
-  // Narration deltas go out on the session chat channel as they arrive,
-  // batched to at most one publish per DELTA_FLUSH_INTERVAL_MS. Publish
-  // failures are swallowed: the live preview is best-effort, the turn
-  // must still resolve.
+  // ── Streaming plumbing (createFrameTurnStream) ──────────────────────
+  // When the first non-empty narration delta reached the stream — the
+  // player-facing "words appear" moment. Stays null on a turn that never
+  // streamed prose, and the attribute is then left off the turn span.
+  let msToFirstNarration: number | null = null;
   const turnToken = randomUUID();
   const requestId = options.requestId ?? turnToken;
-  const channel = frameChatChannel(sessionId);
-  const publishStreamEvent = <T>(type: string, payload: T): void => {
-    try {
-      getEventBus().publish(
-        channel,
-        createEvent(type, channel, payload, { type: "server" }, sessionId)
-      );
-    } catch (err) {
-      console.warn(`[frame-executor] failed to publish ${type}:`, err);
-    }
-  };
+  const stream = createFrameTurnStream({
+    sessionId,
+    requestId,
+    turnToken,
+    onFirstProse: () => {
+      msToFirstNarration = performance.now() - turnStartedAt;
+      // Prose only starts once RESOLVE is over: release the held beats
+      // first so none of them lands behind the narration.
+      publishSettledBeats(true);
+    },
+  });
+  const publishStreamEvent = stream.publish;
 
   // ── Live outcome beats (#863 Phase 1, S1b) ──────────────────────────
   // Each roll's outcome beat goes out as soon as its resolution is final,
@@ -1012,45 +1087,12 @@ export async function runFrameTurn(
     }
   };
 
-  let pendingDelta = "";
-  let lastFlushAt = 0;
-  let flushTimer: ReturnType<typeof setTimeout> | null = null;
   // Hoisted so the catch can close the spans on the throw path — an
   // unclosed span shows as "stuck open" in Langfuse forever.
   let turnSpan: ReturnType<typeof startChatTurnSpan> | null = null;
   let projectionSpan: ReturnType<typeof startChildSpan> | null = null;
   let commitSpan: ReturnType<typeof startChildSpan> | null = null;
   let trainingTurn: TrainingTurnHandle | null = null;
-  // When the first non-empty narration delta reached the stream — the
-  // player-facing "words appear" moment. Stays null on a turn that never
-  // streamed prose, and the attribute is then left off the turn span.
-  let msToFirstNarration: number | null = null;
-
-  const flushDelta = (): void => {
-    if (flushTimer) {
-      clearTimeout(flushTimer);
-      flushTimer = null;
-    }
-    if (!pendingDelta) return;
-    const payload: FrameNarrationDeltaPayload = { requestId, turnToken, delta: pendingDelta };
-    pendingDelta = "";
-    lastFlushAt = Date.now();
-    publishStreamEvent(FrameStreamEventTypes.NARRATION_DELTA, payload);
-  };
-
-  const queueDelta = (chunk: string): void => {
-    if (msToFirstNarration === null && chunk) {
-      msToFirstNarration = performance.now() - turnStartedAt;
-      // Prose only starts once RESOLVE is over: release the held beats
-      // first so none of them lands behind the narration.
-      publishSettledBeats(true);
-    }
-    pendingDelta += chunk;
-    if (flushTimer) return;
-    const elapsed = Date.now() - lastFlushAt;
-    if (elapsed >= DELTA_FLUSH_INTERVAL_MS) flushDelta();
-    else flushTimer = setTimeout(flushDelta, DELTA_FLUSH_INTERVAL_MS - elapsed);
-  };
 
   publishStreamEvent<FrameTurnStartedPayload>(FrameStreamEventTypes.TURN_STARTED, {
     requestId,
@@ -1107,7 +1149,7 @@ export async function runFrameTurn(
         executeTool,
         signal: options.signal,
         stepCap: FRAME_GM_STEP_CAP,
-        stream: { delta: queueDelta, flush: flushDelta },
+        stream: { delta: stream.delta, flush: stream.flush },
         turn,
         ...(options.pauseForDecisions
           ? {
@@ -1189,6 +1231,16 @@ export async function runFrameTurn(
         awaiting,
         beats,
         toolResults: results.map(pendingToolResultOf),
+        // Turn 1 ran onSessionStart; the hook will not run again, so its
+        // framing and opening art ride on the pause for the resume.
+        ...(framingContext
+          ? {
+              opening: {
+                framingContext,
+                ...(openingSceneCard?.imageUrl ? { imageUrl: openingSceneCard.imageUrl } : {}),
+              },
+            }
+          : {}),
       });
 
       commitSpan = turnSpan.runInContext(() =>
@@ -1345,10 +1397,7 @@ export async function runFrameTurn(
     // Stop any pending delta flush, then close the stream marker so
     // subscribers don't wait on a turn that already failed (the POST
     // surfaces the actual error).
-    if (flushTimer) {
-      clearTimeout(flushTimer);
-      flushTimer = null;
-    }
+    stream.cancel();
     publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
       requestId,
       turnToken,
@@ -1432,7 +1481,8 @@ export async function resumePendingTurn(
     ctx,
     worldPackId,
     fitd,
-    framingContext: null,
+    // A paused turn 1 reads the framing the unpaused turn 1 would have.
+    framingContext: paused.opening?.framingContext ?? null,
   });
 
   const firstBeat = paused.beats[0];
@@ -1445,38 +1495,8 @@ export async function resumePendingTurn(
   // ── Streaming plumbing (prose only: the beats already went out) ─────
   const turnToken = randomUUID();
   const requestId = options.requestId ?? turnToken;
-  const channel = frameChatChannel(sessionId);
-  const publishStreamEvent = <T>(type: string, payload: T): void => {
-    try {
-      getEventBus().publish(
-        channel,
-        createEvent(type, channel, payload, { type: "server" }, sessionId)
-      );
-    } catch (err) {
-      console.warn(`[frame-executor] failed to publish ${type}:`, err);
-    }
-  };
-  let pendingDelta = "";
-  let lastFlushAt = 0;
-  let flushTimer: ReturnType<typeof setTimeout> | null = null;
-  const flushDelta = (): void => {
-    if (flushTimer) {
-      clearTimeout(flushTimer);
-      flushTimer = null;
-    }
-    if (!pendingDelta) return;
-    const payload: FrameNarrationDeltaPayload = { requestId, turnToken, delta: pendingDelta };
-    pendingDelta = "";
-    lastFlushAt = Date.now();
-    publishStreamEvent(FrameStreamEventTypes.NARRATION_DELTA, payload);
-  };
-  const queueDelta = (chunk: string): void => {
-    pendingDelta += chunk;
-    if (flushTimer) return;
-    const elapsed = Date.now() - lastFlushAt;
-    if (elapsed >= DELTA_FLUSH_INTERVAL_MS) flushDelta();
-    else flushTimer = setTimeout(flushDelta, DELTA_FLUSH_INTERVAL_MS - elapsed);
-  };
+  const stream = createFrameTurnStream({ sessionId, requestId, turnToken });
+  const publishStreamEvent = stream.publish;
 
   publishStreamEvent<FrameTurnStartedPayload>(FrameStreamEventTypes.TURN_STARTED, {
     requestId,
@@ -1502,7 +1522,7 @@ export async function resumePendingTurn(
         messages,
         toolContext: ctx,
         signal: options.signal,
-        stream: { delta: queueDelta, flush: flushDelta },
+        stream: { delta: stream.delta, flush: stream.flush },
         turn,
       })
     );
@@ -1519,6 +1539,11 @@ export async function resumePendingTurn(
     frame.playerInput = playerInput;
     if (firstBeat.actNumber !== undefined) frame.actNumber = firstBeat.actNumber;
     applyActions(frame, results, fitd);
+    // Turn-1 opening art, as an unpaused turn 1 hangs it (runFrameTurn).
+    const openingImageUrl = paused.opening?.imageUrl;
+    if (openingImageUrl && frame.image.status !== "ready") {
+      frame.image = { url: openingImageUrl, status: "ready" };
+    }
 
     const fresh = await ctx.sessions.get(sessionId);
     const sceneArt = requestSceneArt({ ...unfencedCtx, sessionId }, frame, {
@@ -1579,10 +1604,7 @@ export async function resumePendingTurn(
     endChatTurnSpan(turnSpan.span, "ok");
     return { frame, beats };
   } catch (err) {
-    if (flushTimer) {
-      clearTimeout(flushTimer);
-      flushTimer = null;
-    }
+    stream.cancel();
     publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
       requestId,
       turnToken,

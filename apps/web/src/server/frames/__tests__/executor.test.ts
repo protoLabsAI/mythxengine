@@ -4,6 +4,7 @@ import {
   CharacterInventorySchema,
   createEmptyPsychology,
   createEmptySession,
+  PendingTurnSchema,
   type SessionState,
 } from "@mythxengine/types";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
@@ -22,6 +23,7 @@ const fixture = await vi.hoisted(async () => {
     publish: vi.fn(),
     endSpan: vi.fn(),
     attributes: vi.fn(),
+    onSessionStart: vi.fn(),
   };
 });
 
@@ -33,7 +35,17 @@ vi.mock("../../../lib/data-paths", () => ({
 }));
 vi.mock("../../../lib/ai-provider", () => ({ getModel: () => fixture.model }));
 vi.mock("@mythxengine/agents/system-prompt", () => ({
-  buildSystemPromptParts: async () => ({ staticPart: "Fixture GM", dynamicPart: "" }),
+  // The turn-1 framing context renders into the dynamic half, so a test can
+  // read it off the provider prompt; every other turn gets the empty one.
+  buildSystemPromptParts: async ({ framingContext }: { framingContext?: unknown }) => ({
+    staticPart: "Fixture GM",
+    dynamicPart: framingContext ? `Opening framing: ${JSON.stringify(framingContext)}` : "",
+  }),
+}));
+// Real everywhere else; a test that sets a worldPackId scripts the hook.
+vi.mock("../../../lib/lifecycle/on-session-start", async (original) => ({
+  ...(await original<typeof import("../../../lib/lifecycle/on-session-start")>()),
+  runOnSessionStart: fixture.onSessionStart,
 }));
 vi.mock("@mythxengine/agents", () => ({
   startChatTurnSpan: () => ({
@@ -56,7 +68,7 @@ vi.mock("../../eventBus", async (original) => ({
 
 const { getSessionManager, getWorldPackManager, createSqliteToolContext } =
   await import("../../../lib/sqlite-tool-context");
-const { runFrameTurn } = await import("../executor");
+const { runFrameTurn, resumePendingTurn } = await import("../executor");
 const { requestSceneArt } = await import("../scene-art");
 const { projectGameFrame } = await import("../project");
 const { endCombatTool } = await import("@mythxengine/tools");
@@ -1156,5 +1168,98 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     expect(JSON.stringify(secondModel.doStreamCalls[0].prompt)).toContain("Inspect the trap");
     expect(second.turn).toBe(2);
     expect(stored().worldState).toMatchObject({ frameHistory: [first, second] });
+  });
+});
+
+describe("a paused turn 1 resumes with the onSessionStart framing and opening art (#1024)", () => {
+  const framingContext = {
+    locationId: "gatehouse",
+    locationName: "The Drowned Gatehouse",
+    locationDescription: "Salt-crusted arches over black water.",
+    openingSceneHint: "A bell tolls from beneath the tide.",
+    activeClockNames: ["The Tide Rises"],
+  };
+  const openingArt = "/media/worlds/fixture-pack/gatehouse.png";
+  // The framing as the system-prompt mock renders it, escaped as it sits
+  // inside the JSON-serialized provider prompt.
+  const framingBlock = JSON.stringify(`Opening framing: ${JSON.stringify(framingContext)}`).slice(
+    1,
+    -1
+  );
+  const extremeRoll = (): ScriptStep => ({
+    call: {
+      name: "roll_test",
+      input: { sessionId, characterId: "hero", ability: "WIT", difficulty: "extreme" },
+    },
+  });
+
+  async function startInWorld(): Promise<void> {
+    const session = (await getSessionManager().get(sessionId))!;
+    session.worldPackId = "fixture-pack";
+    await getSessionManager().save(session);
+    fixture.onSessionStart.mockResolvedValueOnce({
+      ran: true,
+      startedAt: "2026-11-27T00:00:00.000Z",
+      resolvedFrom: "first-location-id",
+      currentLocationId: framingContext.locationId,
+      locationName: framingContext.locationName,
+      startedClocks: [],
+      framingContext,
+      sceneCard: { imageUrl: openingArt },
+    });
+  }
+
+  it("unpaused turn 1: the prompt carries the framing and the frame the opening art", async () => {
+    await startInWorld();
+    // RESOLVE ends with no tool call, then NARRATE: both read the framing.
+    const model = scriptedModel([{}, { text: "The bell tolls." }]);
+    const { frame } = await runFrameTurn(sessionId, { text: "Look around" });
+
+    expect(fixture.onSessionStart).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain(framingBlock);
+    expect(frame.image).toEqual({ url: openingArt, status: "ready" });
+  });
+
+  it("paused on a push, then resumed: NARRATE reads the same framing, the frame keeps the art", async () => {
+    await startInWorld();
+    scriptedModel([extremeRoll(), {}]);
+    const paused = await runFrameTurn(
+      sessionId,
+      { text: "Pick the lock" },
+      { pauseForDecisions: true }
+    );
+    expect(paused.frame.awaiting?.kind).toBe("push");
+
+    const pending = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+    expect(pending.turn).toBe(1);
+    expect(pending.opening).toEqual({ framingContext, imageUrl: openingArt });
+
+    const model = scriptedModel([{ text: "The pick slips; the bell answers." }]);
+    const { frame, beats } = await resumePendingTurn(stored(), pending, [
+      { toolName: "push_roll", output: { declined: true } },
+    ]);
+
+    // The hook ran once, on the turn that paused; the resume reuses its output.
+    expect(fixture.onSessionStart).toHaveBeenCalledTimes(1);
+    const prompt = JSON.stringify(model.doStreamCalls[0].prompt);
+    expect(prompt).toContain(framingBlock);
+    expect(frame.image).toEqual({ url: openingArt, status: "ready" });
+    expect(beats.every((beat) => beat.image.url === openingArt)).toBe(true);
+    expect(stored().worldState.lastFrame).toMatchObject({
+      image: { url: openingArt, status: "ready" },
+    });
+  });
+
+  it("a paused turn that did not run the hook saves no opening and resumes without framing", async () => {
+    scriptedModel([extremeRoll(), {}]);
+    await runFrameTurn(sessionId, { text: "Pick the lock" }, { pauseForDecisions: true });
+    const pending = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+    expect(pending).not.toHaveProperty("opening");
+
+    const model = scriptedModel([{ text: "The pick slips." }]);
+    await resumePendingTurn(stored(), pending, [
+      { toolName: "push_roll", output: { declined: true } },
+    ]);
+    expect(JSON.stringify(model.doStreamCalls[0].prompt)).not.toContain("Opening framing");
   });
 });
