@@ -29,12 +29,15 @@ export type ItemSlotRarity = (typeof ITEM_SLOT_RARITIES)[number];
 
 export type ItemSlotSize = "sm" | "md" | "lg";
 
+/** Glyph shown when an item has no icon of its own. */
+export const DEFAULT_ITEM_ICON = "📦";
+
 /** The structural item shape a slot renders. */
 export interface ItemSlotItem {
   /** Display name — also the slot's accessible name. */
   name: string;
-  /** Icon glyph (emoji or short text). */
-  icon: string;
+  /** Icon glyph (emoji or short text). @default "📦" */
+  icon?: string;
   /** Stack size; a badge shows when > 1. */
   quantity?: number;
   /** Rarity. @default "common" */
@@ -196,7 +199,7 @@ export const ItemSlot = React.forwardRef<HTMLButtonElement, ItemSlotProps>(funct
           aria-hidden="true"
           className={cn(ICON_SIZE_CLASSES[size], "select-none leading-none", locked && "grayscale")}
         >
-          {item.icon}
+          {item.icon ?? DEFAULT_ITEM_ICON}
         </span>
       )}
 
