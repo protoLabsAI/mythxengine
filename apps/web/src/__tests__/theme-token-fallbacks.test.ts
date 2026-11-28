@@ -23,7 +23,13 @@ describe("theme tokens carry no hard-coded hex fallback", () => {
   it.each(FILES)("%s", (file) => {
     const source = readFileSync(resolve(componentsDir, file), "utf8");
     expect(source).not.toMatch(HEX_FALLBACK);
-    expect(source).not.toMatch(/#[0-9a-fA-F]{6}/);
+  });
+
+  it("the rule flags a hex fallback, not a hex that is no fallback", () => {
+    expect("color: var(--destructive, #ff0000);").toMatch(HEX_FALLBACK);
+    expect("color: var(--warning,#fa0);").toMatch(HEX_FALLBACK);
+    expect("// was #ff0000 before #998").not.toMatch(HEX_FALLBACK);
+    expect("color: var(--destructive);").not.toMatch(HEX_FALLBACK);
   });
 
   it("theme defaults define every token the components rely on", () => {
