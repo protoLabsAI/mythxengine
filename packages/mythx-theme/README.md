@@ -133,7 +133,7 @@ All exported from the top level (motion-free):
 - **Feedback** — `PixelToast` (standalone), `ToastProvider` + `useToast` + `Toaster` (FIFO queue — see [Toasts](#toasts))
 - **Navigation** — `PixelTabs`, `Breadcrumb` (nav landmark, collapsed-middle overflow), `Pagination` (ellipsis ranges, `compact` variant)
 - **Icons & theming** — `Icon`, `ThemeSelector`, `ThemeToggle`
-- **Domain (TTRPG)** — `TypewriterText`, `SegmentClock`, `OutcomeBadge`, `StakesChips`, `GrainVignette` — see [Domain primitives (TTRPG)](#domain-primitives-ttrpg)
+- **Domain (TTRPG)** — `TypewriterText`, `SegmentClock`, `OutcomeBadge`, `StakesChips`, `ConditionBadge`, `ConditionList`, `GrainVignette` — see [Domain primitives (TTRPG)](#domain-primitives-ttrpg)
 
 Interactive primitives follow the WAI-ARIA authoring patterns (roving
 tabindex + arrow keys on `RadioGroup`/`ToggleGroup`/`PixelTabs` and across
@@ -271,6 +271,8 @@ import {
   SegmentClock,                    // situation clocks: segment / compact / pie, paused + redacted (▓▓▓▓▓)
   OutcomeBadge, OUTCOME_TIERS,     // five-tier outcome badge + tier metadata (labels/icons/tokens)
   StakesChips,                     // position/effect (+ "WIT · hard" test line) chips; either part optional
+  ConditionBadge,                  // status-condition pill: default / compact / icon; polarity colour via getConditionPolarity
+  ConditionList,                   // wrapping row of ConditionBadges (names or { name, duration, polarity }); empty → nothing
   GrainVignette,                   // film-grain + vignette overlay wash (mount once)
   useReducedMotion,                // framer-free matchMedia hook (also on /motion)
 } from "@mythxengine/glyphkit";
@@ -280,6 +282,8 @@ import {
 <OutcomeBadge outcome="partial" />
 <StakesChips stakes={{ position: "risky", effect: "standard", ability: "WIT", difficulty: "hard" }} />
 <StakesChips stakes={{ ability: "STR", difficulty: "hard" }} /> {/* a world without position/effect */}
+<ConditionBadge name="poisoned" duration={3} size="compact" />
+<ConditionList conditions={["blessed", { name: "bleeding", duration: 2 }]} onConditionClick={openConditionInfo} />
 <GrainVignette grain={0.06} vignette={0.55} />
 ```
 
