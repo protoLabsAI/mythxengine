@@ -362,6 +362,16 @@ describe("EntityEditor — number field and encoded URLs (#1209)", () => {
     expect(body.hp).toBe(7);
   });
 
+  it("restores the last valid number when a cleared field loses focus", () => {
+    stubFetch();
+    render(<EntityEditor {...BASE_PROPS} entity={{ id: "x", name: "X", hp: 7 }} />);
+    const numInput = document.querySelector('input[type="number"]') as HTMLInputElement;
+    fireEvent.change(numInput, { target: { value: "" } });
+    expect(numInput.value).toBe("");
+    fireEvent.blur(numInput);
+    expect(numInput.value).toBe("7");
+  });
+
   it("emits the number once the cleared field is typed into again", async () => {
     const fetchMock = stubFetch();
     const onSave = vi.fn();
