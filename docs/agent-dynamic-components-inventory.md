@@ -91,7 +91,7 @@ These are NOT dynamic components in the agent's tool surface — they're driven 
 | Component         | Source                                       | Driven by                                                             |
 | ----------------- | -------------------------------------------- | --------------------------------------------------------------------- |
 | `HudBar`          | `components/game/HudBar.tsx`                 | `state.characters[me]`, `state.time`, `currentLocationId`             |
-| `PartyPanel`      | `components/game/PartyPanel.tsx`             | `state.characters` (excluding self)                                   |
+| `PartyPanel`      | `components/frame/PartyPanel.tsx`            | `frame.party` (the GameFrame party HUD)                               |
 | `GameEventFeed`   | `components/game-events/GameEventFeed.tsx`   | EventBus stream (server-pushed)                                       |
 | `ToolActivityLog` | `components/game-events/ToolActivityLog.tsx` | `messages` (post-hoc summary of all tool parts)                       |
 | `GameLogDrawer`   | `components/game-log/`                       | Collapsible chrome — wraps Party + Events + ToolActivity              |
