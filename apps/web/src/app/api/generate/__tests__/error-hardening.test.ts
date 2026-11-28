@@ -22,6 +22,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { NextResponse } from "next/server";
 
 // Hoisted so the vi.mock factories below (which are themselves hoisted
 // above the imports) can reference these stubs without a TDZ error.
@@ -40,7 +41,9 @@ const h = vi.hoisted(() => ({
   // @/lib/license/server
   requireLicenseOrQuota: vi.fn<
     () => Promise<
-      { licensed: true } | { viaQuota: true; gate: "generate_new_world"; remaining: number }
+      | { licensed: true }
+      | { viaQuota: true; gate: "generate_new_world"; remaining: number }
+      | NextResponse
     >
   >(async () => ({ licensed: true })),
   isQuotaPass: vi.fn(() => false),
@@ -56,6 +59,7 @@ const h = vi.hoisted(() => ({
       worldPack?: { meta: { name: string; contentCounts: Record<string, number> } };
     }>
   >(async () => ({ phase: "error", error: "boom" })),
+  createWorldGenWorkflow: vi.fn(),
   bakeImages: vi.fn(async () => ({ generated: 0, cached: 0, failed: 0 })),
   registerProgressPublisher: vi.fn(),
   unregisterProgressPublisher: vi.fn(),
@@ -92,7 +96,7 @@ vi.mock("@/server/eventBus", () => ({
 }));
 
 vi.mock("@mythxengine/agents", () => ({
-  createWorldGenWorkflow: () => ({ invoke: h.workflowInvoke }),
+  createWorldGenWorkflow: h.createWorldGenWorkflow,
   registerProgressPublisher: h.registerProgressPublisher,
   unregisterProgressPublisher: h.unregisterProgressPublisher,
   withWorldGenSpan: async (_id: string, _attrs: unknown, fn: () => Promise<unknown>) => fn(),
@@ -144,6 +148,7 @@ beforeEach(() => {
   h.isQuotaPass.mockImplementation(() => false);
   h.requireLicense.mockImplementation(async () => ({ licensed: true }));
   h.workflowInvoke.mockImplementation(async () => ({ phase: "error", error: "boom" }));
+  h.createWorldGenWorkflow.mockImplementation(() => ({ invoke: h.workflowInvoke }));
   // Keep handler logs out of the test output; assertions read the spy.
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "log").mockImplementation(() => {});
@@ -190,6 +195,63 @@ describe("/api/generate/start", () => {
         args.some((a) => a instanceof Error && a.message === SECRET_MESSAGE)
     );
     expect(loggedWithError).toBe(true);
+  });
+
+  async function expectGeneric500(res: Response) {
+    expect(res.status).toBe(500);
+    const body = (await res.json()) as { error: unknown; errorId: unknown };
+    expect(body.error).toBe("Internal server error");
+    expect(body.errorId).toMatch(/^[0-9a-f-]{36}$/);
+    const serialized = JSON.stringify(body);
+    expect(serialized).not.toContain("SQLITE_CANTOPEN");
+    expect(serialized).not.toContain("/secret/path");
+    expect(console.error).toHaveBeenCalledWith(
+      "[generate/start] Error",
+      body.errorId,
+      expect.objectContaining({ message: SECRET_MESSAGE })
+    );
+  }
+
+  it("returns a generic 500 + errorId when opening the db throws", async () => {
+    h.getDb.mockImplementationOnce(() => {
+      throw new Error(SECRET_MESSAGE);
+    });
+
+    const res = await startPOST(
+      jsonRequest("http://localhost/api/generate/start", { campaignSeed: "a drowned harbor town" })
+    );
+
+    await expectGeneric500(res);
+    expect(h.requireLicenseOrQuota).not.toHaveBeenCalled();
+    expect(h.createWorldStub).not.toHaveBeenCalled();
+  });
+
+  it("returns a generic 500 + errorId when the license/quota gate throws", async () => {
+    h.requireLicenseOrQuota.mockImplementationOnce(async () => {
+      throw new Error(SECRET_MESSAGE);
+    });
+
+    const res = await startPOST(
+      jsonRequest("http://localhost/api/generate/start", { campaignSeed: "a drowned harbor town" })
+    );
+
+    await expectGeneric500(res);
+    expect(h.createWorldStub).not.toHaveBeenCalled();
+  });
+
+  it("returns the gate's denial response unchanged when license/quota is refused", async () => {
+    h.requireLicenseOrQuota.mockImplementationOnce(async () =>
+      NextResponse.json({ error: "payment_required", gate: "generate_new_world" }, { status: 402 })
+    );
+
+    const res = await startPOST(
+      jsonRequest("http://localhost/api/generate/start", { campaignSeed: "a drowned harbor town" })
+    );
+
+    expect(res.status).toBe(402);
+    expect(await res.json()).toEqual({ error: "payment_required", gate: "generate_new_world" });
+    expect(h.createWorldStub).not.toHaveBeenCalled();
+    expect(console.error).not.toHaveBeenCalled();
   });
 
   describe("demo quota pass (re-check inside the transaction)", () => {
@@ -343,6 +405,50 @@ describe("/api/generate/run", () => {
     const serialized = JSON.stringify(payload);
     expect(serialized).not.toContain("SQLITE_CANTOPEN");
     expect(serialized).not.toContain("/secret/path");
+  });
+
+  it("unregisters the progress publisher when building the workflow throws", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    const packId = "pack-workflow-build-fails";
+    const buildError = new Error(SECRET_MESSAGE);
+    h.createWorldGenWorkflow.mockImplementationOnce(() => {
+      throw buildError;
+    });
+
+    const res = await runPOST(
+      jsonRequest("http://localhost/api/generate/run", {
+        packId,
+        campaignSeed: "a drowned harbor town",
+      })
+    );
+    expect(res.status).toBe(202);
+
+    await vi.waitFor(() => {
+      expect(h.unregisterProgressPublisher).toHaveBeenCalledWith(packId);
+    });
+    expect(h.registerProgressPublisher).toHaveBeenCalledWith(packId, expect.any(Function));
+    expect(h.workflowInvoke).not.toHaveBeenCalled();
+
+    // The run's own error path handled it: generic progress error + correlation id,
+    // not an escaped rejection caught by the fire-and-forget backstop.
+    const errors = h.publish.mock.calls.filter(([, event]) => event.payload.phase === "error");
+    expect(errors).toHaveLength(1);
+    const payload = errors[0]![1].payload;
+    expect(payload).toMatchObject({
+      message: "Generation failed",
+      error: "Internal server error",
+      errorId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    });
+    expect(JSON.stringify(h.publish.mock.calls)).not.toContain("/secret/path");
+    expect(console.error).toHaveBeenCalledWith(
+      `[generate/run] Error in workflow ${packId}`,
+      payload.errorId,
+      buildError
+    );
+    expect(console.error).not.toHaveBeenCalledWith(
+      "[generate/run] Background error:",
+      expect.anything()
+    );
   });
 
   describe("compiled-world persistence", () => {

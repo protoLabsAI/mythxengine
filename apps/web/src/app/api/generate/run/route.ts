@@ -199,10 +199,13 @@ async function runWorldGenerationInner(
     }
   );
 
-  // Create a new workflow instance
-  const workflow = createWorldGenWorkflow();
-
+  // Everything after registration runs inside the try so the finally
+  // always unregisters the publisher — including when building the
+  // workflow itself throws.
   try {
+    // Create a new workflow instance
+    const workflow = createWorldGenWorkflow();
+
     // Initial state update — progress is event-bus only, not persisted.
     await publishProgress(packId, "seed", 5, "Initializing world generation...");
 
