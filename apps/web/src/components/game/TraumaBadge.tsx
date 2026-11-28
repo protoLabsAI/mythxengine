@@ -58,7 +58,7 @@ export function TraumaBadge({ trauma, compact = false, className }: TraumaBadgeP
               className={cn(
                 typo.label,
                 "flex items-center gap-1 px-1.5 py-0.5 cursor-pointer",
-                "border border-[var(--error)]/40 bg-[var(--error)]/10"
+                "border border-[var(--error)]/40 bg-[color-mix(in_srgb,var(--error)_10%,transparent)]"
               )}
               style={{ color: "var(--error)" }}
               aria-label={`${trauma.length} trauma — click to expand`}
