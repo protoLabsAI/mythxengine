@@ -42,7 +42,7 @@ export function ThinkingIndicator({ label = "THE GM CONSIDERS YOUR MOVE" }: { la
     <div
       role="status"
       aria-live="polite"
-      className="mt-auto flex items-center gap-2 font-pixel text-[9px] tracking-widest text-[var(--accent)]"
+      className="mt-auto flex items-center gap-2 font-pixel text-[length:var(--typo-label)] tracking-widest text-[var(--accent)]"
     >
       <span className="flex gap-1" aria-hidden>
         {pips}

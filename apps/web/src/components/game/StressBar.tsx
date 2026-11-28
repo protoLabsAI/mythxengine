@@ -86,10 +86,14 @@ export function StressBar({
   onClick,
 }: StressBarProps) {
   // Size variants
-  const sizeConfig = {
+  // `text` is optional: mini never renders its value, so it has none.
+  const sizeConfig: Record<
+    NonNullable<StressBarProps["variant"]>,
+    { segment: string; gap: string; text?: string }
+  > = {
     default: { segment: "w-4 h-4", gap: "gap-1", text: "text-[length:var(--typo-label)]" },
-    compact: { segment: "w-3 h-3", gap: "gap-0.5", text: "text-[10px]" },
-    mini: { segment: "w-2 h-2", gap: "gap-0.5", text: "text-[8px]" },
+    compact: { segment: "w-3 h-3", gap: "gap-0.5", text: "text-[length:var(--typo-label)]" },
+    mini: { segment: "w-2 h-2", gap: "gap-0.5" },
   };
 
   const sizes = sizeConfig[variant];
