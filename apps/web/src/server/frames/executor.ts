@@ -1550,6 +1550,11 @@ export async function resumePendingTurn(
   const turnStartedAt = performance.now();
   const sessionId = session.metadata.id;
   const paused = PendingTurnSchema.parse(pendingTurn);
+  // A STAKES pause holds its roll unexecuted (#577 S4): there is no outcome
+  // to narrate until the held call runs, so only a DECIDE pause resumes here.
+  if (paused.phase !== "decide") {
+    throw new Error(`Turn ${paused.turn} is paused at ${paused.phase}; only a DECIDE pause narrates`);
+  }
   const { turn } = paused;
 
   const turnPort = options.turnPort ?? defaultTurnPort();

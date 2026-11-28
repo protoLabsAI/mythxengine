@@ -586,7 +586,8 @@ export type PendingTurnToolResult = z.infer<typeof PendingTurnToolResultSchema>;
  */
 export const PendingTurnAnswerSchema = z
   .object({
-    choice: z.enum(["push", "resist", "accept"]),
+    /** "roll" confirms a stakes pause: the held roll runs as framed. */
+    choice: z.enum(["push", "resist", "accept", "roll"]),
     /** What the decision's tool returned; absent on accept, which runs none. */
     toolResult: PendingTurnToolResultSchema.optional(),
   })
@@ -624,6 +625,27 @@ export const PendingTurnOpeningSchema = z
   .strict();
 export type PendingTurnOpening = z.infer<typeof PendingTurnOpeningSchema>;
 
+/** What every paused turn records, whichever phase it paused at. */
+const pendingTurnCommonShape = {
+  /** The frame turn that paused; it commits under this number on resume. */
+  turn: z.number().int().positive(),
+  /** The turn request that paused, settled as completed with `beats`. */
+  requestId: z.string(),
+  /** The beats committed so far, in order; the last awaits. */
+  beats: z.array(GameFrameSchema).min(1),
+  /** RESOLVE's tool results, in call order. */
+  toolResults: z.array(PendingTurnToolResultSchema),
+  /**
+   * Set once the decision is answered and its tool has run; `beats` then
+   * already carry the answered outcome. An accept (no tool) leaves `beats`
+   * as they were, offer intact, and may be replaced by a push or resist.
+   * Absent while the turn waits.
+   */
+  answer: PendingTurnAnswerSchema.optional(),
+  /** Set when the paused turn is the one `onSessionStart` ran on. */
+  opening: PendingTurnOpeningSchema.optional(),
+};
+
 /**
  * A turn paused at DECIDE (#863 Phase 1, S3): RESOLVE ended on a roll the
  * player can push or resist, so NARRATE waits for their answer. Saved as
@@ -632,28 +654,51 @@ export type PendingTurnOpening = z.infer<typeof PendingTurnOpeningSchema>;
  * narrates over `beats` + `toolResults` (plus the decision's own results),
  * commits the turn and clears it. No connection is held while it waits.
  */
-export const PendingTurnSchema = z
+export const PendingTurnDecideSchema = z
   .object({
-    /** The frame turn that paused; it commits under this number on resume. */
-    turn: z.number().int().positive(),
+    ...pendingTurnCommonShape,
     phase: z.literal("decide"),
-    /** The turn request that paused, settled as completed with `beats`. */
-    requestId: z.string(),
     /** The decision the turn waits on (also on the last beat). */
     awaiting: FrameAwaitingSchema,
-    /** The outcome beats committed so far, in order; the last awaits. */
-    beats: z.array(GameFrameSchema).min(1),
-    /** RESOLVE's tool results, in call order. */
-    toolResults: z.array(PendingTurnToolResultSchema),
-    /**
-     * Set once the decision is answered and its tool has run; `beats` then
-     * already carry the answered outcome. An accept (no tool) leaves `beats`
-     * as they were, offer intact, and may be replaced by a push or resist.
-     * Absent while the turn waits.
-     */
-    answer: PendingTurnAnswerSchema.optional(),
-    /** Set when the paused turn is the one `onSessionStart` ran on. */
-    opening: PendingTurnOpeningSchema.optional(),
   })
   .strict();
+export type PendingTurnDecide = z.infer<typeof PendingTurnDecideSchema>;
+
+/**
+ * RESOLVE's first roll, held unexecuted while a stakes pause waits on the
+ * player (#577 S4): the model's tool call, verbatim, run on "roll".
+ */
+export const PendingTurnHeldCallSchema = z
+  .object({
+    toolCallId: z.string(),
+    toolName: z.enum(["roll_test", "attack"]),
+    input: z.unknown(),
+  })
+  .strict();
+export type PendingTurnHeldCall = z.infer<typeof PendingTurnHeldCallSchema>;
+
+/**
+ * A turn paused at STAKES (#577 S4): the player's unstaked input led to a
+ * desperate roll, so RESOLVE holds its first roll_test/attack call until
+ * the player answers "Roll or Rethink?". `beats` holds the single stakes
+ * beat, which carries the same stakes_confirm `awaiting`. Roll runs `held`
+ * and the turn continues; Rethink clears the pause and commits nothing.
+ */
+export const PendingTurnStakesSchema = z
+  .object({
+    ...pendingTurnCommonShape,
+    phase: z.literal("stakes"),
+    /** The stakes confirm the turn waits on (also on the stakes beat). */
+    awaiting: AwaitingStakesConfirmSchema,
+    /** The roll call RESOLVE made, not yet executed. */
+    held: PendingTurnHeldCallSchema,
+  })
+  .strict();
+export type PendingTurnStakes = z.infer<typeof PendingTurnStakesSchema>;
+
+/** A paused turn, by the phase it paused at. */
+export const PendingTurnSchema = z.discriminatedUnion("phase", [
+  PendingTurnDecideSchema,
+  PendingTurnStakesSchema,
+]);
 export type PendingTurn = z.infer<typeof PendingTurnSchema>;
