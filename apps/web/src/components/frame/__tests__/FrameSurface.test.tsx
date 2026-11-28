@@ -1006,3 +1006,38 @@ describe("FrameSurface — beats and decisions (#863 Phase 1)", () => {
     expect(onPrev).not.toHaveBeenCalled();
   });
 });
+
+describe("FrameSurface's clock reveal (#579)", () => {
+  const revealFrame: GameFrame = {
+    ...baseFrame,
+    clocks: [
+      {
+        id: "c1",
+        name: "Cult Ritual",
+        segments: 6,
+        filled: 3,
+        type: "countdown",
+        doom: "The bell finishes its song",
+        paused: false,
+        playerVisible: true,
+      },
+    ],
+    revealedClockIds: ["c1"],
+  };
+  const phase = () => screen.getByTestId("clock-row-c1").dataset.phase;
+
+  it("stages the reveal on the live turn", () => {
+    render(<FrameSurface frame={revealFrame} instantNarration />);
+    expect(phase()).toBe("slide");
+  });
+
+  it("shows the revealed clock settled on a read-only past turn", () => {
+    render(<FrameSurface frame={revealFrame} instantNarration readOnly />);
+    expect(phase()).toBe("settled");
+  });
+
+  it("shows the revealed clock settled while a beat is focused for history paging", () => {
+    render(<FrameSurface frame={revealFrame} instantNarration focusedBeat={0} />);
+    expect(phase()).toBe("settled");
+  });
+});

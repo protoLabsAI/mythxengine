@@ -606,6 +606,10 @@ export function FrameSurface({
           clocks={frame.clocks}
           location={frame.location}
           time={frame.time}
+          revealedClockIds={frame.revealedClockIds}
+          // The reveal plays on the live beat only — history paging and
+          // read-only past turns show the revealed rows settled.
+          animateReveal={!readOnly && focusedBeat === undefined}
           className="min-h-[180px] min-w-0 md:min-h-0 md:flex-1"
         />
       </aside>

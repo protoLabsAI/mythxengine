@@ -1,9 +1,9 @@
 /**
  * Clock reveal set piece — design comp for #579 part 2 (plan: #579 comment
- * 7239461355), before any app code.
+ * 7239461355), now rendering the app WorldPanel (#579 part 3).
  *
  * #1195 gave GameFrame `revealedClockIds`: the clocks that became
- * player-visible this turn. Nothing renders it yet. This comp shows the
+ * player-visible this turn. This comp shows the
  * reveal as an in-panel set piece inside the World panel — not a modal, and
  * with no "revealed" chip or other mechanic chrome. The beat order is:
  *
@@ -21,9 +21,10 @@
  * once. A reload carries `revealedClockIds: []` anyway (frames.ts), so the
  * replay guard is only for history paging.
  *
- * The prototype panel and row live in this file, so no app code changes. Text
- * here is sized at the `--typo-label` floor (11px, #998); only the `◆` glyph,
- * which is `aria-hidden`, is decorative. Colours are theme tokens only.
+ * The set piece now lives in the app WorldPanel (#579 part 3); this file
+ * renders it. A revealed row's text is sized at the `--typo-label` floor
+ * (11px, #998); only the `◆` glyph, which is `aria-hidden`, is decorative.
+ * Colours are theme tokens only.
  *
  * Open for review: the doom line is read during the reveal and then leaves
  * the settled row (a normal WorldPanel row carries the doom only as its
@@ -32,216 +33,12 @@
 
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
-import { motion } from "framer-motion";
 import { expect, waitFor, within } from "storybook/test";
-import { Frame } from "@mythxengine/glyphkit";
-import {
-  PixelSegmentBar,
-  slideRightVariants,
-  useReducedMotion,
-} from "@mythxengine/glyphkit/motion";
 import type { ClockSnapshot, GameFrame } from "@mythxengine/types";
+import { revealDuration, WorldPanel } from "../../apps/web/src/components/frame/WorldPanel";
 import { EXPLORATION_FRAME } from "./fixtures";
 
-// ---------------------------------------------------------------------------
-// Timing — one place, so review can tune the beat.
-// ---------------------------------------------------------------------------
-
-/** How long each reveal step holds before the next begins (ms). */
-const REVEAL_TIMING = {
-  /** The slide-in (slideRightVariants' own transition is ~300ms). */
-  slide: 400,
-  /** The name holds alone before the doom line. */
-  name: 500,
-  /** The doom line is read before the first segment fills. */
-  doom: 700,
-  /** Between two segments filling. */
-  segment: 280,
-  /** After the last segment, before the row settles. */
-  settle: 700,
-} as const;
-
-/** Total time a reveal of `filled` segments takes, plus slack for the play tests. */
-function revealDuration(filled: number): number {
-  return (
-    REVEAL_TIMING.slide +
-    REVEAL_TIMING.name +
-    REVEAL_TIMING.doom +
-    REVEAL_TIMING.segment * filled +
-    REVEAL_TIMING.settle
-  );
-}
-
-type RevealPhase = "slide" | "name" | "doom" | "fill" | "settled";
-
-/**
- * Drive one row through its reveal. `animate: false` starts (and stays)
- * settled with every segment filled.
- */
-function useRevealPhase(filled: number, animate: boolean) {
-  const [phase, setPhase] = React.useState<RevealPhase>(animate ? "slide" : "settled");
-  const [shown, setShown] = React.useState(animate ? 0 : filled);
-
-  React.useEffect(() => {
-    if (!animate) {
-      setPhase("settled");
-      setShown(filled);
-      return;
-    }
-    setPhase("slide");
-    setShown(0);
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    let at = REVEAL_TIMING.slide;
-    timers.push(setTimeout(() => setPhase("name"), at));
-    at += REVEAL_TIMING.name;
-    timers.push(setTimeout(() => setPhase("doom"), at));
-    at += REVEAL_TIMING.doom;
-    timers.push(setTimeout(() => setPhase("fill"), at));
-    for (let i = 1; i <= filled; i++) {
-      // The first segment fills as the fill phase opens, then one per step.
-      const when = at + REVEAL_TIMING.segment * (i - 1);
-      timers.push(setTimeout(() => setShown(i), when));
-    }
-    at += REVEAL_TIMING.segment * Math.max(0, filled - 1) + REVEAL_TIMING.settle;
-    timers.push(setTimeout(() => setPhase("settled"), at));
-    return () => timers.forEach(clearTimeout);
-  }, [animate, filled]);
-
-  return { phase, shown };
-}
-
-const PHASE_ORDER: RevealPhase[] = ["slide", "name", "doom", "fill", "settled"];
-const reached = (phase: RevealPhase, step: RevealPhase) =>
-  PHASE_ORDER.indexOf(phase) >= PHASE_ORDER.indexOf(step);
-
-/** One stage from doom — the same rule WorldPanel uses. */
-function isCritical(c: ClockSnapshot): boolean {
-  return !c.paused && c.segments > 0 && c.filled >= c.segments - 1;
-}
-
 const LABEL = "font-pixel text-[length:var(--typo-label)]";
-
-// ---------------------------------------------------------------------------
-// Prototype row
-// ---------------------------------------------------------------------------
-
-function RevealClockRow({ clock, animate }: { clock: ClockSnapshot; animate: boolean }) {
-  const { phase, shown } = useRevealPhase(clock.filled, animate);
-  const settled = phase === "settled";
-  const critical = settled && isCritical(clock);
-  // Fade classes only on a live reveal — a static row has nothing to fade.
-  const fade = animate ? "animate-pixel-fade-in" : "";
-
-  const border = !settled
-    ? "border-pixel border-[var(--warning)] p-1.5"
-    : critical
-      ? "border-pixel border-[var(--error)] p-1.5"
-      : "";
-
-  return (
-    <motion.div
-      data-testid={`clock-row-${clock.id}`}
-      data-phase={phase}
-      data-filled={shown}
-      data-critical={critical ? "true" : "false"}
-      variants={slideRightVariants}
-      initial={animate ? "hidden" : false}
-      animate="visible"
-      className={`flex flex-col gap-1 ${border}`}
-      title={clock.doom}
-    >
-      <div className="flex min-h-[1lh] items-baseline justify-between gap-2">
-        {reached(phase, "name") ? (
-          <span
-            className={`min-w-0 truncate uppercase ${LABEL} ${settled ? "" : fade} ${
-              critical
-                ? "animate-pulse text-[var(--error)]"
-                : settled
-                  ? "text-[var(--foreground-muted)]"
-                  : "text-[var(--warning)]"
-            }`}
-          >
-            {clock.name}
-            {clock.paused ? " ⏸" : ""}
-          </span>
-        ) : (
-          <span />
-        )}
-        {reached(phase, "fill") ? (
-          <span
-            className={`flex-shrink-0 ${LABEL} ${
-              critical ? "text-[var(--error)]" : "text-[var(--foreground-muted)]"
-            }`}
-          >
-            {shown}/{clock.segments}
-          </span>
-        ) : null}
-      </div>
-      {!settled && reached(phase, "doom") && clock.doom ? (
-        <span
-          data-testid="clock-doom"
-          className={`text-[length:var(--typo-label)] italic leading-snug text-[var(--foreground)] ${fade}`}
-        >
-          {clock.doom}
-        </span>
-      ) : null}
-      {reached(phase, "fill") ? (
-        <PixelSegmentBar
-          value={shown}
-          max={clock.segments}
-          gap={2}
-          className="text-[var(--error)] [&>div]:!h-2.5 [&>div]:!w-2.5"
-        />
-      ) : null}
-      {critical ? (
-        <span className={`uppercase tracking-widest text-[var(--error)] ${LABEL}`}>
-          <span aria-hidden="true">◆ </span>
-          {clock.filled >= clock.segments ? "doom" : "one stage left"}
-        </span>
-      ) : null}
-    </motion.div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Prototype panel — WorldPanel's layout, with the reveal row
-// ---------------------------------------------------------------------------
-
-function RevealWorldPanel({
-  frame,
-  replay,
-  reducedMotion,
-}: {
-  frame: GameFrame;
-  /** Stage the reveal (the live beat). False = history paging / instant narration. */
-  replay: boolean;
-  /** Force reduced motion (Storybook can't flip the media query). */
-  reducedMotion?: boolean;
-}) {
-  const prefersReduced = useReducedMotion();
-  const reduce = reducedMotion ?? prefersReduced;
-  const revealed = new Set(frame.revealedClockIds);
-
-  return (
-    <Frame variant="default" title="World" fillContent className="h-full">
-      {/* overflow-x-hidden: the slide starts off the panel's right edge. */}
-      <div className="flex h-full flex-col gap-2 overflow-y-auto overflow-x-hidden">
-        <div className="break-words text-[length:var(--typo-label)] leading-snug text-[var(--foreground-muted)] [overflow-wrap:anywhere]">
-          <span className={`uppercase text-[var(--foreground)] ${LABEL}`}>Where </span>
-          {frame.location ?? "Unknown"}
-          {frame.time && (
-            <div className={`mt-0.5 text-[var(--foreground-muted)] ${LABEL}`}>
-              {frame.time.formatted}
-            </div>
-          )}
-        </div>
-        {frame.clocks.map((c) => (
-          <RevealClockRow key={c.id} clock={c} animate={replay && !reduce && revealed.has(c.id)} />
-        ))}
-      </div>
-    </Frame>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -267,23 +64,23 @@ const REVEAL_CRITICAL_FRAME: GameFrame = {
 // Harness
 // ---------------------------------------------------------------------------
 
-function Harness({
-  frame,
-  replay = true,
-  reducedMotion,
-}: {
-  frame: GameFrame;
-  replay?: boolean;
-  reducedMotion?: boolean;
-}) {
+function Harness({ frame, replay = true }: { frame: GameFrame; replay?: boolean }) {
   const [run, setRun] = React.useState(0);
   return (
     <div className="flex flex-col items-start gap-3">
       {/* Right-column width at the 960×720 floor (FrameSurface's world column). */}
       <div style={{ width: 280, height: 360 }}>
-        <RevealWorldPanel key={run} frame={frame} replay={replay} reducedMotion={reducedMotion} />
+        <WorldPanel
+          key={run}
+          clocks={frame.clocks}
+          location={frame.location}
+          time={frame.time}
+          revealedClockIds={frame.revealedClockIds}
+          animateReveal={replay}
+          className="h-full"
+        />
       </div>
-      {replay && !reducedMotion ? (
+      {replay ? (
         <button
           type="button"
           onClick={() => setRun((n) => n + 1)}
@@ -294,6 +91,28 @@ function Harness({
       ) : null}
     </div>
   );
+}
+
+/** Force `prefers-reduced-motion: reduce` (Storybook can't flip the media query). */
+function stubReducedMotion() {
+  const original = window.matchMedia;
+  window.matchMedia = ((query: string) => {
+    const mql = original.call(window, query);
+    if (!query.includes("prefers-reduced-motion")) return mql;
+    return {
+      matches: true,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    } as MediaQueryList;
+  }) as typeof window.matchMedia;
+  return () => {
+    window.matchMedia = original;
+  };
 }
 
 const meta: Meta<typeof Harness> = {
@@ -451,7 +270,8 @@ export const RevealingCritical: Story = {
 
 export const ReducedMotion: Story = {
   name: "Reduced motion (static final row)",
-  args: { frame: REVEAL_FRAME, reducedMotion: true },
+  args: { frame: REVEAL_FRAME },
+  beforeEach: stubReducedMotion,
   play: async ({ canvasElement }) => {
     const row = within(canvasElement).getByTestId(`clock-row-${RITUAL.id}`);
     await expectStaticSettled(row);
