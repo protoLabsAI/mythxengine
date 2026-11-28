@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useId, useMemo, type AriaAttributes } from "react";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
-import { Field, Icon } from "@mythxengine/glyphkit";
+import { Button, Field, Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { useEntitySchema, type FieldSchema } from "@/hooks/useEntitySchema";
@@ -599,14 +598,14 @@ export function EntityEditor({
                   <option value="object">object</option>
                 </select>
               </Field>
-              <PixelButton
+              <Button
                 onClick={handleAddField}
                 disabled={!newFieldName.trim()}
                 variant="pixel"
-                className="px-2 py-1.5 font-pixel text-[9px]"
+                className="px-2 py-1.5 font-pixel text-[length:var(--typo-label)]"
               >
                 Add
-              </PixelButton>
+              </Button>
             </div>
             <button
               type="button"
@@ -653,21 +652,21 @@ export function EntityEditor({
         {showDeleteConfirm ? (
           <div className="flex items-center gap-2">
             <span className="text-[9px] font-pixel text-(--destructive)">Delete?</span>
-            <PixelButton
+            <Button
               onClick={handleDelete}
               disabled={saving}
               variant="pixel"
-              className="px-2 py-1 text-[9px] bg-(--destructive) text-white"
+              className="px-2 py-1 text-[length:var(--typo-label)] bg-(--destructive) text-white"
             >
               Yes
-            </PixelButton>
-            <PixelButton
+            </Button>
+            <Button
               onClick={() => setShowDeleteConfirm(false)}
               variant="pixel"
-              className="px-2 py-1 text-[9px]"
+              className="px-2 py-1 text-[length:var(--typo-label)]"
             >
               No
-            </PixelButton>
+            </Button>
           </div>
         ) : (
           <button
@@ -683,38 +682,38 @@ export function EntityEditor({
           {showCancelConfirm ? (
             <>
               <span className="font-pixel text-[8px] text-(--warning)">Discard changes?</span>
-              <PixelButton
+              <Button
                 onClick={handleCancelConfirm}
                 variant="pixel"
-                className="px-3 py-1.5 font-pixel text-[9px] text-(--destructive)"
+                className="px-3 py-1.5 font-pixel text-[length:var(--typo-label)] text-(--destructive)"
               >
                 Discard
-              </PixelButton>
-              <PixelButton
+              </Button>
+              <Button
                 onClick={() => setShowCancelConfirm(false)}
                 variant="pixel"
-                className="px-3 py-1.5 font-pixel text-[9px]"
+                className="px-3 py-1.5 font-pixel text-[length:var(--typo-label)]"
               >
                 Keep editing
-              </PixelButton>
+              </Button>
             </>
           ) : (
             <>
-              <PixelButton
+              <Button
                 onClick={handleCancelClick}
                 variant="pixel"
-                className="px-3 py-1.5 font-pixel text-[9px]"
+                className="px-3 py-1.5 font-pixel text-[length:var(--typo-label)]"
               >
                 Cancel
-              </PixelButton>
-              <PixelButton
+              </Button>
+              <Button
                 onClick={handleSave}
                 disabled={saving}
                 variant="pixel"
-                className="px-3 py-1.5 font-pixel text-[9px]"
+                className="px-3 py-1.5 font-pixel text-[length:var(--typo-label)]"
               >
                 {saving ? "Saving..." : "Save"}
-              </PixelButton>
+              </Button>
             </>
           )}
         </div>
