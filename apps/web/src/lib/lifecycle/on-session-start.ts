@@ -18,10 +18,15 @@
  * Idempotency: the lifecycle flag is the source of truth. The fast
  * path is a single session read and a flag check; subsequent calls
  * (e.g. a turn-1 retry) return `{ ran: false, reason: "already-
- * completed" }` without touching state. As a belt-and-suspenders
+ * completed" }` without touching state. The flag is claimed through
+ * `ctx.sessions.mutate()` (the revision-checked compare-and-set seam),
+ * which re-checks it against the committed state: of two concurrent
+ * calls exactly one primes clocks and emits events; the other returns
+ * `already-completed` and emits nothing. As a belt-and-suspenders
  * guard, a session that has `currentLocationId + activeClocks`
  * populated but the flag missing is also treated as already-done —
- * we write the flag retroactively and return.
+ * we write the flag retroactively (`resolvedFrom: "retroactive"`) and
+ * return.
  */
 
 import { resolveWorldImage, type WorldImageCandidate } from "@mythxengine/worlds";
@@ -39,7 +44,13 @@ export type StartingLocationStrategy =
   | "arc-hub"
   | "active-situation"
   | "first-location-id"
-  | "explicit-meta";
+  | "explicit-meta"
+  /**
+   * The hook did not resolve a location: the session already carried
+   * `currentLocationId + activeClocks` without the flag, and the flag
+   * was stamped retroactively over that existing state.
+   */
+  | "retroactive";
 
 export interface FramingContext {
   locationId: string;
@@ -404,6 +415,24 @@ function buildActiveClock(
   };
 }
 
+function readFlag(state: SessionState): OnSessionStartFlag | undefined {
+  return (state.worldState as { lifecycle?: WorldStateLifecycle } | undefined)?.lifecycle
+    ?.onSessionStart;
+}
+
+function withFlag(state: SessionState, flag: OnSessionStartFlag): SessionState {
+  return {
+    ...state,
+    worldState: {
+      ...(state.worldState ?? {}),
+      lifecycle: {
+        ...((state.worldState as { lifecycle?: WorldStateLifecycle })?.lifecycle ?? {}),
+        onSessionStart: flag,
+      },
+    },
+  };
+}
+
 /**
  * Run the session-start hook. Idempotent: subsequent calls on the
  * same session return `{ ran: false, reason: "already-completed" }`.
@@ -435,26 +464,22 @@ export async function runOnSessionStart(
   // Belt-and-suspenders: session already has the deterministic state
   // even though the flag is missing (manual edit, pre-hook session).
   // Stamp the flag retroactively so future checks land in the fast
-  // path, and return without re-priming clocks.
+  // path, and return without re-priming clocks. The stamp goes through
+  // mutate() so it never overwrites a flag a concurrent run committed.
   if (session.currentLocationId && (session.activeClocks?.length ?? 0) > 0) {
-    const retroFlag: OnSessionStartFlag = {
-      version: 1,
-      completedAt: new Date().toISOString(),
-      resolvedFrom: "first-location-id",
-      locationId: session.currentLocationId,
-      clockIds: (session.activeClocks ?? []).map((c) => c.clockId),
-    };
-    const merged = {
-      ...session,
-      worldState: {
-        ...(session.worldState ?? {}),
-        lifecycle: {
-          ...((session.worldState as { lifecycle?: WorldStateLifecycle })?.lifecycle ?? {}),
-          onSessionStart: retroFlag,
-        },
-      },
-    } as SessionState;
-    await ctx.sessions.save(merged);
+    const committed = await ctx.sessions.mutate(sessionId, (state) => {
+      if (readFlag(state)?.completedAt) return;
+      if (!state.currentLocationId) return;
+      const retroFlag: OnSessionStartFlag = {
+        version: 1,
+        completedAt: new Date().toISOString(),
+        resolvedFrom: "retroactive",
+        locationId: state.currentLocationId,
+        clockIds: (state.activeClocks ?? []).map((c) => c.clockId),
+      };
+      return withFlag(state, retroFlag);
+    });
+    if (!committed) return { ran: false, reason: "session-not-found" };
     return { ran: false, reason: "already-completed" };
   }
 
@@ -479,45 +504,78 @@ export async function runOnSessionStart(
   // skip `brewing` here — brewing means "ticking but not yet
   // engaged", and the narrative-ignition decision belongs to the
   // scene_framer beat, not the deterministic hook.
-  const newActiveClocks: ActiveClock[] = [];
-  const startedClockMeta: OnSessionStartRanResult["startedClocks"] = [];
   const situations = pack.situations ?? {};
   const activeSituationIds = Object.keys(situations)
     .filter((id) => situations[id]?.status === "active")
     .sort();
-  for (const sid of activeSituationIds) {
-    const built = buildActiveClock(sid, situations[sid], session.gameTime);
-    if (!built) continue;
-    newActiveClocks.push(built);
-    startedClockMeta.push({
-      situationId: sid,
-      clockId: built.clockId,
-      name: built.name,
-    });
-  }
 
   const completedAt = new Date().toISOString();
-  const flag: OnSessionStartFlag = {
-    version: 1,
-    completedAt,
-    resolvedFrom: resolved.strategy,
-    locationId: resolved.locationId,
-    clockIds: startedClockMeta.map((c) => c.clockId),
-  };
 
-  // Dedupe against any pre-existing active clocks. The retroactive
-  // fast-path catches the fully-populated session case (both
-  // currentLocationId AND activeClocks set), but a half-populated
-  // session — e.g. activeClocks set but currentLocationId missing,
-  // which can happen after a partial migration or manual sqlite edit
-  // — falls through to this main flow. Without dedupe we'd append a
-  // second copy of the same clocks AND re-emit CLOCK_STARTED for each,
-  // corrupting state and confusing downstream consumers. Filter by
-  // clockId so an existing clock blocks the same-id clock from this
-  // run's priming, but a genuinely-new situation still primes.
-  const existingClockIds = new Set((session.activeClocks ?? []).map((c) => c.clockId));
-  const dedupedNewClocks = newActiveClocks.filter((c) => !existingClockIds.has(c.clockId));
-  const dedupedStartedClockMeta = startedClockMeta.filter((c) => !existingClockIds.has(c.clockId));
+  // Claim the flag atomically. `change` re-checks the flag on the
+  // committed state, so when two calls race past the fast-path read
+  // only one of them writes it; the loser sees the winner's flag on
+  // its retry and leaves the session alone. `change` may run more than
+  // once, so everything it produces is reset per attempt and derived
+  // from the state it is handed — nothing is emitted until the write
+  // has committed.
+  let claimed = false;
+  let dedupedStartedClockMeta: OnSessionStartRanResult["startedClocks"] = [];
+  const committed = await ctx.sessions.mutate(sessionId, (state) => {
+    claimed = false;
+    dedupedStartedClockMeta = [];
+    if (readFlag(state)?.completedAt) return;
+
+    const newActiveClocks: ActiveClock[] = [];
+    const startedClockMeta: OnSessionStartRanResult["startedClocks"] = [];
+    for (const sid of activeSituationIds) {
+      const built = buildActiveClock(sid, situations[sid], state.gameTime);
+      if (!built) continue;
+      newActiveClocks.push(built);
+      startedClockMeta.push({
+        situationId: sid,
+        clockId: built.clockId,
+        name: built.name,
+      });
+    }
+
+    // Dedupe against any pre-existing active clocks. The retroactive
+    // fast-path catches the fully-populated session case (both
+    // currentLocationId AND activeClocks set), but a half-populated
+    // session — e.g. activeClocks set but currentLocationId missing,
+    // which can happen after a partial migration or manual sqlite edit
+    // — falls through to this main flow. Without dedupe we'd append a
+    // second copy of the same clocks AND re-emit CLOCK_STARTED for each,
+    // corrupting state and confusing downstream consumers. Filter by
+    // clockId so an existing clock blocks the same-id clock from this
+    // run's priming, but a genuinely-new situation still primes.
+    const existingClockIds = new Set((state.activeClocks ?? []).map((c) => c.clockId));
+    const dedupedNewClocks = newActiveClocks.filter((c) => !existingClockIds.has(c.clockId));
+    const deduped = startedClockMeta.filter((c) => !existingClockIds.has(c.clockId));
+
+    // The persisted flag should reflect what was *actually* primed in
+    // this run (post-dedupe), so a retry doesn't re-claim authorship of
+    // clocks that were already there.
+    const flag: OnSessionStartFlag = {
+      version: 1,
+      completedAt,
+      resolvedFrom: resolved.strategy,
+      locationId: resolved.locationId,
+      clockIds: deduped.map((c) => c.clockId),
+    };
+
+    claimed = true;
+    dedupedStartedClockMeta = deduped;
+    return withFlag(
+      {
+        ...state,
+        currentLocationId: resolved.locationId,
+        activeClocks: [...(state.activeClocks ?? []), ...dedupedNewClocks],
+      },
+      flag
+    );
+  });
+  if (!committed) return { ran: false, reason: "session-not-found" };
+  if (!claimed) return { ran: false, reason: "already-completed" };
 
   const locationEntry = pack.locations?.[resolved.locationId];
   const framingContext: FramingContext = {
@@ -538,30 +596,8 @@ export async function runOnSessionStart(
     opts.worldPackId,
     resolved.locationId,
     locationEntry,
-    session.gameTime
+    committed.gameTime
   );
-
-  // The persisted flag should reflect what was *actually* primed in
-  // this run (post-dedupe), so a retry doesn't re-claim authorship of
-  // clocks that were already there.
-  const dedupedFlag: OnSessionStartFlag = {
-    ...flag,
-    clockIds: dedupedStartedClockMeta.map((c) => c.clockId),
-  };
-
-  const updated: SessionState = {
-    ...session,
-    currentLocationId: resolved.locationId,
-    activeClocks: [...(session.activeClocks ?? []), ...dedupedNewClocks],
-    worldState: {
-      ...(session.worldState ?? {}),
-      lifecycle: {
-        ...((session.worldState as { lifecycle?: WorldStateLifecycle })?.lifecycle ?? {}),
-        onSessionStart: dedupedFlag,
-      },
-    },
-  };
-  await ctx.sessions.save(updated);
 
   // Emit one CLOCK_STARTED per primed clock so the gameplay-events
   // sink and any UI subscribers see the same shape they would from
