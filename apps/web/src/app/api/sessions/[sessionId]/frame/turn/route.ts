@@ -126,7 +126,7 @@ export async function POST(
         const { frame, beats } = replay.data;
         return NextResponse.json(
           { frame, beats, requestId, replayed: true },
-          { headers: { "x-frame-request-replayed": "true" } }
+          { headers: { ...NO_STORE, "x-frame-request-replayed": "true" } }
         );
       }
       const recoveryRequired =
@@ -245,7 +245,7 @@ export async function POST(
           // The ledger keeps the whole result so a replay returns the beats too.
           await ledger.complete(requestId, ownerToken, { frame, beats } satisfies FrameTurnResult);
           scheduleFrameMemory(sessionId);
-          return NextResponse.json({ frame, beats, requestId });
+          return NextResponse.json({ frame, beats, requestId }, { headers: NO_STORE });
         } finally {
           clearInterval(heartbeat);
         }
