@@ -155,6 +155,8 @@ export {
   Command,
   CommandDialog,
   type CommandProps,
+  type CommandBaseProps,
+  type CommandAccessibleName,
   type CommandItem,
   type CommandDialogProps,
 } from "./Command.js";

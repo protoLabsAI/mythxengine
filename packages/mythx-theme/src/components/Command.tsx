@@ -71,7 +71,7 @@ export interface CommandItem {
   icon?: React.ReactNode;
 }
 
-export interface CommandProps {
+export interface CommandBaseProps {
   items: CommandItem[];
   /** Match predicate. Default: case-insensitive substring on the label. */
   filter?: OptionFilter;
@@ -99,15 +99,25 @@ export interface CommandProps {
   className?: string;
   /** Result-list class overrides (e.g. max-height). */
   listClassName?: string;
-  "aria-label"?: string;
-  "aria-labelledby"?: string;
 }
+
+/**
+ * The standalone palette input is a `role="combobox"`, which must have an
+ * accessible name — so a caller passes `aria-label`, `aria-labelledby`,
+ * or both. Neither is a type error.
+ */
+export type CommandAccessibleName =
+  | { "aria-label": string; "aria-labelledby"?: string }
+  | { "aria-label"?: string; "aria-labelledby": string };
+
+export type CommandProps = CommandBaseProps & CommandAccessibleName;
 
 interface KeyedCommandItem {
   item: CommandItem;
   /**
-   * Collision-proof identity: `value ?? label`, with an occurrence-index
-   * suffix appended on repeats. Stable across renders for a stable list
+   * Collision-proof identity: `value ?? label`, with a `#n` suffix
+   * appended on repeats — bumped past any key already taken (including an
+   * item whose own value is literally `X#1`). Stable across renders for a stable list
    * (same order → same suffixes), unique within one render, so DOM ids
    * never collide and keyboard/pointer always agree on the same item.
    */
@@ -120,15 +130,21 @@ interface KeyedCommandItem {
 
 function keyItems(items: readonly CommandItem[]): KeyedCommandItem[] {
   const occurrences = new Map<string, number>();
+  const usedKeys = new Set<string>();
   const collisions: string[] = [];
   const keyed = items.map((item) => {
     const base = item.value ?? item.label;
     const occurrence = occurrences.get(base) ?? 0;
     occurrences.set(base, occurrence + 1);
     if (occurrence === 1) collisions.push(base);
+    // Start from the occurrence index, then bump until the key is unused:
+    // `${base}#${n}` can equal another item's literal identity.
+    let key = base;
+    for (let n = Math.max(occurrence, 1); usedKeys.has(key); n++) key = `${base}#${n}`;
+    usedKeys.add(key);
     return {
       item,
-      key: occurrence === 0 ? base : `${base}#${occurrence}`,
+      key,
       matchValue: base,
       group: item.group,
     };
@@ -365,9 +381,17 @@ export function Command({
 }
 
 export interface CommandDialogProps extends Omit<
-  CommandProps,
+  CommandBaseProps,
   "autoFocus" | "bordered" | "className"
 > {
+  /**
+   * Names both the dialog and the palette. Default "Command palette" —
+   * applied only when `aria-labelledby` is absent.
+   */
+  "aria-label"?: string;
+  /** ID of an element that names both the dialog and the palette. */
+  "aria-labelledby"?: string;
+
   /** Controlled open state. */
   open: boolean;
   /** Called when the dialog requests to close (Escape with empty query, overlay click, post-select). */
@@ -399,9 +423,16 @@ export function CommandDialog({
   closeOnSelect = true,
   onItemSelect,
   dialogClassName,
-  "aria-label": ariaLabel = "Command palette",
+  "aria-label": ariaLabelProp,
+  "aria-labelledby": ariaLabelledBy,
   ...commandProps
 }: CommandDialogProps) {
+  // `aria-labelledby` wins over `aria-label` in name computation, so the
+  // "Command palette" default applies only when no labelledby is given.
+  const ariaLabel = ariaLabelProp ?? (ariaLabelledBy ? undefined : "Command palette");
+  const accessibleName: CommandAccessibleName = ariaLabelledBy
+    ? { "aria-labelledby": ariaLabelledBy, "aria-label": ariaLabel }
+    : { "aria-label": ariaLabel ?? "Command palette" };
   return (
     <Dialog
       open={open}
@@ -409,6 +440,7 @@ export function CommandDialog({
       size="lg"
       variant="primary"
       aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       className={cn("p-0", dialogClassName)}
     >
       {/* No `autoFocus` here: the Dialog focus trap provides initial
@@ -417,7 +449,7 @@ export function CommandDialog({
           — document.activeElement would already be inside the dialog. */}
       <Command
         {...commandProps}
-        aria-label={ariaLabel}
+        {...accessibleName}
         bordered={false}
         onItemSelect={(item) => {
           onItemSelect?.(item);

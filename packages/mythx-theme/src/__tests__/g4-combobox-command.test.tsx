@@ -659,6 +659,112 @@ describe("Command — duplicate labels (collision-proof identity)", () => {
   });
 });
 
+describe("Command — suffixed keys never collide with literal identities (#1035)", () => {
+  it('items ["X#1", "X", "X"] get three distinct keys, all render, no duplicate-key warning', () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <Command
+        aria-label="Actions"
+        items={[
+          { label: "X#1", onSelect: () => {} },
+          { label: "X", onSelect: () => {} },
+          { label: "X", onSelect: () => {} },
+        ]}
+      />
+    );
+    const options = screen.getAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual(["X#1", "X", "X"]);
+    expect(new Set(options.map((o) => o.id)).size).toBe(3);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+    warn.mockRestore();
+  });
+
+  it('items ["X", "X", "X#1"] also stay unique (the literal X#1 bumps past the taken suffix)', () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <Command
+        aria-label="Actions"
+        items={[
+          { label: "X", onSelect: () => {} },
+          { label: "X", onSelect: () => {} },
+          { label: "X#1", onSelect: () => {} },
+        ]}
+      />
+    );
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(3);
+    expect(new Set(options.map((o) => o.id)).size).toBe(3);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+    warn.mockRestore();
+  });
+});
+
+describe("Command — standalone input accessible name (#1035)", () => {
+  it("names the combobox input from aria-label", () => {
+    render(<Command aria-label="Actions" items={[{ label: "Roll", onSelect: () => {} }]} />);
+    expect(screen.getByRole("combobox", { name: "Actions" })).toBeTruthy();
+  });
+
+  it("names the combobox input from aria-labelledby", () => {
+    render(
+      <>
+        <h2 id="cmd-heading">Quick actions</h2>
+        <Command aria-labelledby="cmd-heading" items={[{ label: "Roll", onSelect: () => {} }]} />
+      </>
+    );
+    expect(screen.getByRole("combobox", { name: "Quick actions" })).toBeTruthy();
+  });
+
+  it("an unnamed Command is a type error", () => {
+    // Compile-time assertion: the props type requires aria-label or
+    // aria-labelledby. Never rendered.
+    const unnamed = () => (
+      // @ts-expect-error — neither aria-label nor aria-labelledby
+      <Command items={[]} />
+    );
+    expect(typeof unnamed).toBe("function");
+  });
+});
+
+describe("CommandDialog — accessible name", () => {
+  const items: CommandItem[] = [{ label: "Roll", onSelect: () => {} }];
+
+  it('defaults both the dialog and the palette input to "Command palette"', () => {
+    render(<CommandDialog open onClose={() => {}} items={items} />);
+    expect(screen.getByRole("dialog", { name: "Command palette" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Command palette" })).toBeTruthy();
+  });
+
+  it("honours aria-label on both the dialog and the palette input", () => {
+    render(<CommandDialog open onClose={() => {}} items={items} aria-label="Jump to" />);
+    expect(screen.getByRole("dialog", { name: "Jump to" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Jump to" })).toBeTruthy();
+  });
+
+  it("honours aria-labelledby on both the dialog and the palette input (no default label overrides it)", () => {
+    render(
+      <>
+        <h2 id="palette-heading">Quick actions</h2>
+        <CommandDialog
+          open
+          onClose={() => {}}
+          items={items}
+          aria-labelledby="palette-heading"
+        />
+      </>
+    );
+    const dialog = screen.getByRole("dialog", { name: "Quick actions" });
+    expect(dialog.getAttribute("aria-labelledby")).toBe("palette-heading");
+    expect(dialog.hasAttribute("aria-label")).toBe(false);
+    const input = screen.getByRole("combobox", { name: "Quick actions" });
+    expect(input.hasAttribute("aria-label")).toBe(false);
+  });
+});
+
 describe("Combobox — abandoned-edit blur semantics", () => {
   it("Tab-out with an edited draft reverts to the selected label; value unchanged, no onValueChange", async () => {
     const user = userEvent.setup();
