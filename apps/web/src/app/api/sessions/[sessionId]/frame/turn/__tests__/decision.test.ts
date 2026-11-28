@@ -7,7 +7,7 @@
  * Real SQLite, real shared tools, real request ledger, real frame projection
  * and history route — only the model is scripted.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { MockLanguageModelV3 } from "ai/test";
 import { randomUUID } from "node:crypto";
 import { rmSync } from "node:fs";
@@ -20,6 +20,7 @@ import {
   type SessionState,
 } from "@mythxengine/types";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
+import { pushRollTool } from "@mythxengine/tools";
 import { issueSessionToken, SESSION_COOKIE_NAME } from "@/lib/session-token";
 
 const fixture = await vi.hoisted(async () => {
@@ -332,6 +333,90 @@ describe("POST /frame/turn/decision", () => {
     expect(again.status).toBe(200);
     expect(again.headers.get("x-frame-request-replayed")).toBe("true");
     expect(stored()).toEqual(after);
+  });
+
+  describe("a NARRATE failure after the decision's tool ran (#1040)", () => {
+    /** Push, with NARRATE failing; then clear the recovery hold as a reviewer would. */
+    async function pushWithFailedNarrate() {
+      const pending = await pauseTurn([roll(), {}]);
+      const push = vi.spyOn(pushRollTool, "handler");
+      onTestFinished(() => push.mockRestore());
+      const failedRequestId = randomUUID();
+      // No scripted step: the model throws on the narration call.
+      scriptedModel([]);
+      const failed = await decide({
+        requestId: failedRequestId,
+        decisionId: pending.awaiting.decisionId,
+        choice: "push",
+      });
+      expect(failed.status).toBe(500);
+      expect(await failed.json()).toMatchObject({ code: "FRAME_RECOVERY_REQUIRED" });
+      expect(push).toHaveBeenCalledTimes(1);
+
+      const afterFailure = stored();
+      const answered = PendingTurnSchema.parse(afterFailure.worldState.pendingTurn);
+      expect(answered.answer).toMatchObject({
+        choice: "push",
+        toolResult: { toolName: "push_roll" },
+      });
+      expect(answered.beats.at(-1)!.resolution!.pushed).toMatchObject({ stressCost: 2 });
+      expect(afterFailure.characters.hero.stress?.current).toBe(2);
+
+      const { revision } = getDb(fixture.dbPath)
+        .prepare("SELECT revision FROM sessions WHERE id = ?")
+        .get(sessionId) as { revision: number };
+      expect(
+        await getFrameTurnRequestManager().resolveSessionRecovery({
+          sessionId,
+          recoveryId: failedRequestId,
+          reviewToken: `session-revision:${revision}`,
+          frameId: "",
+          turn: 0,
+        })
+      ).toBe("resolved");
+      push.mockClear();
+      return { pending, push };
+    }
+
+    it("a new request for the same decision narrates over the stored push, spending nothing", async () => {
+      const { pending, push } = await pushWithFailedNarrate();
+
+      const model = scriptedModel([{ text: "Marlowe leans on the pick, at last." }]);
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "push",
+      });
+      expect(response.status).toBe(200);
+      const { frame, beats } = (await response.json()) as { frame: GameFrame; beats: GameFrame[] };
+      expect(push).not.toHaveBeenCalled();
+      expect(narratePrompt(model)).toContain("push_roll");
+      expect(frame.narration).toBe("Marlowe leans on the pick, at last.");
+      expect(beats.map((b) => b.beatKind)).toEqual(["outcome", "narration"]);
+      expect(beats[0].resolution?.pushed).toMatchObject({ stressCost: 2 });
+
+      const session = stored();
+      expect(session.worldState).not.toHaveProperty("pendingTurn");
+      expect(session.worldState.frameTurn).toBe(pending.turn);
+      expect(session.characters.hero.stress?.current).toBe(2);
+    });
+
+    it("a different choice for the answered decision is a 409 that changes nothing", async () => {
+      const { pending, push } = await pushWithFailedNarrate();
+      const before = stored();
+
+      const model = scriptedModel([]);
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "accept",
+      });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: "FRAME_DECISION_MISMATCH" });
+      expect(push).not.toHaveBeenCalled();
+      expect(model.doStreamCalls).toHaveLength(0);
+      expect(stored()).toEqual(before);
+    });
   });
 
   describe("409 leaves the session unchanged", () => {

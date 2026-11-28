@@ -11,6 +11,11 @@
  * (a push also upgrades its resolution, as the old push interrupt did),
  * then `resumePendingTurn` narrates over the turn's results plus the
  * decision's and commits the turn, clearing pendingTurn.
+ *
+ * The answer (choice + tool output) is written to pendingTurn before NARRATE
+ * runs. If narration fails, the turn stays paused but answered: a later
+ * request for the same decision — any requestId — resumes over the stored
+ * output and runs no tool, and a different choice is refused (409).
  */
 import { getFitd, type RulesContext } from "@mythxengine/engine";
 import {
@@ -168,6 +173,20 @@ export async function runFrameDecision(
   const resolution = pending.beats.at(-1)?.resolution;
   const actorId = pending.awaiting.actorId;
 
+  // Answered before, but NARRATE never committed: the tool already ran and
+  // its result is stored with the answer. Resume over it rather than
+  // spending (or refunding) a second time.
+  if (pending.answer) {
+    options.onExecutionStart?.();
+    const toolResult = pending.answer.toolResult;
+    return resumePendingTurn(session!, pending, toolResult ? [toolResult] : [], {
+      turnPort: options.turnPort,
+      signal: options.signal,
+      writeFence: options.writeFence,
+      requestId: options.requestId,
+    });
+  }
+
   const extra: PendingTurnToolResult[] = [];
   if (input.choice !== "accept") {
     if (!resolution) {
@@ -242,7 +261,28 @@ export async function runFrameDecision(
   // Resume from the state the decision left (stress spent, HP refunded).
   const fresh = await ctx.sessions.get(sessionId);
   if (!fresh) throw new Error(`Session disappeared during decision: ${sessionId}`);
-  const answered = answeredPendingTurn(pending, input.choice, fresh, extra[0]?.output);
+  const answered: PendingTurn = {
+    ...answeredPendingTurn(pending, input.choice, fresh, extra[0]?.output),
+    answer: { choice: input.choice, ...(extra[0] ? { toolResult: extra[0] } : {}) },
+  };
+  // Record the answer before NARRATE runs, in a revision-checked write under
+  // the decision's fence: if narration fails the turn stays paused but
+  // answered, and a later request resumes it without re-running the tool.
+  await ctx.sessions.mutate(sessionId, (current) => {
+    const stored = current.worldState?.pendingTurn;
+    if (
+      stored?.requestId !== pending.requestId ||
+      stored.awaiting.decisionId !== input.decisionId ||
+      stored.answer
+    ) {
+      throw new FrameRequestError(
+        "That decision is no longer waiting on this session. Reload before acting.",
+        409,
+        "FRAME_DECISION_STALE"
+      );
+    }
+    current.worldState = { ...(current.worldState ?? {}), pendingTurn: answered };
+  });
   return resumePendingTurn(fresh, answered, extra, {
     turnPort: options.turnPort,
     signal: options.signal,

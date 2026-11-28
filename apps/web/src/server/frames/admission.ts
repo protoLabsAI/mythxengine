@@ -72,7 +72,8 @@ export type FrameDecisionChoice = "push" | "resist" | "accept";
  * (#863 Phase 1, S3). Returns the paused turn. 409 when nothing is paused,
  * the decision id is not the one the turn waits on (unknown, or already
  * answered), or the choice is not the offer's: a push answers only a push
- * offer, a resist only a resist offer; accept answers either.
+ * offer, a resist only a resist offer; accept answers either. A turn whose
+ * answer is recorded (its narration failed) takes only that same answer.
  */
 export function assertFrameDecision(
   session: SessionState | null,
@@ -95,6 +96,15 @@ export function assertFrameDecision(
   if (!answerable || (choice !== "accept" && choice !== kind)) {
     throw new FrameRequestError(
       `The turn is waiting on a ${kind} decision; "${choice}" does not answer it.`,
+      409,
+      "FRAME_DECISION_MISMATCH"
+    );
+  }
+  // Answered already, but its narration never committed: only the same
+  // answer may resume it — the choice's tool has already run.
+  if (pending.answer && pending.answer.choice !== choice) {
+    throw new FrameRequestError(
+      `This decision was already answered with "${pending.answer.choice}"; "${choice}" cannot replace it.`,
       409,
       "FRAME_DECISION_MISMATCH"
     );

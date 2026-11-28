@@ -532,6 +532,21 @@ export const PendingTurnToolResultSchema = z
 export type PendingTurnToolResult = z.infer<typeof PendingTurnToolResultSchema>;
 
 /**
+ * The player's answer to a paused turn, recorded once the decision's tool
+ * (push_roll or resist_consequence) has run and before NARRATE does. A
+ * resume that fails leaves it in place, so a later request for the same
+ * decision narrates over `toolResult` instead of spending stress again.
+ */
+export const PendingTurnAnswerSchema = z
+  .object({
+    choice: z.enum(["push", "resist", "accept"]),
+    /** What the decision's tool returned; absent on accept, which runs none. */
+    toolResult: PendingTurnToolResultSchema.optional(),
+  })
+  .strict();
+export type PendingTurnAnswer = z.infer<typeof PendingTurnAnswerSchema>;
+
+/**
  * A turn paused at DECIDE (#863 Phase 1, S3): RESOLVE ended on a roll the
  * player can push or resist, so NARRATE waits for their answer. Saved as
  * `worldState.pendingTurn` in the same write that commits the beats so far;
@@ -552,6 +567,11 @@ export const PendingTurnSchema = z
     beats: z.array(GameFrameSchema).min(1),
     /** RESOLVE's tool results, in call order. */
     toolResults: z.array(PendingTurnToolResultSchema),
+    /**
+     * Set once the decision is answered and its tool has run; `beats` then
+     * already carry the answered outcome. Absent while the turn waits.
+     */
+    answer: PendingTurnAnswerSchema.optional(),
   })
   .strict();
 export type PendingTurn = z.infer<typeof PendingTurnSchema>;
