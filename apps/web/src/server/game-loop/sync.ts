@@ -90,20 +90,28 @@ interface RawSessionState {
 // ============================================================================
 
 /**
- * Read a character's or enemy's HP pair for the snapshot. A missing max
- * falls back to `maxHp`, then to the current HP (as `start_combat`
- * defaults maxHp to hp) with a floor of 10, so a missing max never
- * reports hp above maxHp — the frame's party and enemy schemas reject
- * that (#1215).
+ * Read a character's or enemy's HP pair for the snapshot, normalized to
+ * the range the frame's party and enemy rows accept (#1215): integers,
+ * maxHp >= 1, 0 <= hp <= maxHp. The snapshot feeds `GameFrameSchema.parse`
+ * in the frame projection, so a stored pair outside that range (over max,
+ * fractional, negative — written before the tool inputs were bounded)
+ * must not make every frame read for the session throw.
+ *
+ * A missing max falls back to `maxHp`, then to the current HP (as
+ * `start_combat` defaults maxHp to hp) with a floor of 10.
  */
 export function readHp(char: Pick<RawCharacter, "hp" | "maxHp"> | undefined): {
   hp: number;
   maxHp: number;
 } {
+  const finite = (n: number | undefined): number | undefined =>
+    typeof n === "number" && Number.isFinite(n) ? n : undefined;
   const raw = char?.hp;
-  const hp = (typeof raw === "object" ? raw.current : raw) ?? 0;
-  const max = typeof raw === "object" ? raw.max : undefined;
-  return { hp, maxHp: max ?? char?.maxHp ?? Math.max(hp, 10) };
+  const current = finite(typeof raw === "object" ? raw.current : raw) ?? 0;
+  const max = finite(typeof raw === "object" ? raw.max : undefined);
+  const maxHp = Math.max(1, Math.round(max ?? finite(char?.maxHp) ?? Math.max(current, 10)));
+  const hp = Math.min(maxHp, Math.max(0, Math.round(current)));
+  return { hp, maxHp };
 }
 
 /**

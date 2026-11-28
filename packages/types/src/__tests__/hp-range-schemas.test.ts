@@ -1,12 +1,12 @@
 /**
- * #1215: the frame's enemy row and the character snapshot reject HP values no
+ * #1215: the frame's enemy row and the character and combatant snapshots reject HP values no
  * producer should emit — negative hp, hp above maxHp (healing clamps to max),
  * non-integer values, and a maxHp below 1.
  */
 
 import { describe, it, expect } from "vitest";
 import { FrameEnemySchema } from "../frames.js";
-import { CharacterSnapshotSchema } from "../snapshots.js";
+import { CharacterSnapshotSchema, CombatantSnapshotSchema } from "../snapshots.js";
 
 const cases = [
   {
@@ -18,6 +18,11 @@ const cases = [
     name: "CharacterSnapshotSchema",
     schema: CharacterSnapshotSchema,
     base: { id: "pc-1", name: "Rook", hp: 5, maxHp: 7, conditions: [], isPlayer: true },
+  },
+  {
+    name: "CombatantSnapshotSchema",
+    schema: CombatantSnapshotSchema,
+    base: { id: "goblin-1", name: "Goblin", hp: 5, maxHp: 7, initiative: 2, isEnemy: true },
   },
 ] as const;
 

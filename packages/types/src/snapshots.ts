@@ -67,14 +67,20 @@ export type CharacterSnapshot = z.infer<typeof CharacterSnapshotSchema>;
 /**
  * Individual combatant in combat
  */
-export const CombatantSnapshotSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  hp: z.number(),
-  maxHp: z.number(),
-  initiative: z.number(),
-  isEnemy: z.boolean(),
-});
+export const CombatantSnapshotSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    /** Current HP; never below 0 and never above maxHp (healing clamps to max). */
+    hp: z.number().int().nonnegative(),
+    maxHp: z.number().int().positive(),
+    initiative: z.number(),
+    isEnemy: z.boolean(),
+  })
+  .refine((c) => c.hp <= c.maxHp, {
+    message: "hp must not exceed maxHp",
+    path: ["hp"],
+  });
 
 export type CombatantSnapshot = z.infer<typeof CombatantSnapshotSchema>;
 
