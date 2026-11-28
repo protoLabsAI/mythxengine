@@ -50,7 +50,8 @@ function goblin(): Enemy {
     hp: { current: 10, max: 10 },
     conditions: [],
     attacks: [{ name: "Spear", damage: "d6", ability: "STR" }],
-    // Heavy armor so misses are common across seeds
+    // Only read when the goblin defends; these tests have it attack, so this
+    // armour has no effect on its miss rate.
     armor: 5,
     threat: "standard",
   };
