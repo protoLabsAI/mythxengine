@@ -192,7 +192,7 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
             onClick={handleClose}
             type="button"
             disabled={busy}
-            variant="pixel"
+            variant="secondary"
             className="px-4 py-1.5 font-pixel text-[length:var(--typo-label)]"
           >
             Cancel

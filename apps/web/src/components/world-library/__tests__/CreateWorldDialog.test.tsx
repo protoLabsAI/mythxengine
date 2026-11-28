@@ -85,6 +85,12 @@ describe("CreateWorldDialog", () => {
     expect(screen.getByLabelText(/tagline/i)).toBeInTheDocument();
   });
 
+  it("renders Cancel as a secondary action, not a primary fill (#1209)", () => {
+    render(<CreateWorldDialog open={true} onClose={vi.fn()} onCreated={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /create world/i })).toHaveClass("bg-[var(--primary)]");
+    expect(screen.getByRole("button", { name: /cancel/i })).not.toHaveClass("bg-[var(--primary)]");
+  });
+
   it("has no size picker (#1086)", () => {
     render(<CreateWorldDialog open={true} onClose={vi.fn()} onCreated={vi.fn()} />);
     expect(screen.queryByRole("group", { name: /size/i })).not.toBeInTheDocument();
