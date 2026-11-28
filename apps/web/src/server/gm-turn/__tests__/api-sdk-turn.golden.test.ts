@@ -161,7 +161,7 @@ describe("API SDK host GM-turn port", () => {
     const abort = new AbortController();
     const executeTool = vi.fn((call: { execute: () => Promise<unknown> }) => call.execute());
 
-    const result = await createApiSdkGMTurnPort(model).run({
+    const result = await createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
       system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
       messages: [
         { role: "user", content: "Earlier intent" },
@@ -183,7 +183,7 @@ describe("API SDK host GM-turn port", () => {
     });
 
     const observed = {
-      transport: createApiSdkGMTurnPort(model).transport,
+      transport: createApiSdkGMTurnPort({ resolve: model, narrate: model }).transport,
       result,
       streamed,
       flushes,
@@ -221,7 +221,7 @@ describe("API SDK host GM-turn port", () => {
     ]);
     const streamed: string[] = [];
 
-    const result = await createApiSdkGMTurnPort(model).run({
+    const result = await createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
       system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
       messages: [{ role: "user", content: "Count them" }],
       tools: [echoTool],
@@ -259,7 +259,7 @@ describe("API SDK host GM-turn port", () => {
     ]);
     const streamed: string[] = [];
 
-    const result = await createApiSdkGMTurnPort(model).run({
+    const result = await createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
       system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
       messages: [{ role: "user", content: "Pick the lock" }],
       tools: [rollTool],
@@ -304,7 +304,7 @@ describe("API SDK host GM-turn port", () => {
     let flushes = 0;
 
     await expect(
-      createApiSdkGMTurnPort(model).run({
+      createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
         system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Count them" }],
         tools: [echoTool],
@@ -338,7 +338,7 @@ describe("API SDK host GM-turn port", () => {
       { text: "The ledger snaps shut and", finishReason: "length" },
     ]);
 
-    const result = await createApiSdkGMTurnPort(model).run({
+    const result = await createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
       system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
       messages: [{ role: "user", content: "Count them" }],
       tools: [echoTool],
@@ -361,7 +361,7 @@ describe("API SDK host GM-turn port", () => {
       { text: "Two brass", finishReason: "length" },
     ]);
 
-    const result = await createApiSdkGMTurnPort(model).run({
+    const result = await createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
       system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
       messages: [{ role: "user", content: "Count them" }],
       tools: [echoTool],
@@ -380,7 +380,7 @@ describe("API SDK host GM-turn port", () => {
     const streamed: string[] = [];
     let flushes = 0;
 
-    const turn = createApiSdkGMTurnPort(model).run({
+    const turn = createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
       system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
       messages: [{ role: "user", content: "Open the ledger" }],
       tools: [echoTool],
@@ -403,7 +403,7 @@ describe("API SDK host GM-turn port", () => {
   it("serializes a non-Error stream failure instead of throwing [object Object]", async () => {
     const model = scriptedModel([{ error: { code: "rate_limit", retryAfter: 5 } }]);
 
-    const turn = createApiSdkGMTurnPort(model).run({
+    const turn = createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
       system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
       messages: [{ role: "user", content: "Open the ledger" }],
       tools: [echoTool],
@@ -429,7 +429,7 @@ describe("GM-turn child telemetry", () => {
     ]);
     const turn = startChatTurnSpan("session-owned", {});
     const result = await turn.runInContext(() =>
-      createApiSdkGMTurnPort(model).run({
+      createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
         system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Open the ledger" }],
         tools: [echoTool],
@@ -502,7 +502,7 @@ describe("GM-turn child telemetry", () => {
     ]);
     const turn = startChatTurnSpan("session-owned", {});
     const result = await turn.runInContext(() =>
-      createApiSdkGMTurnPort(model).run({
+      createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
         system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Count them" }],
         tools: [echoTool],
@@ -537,7 +537,7 @@ describe("GM-turn child telemetry", () => {
     const model = scriptedModel([{ error: failure }]);
 
     await expect(
-      createApiSdkGMTurnPort(model).run({
+      createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
         system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Open the ledger" }],
         tools: [echoTool],
@@ -561,7 +561,7 @@ describe("GM-turn child telemetry", () => {
     const model = scriptedModel([{}, { error: new Error("Synthetic NARRATE failure") }]);
 
     await expect(
-      createApiSdkGMTurnPort(model).run({
+      createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
         system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Open the ledger" }],
         tools: [echoTool],
@@ -589,7 +589,7 @@ describe("GM-turn child telemetry", () => {
     ]);
 
     await expect(
-      createApiSdkGMTurnPort(model).run({
+      createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
         system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Count them" }],
         tools: [echoTool],
@@ -629,7 +629,7 @@ describe("GM-turn child telemetry", () => {
     const streamed: string[] = [];
 
     await expect(
-      createApiSdkGMTurnPort(model).run({
+      createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
         system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Look around" }],
         tools: [echoTool],
@@ -707,7 +707,7 @@ describe("GM-turn streamText telemetry (Langfuse generations)", () => {
     ]);
     const turn = startChatTurnSpan("session-owned", {});
     await turn.runInContext(() =>
-      createApiSdkGMTurnPort(model).run({
+      createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
         system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Count them" }],
         tools: [echoTool],
@@ -761,7 +761,7 @@ describe("GM-turn streamText telemetry (Langfuse generations)", () => {
     ]);
     const turn = startChatTurnSpan("session-owned", {});
     await turn.runInContext(() =>
-      createApiSdkGMTurnPort(model).run({
+      createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
         system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Count them" }],
         tools: [echoTool],
@@ -809,7 +809,7 @@ describe("GM-turn streamText telemetry (Langfuse generations)", () => {
     ]);
     const turn = startChatTurnSpan("session-owned", {});
     await turn.runInContext(() =>
-      createApiSdkGMTurnPort(model).run({
+      createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
         system: { stable: "Fixture system prompt", perTurn: "Fixture per-turn state" },
         messages: [{ role: "user", content: "Count them" }],
         tools: [echoTool],
@@ -834,7 +834,7 @@ describe("GM-turn Anthropic prompt caching (#907)", () => {
   it("caches the stable system block and leaves the per-turn block uncached", async () => {
     const model = scriptedModel([{}, { text: "The lantern gutters once and holds." }]);
 
-    await createApiSdkGMTurnPort(model).run({
+    await createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
       system: { stable: "STABLE pinned rules", perTurn: "PER-TURN snapshot" },
       messages: [{ role: "user", content: "Look around" }],
       tools: [echoTool],
@@ -864,7 +864,7 @@ describe("GM-turn Anthropic prompt caching (#907)", () => {
       { text: "The counters settle on the table." },
     ]);
 
-    await createApiSdkGMTurnPort(model).run({
+    await createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
       system: { stable: "STABLE pinned rules", perTurn: "PER-TURN snapshot" },
       messages: [{ role: "user", content: "Count them" }],
       tools: [echoTool],
@@ -895,7 +895,7 @@ describe("GM-turn Anthropic prompt caching (#907)", () => {
       { text: "The counters settle on the table." },
     ]);
 
-    await createApiSdkGMTurnPort(model).run({
+    await createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
       system: { stable: "STABLE pinned rules", perTurn: "PER-TURN snapshot" },
       messages: [{ role: "user", content: "Count them" }],
       tools: [echoTool],
@@ -921,7 +921,10 @@ describe("GM-turn Anthropic prompt caching (#907)", () => {
 
     // The OAuth path wraps the model so the identity is prepended as its own
     // leading system block; the GM blocks (and their breakpoint) follow it.
-    await createApiSdkGMTurnPort(withClaudeCodeIdentity(model)).run({
+    await createApiSdkGMTurnPort({
+      resolve: withClaudeCodeIdentity(model),
+      narrate: withClaudeCodeIdentity(model),
+    }).run({
       system: { stable: "STABLE pinned rules", perTurn: "PER-TURN snapshot" },
       messages: [{ role: "user", content: "Open the door" }],
       tools: [echoTool],
@@ -944,5 +947,58 @@ describe("GM-turn Anthropic prompt caching (#907)", () => {
     expect(cacheControlOf(systemBlocks[0])).toBeUndefined();
     expect(cacheControlOf(systemBlocks[1])).toEqual({ type: "ephemeral" });
     expect(cacheControlOf(systemBlocks[2])).toBeUndefined();
+  });
+});
+
+describe("separate RESOLVE and NARRATE models (#863 latency)", () => {
+  it("sends every RESOLVE step to the resolve model and the NARRATE call to the narrate model", async () => {
+    const resolve = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "wrong", value: 1 } } },
+      { call: { id: "call-2", name: "host_echo", input: { sessionId: "wrong", value: 2 } } },
+      { text: "Working-out, never narration." },
+    ]);
+    const narrate = scriptedModel([{ text: "The counters settle on the table." }]);
+    const streamed: string[] = [];
+
+    const result = await createApiSdkGMTurnPort({ resolve, narrate }).run({
+      system: { stable: "STABLE pinned rules", perTurn: "PER-TURN snapshot" },
+      messages: [{ role: "user", content: "Count them" }],
+      tools: [echoTool],
+      resolveActiveToolNames: () => ["host_echo"],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stepCap: 4,
+      stream: { delta: (text) => streamed.push(text), flush: () => {} },
+    });
+
+    // All three RESOLVE steps on the resolve model, none of them NARRATE.
+    expect(resolve.doStreamCalls).toHaveLength(3);
+    for (const call of resolve.doStreamCalls) {
+      expect(call.toolChoice).not.toEqual({ type: "none" });
+      expect(JSON.stringify(call.prompt)).not.toContain(NARRATE_PROMPT);
+    }
+    // Exactly one call on the narrate model: NARRATE, tool-disabled, over the
+    // RESOLVE transcript plus the NARRATE prompt.
+    expect(narrate.doStreamCalls).toHaveLength(1);
+    expect(narrate.doStreamCalls[0].toolChoice).toEqual({ type: "none" });
+    expect(JSON.stringify(narrate.doStreamCalls[0].prompt)).toContain(NARRATE_PROMPT);
+    expect(result.narration).toBe("The counters settle on the table.");
+    expect(streamed.join("")).toBe("The counters settle on the table.");
+  });
+
+  it("narrates a resumed turn on the narrate model only", async () => {
+    const resolve = scriptedModel([]);
+    const narrate = scriptedModel([{ text: "The pick slips." }]);
+    const port = createApiSdkGMTurnPort({ resolve, narrate });
+
+    const result = await port.narrate!({
+      system: { stable: "STABLE pinned rules", perTurn: "PER-TURN snapshot" },
+      messages: [{ role: "user", content: "Pick the lock" }],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stream: { delta: () => {}, flush: () => {} },
+    });
+
+    expect(resolve.doStreamCalls).toHaveLength(0);
+    expect(narrate.doStreamCalls).toHaveLength(1);
+    expect(result.narration).toBe("The pick slips.");
   });
 });
