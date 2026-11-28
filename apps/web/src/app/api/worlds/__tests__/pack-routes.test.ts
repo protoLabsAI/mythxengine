@@ -8,7 +8,8 @@
  * Coverage:
  *   - POST /api/worlds — create empty pack from a name; slug-id derived
  *     server-side; collision auto-suffix; rejects empty name; rejects
- *     unsluggable name; rejects bad tier
+ *     unsluggable name; stores tier "custom" (and GET returns it);
+ *     rejects a caller-supplied tier; caps name (80) / tagline (200)
  *   - DELETE /api/worlds/[worldId] — 404 when missing; 409 when sessions
  *     reference the pack; ?cascade=true deletes pack + sessions; deletes
  *     unreferenced packs cleanly
@@ -196,15 +197,83 @@ describe("POST /api/worlds (create empty pack)", () => {
     expect(body.issues?.map((i) => i.path)).toEqual(["name"]);
   });
 
-  it("rejects an invalid tier", async () => {
-    const { POST } = await import("../route");
+  it('stores tier "custom" and GET /api/worlds returns it as custom (#1086)', async () => {
+    const { POST, GET } = await import("../route");
     const res = await POST(
       makeRequest("http://t/api/worlds", {
         method: "POST",
-        body: JSON.stringify({ name: "World", tier: "huge" }),
+        body: JSON.stringify({ name: "Salt Marsh", tagline: "Fog and reeds" }),
+      })
+    );
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as { id: string; tier: string };
+    expect(body.tier).toBe("custom");
+
+    const row = db.prepare("SELECT tier FROM world_packs WHERE id = ?").get(body.id) as
+      | { tier: string }
+      | undefined;
+    expect(row?.tier).toBe("custom");
+
+    const listRes = await GET();
+    expect(listRes.status).toBe(200);
+    const list = (await listRes.json()) as { worlds: { id: string; tier?: string }[] };
+    const created = list.worlds.find((w) => w.id === body.id);
+    expect(created?.tier).toBe("custom");
+  });
+
+  it("rejects a caller-supplied tier (the server owns it)", async () => {
+    const { POST } = await import("../route");
+    for (const tier of ["huge", "small", "starter"]) {
+      const res = await POST(
+        makeRequest("http://t/api/worlds", {
+          method: "POST",
+          body: JSON.stringify({ name: "World", tier }),
+        })
+      );
+      expect(res.status).toBe(400);
+    }
+  });
+
+  it("accepts an 80-character name and rejects an 81-character one", async () => {
+    const { POST } = await import("../route");
+    const ok = await POST(
+      makeRequest("http://t/api/worlds", {
+        method: "POST",
+        body: JSON.stringify({ name: "a".repeat(80) }),
+      })
+    );
+    expect(ok.status).toBe(201);
+
+    const res = await POST(
+      makeRequest("http://t/api/worlds", {
+        method: "POST",
+        body: JSON.stringify({ name: "b".repeat(81) }),
       })
     );
     expect(res.status).toBe(400);
+    const body = (await res.json()) as { issues?: { path: string }[] };
+    expect(body.issues?.map((i) => i.path)).toEqual(["name"]);
+  });
+
+  it("accepts a 200-character tagline and rejects a 201-character one", async () => {
+    const { POST } = await import("../route");
+    const ok = await POST(
+      makeRequest("http://t/api/worlds", {
+        method: "POST",
+        body: JSON.stringify({ name: "Long Hook", tagline: "t".repeat(200) }),
+      })
+    );
+    expect(ok.status).toBe(201);
+
+    const res = await POST(
+      makeRequest("http://t/api/worlds", {
+        method: "POST",
+        body: JSON.stringify({ name: "Longer Hook", tagline: "t".repeat(201) }),
+      })
+    );
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { issues?: { path: string }[] };
+    expect(body.issues?.map((i) => i.path)).toEqual(["tagline"]);
   });
 
   it("returns Zod-style field-level issues on validation failure", async () => {
@@ -215,7 +284,7 @@ describe("POST /api/worlds (create empty pack)", () => {
     const res = await POST(
       makeRequest("http://t/api/worlds", {
         method: "POST",
-        body: JSON.stringify({ name: "", tier: "huge" }),
+        body: JSON.stringify({ name: "", tagline: "x".repeat(201) }),
       })
     );
     expect(res.status).toBe(400);

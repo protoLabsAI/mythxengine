@@ -15,12 +15,6 @@ import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 
-const TIERS = [
-  { value: "small", label: "Small", hint: "Solo / one-shot" },
-  { value: "medium", label: "Medium", hint: "Short campaign" },
-  { value: "large", label: "Large", hint: "Long campaign" },
-] as const;
-
 /** Error body from POST /api/worlds; `issues` is present on validation failures. */
 interface CreateWorldErrorBody {
   error?: string;
@@ -37,8 +31,9 @@ export interface CreateWorldDialogProps {
 /**
  * Modal form for creating an empty world pack via POST /api/worlds.
  *
- * Body: `{ name, tagline?, tier? }`. The server derives the slug-id
- * from `name` and rejects unsluggable inputs (pure emoji, etc.). A 400
+ * Body: `{ name, tagline? }`. The server derives the slug-id from `name`,
+ * stores the world with tier "custom" (the user made it), and rejects
+ * unsluggable inputs (pure emoji, etc.). A 400
  * whose `issues` name the `name` path is shown as the Name field's error;
  * every other failure (network, 5xx, other validation) is a dialog-level
  * alert, so Name isn't marked invalid for a problem it didn't cause. On
@@ -49,7 +44,6 @@ export interface CreateWorldDialogProps {
 export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialogProps) {
   const [name, setName] = useState("");
   const [tagline, setTagline] = useState("");
-  const [tier, setTier] = useState<(typeof TIERS)[number]["value"]>("medium");
   const [busy, setBusy] = useState(false);
   /** A name-validation rejection, shown on the Name field. */
   const [nameError, setNameError] = useState<string | null>(null);
@@ -62,7 +56,6 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
     if (open) {
       setName("");
       setTagline("");
-      setTier("medium");
       setError(null);
       setNameError(null);
       setBusy(false);
@@ -88,7 +81,7 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
         const res = await fetch("/api/worlds", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: name.trim(), tagline: tagline.trim(), tier }),
+          body: JSON.stringify({ name: name.trim(), tagline: tagline.trim() }),
         });
         if (!res.ok) {
           const data = (await res.json().catch(() => ({}))) as CreateWorldErrorBody;
@@ -108,7 +101,7 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
         setBusy(false);
       }
     },
-    [name, tagline, tier, busy, onCreated]
+    [name, tagline, busy, onCreated]
   );
 
   return (
@@ -155,7 +148,7 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
                 onChange={(e) => setName(e.target.value)}
                 required
                 minLength={1}
-                maxLength={100}
+                maxLength={80}
                 disabled={busy}
                 placeholder="e.g. The Ravensbridge Chronicles"
                 className={cn(
@@ -191,29 +184,6 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
               />
             </Field>
 
-            <Field label="Size" id="create-world-size">
-              <div role="group" aria-label="Size" className="grid grid-cols-3 gap-2">
-                {TIERS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setTier(opt.value)}
-                    disabled={busy}
-                    className={cn(
-                      "px-2 py-2 border-2 rounded-none text-left",
-                      "font-pixel text-[length:var(--typo-body)]",
-                      "disabled:opacity-50",
-                      tier === opt.value
-                        ? "border-(--primary) bg-(--primary)/10 text-(--primary)"
-                        : "border-(--foreground-muted)/30 text-(--foreground-muted) hover:border-(--foreground-muted)/60"
-                    )}
-                  >
-                    <span className="block uppercase">{opt.label}</span>
-                    <span className="block text-[8px] opacity-70 mt-0.5">{opt.hint}</span>
-                  </button>
-                ))}
-              </div>
-            </Field>
           </div>
         </DialogBody>
 

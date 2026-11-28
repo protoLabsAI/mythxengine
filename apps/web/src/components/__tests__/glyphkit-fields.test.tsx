@@ -135,7 +135,6 @@ describe("forms use GlyphKit Field (#998)", () => {
     expect(name).toBeRequired();
     expect(name).not.toHaveAttribute("aria-invalid");
     expect(screen.getByLabelText(/tagline/i)).toHaveAttribute("id", "create-world-tagline");
-    expect(screen.getByRole("group", { name: "Size" })).toBeInTheDocument();
 
     fireEvent.change(name, { target: { value: "★★★" } });
     fireEvent.click(screen.getByRole("button", { name: /create world/i }));
