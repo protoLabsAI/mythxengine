@@ -180,7 +180,7 @@ describe("POST /api/push/send", () => {
 
     async function stubSend() {
       const { default: wp } = await import("web-push");
-      return { wp, spy: vi.spyOn(wp, "sendNotification") };
+      return { spy: vi.spyOn(wp, "sendNotification") };
     }
 
     function ok(): webpush.SendResult {
