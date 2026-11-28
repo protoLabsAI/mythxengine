@@ -96,3 +96,45 @@ export const EscapeKey: Story = {
     await waitFor(() => expect(canvas.queryByRole("dialog")).not.toBeInTheDocument());
   },
 };
+
+function FocusTrappedDemo() {
+  const [open, setOpen] = React.useState(true);
+  return (
+    <div style={{ padding: 32 }}>
+      <Button onClick={() => setOpen(true)}>Open dialog</Button>
+      <Dialog open={open} onClose={() => setOpen(false)}>
+        <DialogHeader>
+          <DialogTitle>Focus stays here</DialogTitle>
+          <DialogDescription>Tab and Shift+Tab cycle between these two buttons.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => setOpen(false)}>
+            Stay
+          </Button>
+          <Button onClick={() => setOpen(false)}>Leave</Button>
+        </DialogFooter>
+      </Dialog>
+    </div>
+  );
+}
+
+/** Every Dialog traps focus while open — there is no opt-in. Tab past the
+ * last button wraps to the first, Shift+Tab wraps back, and focus never
+ * reaches the opener behind the overlay. */
+export const FocusTrapped: Story = {
+  render: () => <FocusTrappedDemo />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const dialog = await canvas.findByRole("dialog");
+    const stay = within(dialog).getByRole("button", { name: "Stay" });
+    const leave = within(dialog).getByRole("button", { name: "Leave" });
+
+    await waitFor(() => expect(stay).toHaveFocus());
+    await userEvent.tab();
+    await expect(leave).toHaveFocus();
+    await userEvent.tab();
+    await expect(stay).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await expect(leave).toHaveFocus();
+  },
+};
