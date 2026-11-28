@@ -17,6 +17,10 @@
  * but NARRATE has not committed the turn, so the client knows the decision is
  * already taken and only the recorded choice can resume it (a recorded accept,
  * which ran no tool, may still be replaced by a push or resist). A stored pendingTurn that fails its schema is logged and omitted.
+ *
+ * Any throw after the auth check (a projection error, an unreadable session
+ * row) is logged and returns a no-store 500 `{ code: "FRAME_ERROR" }`. A
+ * `sessions.state` that is not valid JSON only omits `pending`.
  */
 
 import { NextResponse } from "next/server";
@@ -36,7 +40,16 @@ function readPendingDecision(sessionId: string): PendingDecision | undefined {
     | null
     | undefined;
   if (!row) return undefined;
-  const state = JSON.parse(row.state) as { worldState?: { pendingTurn?: unknown } | null };
+  let state: { worldState?: { pendingTurn?: unknown } | null };
+  try {
+    state = JSON.parse(row.state) as { worldState?: { pendingTurn?: unknown } | null };
+  } catch (error) {
+    console.warn(
+      `[frame] session ${sessionId}: sessions.state is not valid JSON; omitting pending`,
+      error
+    );
+    return undefined;
+  }
   const stored = state.worldState?.pendingTurn;
   if (stored === undefined || stored === null) return undefined;
   const parsed = PendingTurnSchema.safeParse(stored);
@@ -63,39 +76,53 @@ export async function GET(
     return auth.response;
   }
 
-  const revision = () =>
-    getSharedDb().prepare("SELECT revision FROM sessions WHERE id = ?").get(sessionId) as
-      | { revision: number }
-      | null
-      | undefined;
+  try {
+    const revision = () =>
+      getSharedDb().prepare("SELECT revision FROM sessions WHERE id = ?").get(sessionId) as
+        | { revision: number }
+        | null
+        | undefined;
 
-  // Projection reads several views of session state. Return it as reviewable
-  // only when the durable revision stayed fixed across the whole projection.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const before = revision();
-    if (!before) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404, headers: NO_STORE });
+    // Projection reads several views of session state. Return it as reviewable
+    // only when the durable revision stayed fixed across the whole projection.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const before = revision();
+      if (!before) {
+        return NextResponse.json(
+          { error: "Session not found" },
+          { status: 404, headers: NO_STORE }
+        );
+      }
+      const frame = await projectGameFrame(sessionId);
+      const pending = readPendingDecision(sessionId);
+      const after = revision();
+      if (!frame || !after) {
+        return NextResponse.json(
+          { error: "Session not found" },
+          { status: 404, headers: NO_STORE }
+        );
+      }
+      if (Number(before.revision) === Number(after.revision)) {
+        return NextResponse.json(
+          {
+            frame,
+            reviewToken: `session-revision:${Number(after.revision)}`,
+            ...(pending ? { pending } : {}),
+          },
+          { headers: NO_STORE }
+        );
+      }
     }
-    const frame = await projectGameFrame(sessionId);
-    const pending = readPendingDecision(sessionId);
-    const after = revision();
-    if (!frame || !after) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404, headers: NO_STORE });
-    }
-    if (Number(before.revision) === Number(after.revision)) {
-      return NextResponse.json(
-        {
-          frame,
-          reviewToken: `session-revision:${Number(after.revision)}`,
-          ...(pending ? { pending } : {}),
-        },
-        { headers: NO_STORE }
-      );
-    }
+
+    return NextResponse.json(
+      { error: "Frame changed while it was being read", code: "FRAME_CHANGED" },
+      { status: 409, headers: NO_STORE }
+    );
+  } catch (error) {
+    console.error(`[frame] session ${sessionId}: frame projection failed`, error);
+    return NextResponse.json(
+      { error: "Frame unavailable", code: "FRAME_ERROR" },
+      { status: 500, headers: NO_STORE }
+    );
   }
-
-  return NextResponse.json(
-    { error: "Frame changed while it was being read", code: "FRAME_CHANGED" },
-    { status: 409, headers: NO_STORE }
-  );
 }
