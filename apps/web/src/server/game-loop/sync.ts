@@ -106,12 +106,34 @@ export function readHp(char: Pick<RawCharacter, "hp" | "maxHp"> | undefined): {
 } {
   const finite = (n: number | undefined): number | undefined =>
     typeof n === "number" && Number.isFinite(n) ? n : undefined;
-  const raw = char?.hp;
-  const current = finite(typeof raw === "object" ? raw.current : raw) ?? 0;
-  const max = finite(typeof raw === "object" ? raw.max : undefined);
+  // Stored JSON can hold `hp: null`, and `typeof null === "object"` — read
+  // null as absent rather than dereferencing it.
+  const raw: RawCharacter["hp"] | null = char?.hp;
+  const obj = typeof raw === "object" && raw !== null ? raw : undefined;
+  const current = finite(obj ? obj.current : typeof raw === "number" ? raw : undefined) ?? 0;
+  const max = finite(obj?.max);
   const maxHp = Math.max(1, Math.round(max ?? finite(char?.maxHp) ?? Math.max(current, 10)));
   const hp = Math.min(maxHp, Math.max(0, Math.round(current)));
   return { hp, maxHp };
+}
+
+/**
+ * Read an active clock's segment pair for the snapshot, normalized to the
+ * range `ClockSnapshotSchema` accepts (#1221): integers, segments >= 1,
+ * 0 <= filled <= segments. `currentStage` is 0-indexed (null/absent before
+ * the clock starts ticking) and surfaces as `filled`, the count of stages
+ * crossed. Like `readHp`, a stored value outside that range must not make
+ * every frame read for the session throw.
+ */
+export function readClockSegments(
+  clock: Pick<RawActiveClock, "currentStage" | "totalStages" | "stages">
+): { segments: number; filled: number } {
+  const finite = (n: number | null | undefined): number | undefined =>
+    typeof n === "number" && Number.isFinite(n) ? n : undefined;
+  const segments = Math.max(1, Math.round(finite(clock.totalStages) ?? clock.stages?.length ?? 4));
+  const stage = finite(clock.currentStage);
+  const filled = stage === undefined || stage < 0 ? 0 : Math.min(Math.round(stage) + 1, segments);
+  return { segments, filled };
 }
 
 /**
@@ -224,13 +246,11 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
     // ClockList can render directly. Without this, a reconnecting client
     // sees no clocks until the next CLOCK_TICKED event fires.
     const clocks = (state.activeClocks ?? []).map((c) => {
-      const totalStages = c.totalStages ?? c.stages?.length ?? 4;
-      const stage = typeof c.currentStage === "number" ? c.currentStage : -1;
-      const filled = stage >= 0 ? Math.min(stage + 1, totalStages) : 0;
+      const { segments, filled } = readClockSegments(c);
       return {
         id: c.clockId,
         name: c.name,
-        segments: totalStages,
+        segments,
         filled,
         type: "countdown" as const,
         ...(c.situationId ? { situationId: c.situationId } : {}),

@@ -115,6 +115,12 @@ export const startSituationClockTool = defineSharedTool({
 
     const clock = situation.clock;
 
+    // A clock needs at least one stage to tick toward its doom; a stageless
+    // clock would surface as a 0-segment clock no HUD can render (#1221).
+    if (clock.stages.length === 0) {
+      throw new Error(`Clock '${clock.name}' in situation '${situation.name}' has no stages`);
+    }
+
     // Check if clock ID matches (if provided)
     if (input.clockId && clock.id !== input.clockId) {
       throw new Error(`Clock ID mismatch: expected '${input.clockId}', found '${clock.id}'`);

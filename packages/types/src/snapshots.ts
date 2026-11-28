@@ -145,26 +145,34 @@ export type DeadlineSnapshot = z.infer<typeof DeadlineSnapshotSchema>;
  * sees clocks already in flight, not just ones that tick after page
  * load via `CLOCK_TICKED` events.
  */
-export const ClockSnapshotSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  /** Total stages in the clock. */
-  segments: z.number(),
-  /** Stages already advanced (0-based currentStage + 1, 0 if not started). */
-  filled: z.number(),
-  type: z.enum(["countdown", "progress"]).default("countdown"),
-  /** Source situation id, for grouping in the Quests panel. */
-  situationId: z.string().optional(),
-  /** What the clock counts toward — surfaced in QuestsPanel. */
-  doom: z.string().optional(),
-  paused: z.boolean().default(false),
-  /**
-   * Player visibility. Clocks are GM-state by default; the snapshot
-   * keeps ALL clocks (GM surfaces need them) and player surfaces
-   * (e.g. the game frame) filter to `playerVisible === true`.
-   */
-  playerVisible: z.boolean().default(false),
-});
+export const ClockSnapshotSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    /** Total stages in the clock; a clock has at least one stage. */
+    segments: z.number().int().min(1),
+    /**
+     * Stages already advanced (0-based currentStage + 1, 0 if not started);
+     * never above `segments`.
+     */
+    filled: z.number().int().nonnegative(),
+    type: z.enum(["countdown", "progress"]).default("countdown"),
+    /** Source situation id, for grouping in the Quests panel. */
+    situationId: z.string().optional(),
+    /** What the clock counts toward — surfaced in QuestsPanel. */
+    doom: z.string().optional(),
+    paused: z.boolean().default(false),
+    /**
+     * Player visibility. Clocks are GM-state by default; the snapshot
+     * keeps ALL clocks (GM surfaces need them) and player surfaces
+     * (e.g. the game frame) filter to `playerVisible === true`.
+     */
+    playerVisible: z.boolean().default(false),
+  })
+  .refine((c) => c.filled <= c.segments, {
+    message: "filled must not exceed segments",
+    path: ["filled"],
+  });
 export type ClockSnapshot = z.infer<typeof ClockSnapshotSchema>;
 
 /**
