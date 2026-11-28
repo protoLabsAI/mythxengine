@@ -221,6 +221,9 @@ export async function POST(
                   requestId,
                   executeTool: createLedgerToolExecutor(ledger, requestId, ownerToken),
                   writeFence: { sessionId, operationId: requestId, ownerToken },
+                  // Pause at DECIDE: a push/resist offer ends the turn on a
+                  // decision beat that POST /frame/turn/decision resumes.
+                  pauseForDecisions: true,
                 }
               );
             });

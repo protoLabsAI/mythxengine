@@ -24,6 +24,16 @@
  * is replaced by a "VIEWING TURN N" banner. ◀/▶ (and arrow keys when
  * the input isn't focused) page through; ▶ at the end returns to live.
  *
+ * Beats (#863 Phase 1): a turn answers with every beat it committed —
+ * outcome cards, then narration — and the page stacks them in the
+ * narration frame (FrameSurface → BeatReel). A turn that ends on a push or
+ * resist offer pauses there: its last beat carries `awaiting`, and the
+ * DecisionPanel takes the parser's slot until the player answers. The
+ * answer POSTs /frame/turn/decision, whose narration streams in under the
+ * outcome beats and whose returned beats replace the paused ones. A
+ * reload lands back on the decision (GET /frame `pending`); paging
+ * history shows each past turn's beats (GET /frame/history `beats`).
+ *
  * Scene art: a frame whose art is still generating ships `pending`
  * (the CONJURING pulse). FRAME_IMAGE_READY swaps the art in and
  * FRAME_IMAGE_UNAVAILABLE collapses the viewport, patched by frame id
@@ -33,9 +43,16 @@
 import { SCENE_ART_PENDING_TIMEOUT_MS } from "@/lib/frame-art";
 import React from "react";
 import { useParams } from "next/navigation";
-import { GameFrameSchema, type GameFrame } from "@mythxengine/types";
-import { PushOverlay, FrameSurface } from "@/components/frame";
-import type { FrameTurnNav, ParserSubmission } from "@/components/frame";
+import { z } from "zod";
+import {
+  FrameAwaitingSchema,
+  FrameTurnBeatsSchema,
+  GameFrameSchema,
+  type FrameAwaiting,
+  type GameFrame,
+} from "@mythxengine/types";
+import { DecisionPanel, FrameSurface } from "@/components/frame";
+import type { BeatDecisionChoice, FrameTurnNav, ParserSubmission } from "@/components/frame";
 import { EventBusProvider, useEventBusContext, useEventListener } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
 import {
@@ -80,6 +97,25 @@ function settleArt(frame: GameFrame, outcomes: ReadonlyMap<string, GameFrame["im
   return { ...frame, image };
 }
 
+/** Settle art across every turn's beats (only `frameId`'s, when given). */
+function settleBeatsArt(
+  all: Record<number, GameFrame[]>,
+  outcomes: ReadonlyMap<string, GameFrame["image"]>,
+  frameId?: string
+): Record<number, GameFrame[]> {
+  let changed = false;
+  const next: Record<number, GameFrame[]> = {};
+  for (const [turn, beats] of Object.entries(all)) {
+    next[Number(turn)] = beats.map((b) => {
+      if (frameId !== undefined && b.id !== frameId) return b;
+      const settled = settleArt(b, outcomes);
+      if (settled !== b) changed = true;
+      return settled;
+    });
+  }
+  return changed ? next : all;
+}
+
 /** The scene-art outcome an image event carries; null for any other event. */
 function artOutcomeOf(event: BusEvent): { frameId: string; image: GameFrame["image"] } | null {
   if (event.type === FrameStreamEventTypes.IMAGE_READY && isFrameImageReadyPayload(event.payload)) {
@@ -95,6 +131,63 @@ function artOutcomeOf(event: BusEvent): { frameId: string; image: GameFrame["ima
     return { frameId: event.payload.frameId, image: { url: null, status: "none" } };
   }
   return null;
+}
+
+/** GET /frame's paused-turn decision (#863 Phase 1, S3c). */
+const PendingDecisionSchema = z.object({
+  requestId: z.string(),
+  awaiting: FrameAwaitingSchema,
+  beats: z.array(GameFrameSchema).min(1),
+});
+
+/** GET /frame/history's beats map: turn number (as a JSON key) → that turn's beats. */
+const HistoryBeatsSchema = z.record(z.string(), z.array(GameFrameSchema).min(1));
+
+/** The decisions the page answers. Stakes and bargains are not emitted yet. */
+type AnswerableAwaiting = Extract<FrameAwaiting, { kind: "push" | "resist" }>;
+type DecisionChoice = "push" | "resist" | "accept";
+
+function answerableAwaiting(frame: GameFrame | null | undefined): AnswerableAwaiting | null {
+  const awaiting = frame?.awaiting;
+  return awaiting && (awaiting.kind === "push" || awaiting.kind === "resist") ? awaiting : null;
+}
+
+/** Parse a turn's `beats` against the frame it ends on; null when they don't hold. */
+function parseTurnBeats(frame: GameFrame, beats: unknown): GameFrame[] | null {
+  const parsed = FrameTurnBeatsSchema.safeParse({ turn: frame.turn, beats });
+  return parsed.success ? parsed.data.beats : null;
+}
+
+/**
+ * The beats FrameSurface should stack for `frame`, or undefined to render
+ * the frame alone. Beats only belong to the frame they end on; a lone
+ * narration beat IS the frame, and rendering it alone keeps its prose
+ * typing in.
+ */
+function reelBeatsFor(
+  frame: GameFrame,
+  beats: readonly GameFrame[] | undefined
+): GameFrame[] | undefined {
+  if (!beats || beats.length === 0 || beats[beats.length - 1].id !== frame.id) return undefined;
+  const [only] = beats;
+  if (beats.length === 1 && !only.awaiting && (only.beatKind ?? "narration") === "narration") {
+    return undefined;
+  }
+  return [...beats];
+}
+
+/** Keep the beats of the newest 101 turns (history's 100 plus the live one). */
+function withTurnBeats(
+  current: Record<number, GameFrame[]>,
+  entries: Array<[number, GameFrame[]]>
+): Record<number, GameFrame[]> {
+  const next = { ...current };
+  for (const [turn, beats] of entries) next[turn] = beats;
+  const turns = Object.keys(next)
+    .map(Number)
+    .sort((a, b) => a - b);
+  for (const turn of turns.slice(0, Math.max(0, turns.length - 101))) delete next[turn];
+  return next;
 }
 
 type PendingTurn = {
@@ -207,6 +300,20 @@ function responseMessage(status: number, body: unknown): string {
   return "THE TURN COULD NOT BE COMPLETED";
 }
 
+function decisionErrorMessage(status: number, body: unknown): string {
+  if (status === 503) return "THE GM SERVICE IS UNAVAILABLE — CHECK SETTINGS AND TRY AGAIN";
+  if (responseCode(body) === "FRAME_BUSY") return "ANOTHER FRAME CHANGE IS STILL IN PROGRESS";
+  if (
+    responseCode(body) === "FRAME_DECISION_REFUSED" &&
+    body &&
+    typeof body === "object" &&
+    typeof (body as { error?: unknown }).error === "string"
+  ) {
+    return (body as { error: string }).error;
+  }
+  return "THE DECISION COULD NOT BE COMPLETED — TRY AGAIN";
+}
+
 function FramePlayView({ sessionId }: { sessionId: string }) {
   const { connectionState, reconnect } = useEventBusContext();
   const [frame, setFrame] = React.useState<GameFrame | null>(null);
@@ -230,13 +337,21 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // `viewIndex` indexes into `pastFrames` below; null = live frame.
   const [history, setHistory] = React.useState<GameFrame[]>([]);
   const [viewIndex, setViewIndex] = React.useState<number | null>(null);
+  // Each turn's beats by turn number: the live turn's from its POST (or the
+  // paused turn's from GET /frame), past turns' from GET /frame/history.
+  const [beatsByTurn, setBeatsByTurn] = React.useState<Record<number, GameFrame[]>>({});
+  // The player's answer per decisionId, so the reel collapses it truthfully.
+  const [decisionChoices, setDecisionChoices] = React.useState<Record<string, BeatDecisionChoice>>(
+    {}
+  );
+  const [decisionBusy, setDecisionBusy] = React.useState(false);
+  const [decisionError, setDecisionError] = React.useState<string | null>(null);
 
   // Live narration streamed from the in-flight turn. `streamingText`
   // mirrors `streamedRef` for rendering; the ref keeps the accumulator
   // stable inside the event handler. `instantNarration` shows a frame's
-  // prose at once: used when paging history, after a push (the prose is
-  // unchanged) and on returning to live — never for a freshly played
-  // turn, whose beat always types in.
+  // prose at once: used when paging history and on returning to live —
+  // never for a freshly played turn, whose beat always types in.
   const [streamingText, setStreamingText] = React.useState("");
   const [instantNarration, setInstantNarration] = React.useState(false);
   // Echo of the submitted action, shown dim in the terminal panel until
@@ -260,7 +375,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // dispatched before a render, or a turn racing an outcome push.
   const requestRef = React.useRef<AbortController | null>(null);
   const requestIdRef = React.useRef<string | null>(null);
-  const pushDecisionRef = React.useRef(false);
+  // An open push/resist decision on the live frame: no new turn until it is answered.
+  const decisionOpenRef = React.useRef(false);
   // Scene-art outcomes by frame id. An outcome can reach the page before
   // the frame it belongs to: generation starts once the frame is stored,
   // and with no usable image provider it settles in milliseconds — often
@@ -296,6 +412,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         }
         setFrame((f) => (f ? settleArt(f, outcomes) : f));
         setHistory((frames) => frames.map((f) => settleArt(f, outcomes)));
+        setBeatsByTurn((all) => settleBeatsArt(all, outcomes));
       },
       Math.max(0, Math.min(...deadlines.values()) - Date.now())
     );
@@ -374,7 +491,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         return (await claimIdentity()) ? read() : response;
       };
 
-      const getFrame = async (): Promise<{ frame: GameFrame; reviewToken: string }> => {
+      type LiveRead = { frame: GameFrame; reviewToken: string; beats?: GameFrame[] };
+      const getFrame = async (): Promise<LiveRead> => {
         const response = await readAsSession(() =>
           fetch(`/api/sessions/${sessionId}/frame`, {
             signal: refresh.signal,
@@ -385,7 +503,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         if (!response.ok) throw new Error(responseMessage(response.status, body));
         const candidate =
           body && typeof body === "object"
-            ? (body as { frame?: unknown; reviewToken?: unknown })
+            ? (body as { frame?: unknown; reviewToken?: unknown; pending?: unknown })
             : {};
         const parsed = GameFrameSchema.safeParse(candidate.frame);
         if (
@@ -394,10 +512,25 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           candidate.reviewToken.length === 0
         )
           throw new Error("THE SAVED FRAME COULD NOT BE READ");
-        return { frame: parsed.data, reviewToken: candidate.reviewToken };
+        if (candidate.pending === undefined) {
+          return { frame: parsed.data, reviewToken: candidate.reviewToken };
+        }
+        // A turn paused at DECIDE: its last beat is what the player answers,
+        // so it stands in for the live frame (as the paused POST's did).
+        const pending = PendingDecisionSchema.safeParse(candidate.pending);
+        if (!pending.success) throw new Error("THE SAVED FRAME COULD NOT BE READ");
+        const awaitingBeat = pending.data.beats[pending.data.beats.length - 1];
+        return {
+          frame: awaitingBeat,
+          reviewToken: candidate.reviewToken,
+          beats: pending.data.beats,
+        };
       };
 
-      const getHistory = async (): Promise<GameFrame[]> => {
+      const getHistory = async (): Promise<{
+        frames: GameFrame[];
+        beats: Record<string, GameFrame[]>;
+      }> => {
         const readHistory = () =>
           fetch(`/api/sessions/${sessionId}/frame/history`, {
             signal: refresh.signal,
@@ -417,7 +550,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           if (!parsed.success) throw new Error("THE TURN HISTORY COULD NOT BE READ");
           frames.push(parsed.data);
         }
-        return frames;
+        const beats = HistoryBeatsSchema.safeParse((body as { beats?: unknown }).beats ?? {});
+        if (!beats.success) throw new Error("THE TURN HISTORY COULD NOT BE READ");
+        return { frames, beats: beats.data };
       };
 
       const historyPromise = Promise.resolve(getHistory()).then(
@@ -426,7 +561,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       );
       let historyResult: Awaited<typeof historyPromise>;
       let frameResult:
-        | { status: "fulfilled"; value: { frame: GameFrame; reviewToken: string } }
+        | { status: "fulfilled"; value: LiveRead }
         | { status: "rejected"; reason: unknown };
       if (reason === "initial") {
         // Bootstrap the visible frame while history is still allowed to load.
@@ -442,7 +577,11 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           !refresh.signal.aborted &&
           refreshRef.current === refresh
         ) {
-          setFrame(settleArt(frameResult.value.frame, artOutcomesRef.current));
+          const { frame: initialFrame, beats: initialBeats } = frameResult.value;
+          setFrame(settleArt(initialFrame, artOutcomesRef.current));
+          if (initialBeats) {
+            setBeatsByTurn((all) => withTurnBeats(all, [[initialFrame.turn, initialBeats]]));
+          }
           setReviewToken(frameResult.value.reviewToken);
           setLoading(false);
           setLoadError(null);
@@ -470,6 +609,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       }
 
       const live = settleArt(frameResult.value.frame, artOutcomesRef.current);
+      const liveBeats = frameResult.value.beats;
       setReviewToken(frameResult.value.reviewToken);
       setFrame((current) =>
         reason === "initial" && current && current.turn > live.turn ? current : live
@@ -479,12 +619,29 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       setLoadError(null);
       setError(null);
       setLoading(false);
+      const beatEntries: Array<[number, GameFrame[]]> = [];
       if (historyResult.status === "fulfilled") {
-        const frames = historyResult.value.map((entry) => settleArt(entry, artOutcomesRef.current));
+        const frames = historyResult.value.frames.map((entry) =>
+          settleArt(entry, artOutcomesRef.current)
+        );
         setHistory((current) => mergeFrames(current, frames));
+        for (const [turn, beats] of Object.entries(historyResult.value.beats)) {
+          if (Number.isInteger(Number(turn))) beatEntries.push([Number(turn), beats]);
+        }
         setHistoryError(false);
       } else {
         setHistoryError(true);
+      }
+      // The paused turn's beats outrank anything history holds for its turn.
+      if (liveBeats) beatEntries.push([live.turn, liveBeats]);
+      if (beatEntries.length > 0) {
+        const outcomes = artOutcomesRef.current;
+        setBeatsByTurn((all) =>
+          withTurnBeats(
+            all,
+            beatEntries.map(([turn, beats]) => [turn, beats.map((b) => settleArt(b, outcomes))])
+          )
+        );
       }
       return true;
     },
@@ -751,13 +908,15 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         const patch = (f: GameFrame) => (f.id === art.frameId ? settleArt(f, outcomes) : f);
         setFrame((f) => (f ? patch(f) : f));
         setHistory((hs) => hs.map(patch));
+        setBeatsByTurn((all) => settleBeatsArt(all, outcomes, art.frameId));
         return;
       }
       if (event.type === FrameStreamEventTypes.TURN_FINISHED) {
         if (!isFrameTurnFinishedPayload(event.payload)) return;
         const pending = pendingTurnRef.current;
         if (pending?.requestId === event.payload.requestId) void inspectPending(pending);
-        else void refreshAuthoritative();
+        // This page's own decision in flight: its POST response carries the result.
+        else if (event.payload.requestId !== requestIdRef.current) void refreshAuthoritative();
       }
     },
     [inspectPending, refreshAuthoritative]
@@ -788,7 +947,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         !lifetime ||
         lifetime.signal.aborted ||
         requestRef.current ||
-        pushDecisionRef.current ||
+        decisionOpenRef.current ||
         !recoveryChecked ||
         recoveryHoldRef.current ||
         recovery?.kind === "unknown"
@@ -839,14 +998,19 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           await inspectSessionRecovery();
           return false;
         }
-        const parsed = GameFrameSchema.safeParse(
-          body && typeof body === "object" ? (body as { frame?: unknown }).frame : undefined
-        );
-        if (!r.ok || !parsed.success) {
+        const result = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+        const parsed = GameFrameSchema.safeParse(result.frame);
+        const beats = parsed.success ? parseTurnBeats(parsed.data, result.beats) : null;
+        if (!r.ok || !parsed.success || !beats) {
           await inspectPending(pending);
           return false;
         }
-        const next = settleArt(parsed.data, artOutcomesRef.current);
+        const outcomes = artOutcomesRef.current;
+        const next = settleArt(parsed.data, outcomes);
+        // A turn paused at DECIDE answers with its last beat (`awaiting`) as
+        // the frame. It is not a committed turn yet, so it stays out of
+        // history until the decision commits it.
+        const paused = answerableAwaiting(next) !== null;
         // Never instant for a played turn. The executor only releases a
         // beat once it is known to be prose, which is moments before this
         // frame lands — so "it streamed" no longer means "the player read
@@ -854,10 +1018,16 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         // had got to rather than snapping the rest in as a block.
         setInstantNarration(false);
         setFrame(next);
+        setBeatsByTurn((all) =>
+          withTurnBeats(all, [[next.turn, beats.map((b) => settleArt(b, outcomes))]])
+        );
+        setDecisionError(null);
         // Mirror the executor's history append (cap 100) and snap back
         // to live — a new beat always lands on the present. `frame` is the
         // copy from before the POST; art may have settled it since.
-        setHistory((h) => mergeFrames(h, [settleArt(frame, artOutcomesRef.current), next]));
+        setHistory((h) =>
+          mergeFrames(h, paused ? [settleArt(frame, outcomes)] : [settleArt(frame, outcomes), next])
+        );
         setViewIndex(null);
         setTargetEnemyId(null);
         setChoiceId(null);
@@ -945,117 +1115,128 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     [frame, submitTurn]
   );
 
-  // ── Push interrupt ──────────────────────────────────────────────────
-  // The live frame's resolution may carry a push offer. Accepting just
-  // dismisses for this frame id; pushing POSTs the deterministic
-  // /frame/push endpoint and swaps in the upgraded frame (no LLM, no
-  // new narration — instantNarration keeps the prose from retyping).
-  const [pushBusy, setPushBusy] = React.useState(false);
-  const [pushDismissedFor, setPushDismissedFor] = React.useState<string | null>(null);
+  // ── Decision (#863 Phase 1, W3b) ────────────────────────────────────
+  // A turn paused on a push or resist offer docks the DecisionPanel in the
+  // parser's slot. The answer POSTs /frame/turn/decision, which runs the
+  // decision's tool, narrates and commits the turn; its narration streams
+  // in under the outcome beats (keyed by the decision's requestId) and the
+  // returned beats replace the paused ones. A failed answer keeps the panel
+  // open with the error in it.
+  const liveDecision = answerableAwaiting(frame);
+  decisionOpenRef.current = liveDecision !== null;
+  const decisionActor = liveDecision
+    ? frame?.party.find((m) => m.id === liveDecision.actorId)
+    : undefined;
 
-  const pushActor =
-    frame?.resolution?.pushAvailable && frame.resolution.actorId
-      ? frame.party.find((m) => m.id === frame.resolution?.actorId)
-      : undefined;
-  const showPushOverlay = Boolean(
-    frame &&
-    !busy &&
-    recoveryChecked &&
-    !recoveryHold &&
-    recovery?.kind !== "unknown" &&
-    pushActor &&
-    // A push is priced from the world's costs; a frame without them can't offer one.
-    frame.stressCosts &&
-    frame.resolution &&
-    !frame.resolution.pushed &&
-    typeof frame.resolution.roll.margin === "number" &&
-    pushDismissedFor !== frame.id
-  );
-  pushDecisionRef.current = showPushOverlay;
-
-  const onPush = React.useCallback(async () => {
-    const lifetime = lifetimeRef.current;
-    if (
-      !frame ||
-      !lifetime ||
-      lifetime.signal.aborted ||
-      requestRef.current ||
-      !recoveryChecked ||
-      recoveryHoldRef.current ||
-      recovery?.kind === "unknown"
-    )
-      return;
-    const request = new AbortController();
-    requestRef.current = request;
-    setPushBusy(true);
-    setError(null);
-    try {
-      const r = await fetch(`/api/sessions/${sessionId}/frame/push`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ frameId: frame.id }),
-        signal: request.signal,
-      });
-      const d = (await r.json().catch(() => null)) as unknown;
-      if (lifetime.signal.aborted || request.signal.aborted) return;
-      if (!r.ok) {
-        const recoveryRequired =
-          d &&
-          typeof d === "object" &&
-          (d as { recoveryRequired?: unknown }).recoveryRequired === true;
-        if (recoveryRequired) {
-          await refreshAuthoritative();
-          await inspectSessionRecovery();
-        } else {
-          setError(responseMessage(r.status, d));
-        }
-        setPushDismissedFor(frame.id);
+  const submitDecision = React.useCallback(
+    async (choice: DecisionChoice) => {
+      const lifetime = lifetimeRef.current;
+      const awaiting = answerableAwaiting(frame);
+      if (
+        !frame ||
+        !awaiting ||
+        !lifetime ||
+        lifetime.signal.aborted ||
+        requestRef.current ||
+        !recoveryChecked ||
+        recoveryHoldRef.current ||
+        recovery?.kind === "unknown"
+      )
         return;
+      const request = new AbortController();
+      const requestId = crypto.randomUUID();
+      requestRef.current = request;
+      requestIdRef.current = requestId;
+      busyRef.current = true;
+      setBusy(true);
+      setDecisionBusy(true);
+      setDecisionError(null);
+      setError(null);
+      // The reel collapses the answered decision while its narration streams.
+      setDecisionChoices((all) => ({
+        ...all,
+        [awaiting.decisionId]: choice === "accept" ? "decline" : "commit",
+      }));
+      const settle = () => {
+        if (requestIdRef.current === requestId) requestIdRef.current = null;
+        busyRef.current = false;
+        setBusy(false);
+        setDecisionBusy(false);
+        resetStream();
+      };
+      try {
+        const r = await fetch(`/api/sessions/${sessionId}/frame/turn/decision`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ requestId, decisionId: awaiting.decisionId, choice }),
+          signal: request.signal,
+        });
+        const body = (await r.json().catch(() => null)) as unknown;
+        if (lifetime.signal.aborted || request.signal.aborted) return;
+        if (!r.ok) {
+          settle();
+          const code = responseCode(body);
+          const recoveryRequired =
+            code === "SESSION_RECOVERY_REQUIRED" ||
+            code === "FRAME_RECOVERY_REQUIRED" ||
+            (body &&
+              typeof body === "object" &&
+              (body as { recoveryRequired?: unknown }).recoveryRequired === true);
+          if (recoveryRequired) {
+            await refreshAuthoritative();
+            await inspectSessionRecovery();
+            return;
+          }
+          if (code === "FRAME_DECISION_STALE") {
+            // Answered elsewhere (another tab, a dropped response): the
+            // current state says what happened.
+            const loaded = await refreshAuthoritative();
+            if (loaded) setError("THE DECISION WAS ALREADY ANSWERED — CURRENT STATE RESTORED");
+            return;
+          }
+          setDecisionError(decisionErrorMessage(r.status, body));
+          return;
+        }
+        const result = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+        const parsed = GameFrameSchema.safeParse(result.frame);
+        const beats = parsed.success ? parseTurnBeats(parsed.data, result.beats) : null;
+        if (!parsed.success || !beats) {
+          settle();
+          setDecisionError("THE DECISION RESPONSE COULD NOT BE READ");
+          await refreshAuthoritative();
+          return;
+        }
+        const outcomes = artOutcomesRef.current;
+        const next = settleArt(parsed.data, outcomes);
+        setInstantNarration(false);
+        setFrame(next);
+        setBeatsByTurn((all) =>
+          withTurnBeats(all, [[next.turn, beats.map((b) => settleArt(b, outcomes))]])
+        );
+        setHistory((h) => mergeFrames(h, [next]));
+        setViewIndex(null);
+        setTargetEnemyId(null);
+        setChoiceId(null);
+        setRecovery(null);
+        settle();
+      } catch {
+        if (lifetime.signal.aborted || request.signal.aborted) return;
+        settle();
+        setDecisionError("THE DECISION COULD NOT BE SENT — TRY AGAIN");
+      } finally {
+        if (requestRef.current === request) requestRef.current = null;
       }
-      const parsed = GameFrameSchema.safeParse(
-        d && typeof d === "object" ? (d as { frame?: unknown }).frame : undefined
-      );
-      if (!parsed.success) throw new Error("INVALID_PUSH_RESPONSE");
-      // Push changes resolution, not a settled local art slot. A restart may
-      // make the server return none while this page still has the ready image.
-      const incoming =
-        parsed.data.id === frame.id &&
-        parsed.data.image.status !== "ready" &&
-        frame.image.status !== "pending"
-          ? { ...parsed.data, image: frame.image }
-          : parsed.data;
-      const next = settleArt(incoming, artOutcomesRef.current);
-      setInstantNarration(true);
-      setFrame(next);
-      setHistory((h) => h.map((f) => (f.id === next.id ? next : f)));
-    } catch {
-      if (!lifetime.signal.aborted && !request.signal.aborted) {
-        await refreshAuthoritative();
-        const hold = await inspectSessionRecovery();
-        if (hold === null)
-          setRecovery({
-            kind: "committed",
-            message: "PUSH STATUS RECONCILED — CURRENT STATE RESTORED",
-          });
-        // Don't re-offer a push that failed server-side validation.
-        setPushDismissedFor(frame.id);
-      }
-    } finally {
-      if (requestRef.current === request) requestRef.current = null;
-      if (!lifetime.signal.aborted) setPushBusy(false);
-    }
-  }, [
-    sessionId,
-    frame,
-    inspectSessionRecovery,
-    recovery?.kind,
-    recoveryChecked,
-    refreshAuthoritative,
-  ]);
-
-  const onAcceptOutcome = React.useCallback(() => {
-    if (frame) setPushDismissedFor(frame.id);
-  }, [frame]);
+    },
+    [
+      frame,
+      inspectSessionRecovery,
+      recovery?.kind,
+      recoveryChecked,
+      refreshAuthoritative,
+      resetStream,
+      sessionId,
+    ]
+  );
 
   // ── Turn-history navigation ─────────────────────────────────────────
   // Past frames are strictly older than the live one (the live frame is
@@ -1187,6 +1368,26 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     connectionState === "error" || (connectionState === "disconnected" && !loading);
   const recoveryBlocksInput =
     !recoveryChecked || Boolean(recoveryHold) || recovery?.kind === "unknown";
+  // A new turn in flight types its prose over the previous frame, as a
+  // single beat; the previous turn's reel would stack it under old beats.
+  const turnInFlight = busy && !decisionBusy;
+  const viewedBeats =
+    viewedFrame && !(turnInFlight && !viewingPast)
+      ? reelBeatsFor(viewedFrame, beatsByTurn[viewedFrame.turn])
+      : undefined;
+  const decisionPanel =
+    liveDecision && decisionActor && !viewingPast && !recoveryBlocksInput ? (
+      <DecisionPanel
+        awaiting={liveDecision}
+        actor={decisionActor}
+        currentTier={frame?.resolution?.tier}
+        newTracker={frame?.stressCosts?.newTracker}
+        submitting={decisionBusy}
+        error={decisionError ?? undefined}
+        onCommit={() => void submitDecision(liveDecision.kind === "push" ? "push" : "resist")}
+        onDecline={() => void submitDecision("accept")}
+      />
+    ) : undefined;
 
   return (
     <main className="flex h-screen w-screen items-center justify-center bg-black">
@@ -1285,7 +1486,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         )}
         <div className="relative min-h-0 flex-1">
           {viewedFrame ? (
-            <div className="h-full" inert={showPushOverlay && !viewingPast}>
+            <div className="h-full">
               <FrameSurface
                 frame={viewedFrame}
                 busy={viewingPast ? false : busy}
@@ -1297,13 +1498,18 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
                 draft={viewingPast ? undefined : draft}
                 onDraftChange={viewingPast ? undefined : updateDraft}
                 controlsDisabled={
-                  pushBusy || resolvingRecovery || showPushOverlay || recoveryBlocksInput
+                  resolvingRecovery ||
+                  recoveryBlocksInput ||
+                  (liveDecision !== null && !viewingPast)
                 }
                 streamingText={!viewingPast && busy ? streamingText : undefined}
                 pendingPlayerLine={!viewingPast && busy ? pendingPlayerLine : null}
                 instantNarration={viewingPast ? true : instantNarration}
                 readOnly={viewingPast}
                 turnNav={turnNav}
+                beats={viewedBeats}
+                beatChoices={decisionChoices}
+                decision={decisionPanel}
                 targetEnemyId={viewingPast ? null : targetEnemyId}
                 selectedChoiceId={viewingPast ? null : choiceId}
                 onTargetEnemy={setTargetEnemyId}
@@ -1332,20 +1538,6 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
               ◆ LOADING FRAME ◆
             </div>
           )}
-          {showPushOverlay &&
-            !viewingPast &&
-            frame?.resolution &&
-            frame.stressCosts &&
-            pushActor && (
-              <PushOverlay
-                resolution={frame.resolution}
-                actor={pushActor}
-                costs={frame.stressCosts}
-                onPush={() => void onPush()}
-                onAccept={onAcceptOutcome}
-                busy={pushBusy}
-              />
-            )}
         </div>
       </div>
     </main>
