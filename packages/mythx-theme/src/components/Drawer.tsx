@@ -166,6 +166,16 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
       open && closeOnEscape && onClose ? onClose : undefined
     );
 
+    // Like Escape, a click on the fading overlay of a closing (exiting)
+    // drawer no longer requests close. AnimatePresence renders the exiting
+    // overlay from its last open render, so its onClick closure still sees
+    // open=true — read the live value through a ref instead.
+    const openRef = React.useRef(open);
+    openRef.current = open;
+    const handleOverlayClick = () => {
+      if (openRef.current && closeOnOverlayClick && onClose) onClose();
+    };
+
     const composedClass = cn(drawerClassVariants({ side, size, className }));
 
     const overlayStyle: React.CSSProperties = {
@@ -182,11 +192,7 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
       return (
         <>
           {showOverlay && (
-            <div
-              key="drawer-overlay"
-              onClick={() => closeOnOverlayClick && onClose?.()}
-              style={overlayStyle}
-            />
+            <div key="drawer-overlay" onClick={handleOverlayClick} style={overlayStyle} />
           )}
           <div
             key="drawer-surface"
@@ -224,7 +230,7 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
                 initial="hidden"
                 animate="visible"
                 exit="exit"
-                onClick={() => closeOnOverlayClick && onClose?.()}
+                onClick={handleOverlayClick}
                 style={overlayStyle}
               />
             )}
