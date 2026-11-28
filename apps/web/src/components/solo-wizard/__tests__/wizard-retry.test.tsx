@@ -10,6 +10,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { ArchetypeSelectionStep } from "../ArchetypeSelectionStep";
 import { PartyConfigStep } from "../PartyConfigStep";
+import { WorldSelectionStep } from "../WorldSelectionStep";
 
 const archetype = {
   id: "warden",
@@ -93,6 +94,27 @@ describe("solo-wizard Retry refetches in place", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/worlds/w1/archetypes");
+    expect(container.firstElementChild).toBe(root);
+    expect(root).toBeInTheDocument();
+  });
+  it("WorldSelectionStep: Retry re-fetches the worlds and renders them without remounting", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, statusText: "Service Unavailable", json: async () => ({}) })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ worlds: [{ id: "w1", name: "Port Miriam", genre: "fantasy" }] }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = render(<WorldSelectionStep selectedWorldId={null} onSelect={vi.fn()} />);
+    const root = container.firstElementChild;
+
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+
+    expect((await screen.findAllByText("Port Miriam"))[0]).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/worlds");
     expect(container.firstElementChild).toBe(root);
     expect(root).toBeInTheDocument();
   });
