@@ -38,10 +38,14 @@ const h = vi.hoisted(() => ({
   setPackStartInputHash: vi.fn(),
   getPackStartInputHash: vi.fn(() => null),
   // @/lib/license/server
-  requireLicenseOrQuota: vi.fn(async () => ({ licensed: true })),
+  requireLicenseOrQuota: vi.fn<
+    () => Promise<
+      { licensed: true } | { viaQuota: true; gate: "generate_new_world"; remaining: number }
+    >
+  >(async () => ({ licensed: true })),
   isQuotaPass: vi.fn(() => false),
   requireLicense: vi.fn(async () => ({ licensed: true })),
-  paymentRequiredResponse: vi.fn(),
+  paymentRequiredResponse: vi.fn<(gate: string) => Response | undefined>(),
   // @/server/eventBus
   publish: vi.fn(),
   // @mythxengine/agents
@@ -186,6 +190,93 @@ describe("/api/generate/start", () => {
         args.some((a) => a instanceof Error && a.message === SECRET_MESSAGE)
     );
     expect(loggedWithError).toBe(true);
+  });
+
+  describe("demo quota pass (re-check inside the transaction)", () => {
+    const quotaPass = {
+      viaQuota: true as const,
+      gate: "generate_new_world" as const,
+      remaining: 0,
+    };
+    // A db whose transaction() wrapper records whether the wrapped body
+    // is running, so the quota re-check can be pinned inside it.
+    let inTransaction = false;
+    let consumedInTransaction: boolean[] = [];
+    const db = {
+      transaction: (fn: () => void) => () => {
+        inTransaction = true;
+        try {
+          fn();
+        } finally {
+          inTransaction = false;
+        }
+      },
+    };
+
+    beforeEach(() => {
+      inTransaction = false;
+      consumedInTransaction = [];
+      h.getDb.mockImplementation(() => db);
+      h.requireLicenseOrQuota.mockImplementation(async () => quotaPass);
+      h.isQuotaPass.mockImplementation(() => true);
+      h.paymentRequiredResponse.mockImplementation((gate: string) =>
+        Response.json({ error: "payment_required", gate }, { status: 402 })
+      );
+    });
+
+    function consumedReturns(count: number) {
+      h.countQuotaConsumed.mockImplementation(() => {
+        consumedInTransaction.push(inTransaction);
+        return count;
+      });
+    }
+
+    it("returns 402 and inserts nothing when the quota was consumed by a racing request", async () => {
+      // FREE_QUOTAS.generate_new_world is 1: one receipt already landed.
+      consumedReturns(1);
+
+      const res = await startPOST(
+        jsonRequest("http://localhost/api/generate/start", {
+          campaignSeed: "a drowned harbor town",
+        })
+      );
+
+      expect(res.status).toBe(402);
+      expect(await res.json()).toEqual({ error: "payment_required", gate: "generate_new_world" });
+      expect(h.paymentRequiredResponse).toHaveBeenCalledWith("generate_new_world");
+      expect(h.countQuotaConsumed).toHaveBeenCalledWith(db, "generate_new_world");
+      expect(consumedInTransaction).toEqual([true]);
+      expect(h.createWorldStub).not.toHaveBeenCalled();
+      expect(h.setPackQuotaGate).not.toHaveBeenCalled();
+      expect(h.setPackStartInputHash).not.toHaveBeenCalled();
+      // A lost race is a paywall outcome, not an internal error.
+      expect(console.error).not.toHaveBeenCalled();
+    });
+
+    it("returns 200 { packId } and stamps the quota receipt + input hash when a slot is free", async () => {
+      consumedReturns(0);
+
+      const res = await startPOST(
+        jsonRequest("http://localhost/api/generate/start", {
+          campaignSeed: "a drowned harbor town",
+        })
+      );
+
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { packId: unknown };
+      expect(typeof body.packId).toBe("string");
+      const packId = body.packId as string;
+      expect(packId.length).toBeGreaterThan(0);
+
+      expect(consumedInTransaction).toEqual([true]);
+      expect(h.createWorldStub).toHaveBeenCalledWith(db, packId, "Generating...", {
+        tier: "medium",
+        status: "generating",
+      });
+      expect(h.setPackQuotaGate).toHaveBeenCalledWith(db, packId, "generate_new_world");
+      expect(h.setPackStartInputHash).toHaveBeenCalledWith(db, packId, expect.any(String));
+      expect(h.paymentRequiredResponse).not.toHaveBeenCalled();
+    });
   });
 });
 
