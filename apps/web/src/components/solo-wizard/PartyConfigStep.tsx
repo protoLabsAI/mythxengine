@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useId } from "react";
 import { Button, Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
@@ -36,6 +36,11 @@ export interface PartyConfigStepProps {
 
 /**
  * Toggle Switch component
+ *
+ * The switch is a real `<button role="switch">` (Enter/Space handled
+ * natively), labelled and described by the text beside it. Clicking that
+ * text toggles the switch too — a `<label>` can't forward clicks to a
+ * non-labelable element (#1092).
  */
 function ToggleSwitch({
   checked,
@@ -48,21 +53,22 @@ function ToggleSwitch({
   label: string;
   description?: string;
 }) {
+  const id = useId();
+  const labelId = `${id}-label`;
+  const descriptionId = `${id}-description`;
+  const toggle = () => onChange(!checked);
+
   return (
-    <label className="flex items-start gap-4 cursor-pointer">
-      <div
+    <div className="flex items-start gap-4">
+      <button
+        type="button"
         role="switch"
         aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onChange(!checked);
-          }
-        }}
-        tabIndex={0}
+        aria-labelledby={labelId}
+        aria-describedby={description ? descriptionId : undefined}
+        onClick={toggle}
         className={cn(
-          "relative flex-shrink-0 w-12 h-6",
+          "relative flex-shrink-0 w-12 h-6 cursor-pointer",
           "border-2 rounded-none transition-none",
           checked
             ? "bg-(--accent) border-(--accent)"
@@ -70,6 +76,7 @@ function ToggleSwitch({
         )}
       >
         <span
+          aria-hidden
           className={cn(
             "absolute top-0.5 w-4 h-4 rounded-none transition-none",
             checked
@@ -77,18 +84,26 @@ function ToggleSwitch({
               : "left-0.5 bg-(--foreground-muted)"
           )}
         />
-      </div>
-      <div className="flex-1">
-        <span className="font-pixel text-[length:var(--typo-heading)] text-(--foreground) block">
+      </button>
+      {/* The switch is keyboard-reachable on its own; this text is a
+          pointer-only enlargement of its hit area, like a <label>. */}
+      <div className="flex-1 cursor-pointer" onClick={toggle}>
+        <span
+          id={labelId}
+          className="font-pixel text-[length:var(--typo-heading)] text-(--foreground) block"
+        >
           {label}
         </span>
         {description && (
-          <span className={cn(typo.body, "text-(--foreground-muted) block mt-0.5")}>
+          <span
+            id={descriptionId}
+            className={cn(typo.body, "text-(--foreground-muted) block mt-0.5")}
+          >
             {description}
           </span>
         )}
       </div>
-    </label>
+    </div>
   );
 }
 
