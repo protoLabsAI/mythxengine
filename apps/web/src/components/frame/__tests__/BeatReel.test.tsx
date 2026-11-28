@@ -34,6 +34,7 @@ const base: GameFrame = {
   party: [],
   clocks: [],
   revealedClockIds: [],
+  leadsRevealed: [],
   actions: [],
   allowFreeText: true,
   hints: [],

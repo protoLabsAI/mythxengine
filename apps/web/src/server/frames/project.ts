@@ -231,6 +231,7 @@ export async function projectGameFrame(
     // them. A state-only projection — including the re-served last beat
     // below — names none, so a reload stays static.
     revealedClockIds: [],
+    leadsRevealed: [],
     time: snapshot.time,
     actions: [],
     stressSpends,

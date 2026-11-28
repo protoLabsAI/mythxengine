@@ -53,6 +53,7 @@ function frame(): GameFrame {
     party: [],
     clocks: [],
     revealedClockIds: [],
+    leadsRevealed: [],
     actions: [],
     allowFreeText: true,
     hints: [],

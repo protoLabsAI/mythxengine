@@ -121,6 +121,7 @@ const base = {
   party: PARTY,
   clocks: CLOCKS,
   revealedClockIds: [] as string[],
+  leadsRevealed: [] as GameFrame["leadsRevealed"],
   time: TIME,
   allowFreeText: true,
   hints: [] as string[],

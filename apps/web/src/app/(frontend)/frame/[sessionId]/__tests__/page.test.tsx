@@ -62,6 +62,7 @@ function frame(turn = 2, overrides: Partial<GameFrame> = {}): GameFrame {
     party: [],
     clocks: [],
     revealedClockIds: [],
+    leadsRevealed: [],
     actions: [],
     hints: [],
     allowFreeText: true,

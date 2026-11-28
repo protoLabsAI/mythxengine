@@ -96,6 +96,7 @@ function gameFrame(id: string, turn: number, extra: Partial<GameFrame> = {}): Ga
     party: [],
     clocks: [],
     revealedClockIds: [],
+    leadsRevealed: [],
     actions: [],
     hints: [],
     allowFreeText: true,

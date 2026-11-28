@@ -24,6 +24,7 @@ const frame: GameFrame = {
   party: [],
   clocks: [],
   revealedClockIds: [],
+  leadsRevealed: [],
   actions: [],
   hints: [],
   allowFreeText: true,
