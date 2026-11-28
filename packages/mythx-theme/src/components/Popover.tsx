@@ -5,6 +5,11 @@
  * positioning model — the float is rendered next to the trigger so
  * stacking behaves predictably inside dialogs and scrollable lists.
  *
+ * Focus moves into the popover when it opens (its first focusable
+ * element, else the surface itself) and returns to the previously focused
+ * element — usually the trigger — when it closes. It is non-modal: Tab is
+ * not trapped and it never joins the modal focus-trap stack.
+ *
  * Click outside or press Escape to dismiss. Controlled via `open`+
  * `onOpenChange` props for cases where the parent owns the state, or
  * uncontrolled (initial open=false, internal toggle) when the trigger
@@ -34,6 +39,16 @@
 
 import * as React from "react";
 import { cn } from "../lib/cn.js";
+
+const POPOVER_FOCUSABLE = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[contenteditable="true"]',
+  '[tabindex]:not([tabindex="-1"])',
+].join(", ");
 
 export type PopoverPlacement = "top" | "bottom" | "left" | "right";
 
@@ -134,6 +149,43 @@ export function Popover({
     };
   }, [open, closeOnOutsideClick, closeOnEscape, onOpenChange]);
 
+  // Non-modal focus management: on open, move focus into the content; on
+  // close, hand it back to whatever held it before (usually the trigger).
+  // No Tab trap and no trap-stack registration — a host Dialog's trap keeps
+  // owning Tab, and focus may leave the popover freely.
+  //
+  // The restore target is captured during the render that opens the
+  // popover — before commit — because a child's autoFocus (or a child
+  // effect, which runs before this one) may already have moved focus
+  // inside by the time this effect runs.
+  const openedFromRef = React.useRef<HTMLElement | null>(null);
+  const wasOpenRef = React.useRef(false);
+  if (open && !wasOpenRef.current && typeof document !== "undefined") {
+    openedFromRef.current = document.activeElement as HTMLElement | null;
+  }
+
+  React.useEffect(() => {
+    wasOpenRef.current = open;
+    if (!open) return;
+    const previouslyFocused = openedFromRef.current;
+    const surface = popoverRef.current;
+    if (surface && !surface.contains(document.activeElement)) {
+      const first = Array.from(surface.querySelectorAll<HTMLElement>(POPOVER_FOCUSABLE)).find(
+        (element) => element.tabIndex >= 0 && !element.matches(":disabled")
+      );
+      (first ?? surface).focus();
+    }
+    return () => {
+      // Restore only when focus is lost (the content unmounted under it) or
+      // still inside the popover's wrapper. If the user moved focus
+      // elsewhere — an outside click, Tab out — leave it where it went.
+      const active = document.activeElement;
+      const lost = active === null || active === document.body;
+      const inside = active !== null && wrapperRef.current?.contains(active) === true;
+      if ((lost || inside) && previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [open]);
+
   // Escape from inside the popover (trigger or content). React's
   // stopPropagation stops the native event at the root, before a host
   // Dialog's document-level focus-trap Escape, so only the popover closes.
@@ -170,6 +222,7 @@ export function Popover({
           ref={popoverRef}
           id={popoverId}
           role="dialog"
+          tabIndex={-1}
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledBy}
           className={cn(

@@ -107,8 +107,10 @@ describe("Escape layering — topmost layer consumes Escape exclusively (finding
     await user.click(screen.getByRole("button", { name: "Actions" }));
     expect(screen.getByRole("menu")).toBeTruthy();
 
-    // Focus is on the trigger (DropdownMenu does not autofocus the list) —
-    // the Popover's document-level Escape must still consume exclusively.
+    // Opening moves focus into the list (Popover focus-in, #1035); Escape
+    // from inside must still close only the menu. The focus-OUTSIDE path
+    // (document-level Escape) is covered in g4-combobox-command.test.tsx.
+    expect(screen.getByRole("menu").contains(document.activeElement)).toBe(true);
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).toBeNull();
     expect(hostDialog()).toBeTruthy();

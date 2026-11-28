@@ -123,3 +123,79 @@ describe("Popover — accessible name", () => {
     expect(both).toBeTruthy();
   });
 });
+
+describe("Popover — focus management (non-modal)", () => {
+  function ClosedHarness({ children }: { children?: React.ReactNode }) {
+    const [open, setOpen] = React.useState(false);
+    return (
+      <div>
+        <button type="button">outside</button>
+        <Popover
+          open={open}
+          onOpenChange={setOpen}
+          trigger={<button type="button">filters</button>}
+          aria-label="Filters"
+        >
+          {children ?? (
+            <>
+              <button type="button">first</button>
+              <button type="button" onClick={() => setOpen(false)}>
+                apply
+              </button>
+            </>
+          )}
+        </Popover>
+      </div>
+    );
+  }
+
+  it("moves focus to the first focusable element on open", async () => {
+    const user = userEvent.setup();
+    render(<ClosedHarness />);
+    await user.click(screen.getByRole("button", { name: "filters" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "first" }));
+  });
+
+  it("focuses the surface itself when the content has nothing focusable", async () => {
+    const user = userEvent.setup();
+    render(<ClosedHarness>plain text</ClosedHarness>);
+    await user.click(screen.getByRole("button", { name: "filters" }));
+    expect(document.activeElement).toBe(screen.getByRole("dialog", { name: "Filters" }));
+  });
+
+  it("returns focus to the trigger when closed from inside", async () => {
+    const user = userEvent.setup();
+    render(<ClosedHarness />);
+    const trigger = screen.getByRole("button", { name: "filters" });
+    await user.click(trigger);
+    await user.click(screen.getByRole("button", { name: "apply" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("returns focus to the trigger when closed with Escape", async () => {
+    const user = userEvent.setup();
+    render(<ClosedHarness />);
+    const trigger = screen.getByRole("button", { name: "filters" });
+    await user.click(trigger);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("does not trap Tab, and leaves focus where an outside click put it", async () => {
+    const user = userEvent.setup();
+    render(<ClosedHarness />);
+    await user.click(screen.getByRole("button", { name: "filters" }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "apply" }));
+    await user.tab();
+    // Non-modal: Tab leaves the popover instead of wrapping to "first".
+    expect(document.activeElement).not.toBe(screen.getByRole("button", { name: "first" }));
+
+    const outside = screen.getByRole("button", { name: "outside" });
+    await user.click(outside);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(outside);
+  });
+});
