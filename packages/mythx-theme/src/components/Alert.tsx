@@ -9,9 +9,16 @@
  * Error/warning render `role="alert"` (assertive); info/success render
  * `role="status"` (polite).
  *
+ * `density="compact"` is the one-line inline failure inside a panel: tighter
+ * padding, a 16px (`xs`) icon, body text at `--typo-label` in
+ * `--foreground-primary` (border and icon keep the variant colour, since
+ * status-coloured body text fails 4.5:1 in some themes). Compact renders no
+ * title; a `title` passed with compact is ignored.
+ *
  * @example
  * <Alert variant="warning" title="Low torch">The light is fading.</Alert>
  * <Alert variant="error" onDismiss={ack}>The ritual failed.</Alert>
+ * <Alert variant="error" density="compact">That choice didn't reach the table.</Alert>
  */
 
 "use client";
@@ -32,6 +39,8 @@ const alertVariantClasses = {
 
 export type AlertVariant = keyof typeof alertVariantClasses;
 
+export type AlertDensity = "default" | "compact";
+
 const defaultIconName: Record<AlertVariant, string> = {
   info: "ui-info",
   success: "ui-check",
@@ -42,8 +51,14 @@ const defaultIconName: Record<AlertVariant, string> = {
 export interface AlertProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Status variant. Default "info". */
   variant?: AlertVariant;
-  /** Optional heading line. */
+  /** Optional heading line. Ignored when `density="compact"`. */
   title?: string;
+  /**
+   * Layout density. Default "default". "compact" is a one-line inline
+   * message: `px-2 py-1`, 16px icon, `--typo-label` body in
+   * `--foreground-primary`, no title.
+   */
+  density?: AlertDensity;
   /** Icon slot. Defaults to the variant glyph; pass `null` to hide. */
   icon?: React.ReactNode;
   /** When set, renders a dismiss (×) button that calls this handler. */
@@ -57,7 +72,8 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     {
       className,
       variant = "info",
-      title,
+      title: titleProp,
+      density = "default",
       icon,
       onDismiss,
       dismissLabel = "Dismiss",
@@ -66,21 +82,31 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     },
     ref
   ) => {
+    const compact = density === "compact";
+    const title = compact ? undefined : titleProp;
     const resolvedIcon =
-      icon === undefined ? <Icon name={defaultIconName[variant]} size="sm" aria-hidden /> : icon;
+      icon === undefined ? (
+        <Icon name={defaultIconName[variant]} size={compact ? "xs" : "sm"} aria-hidden />
+      ) : (
+        icon
+      );
 
     return (
       <div
         ref={ref}
         role={variant === "error" || variant === "warning" ? "alert" : "status"}
         className={cn(
-          "flex items-start gap-3 rounded-none border-pixel p-3",
+          compact
+            ? "flex items-center gap-2 rounded-none border-pixel px-2 py-1"
+            : "flex items-start gap-3 rounded-none border-pixel p-3",
           alertVariantClasses[variant],
           className
         )}
         {...props}
       >
-        {resolvedIcon && <span className="mt-0.5 flex-shrink-0">{resolvedIcon}</span>}
+        {resolvedIcon && (
+          <span className={compact ? "flex-shrink-0" : "mt-0.5 flex-shrink-0"}>{resolvedIcon}</span>
+        )}
         <div className="min-w-0 flex-1">
           {title && (
             <div className="font-pixel text-[length:var(--typo-label,11px)] uppercase tracking-wider">
@@ -90,7 +116,9 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
           {children && (
             <div
               className={cn(
-                "text-[length:var(--typo-body,14px)] text-[var(--foreground-secondary)]",
+                compact
+                  ? "text-[length:var(--typo-label)] text-[var(--foreground-primary)]"
+                  : "text-[length:var(--typo-body,14px)] text-[var(--foreground-secondary)]",
                 title && "mt-1"
               )}
             >
