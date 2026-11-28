@@ -307,6 +307,57 @@ it("names a 401 that survives the identity claim instead of a generic failure", 
   expect(frameReads).toBeGreaterThanOrEqual(1);
 });
 
+function deniedUntilClaimed(claim: () => Promise<Response>) {
+  return vi.fn((url: string) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/token")) return claim();
+    return Promise.resolve(response({ error: "Not authenticated" }, 401));
+  });
+}
+
+it.each([
+  ["answers 500", () => Promise.resolve(response({ error: "Failed to issue token" }, 500))],
+  ["fails on the network", () => Promise.reject(new TypeError("Failed to fetch"))],
+])("shows a retryable message when the identity claim %s", async (_label, claim) => {
+  vi.stubGlobal("fetch", deniedUntilClaimed(claim));
+  render(<FramePlayPage />);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "THE RUN COULD NOT BE LOADED — TRY AGAIN"
+  );
+  expect(screen.getByRole("button", { name: "RETRY LOAD" })).toBeInTheDocument();
+  expect(screen.queryByText(/BELONGS TO ANOTHER PLAYER/)).not.toBeInTheDocument();
+});
+
+it("does not blame another player when the session has no host to claim yet", async () => {
+  vi.stubGlobal(
+    "fetch",
+    deniedUntilClaimed(() =>
+      Promise.resolve(
+        response({ error: "No human player to claim — session has no host yet" }, 404)
+      )
+    )
+  );
+  render(<FramePlayPage />);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "THIS RUN HAS NO PLAYER YET OR NO LONGER EXISTS"
+  );
+  expect(screen.queryByText(/BELONGS TO ANOTHER PLAYER/)).not.toBeInTheDocument();
+});
+
+it("names the foreign run when the claim succeeds but the re-read still answers 401", async () => {
+  const fetcher = deniedUntilClaimed(() => Promise.resolve(response({ ok: true })));
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  expect(
+    await screen.findByText("THIS RUN BELONGS TO ANOTHER PLAYER OR NO LONGER EXISTS")
+  ).toBeInTheDocument();
+  const frameReads = fetcher.mock.calls.filter(([url]) => url.endsWith("/frame"));
+  expect(frameReads).toHaveLength(2);
+});
+
 it("claims the session's identity once when history answers 401, then reads it again", async () => {
   let historyReads = 0;
   const claims: RequestInit[] = [];
