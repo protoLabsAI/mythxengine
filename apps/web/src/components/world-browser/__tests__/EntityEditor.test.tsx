@@ -314,4 +314,13 @@ describe("EntityEditor — JsonTextarea draft", () => {
     fireEvent.change(textarea, { target: { value: '{"str": 4}' } });
     expect(JSON.parse(textarea.value)).toEqual({ str: 4 });
   });
+  it("renders secondary actions without the primary fill (#1209)", () => {
+    render(<EntityEditor {...BASE_PROPS} entity={{ id: "x", name: "X" }} />);
+    expect(screen.getByRole("button", { name: /^save$/i })).toHaveClass("bg-[var(--primary)]");
+    expect(screen.getByRole("button", { name: /^cancel$/i })).not.toHaveClass("bg-[var(--primary)]");
+    const nameInput = document.querySelector('input[type="text"]') as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: "Changed" } });
+    fireEvent.click(screen.getByRole("button", { name: /^cancel$/i }));
+    expect(screen.getByRole("button", { name: /keep editing/i })).not.toHaveClass("bg-[var(--primary)]");
+  });
 });
