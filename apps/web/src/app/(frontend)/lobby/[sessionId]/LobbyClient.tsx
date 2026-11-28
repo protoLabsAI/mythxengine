@@ -34,6 +34,15 @@ interface LobbyState {
   readyStates: Record<string, boolean>;
 }
 
+/** Read `{ error: string }` from a failed response, falling back when absent. */
+async function readErrorMessage(res: Response, fallback: string): Promise<string> {
+  const data: unknown = await res.json().catch(() => null);
+  if (data && typeof data === "object" && "error" in data && typeof data.error === "string") {
+    return data.error || fallback;
+  }
+  return fallback;
+}
+
 // ── Lobby Content (inside EventBusProvider) ──────────────────────────────────
 
 function LobbyContent({ sessionId }: { sessionId: string }) {
@@ -64,18 +73,22 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
       const sessionRes = await fetch(`/api/sessions/${sessionId}`);
       const sessionData = sessionRes.ok ? await sessionRes.json() : {};
 
-      // readyStates are stored in worldState, which the session GET doesn't expose.
-      // Fetch raw state from the session manager via switch-control's session data,
-      // or just track ready states client-side via WebSocket events.
-      // For now, use empty readyStates — the PLAYER_READY events update in real-time.
+      // readyStates are stored in worldState, which neither route exposes,
+      // so they are tracked client-side from PLAYER_READY events. A refetch
+      // (e.g. on PLAYER_UPDATED) keeps them, dropping only entries for players
+      // no longer in the list (#1028).
+      const players: LobbyPlayer[] = data.players ?? [];
+      const playerIds = new Set(players.map((p) => p.id));
 
-      setLobby({
+      setLobby((prev) => ({
         sessionName: sessionData.session?.name ?? "Game Session",
         joinCode: data.joinCode ?? "",
         worldPackId: sessionData.session?.worldPackId ?? sessionData.gameSnapshot?.worldPackId,
-        players: data.players ?? [],
-        readyStates: {},
-      });
+        players,
+        readyStates: Object.fromEntries(
+          Object.entries(prev?.readyStates ?? {}).filter(([id]) => playerIds.has(id))
+        ),
+      }));
     } catch (err) {
       console.error("[Lobby] fetchLobby error:", err);
     } finally {
@@ -161,20 +174,38 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
   const myReady = isHost || (lobby.readyStates[identity.playerId] ?? false);
 
   const handleRemoveAI = async (playerId: string) => {
-    await fetch(`/api/sessions/${sessionId}/remove-player`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ playerId }),
-    });
+    setError(null);
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/remove-player`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId }),
+      });
+      if (!res.ok) {
+        setError(await readErrorMessage(res, "Failed to remove companion"));
+        return;
+      }
+    } catch {
+      setError("Network error");
+      return;
+    }
     fetchLobby();
   };
 
   const handleReady = async () => {
-    await fetch(`/api/sessions/${sessionId}/ready`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ready: !myReady }),
-    });
+    setError(null);
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/ready`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ready: !myReady }),
+      });
+      if (!res.ok) {
+        setError(await readErrorMessage(res, "Failed to update ready state"));
+      }
+    } catch {
+      setError("Network error");
+    }
   };
 
   const handleStart = async () => {
