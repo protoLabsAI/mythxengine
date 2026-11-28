@@ -1,6 +1,14 @@
 "use client";
 
 import { resolveWorldImage } from "@mythxengine/worlds";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
 import { EntityLink } from "../EntityLink";
@@ -210,34 +218,30 @@ export function LocationPage({ entity, lookup, onNavigate }: LocationPageProps) 
           <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
             Encounter Table
           </p>
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-(--accent)/20">
-                <th className="text-left font-pixel text-[8px] uppercase text-(--foreground-muted) pb-1 pr-2 w-12">
+          <Table density="compact" className="font-pixel">
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell numeric className="w-12">
                   d{encounters.length}
-                </th>
-                <th className="text-left font-pixel text-[8px] uppercase text-(--foreground-muted) pb-1">
-                  Encounter
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+                </TableHeaderCell>
+                <TableHeaderCell>Encounter</TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {encounters.map((encId, idx) => (
-                <tr key={idx} className="border-b border-(--accent)/10">
-                  <td className="font-pixel text-[length:var(--typo-body)] text-(--accent) py-1.5 pr-2">
-                    {idx + 1}
-                  </td>
-                  <td className="font-pixel text-[length:var(--typo-body)] text-(--foreground) py-1.5">
+                <TableRow key={idx}>
+                  <TableCell numeric>{idx + 1}</TableCell>
+                  <TableCell>
                     {lookup ? (
                       <EntityLink id={encId} lookup={lookup} onNavigate={onNavigate} />
                     ) : (
                       encId
                     )}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 

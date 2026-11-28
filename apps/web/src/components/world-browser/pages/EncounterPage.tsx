@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
 import { EntityLink } from "../EntityLink";
@@ -83,34 +91,28 @@ function CombatLayout({ combat, lookup, onNavigate }: { combat: CombatSetup } & 
           <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
             Monsters
           </p>
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-(--accent)/20">
-                <th className="text-left font-pixel text-[8px] uppercase text-(--foreground-muted) pb-1 pr-3">
-                  Monster
-                </th>
-                <th className="text-left font-pixel text-[8px] uppercase text-(--foreground-muted) pb-1">
-                  Count
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table density="compact" className="font-pixel">
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell>Monster</TableHeaderCell>
+                <TableHeaderCell numeric>Count</TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {monsters.map((spawn, idx) => (
-                <tr key={idx} className="border-b border-(--accent)/10">
-                  <td className="font-pixel text-[length:var(--typo-body)] text-(--foreground) py-1.5 pr-3">
+                <TableRow key={idx}>
+                  <TableHeaderCell scope="row">
                     {spawn.monsterId && lookup ? (
                       <EntityLink id={spawn.monsterId} lookup={lookup} onNavigate={onNavigate} />
                     ) : (
                       (spawn.monsterId ?? "unknown")
                     )}
-                  </td>
-                  <td className="font-pixel text-[length:var(--typo-body)] text-(--accent) py-1.5">
-                    {String(spawn.count ?? 1)}
-                  </td>
-                </tr>
+                  </TableHeaderCell>
+                  <TableCell numeric>{String(spawn.count ?? 1)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 

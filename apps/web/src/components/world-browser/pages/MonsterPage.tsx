@@ -1,6 +1,14 @@
 "use client";
 
 import { Fragment } from "react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
 
@@ -173,54 +181,40 @@ export function MonsterPage({ entity }: MonsterPageProps) {
           <p className="font-pixel text-[length:var(--typo-label)] uppercase text-(--accent) tracking-widest mb-2 pb-1 border-b border-(--accent)/30">
             Attacks
           </p>
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-(--accent)/20">
-                <th className="text-left font-pixel text-[8px] uppercase text-(--foreground-muted) pb-1 pr-2">
-                  Name
-                </th>
-                <th className="text-left font-pixel text-[8px] uppercase text-(--foreground-muted) pb-1 pr-2">
-                  Ability
-                </th>
-                <th className="text-left font-pixel text-[8px] uppercase text-(--foreground-muted) pb-1 pr-2">
-                  Damage
-                </th>
-                <th className="text-left font-pixel text-[8px] uppercase text-(--foreground-muted) pb-1">
-                  Properties
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table density="compact" className="font-pixel">
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell>Name</TableHeaderCell>
+                <TableHeaderCell>Ability</TableHeaderCell>
+                <TableHeaderCell>Damage</TableHeaderCell>
+                <TableHeaderCell>Properties</TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {attacks.map((attack, idx) => (
                 <Fragment key={idx}>
-                  <tr className={attack.flavor ? "" : "border-b border-(--accent)/10"}>
-                    <td className="font-pixel text-[length:var(--typo-body)] text-(--foreground) py-1.5 pr-2">
-                      {attack.name}
-                    </td>
-                    <td className="font-pixel text-[length:var(--typo-body)] text-(--foreground-muted) py-1.5 pr-2">
-                      {attack.ability ?? "—"}
-                    </td>
-                    <td className="font-pixel text-[length:var(--typo-body)] text-(--accent) py-1.5 pr-2">
-                      {attack.damage ?? "—"}
-                    </td>
-                    <td className="font-pixel text-[length:var(--typo-secondary)] text-(--foreground-muted) py-1.5">
-                      {attack.properties?.join(", ") ?? "—"}
-                    </td>
-                  </tr>
+                  {/* An attack with flavor text keeps its divider below the
+                      flavor row, so the pair reads as one entry. */}
+                  <TableRow className={attack.flavor ? "border-b-0" : undefined}>
+                    <TableHeaderCell scope="row">{attack.name}</TableHeaderCell>
+                    <TableCell>{attack.ability ?? "—"}</TableCell>
+                    <TableCell>{attack.damage ?? "—"}</TableCell>
+                    <TableCell>{attack.properties?.join(", ") ?? "—"}</TableCell>
+                  </TableRow>
                   {attack.flavor && (
-                    <tr className="border-b border-(--accent)/10">
-                      <td
+                    <TableRow>
+                      <TableCell
                         colSpan={4}
-                        className="font-pixel text-[length:var(--typo-secondary)] italic text-(--foreground-muted) pb-2 pl-2"
+                        className="text-[length:var(--typo-secondary)] italic text-(--foreground-muted)"
                       >
                         {attack.flavor}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )}
                 </Fragment>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 

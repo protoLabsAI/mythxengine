@@ -1,6 +1,14 @@
 "use client";
 
-import { Icon } from "@mythxengine/glyphkit";
+import {
+  Icon,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@mythxengine/glyphkit";
 import type { ContentBlock } from "@mythxengine/rulebook";
 import { InlineMarkdown } from "./InlineMarkdown";
 
@@ -58,29 +66,33 @@ function TableView({
           {block.caption}
         </figcaption>
       )}
-      <div className="overflow-x-auto border-2 border-(--foreground-muted)/30 bg-(--surface)/40">
-        <table className="w-full border-collapse font-pixel text-[length:var(--typo-body)]">
-          <thead>
-            <tr className="border-b-2 border-(--foreground-muted)/30 bg-(--surface)">
+      <div className="overflow-x-auto">
+        <Table className="font-pixel">
+          <TableHead>
+            <TableRow>
               {block.headers.map((header, i) => (
-                <th key={i} className="px-3 py-2 text-left text-(--accent) font-semibold">
+                <TableHeaderCell key={i}>
                   <InlineMarkdown text={header} entryHrefs={entryHrefs} />
-                </th>
+                </TableHeaderCell>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHead>
+          <TableBody>
             {block.rows.map((row, ri) => (
-              <tr key={ri} className="border-b border-(--foreground-muted)/15 last:border-b-0">
+              <TableRow key={ri}>
+                {/* Rulebook tables are generic — the first column doesn't
+                    always name the row (e.g. "Slot | Slot") and often holds
+                    code identifiers a row header's uppercase would distort —
+                    so every body cell stays a data cell. */}
                 {row.map((cell, ci) => (
-                  <td key={ci} className="px-3 py-2 text-(--foreground)/90 align-top">
+                  <TableCell key={ci}>
                     <InlineMarkdown text={cell} entryHrefs={entryHrefs} />
-                  </td>
+                  </TableCell>
                 ))}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </figure>
   );
