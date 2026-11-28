@@ -59,6 +59,7 @@ export const CreateCharacterInputSchema = z.object({
     ),
   maxStress: z.coerce
     .number()
+    .int()
     .positive()
     .optional()
     .describe("Maximum stress, overriding the world's (default 9)"),
