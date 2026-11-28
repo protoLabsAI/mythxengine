@@ -102,6 +102,7 @@ function withActorRefreshed(beat: GameFrame, session: SessionState, actorId: str
               ? { current: actor.stress.current, max: actor.stress.max }
               : member.stress,
             trauma: actor.trauma ?? member.trauma,
+            conditions: actor.conditions.map((condition) => condition.name),
           }
     ),
   };

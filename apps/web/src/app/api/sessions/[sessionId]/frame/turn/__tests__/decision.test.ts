@@ -289,6 +289,39 @@ describe("POST /frame/turn/decision", () => {
     expect(session.characters.hero.stress?.current).toBeGreaterThan(0);
   });
 
+  it("push: the committed outcome beat lists the actor's current session conditions", async () => {
+    const pending = await pauseTurn([roll(), {}]);
+    const paused = pending.beats.at(-1)!.party.find((m) => m.id === "hero")!;
+    expect(paused.conditions).toEqual([]);
+    await getSessionManager().mutate(sessionId, (state) => {
+      state.characters.hero.conditions = [
+        {
+          id: "winded",
+          name: "Winded",
+          description: "Short of breath",
+          duration: "until_rest",
+          effects: [],
+          stackable: false,
+        },
+      ];
+    });
+
+    scriptedModel([{ text: "Marlowe gasps and leans on the pick." }]);
+    const response = await decide({
+      requestId: randomUUID(),
+      decisionId: pending.awaiting.decisionId,
+      choice: "push",
+    });
+    expect(response.status).toBe(200);
+    const { beats } = (await response.json()) as { beats: GameFrame[] };
+    expect(beats[0].party.find((m) => m.id === "hero")?.conditions).toEqual(["Winded"]);
+
+    const { beats: turnBeats } = await history();
+    expect(
+      turnBeats[String(pending.turn)][0].party.find((m) => m.id === "hero")?.conditions
+    ).toEqual(["Winded"]);
+  });
+
   it("accept: narrates with no tool call and spends nothing", async () => {
     const pending = await pauseTurn([roll(), {}]);
     const { characters, rng } = stored();
