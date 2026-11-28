@@ -42,6 +42,7 @@ import { useReducedMotion } from "../motion/hooks/useReducedMotion.js";
 import { useMotionRuntime } from "../motion-runtime/index.js";
 import { useFocusTrap } from "./focus-trap.js";
 import { useExitPresence } from "./use-exit-presence.js";
+import { useIsomorphicLayoutEffect } from "../hooks/useIsomorphicLayoutEffect.js";
 
 const drawerClassVariants = cva(
   [
@@ -173,7 +174,7 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
     // Written in a layout effect (not during render) so the value only
     // changes once a render commits; it lands before any click can fire.
     const openRef = React.useRef(open);
-    React.useLayoutEffect(() => {
+    useIsomorphicLayoutEffect(() => {
       openRef.current = open;
     }, [open]);
     const handleOverlayClick = () => {

@@ -42,6 +42,7 @@ import { useReducedMotion } from "../motion/hooks/useReducedMotion.js";
 import { useMotionRuntime } from "../motion-runtime/index.js";
 import { useFocusTrap } from "./focus-trap.js";
 import { useExitPresence } from "./use-exit-presence.js";
+import { useIsomorphicLayoutEffect } from "../hooks/useIsomorphicLayoutEffect.js";
 
 /**
  * Motion preset names for Dialog. Literal list (not `keyof typeof
@@ -207,7 +208,7 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
     // Written in a layout effect (not during render) so the value only
     // changes once a render commits; it lands before any click can fire.
     const openRef = React.useRef(open);
-    React.useLayoutEffect(() => {
+    useIsomorphicLayoutEffect(() => {
       openRef.current = open;
     }, [open]);
     const handleOverlayClick = () => {
@@ -346,7 +347,7 @@ export const DialogTitle = React.forwardRef<HTMLHeadingElement, DialogTitleProps
     const dialog = React.useContext(DialogTitleContext);
     const resolvedId = id ?? dialog?.titleId;
     const registerTitle = dialog?.registerTitle;
-    React.useLayoutEffect(() => {
+    useIsomorphicLayoutEffect(() => {
       if (!registerTitle || resolvedId === undefined) return;
       return registerTitle(resolvedId);
     }, [registerTitle, resolvedId]);
