@@ -216,8 +216,7 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
         method: "POST",
       });
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setError(data.error || "Failed to start");
+        setError(await readErrorMessage(res, "Failed to start"));
       }
     } catch {
       setError("Network error");
