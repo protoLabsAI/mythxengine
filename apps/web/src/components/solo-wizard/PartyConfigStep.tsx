@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { z } from "zod";
-import { Icon } from "@mythxengine/glyphkit";
+import { Button, Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurface, typo } from "@/lib/styles";
 import { Input } from "@mythxengine/glyphkit";
@@ -321,6 +321,9 @@ export function PartyConfigStep({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [archetypes, setArchetypes] = useState<ArchetypeData[]>([]);
+  // Bumped by Retry so the fetch effect re-runs in place (never a page
+  // reload, which would throw away the wizard's progress).
+  const [reloadKey, setReloadKey] = useState(0);
 
   const maxPartySize = 3;
   const canAddMore = partyMembers.length < maxPartySize;
@@ -373,7 +376,15 @@ export function PartyConfigStep({
     return () => {
       controller.abort();
     };
-  }, [worldId]);
+  }, [worldId, reloadKey]);
+
+  const handleRetry = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setArchetypes([]);
+    // Re-run the fetch effect in place
+    setReloadKey((key) => key + 1);
+  }, []);
 
   // Filter out player's archetype from options
   const availableArchetypes = archetypes.filter((a) => a.id !== playerArchetypeId);
@@ -449,7 +460,10 @@ export function PartyConfigStep({
             {error && (
               <div className={cn(pixelSurface, "rounded-none p-4 text-center")}>
                 <Icon name="ui-close" size="md" className="mx-auto mb-2 text-(--destructive)" />
-                <p className={cn(typo.bodyPixel, "text-(--destructive)")}>{error}</p>
+                <p className={cn(typo.bodyPixel, "text-(--destructive) mb-3")}>{error}</p>
+                <Button variant="default" pixelFont onClick={handleRetry}>
+                  Retry
+                </Button>
               </div>
             )}
 

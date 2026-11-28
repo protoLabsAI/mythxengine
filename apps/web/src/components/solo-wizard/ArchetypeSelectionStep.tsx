@@ -249,6 +249,9 @@ export function ArchetypeSelectionStep({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [archetypes, setArchetypes] = useState<ArchetypeData[]>([]);
+  // Bumped by Retry so the fetch effect re-runs in place (never a page
+  // reload, which would throw away the wizard's progress).
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Fetch archetypes from API
   useEffect(() => {
@@ -298,14 +301,14 @@ export function ArchetypeSelectionStep({
     return () => {
       controller.abort();
     };
-  }, [worldId]);
+  }, [worldId, reloadKey]);
 
   const handleRetry = useCallback(() => {
     setLoading(true);
     setError(null);
     setArchetypes([]);
-    // Trigger re-fetch by re-running effect
-    window.location.reload();
+    // Re-run the fetch effect in place
+    setReloadKey((key) => key + 1);
   }, []);
 
   return (
