@@ -15,7 +15,7 @@ const MIGRATED = [
 describe("page-client buttons (#998)", () => {
   it.each(MIGRATED)("%s uses GlyphKit Button, not PixelButton", (file) => {
     const source = readFileSync(resolve(frontendDir, file), "utf8");
-    expect(source).not.toMatch(/PixelButton/);
+    expect(source).not.toMatch(/import\s[^;]*\bPixelButton\b[^;]*from\s/);
     expect(source).toMatch(/import \{[^}]*\bButton\b[^}]*\} from "@mythxengine\/glyphkit";/);
   });
 });

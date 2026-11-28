@@ -352,6 +352,74 @@ describe("WorldBrowser — CRUD bug fixes", () => {
     });
   });
 
+  it("shows Retry on a load error and re-fetches the bucket when clicked (#1022)", async () => {
+    let archetypeGets = 0;
+    const { calls } = setupFetch(({ url, method }) => {
+      if (method === "GET" && url.includes("/entities?type=archetypes")) {
+        archetypeGets += 1;
+        if (archetypeGets === 1) {
+          return jsonResponse({ error: "Pack store unavailable" }, { status: 500 });
+        }
+        return jsonResponse({ entities: { warrior: SAMPLE_ARCHETYPE }, count: 1 });
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    expect(await screen.findByText("Failed to Load")).toBeInTheDocument();
+    expect(screen.getByText("Pack store unavailable")).toBeInTheDocument();
+
+    const archetypeCalls = () =>
+      calls.filter((c) => c.method === "GET" && c.url.includes("/entities?type=archetypes"));
+    expect(archetypeCalls().length).toBe(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    await waitFor(() => {
+      expect(archetypeCalls().length).toBe(2);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText("Failed to Load")).not.toBeInTheDocument();
+    });
+    expect((await screen.findAllByText(/Warrior/i)).length).toBeGreaterThan(0);
+  });
+
+  it("shows Add First on an empty list and creates an entity when clicked (#1022)", async () => {
+    const { calls } = setupFetch(({ url, method }) => {
+      if (method === "POST" && url.includes("/entities/create?type=archetypes")) {
+        return jsonResponse({ id: "server-assigned-id", name: "" }, { status: 201 });
+      }
+      return jsonResponse({ entities: {}, count: 0 });
+    });
+
+    render(<WorldBrowser worldId="world-1" worldName="Test" />);
+
+    // The label is derived as `label.slice(0, -1)`, which drops only the
+    // last character: "Classes" -> "Classe". Assert the exact rendered name
+    // (verified against the DOM) rather than the grammatical singular.
+    const addFirst = await screen.findByRole("button", {
+      name: `Add First ${"Classes".slice(0, -1)}`,
+    });
+    expect(addFirst).toHaveTextContent(/^Add First Classe$/);
+    expect(calls.filter((c) => c.method === "POST").length).toBe(0);
+
+    fireEvent.click(addFirst);
+
+    await waitFor(() => {
+      const createCalls = calls.filter(
+        (c) => c.method === "POST" && c.url.includes("/entities/create")
+      );
+      expect(createCalls.length).toBe(1);
+      expect(createCalls[0].url).toContain("type=archetypes");
+      expect(createCalls[0].body).toEqual({ name: "" });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/Edit archetype/i)).toBeInTheDocument();
+    });
+  });
+
   it("guards Add new against double-submission while a request is in flight", async () => {
     // Hold the create request open until we manually resolve, then click
     // "Add new" twice in rapid succession. Only one POST should fire.

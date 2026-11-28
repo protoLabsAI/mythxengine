@@ -22,6 +22,13 @@ beforeEach(() => {
   );
 });
 
+/**
+ * Matches an `import` statement that names PixelButton — not the bare word,
+ * so a comment or string that mentions the retired component doesn't trip
+ * the guard (#1022).
+ */
+const PIXEL_BUTTON_IMPORT = /import\s[^;]*\bPixelButton\b[^;]*from\s/;
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -32,8 +39,31 @@ describe("solo-wizard buttons (#998)", () => {
     const dir = join(__dirname, "..");
     const offenders = readdirSync(dir)
       .filter((file) => file.endsWith(".tsx"))
-      .filter((file) => readFileSync(join(dir, file), "utf8").includes("PixelButton"));
+      .filter((file) => PIXEL_BUTTON_IMPORT.test(readFileSync(join(dir, file), "utf8")));
     expect(offenders).toEqual([]);
+  });
+
+  it("the PixelButton guard matches an import, not a comment that names it", () => {
+    const commentOnly = [
+      'import { Button } from "@mythxengine/glyphkit";',
+      "// Migrated off PixelButton in #998.",
+      "/* PixelButton is retired */",
+      "export const X = () => <Button>Go</Button>;",
+    ].join("\n");
+    const namedImport = [
+      'import { Button } from "@mythxengine/glyphkit";',
+      'import { PixelButton } from "@/components/ui/pixel-button";',
+    ].join("\n");
+    const multiLineImport = [
+      "import {",
+      "  PixelSpinner,",
+      "  PixelButton,",
+      '} from "@/components/ui/pixel";',
+    ].join("\n");
+
+    expect(PIXEL_BUTTON_IMPORT.test(commentOnly)).toBe(false);
+    expect(PIXEL_BUTTON_IMPORT.test(namedImport)).toBe(true);
+    expect(PIXEL_BUTTON_IMPORT.test(multiLineImport)).toBe(true);
   });
 
   it("WizardProgress step targets are non-submitting buttons that navigate", () => {
