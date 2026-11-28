@@ -47,6 +47,7 @@ export function TraumaBadge({ trauma, compact = false, className }: TraumaBadgeP
           open={expanded}
           onOpenChange={setExpanded}
           placement="bottom"
+          aria-label="Trauma"
           className={cn(
             "left-auto right-0 translate-x-0 mt-1 min-w-[200px] max-w-[320px]",
             "border border-[var(--error)]/40 p-2",

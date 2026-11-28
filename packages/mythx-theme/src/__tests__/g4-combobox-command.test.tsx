@@ -822,7 +822,12 @@ describe("Popover in a Dialog — Escape closes only the Popover", () => {
       return (
         <Dialog open onClose={onCloseDialog} aria-label="Host dialog">
           <button>elsewhere</button>
-          <Popover open={popoverOpen} onOpenChange={setPopoverOpen} trigger={<button>more</button>}>
+          <Popover
+            open={popoverOpen}
+            onOpenChange={setPopoverOpen}
+            trigger={<button>more</button>}
+            aria-label="More"
+          >
             popover body
           </Popover>
         </Dialog>

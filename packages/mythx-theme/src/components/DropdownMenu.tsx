@@ -69,6 +69,7 @@ export function DropdownMenu({
         onOpenChange={setOpen}
         placement={placement}
         className={cn("py-1", className)}
+        aria-label="Menu"
       >
         <MenuList
           items={items}

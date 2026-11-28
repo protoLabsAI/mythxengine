@@ -48,7 +48,11 @@ export interface AlertDialogProps {
   confirmLabel?: string;
   /** Cancel button label. Default "Cancel"; pass `null` for confirm-only. */
   cancelLabel?: string | null;
-  /** Called when the confirm button is pressed (dialog then closes). */
+  /**
+   * Called when the confirm button is pressed. Confirm calls `onConfirm`,
+   * then `onOpenChange(false)`. `open` is controlled, so without
+   * `onOpenChange` the dialog stays open until the caller sets `open` false.
+   */
   onConfirm?: () => void;
   /** Called on cancel — button, Escape, or overlay dismissal. */
   onCancel?: () => void;
