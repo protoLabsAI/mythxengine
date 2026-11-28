@@ -20,6 +20,10 @@ const fixture = await vi.hoisted(async () => {
     directory,
     dbPath: join(directory, "fixture.db"),
     model: undefined as unknown,
+    // NARRATE's model when a test gives it its own; otherwise every role
+    // shares `model`.
+    narrateModel: undefined as unknown,
+    modelRoles: [] as Array<string | undefined>,
     publish: vi.fn(),
     endSpan: vi.fn(),
     attributes: vi.fn(),
@@ -33,7 +37,12 @@ vi.mock("../../../lib/data-paths", () => ({
   DATA_DIR: fixture.directory,
   DB_PATH: fixture.dbPath,
 }));
-vi.mock("../../../lib/ai-provider", () => ({ getModel: () => fixture.model }));
+vi.mock("../../../lib/ai-provider", () => ({
+  getModel: (_id: string | undefined, role?: string) => {
+    fixture.modelRoles.push(role);
+    return role === "gm-narrator" && fixture.narrateModel ? fixture.narrateModel : fixture.model;
+  },
+}));
 vi.mock("@mythxengine/agents/system-prompt", () => ({
   // The turn-1 framing context renders into the dynamic half, so a test can
   // read it off the provider prompt; every other turn gets the empty one.
@@ -137,10 +146,21 @@ function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
   return model;
 }
 
+/** A scripted model for NARRATE alone, served for the gm-narrator role. */
+function scriptedNarrateModel(script: ScriptStep[]): MockLanguageModelV3 {
+  const resolve = fixture.model;
+  const narrate = scriptedModel(script);
+  fixture.model = resolve;
+  fixture.narrateModel = narrate;
+  return narrate;
+}
+
 let sessionId: string;
 let counter = 0;
 beforeEach(async () => {
   vi.clearAllMocks();
+  fixture.narrateModel = undefined;
+  fixture.modelRoles = [];
   sessionId = `executor-${++counter}`;
   const session = createEmptySession(sessionId, "Executor fixture");
   // Fixed seed: createEmptySession seeds from Date.now(), which made the
@@ -1261,5 +1281,50 @@ describe("a paused turn 1 resumes with the onSessionStart framing and opening ar
       { toolName: "push_roll", output: { declined: true } },
     ]);
     expect(JSON.stringify(model.doStreamCalls[0].prompt)).not.toContain("Opening framing");
+  });
+});
+
+describe("the frame turn runs RESOLVE and NARRATE on separate roles (#863 latency)", () => {
+  it("RESOLVE runs on the orchestrator model, NARRATE on the gm-narrator model", async () => {
+    const resolve = scriptedModel([
+      { call: { name: "load_skill", input: { name: "engine-flows" } } },
+      {},
+    ]);
+    const narrate = scriptedNarrateModel([{ text: "The corridor is quiet." }]);
+
+    const { frame } = await runFrameTurn(sessionId, { text: "Listen" });
+
+    expect(fixture.modelRoles).toEqual(expect.arrayContaining(["orchestrator", "gm-narrator"]));
+    // Both RESOLVE steps went to the orchestrator model; it never saw NARRATE.
+    expect(resolve.doStreamCalls).toHaveLength(2);
+    // The one NARRATE call went to the gm-narrator model, and its prose is the narration.
+    expect(narrate.doStreamCalls).toHaveLength(1);
+    expect(frame.narration).toContain("The corridor is quiet.");
+  });
+
+  it("a resumed paused turn narrates on the gm-narrator model", async () => {
+    scriptedModel([
+      {
+        call: {
+          name: "roll_test",
+          input: { sessionId, characterId: "hero", ability: "WIT", difficulty: "extreme" },
+        },
+      },
+      {},
+    ]);
+    await runFrameTurn(sessionId, { text: "Pick the lock" }, { pauseForDecisions: true });
+    const pending = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+
+    const resolve = scriptedModel([]);
+    const narrate = scriptedNarrateModel([{ text: "The pick slips." }]);
+    fixture.modelRoles = [];
+    const { frame } = await resumePendingTurn(stored(), pending, [
+      { toolName: "push_roll", output: { declined: true } },
+    ]);
+
+    expect(fixture.modelRoles).toContain("gm-narrator");
+    expect(resolve.doStreamCalls).toHaveLength(0);
+    expect(narrate.doStreamCalls).toHaveLength(1);
+    expect(frame.narration).toContain("The pick slips.");
   });
 });

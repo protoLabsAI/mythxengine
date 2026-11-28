@@ -139,7 +139,18 @@ export const NARRATE_PROMPT =
   "like 'what do you do?' — the frame UI provides the action affordances.";
 
 /**
- * Bind the currently selected API model to the provider-neutral turn port.
+ * The two models a turn runs on: RESOLVE on the orchestrator role, NARRATE
+ * on the gm-narrator role, so each can sit on its own tier (#863 latency).
+ */
+export interface ApiSdkGMTurnModels {
+  /** RESOLVE — the tool loop (role "orchestrator"). */
+  resolve: LanguageModel;
+  /** NARRATE — the tool-disabled prose call, after a turn or a DECIDE resume (role "gm-narrator"). */
+  narrate: LanguageModel;
+}
+
+/**
+ * Bind the currently selected API models to the provider-neutral turn port.
  * Selection remains deliberately fixed to this adapter in frame/executor.ts;
  * native activation belongs to #666; the host ledger wraps this adapter.
  *
@@ -147,11 +158,12 @@ export const NARRATE_PROMPT =
  * - RESOLVE — the tool loop. Its text is working-out: never streamed, never
  *   narration. It may end on a tool call or at the step cap.
  * - NARRATE — one tool-disabled call over the RESOLVE transcript plus
- *   {@link NARRATE_PROMPT}, with the same system blocks. Its text is the
- *   only thing streamed, and it is the narration. Because it starts after
- *   RESOLVE ends, every live beat is published before the first prose delta.
+ *   {@link NARRATE_PROMPT}, with the same system blocks, on `models.narrate`.
+ *   Its text is the only thing streamed, and it is the narration. Because it
+ *   starts after RESOLVE ends, every live beat is published before the first
+ *   prose delta.
  */
-export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
+export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPort {
   return {
     transport: "api-sdk",
     async run(request: HostGMTurnRequest): Promise<HostGMTurnResult> {
@@ -178,7 +190,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
       // ── RESOLVE ──────────────────────────────────────────────────────
       const resolveSpan = startChildSpan("frame:resolve", { "frame.phase": "RESOLVE" });
       const result = streamText({
-        model,
+        model: models.resolve,
         system,
         messages,
         tools,
@@ -290,7 +302,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
       // Runs every turn, capped ones included. The provider-specific
       // response transcript stays inside this adapter; the host only sees
       // canonical messages, normalized steps and final prose.
-      const narrated = await narrateOver(model, {
+      const narrated = await narrateOver(models.narrate, {
         system,
         messages: [...messages, ...response.messages],
         tools,
@@ -305,7 +317,7 @@ export function createApiSdkGMTurnPort(model: LanguageModel): HostGMTurnPort {
     },
 
     async narrate(request: HostGMNarrateRequest): Promise<HostGMNarrateResult> {
-      return narrateOver(model, {
+      return narrateOver(models.narrate, {
         system: toSystemMessages(request.system),
         messages: request.messages,
         signal: request.signal,

@@ -956,7 +956,12 @@ export async function runFrameTurn(
   const worldState = (session.worldState ?? {}) as Record<string, unknown>;
   const turn = (typeof worldState.frameTurn === "number" ? worldState.frameTurn : 0) + 1;
 
-  const turnPort = options.turnPort ?? createApiSdkGMTurnPort(getModel(undefined, "orchestrator"));
+  const turnPort =
+    options.turnPort ??
+    createApiSdkGMTurnPort({
+      resolve: getModel(undefined, "orchestrator"),
+      narrate: getModel(undefined, "gm-narrator"),
+    });
 
   const { stableSystem, perTurnSystem, fullSystemPrompt, snapshot } = await frameSystemPrompt({
     sessionId,
@@ -1458,7 +1463,12 @@ export async function resumePendingTurn(
   const paused = PendingTurnSchema.parse(pendingTurn);
   const { turn } = paused;
 
-  const turnPort = options.turnPort ?? createApiSdkGMTurnPort(getModel(undefined, "orchestrator"));
+  const turnPort =
+    options.turnPort ??
+    createApiSdkGMTurnPort({
+      resolve: getModel(undefined, "orchestrator"),
+      narrate: getModel(undefined, "gm-narrator"),
+    });
   if (!turnPort.narrate) {
     throw new Error(`The ${turnPort.transport} turn port cannot resume a paused turn`);
   }
