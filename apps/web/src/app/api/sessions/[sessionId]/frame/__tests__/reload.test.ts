@@ -119,7 +119,7 @@ async function playTurn(frame: GameFrame): Promise<void> {
 async function reload(): Promise<{ live: GameFrame; history: GameFrame[]; reviewToken: string }> {
   const base = `http://localhost/api/sessions/${sessionId}/frame`;
   const params = () => ({ params: Promise.resolve({ sessionId }) });
-  const live = await getFrame(new Request(base), params());
+  const live = await getFrame(await sessionRequest(base, sessionId), params());
   const past = await getHistory(await sessionRequest(`${base}/history`, sessionId), params());
   expect(live.status).toBe(200);
   expect(live.headers.get("cache-control")).toContain("no-store");
@@ -289,7 +289,7 @@ describe("history beats (#863 Phase 1)", () => {
   });
 });
 
-/** A request carrying `sessionId`'s identity cookie — GET /frame/history requires one. */
+/** A request carrying `sessionId`'s identity cookie — GET /frame and GET /frame/history require one. */
 async function sessionRequest(url: string, sessionId: string): Promise<Request> {
   const token = await issueSessionToken({
     sessionId,
@@ -322,5 +322,42 @@ describe("history auth", () => {
       params: Promise.resolve({ sessionId: "no-such-session" }),
     });
     expect(res.status).toBe(401);
+  });
+});
+
+describe("frame auth", () => {
+  const url = () => `http://localhost/api/sessions/${sessionId}/frame`;
+  const params = () => ({ params: Promise.resolve({ sessionId }) });
+
+  it("refuses a caller with no identity cookie with a no-store 401", async () => {
+    await storeFrame(frameAt(1));
+    const res = await getFrame(new Request(url()), params());
+    expect(res.status).toBe(401);
+    expect(res.headers.get("cache-control")).toBe("no-store, max-age=0");
+    expect(await res.json()).toEqual({ error: "Not authenticated" });
+  });
+
+  it("refuses a cookie issued for a different session with a no-store 401", async () => {
+    await storeFrame(frameAt(1));
+    const res = await getFrame(await sessionRequest(url(), "some-other-session"), params());
+    expect(res.status).toBe(401);
+    expect(res.headers.get("cache-control")).toBe("no-store, max-age=0");
+  });
+
+  it("answers 401, not 404, for an unknown session without a cookie", async () => {
+    const res = await getFrame(new Request("http://localhost/x"), {
+      params: Promise.resolve({ sessionId: "no-such-session" }),
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("serves the frame to a caller holding this session's cookie", async () => {
+    await storeFrame(frameAt(1));
+    const res = await getFrame(await sessionRequest(url(), sessionId), params());
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    const body = (await res.json()) as { frame: GameFrame; reviewToken: string };
+    expect(body.frame).toMatchObject({ id: "frame-1", turn: 1 });
+    expect(body.reviewToken).toMatch(/^session-revision:\d+$/);
   });
 });
