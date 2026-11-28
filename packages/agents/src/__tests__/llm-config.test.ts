@@ -44,6 +44,8 @@ describe("LLM Config", () => {
         "ai-player",
         "combat-narrator",
         "scene-framer",
+        "ambient-narrator",
+        "gm-narrator",
       ];
 
       for (const role of expectedRoles) {
@@ -58,8 +60,17 @@ describe("LLM Config", () => {
       expect(RPG_ROLE_DEFAULTS["player-researcher"].category).toBe("fast");
     });
 
-    it("should use smart category for main orchestrator", () => {
-      expect(RPG_ROLE_DEFAULTS.orchestrator.category).toBe("smart");
+    it("should use creative category for main orchestrator", () => {
+      expect(RPG_ROLE_DEFAULTS.orchestrator.category).toBe("creative");
+      expect(RPG_ROLE_DEFAULTS.orchestrator.temperature).toBe(0.7);
+    });
+
+    it("should use fast category for gm-narrator", () => {
+      expect(RPG_ROLE_DEFAULTS["gm-narrator"]).toEqual({
+        category: "fast",
+        temperature: 0.8,
+        description: "Frame turn NARRATE prose",
+      });
     });
 
     it("should use creative category for deep-roleplay", () => {
@@ -470,7 +481,7 @@ describe("LLM Config Schema", () => {
         tmpConfigPath,
         JSON.stringify({
           tiers: {
-            smart: {
+            creative: {
               provider: "openai-compatible",
               model: "llama3-70b-8192",
               baseUrl: "https://api.groq.com/openai/v1",
@@ -478,7 +489,7 @@ describe("LLM Config Schema", () => {
           },
         })
       );
-      // orchestrator uses smart tier
+      // orchestrator uses creative tier
       const result = resolveModelString("orchestrator", tmpConfigPath);
       expect(result).toMatch(/^openai:/);
       expect(result).toBe("openai:llama3-70b-8192");

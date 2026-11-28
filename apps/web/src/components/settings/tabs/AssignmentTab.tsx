@@ -39,9 +39,10 @@ import { SettingsSection } from "../SettingsSection";
 // Display metadata is the only thing this UI owns — the tier id list and
 // the role-to-tier mapping come from @mythxengine/types so they can't drift.
 const TIER_HINTS: Record<TierName, string> = {
-  fast: "Quick responses, low cost. Used for player-researcher and lookups.",
-  smart: "Maximum capability. Used for the orchestrator (main GM) and AI companions.",
-  creative: "Higher temperature. Used for world generation, scene framing, combat narration.",
+  fast: "Quick responses, low cost. Used for lookups and companions; reserved for GM narration.",
+  smart:
+    "Maximum capability. No role defaults here; the orchestrator uses it if creative is unset.",
+  creative: "Used for the orchestrator (main GM) and world generation.",
 };
 
 const TIER_LABELS: Record<TierName, string> = {
@@ -68,6 +69,7 @@ const ROLE_LABELS = {
   "combat-narrator": "Combat Narrator",
   "scene-framer": "Scene Framer",
   "ambient-narrator": "Ambient Narrator",
+  "gm-narrator": "GM Narrator",
 } satisfies Record<RPGAgentRole, string>;
 
 const ROLE_DISPLAY: Array<{ id: RPGAgentRole; label: string; tier: TierName }> =

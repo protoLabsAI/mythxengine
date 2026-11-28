@@ -69,13 +69,27 @@ fallback (the project's hardcoded `claude-haiku-4-5` / `claude-opus-4-6`
 
 Each tier has a hint underneath explaining which roles default to it:
 
-- **fast** — `player-researcher`. Quick lookups, low cost.
-- **smart** — `orchestrator` (main GM), `ai-player` (companions). Maximum capability.
-- **creative** — `world-generator`, `scene-framer`, `combat-narrator`, `deep-roleplay`. Higher-temperature creative work.
+- **fast** — `player-researcher`, `ai-player`, `deep-roleplay`,
+  `combat-narrator`, `scene-framer`, `ambient-narrator`, and `gm-narrator`.
+  Quick responses, low cost. `gm-narrator` is reserved for the frame turn's
+  NARRATE prose; nothing resolves it yet (the frame turn still writes its
+  prose on the orchestrator model until #863 part 2 splits the turn), so
+  overriding it has no effect today.
+- **smart** — no role defaults here; point a role at it with a role override.
+  Maximum capability. If you assign the smart tier but leave creative unset,
+  the orchestrator uses your smart-tier connection rather than falling back
+  to the shipped defaults (fast-tier roles never borrow a pricier tier).
+- **creative** — `orchestrator` (the main GM: flow, mechanics, tool calls,
+  and for now the prose), `world-generator`.
+
+The shipped gateway configs (`config/llm-config.staging.json` and the
+desktop build's `llm-config.json`) map `creative` to `protolabs/fast`, so
+they pin the orchestrator to `protolabs/smart` with a `roles.orchestrator`
+entry.
 
 ### Role overrides
 
-Toggle **Show role overrides** to expose seven dropdowns, one per role.
+Toggle **Show role overrides** to expose one dropdown per role.
 Default for each role is "inherit" (use the tier dropdown above).
 
 Use a role override when you want one role to break from its tier — for

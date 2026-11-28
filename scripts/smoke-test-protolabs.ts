@@ -126,7 +126,7 @@ async function main() {
 
   const results = await Promise.all([
     smokeTestRole("world-generator"), // → creative tier → protolabs/fast
-    smokeTestRole("orchestrator"), // → smart tier → protolabs/smart
+    smokeTestRole("orchestrator"), // → roles.orchestrator → protolabs/smart
   ]);
 
   console.log("\n=== Results ===");

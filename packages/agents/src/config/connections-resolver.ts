@@ -3,7 +3,8 @@
  *
  * Fallback chain (first hit wins):
  *   1. User assignment role override         (connections-config: roles[role])
- *   2. User assignment tier                  (connections-config: tiers[ROLE_TO_TIER[role]])
+ *   2. User assignment tier                  (connections-config: tiers[ROLE_TO_TIER[role]],
+ *                                             then a tier it may borrow — TIER_BORROW_ORDER)
  *   3. Legacy llm-config.json                (resolveTierConfig from llm-config-schema.ts)
  *   4. Hardcoded FALLBACK_TIERS              (panic path; emits a warning)
  *
@@ -370,6 +371,22 @@ export interface ResolveOptions {
   modelId?: string;
 }
 
+/**
+ * Tiers a role may borrow from when the user left its own tier unassigned
+ * but assigned another one. Only the creative tier borrows, and only from
+ * smart: the orchestrator defaulted to smart until #863 moved it to
+ * creative, so a user whose only assignment is the smart tier keeps the GM
+ * on their own connection (one tier up, never a downgrade) instead of
+ * falling through to the shipped config or the hardcoded Anthropic fallback.
+ * The fast tier never borrows — promoting cheap roles onto an expensive
+ * connection would change their cost — and smart has nothing above it.
+ */
+const TIER_BORROW_ORDER: Readonly<Record<TierName, readonly TierName[]>> = Object.freeze({
+  fast: Object.freeze([] as const),
+  creative: Object.freeze(["smart"] as const),
+  smart: Object.freeze([] as const),
+});
+
 // Step 4 (hardcoded fallback) is the steady state for any install that
 // hasn't created a connections-config.json — `console.warn` on every
 // resolve would flood the logs and bury real failures. Track which roles
@@ -393,9 +410,11 @@ export function resolveModelForRole(role: RPGAgentRole, options?: ResolveOptions
     }
   }
 
-  // Step 2: user tier
-  const tierRef = config?.assignment.tiers[tier];
-  if (tierRef) {
+  // Step 2: user tier — the role's own tier first, then any tier it may
+  // borrow from (see TIER_BORROW_ORDER).
+  for (const candidateTier of [tier, ...TIER_BORROW_ORDER[tier]]) {
+    const tierRef = config?.assignment.tiers[candidateTier];
+    if (!tierRef) continue;
     const conn = findConnection(config, tierRef);
     if (conn) {
       return buildResolvedFromConnection(conn, options?.modelId ?? tierRef.modelId, "user-tier");

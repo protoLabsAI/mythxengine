@@ -87,8 +87,22 @@ describe("AssignmentTab", () => {
     const toggle = screen.getByRole("button", { name: /show role overrides/i });
     fireEvent.click(toggle);
 
-    // 3 tier dropdowns + 8 role dropdowns
-    expect(screen.getAllByRole("combobox")).toHaveLength(11);
+    // 3 tier dropdowns + 9 role dropdowns
+    expect(screen.getAllByRole("combobox")).toHaveLength(12);
+  });
+
+  it("lists the gm-narrator role on the fast tier and the orchestrator on creative", () => {
+    const conn = makeConnection();
+    render(
+      <AssignmentTab connections={[conn]} assignment={EMPTY_ASSIGNMENT} onChange={() => {}} />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /show role overrides/i }));
+
+    const narrator = screen.getByText("GM Narrator");
+    expect(narrator).toHaveTextContent(/defaults to fast/);
+    const orchestrator = screen.getByText("Orchestrator (GM)");
+    expect(orchestrator).toHaveTextContent(/defaults to creative/);
   });
 
   it("clear-all wipes both tiers and roles", () => {

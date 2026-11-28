@@ -24,6 +24,12 @@ describe("RPG_AGENT_ROLES + ROLE_TO_TIER", () => {
     expect(Object.keys(ROLE_TO_TIER).sort()).toEqual([...RPG_AGENT_ROLES].sort());
   });
 
+  it("orchestrator (RESOLVE) defaults to creative, gm-narrator (NARRATE) to fast", () => {
+    expect(ROLE_TO_TIER.orchestrator).toBe("creative");
+    expect(ROLE_TO_TIER["gm-narrator"]).toBe("fast");
+    expect(isRPGAgentRole("gm-narrator")).toBe(true);
+  });
+
   it("every ROLE_TO_TIER value is a valid tier", () => {
     for (const tier of Object.values(ROLE_TO_TIER)) {
       expect(TIER_NAMES).toContain(tier);

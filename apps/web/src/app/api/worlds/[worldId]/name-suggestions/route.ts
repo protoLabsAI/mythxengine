@@ -88,7 +88,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
 
     // Pass the fast-tier role so the model resolver picks the cheap path
     // for this autocomplete-style endpoint. Without a role, the resolver
-    // defaults to "orchestrator" (smart tier), which regresses latency
+    // defaults to "orchestrator" (creative tier), which regresses latency
     // and cost on every keystroke.
     const model = getModel(undefined, "player-researcher");
 
