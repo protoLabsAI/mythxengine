@@ -102,6 +102,9 @@ export function PushOverlay({
   // Best reachable tier and its odds, when the bonus is plain dice.
   const dice = costs.pushBonus.dice;
   const reach = dice ? bestReach(margin, dice) : null;
+  // An upgrade is only one the player can see: a critical failure the dice
+  // can lift no further than failure still reads "FAILURE", so it isn't one.
+  const improves = reach !== null && TIER_LABEL[reach.best] !== TIER_LABEL[resolution.tier];
 
   return (
     <Dialog
@@ -145,7 +148,7 @@ export function PushOverlay({
           MARGIN {margin >= 0 ? `+${margin}` : margin} · PUSH ADDS +{costs.pushBonus.expression}
         </div>
         {reach &&
-          (reach.best !== resolution.tier ? (
+          (improves ? (
             <div className="text-[var(--success)]">
               {reach.odds} → {TIER_LABEL[reach.best]}
             </div>
