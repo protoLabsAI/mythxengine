@@ -10,7 +10,7 @@ import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { Dialog, DialogBody } from "../components/Dialog.js";
+import { Dialog, DialogBody, DialogHeader, DialogTitle } from "../components/Dialog.js";
 import {
   MotionRuntimeProvider,
   stripMotionProps,
@@ -166,5 +166,74 @@ describe("Dialog overlay click", () => {
     );
     await user.click(getOverlay());
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Dialog accessible name", () => {
+  function TitledDialog(props: {
+    "aria-label"?: string;
+    "aria-labelledby"?: string;
+    titleId?: string;
+  }) {
+    const { titleId, ...labelProps } = props;
+    return (
+      <Dialog open onClose={() => {}} {...labelProps}>
+        <DialogHeader>
+          <DialogTitle id={titleId}>Confirm action</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <span id="external-label">Other label</span>
+          <button type="button">First</button>
+        </DialogBody>
+      </Dialog>
+    );
+  }
+
+  it("takes its name from a rendered DialogTitle with no aria props", () => {
+    render(<TitledDialog />);
+    expect(screen.getByRole("dialog", { name: "Confirm action" })).toBeTruthy();
+  });
+
+  it("takes its name from a DialogTitle under a motion runtime", () => {
+    render(
+      <MotionRuntimeProvider runtime={heldExitRuntime}>
+        <TitledDialog />
+      </MotionRuntimeProvider>
+    );
+    expect(screen.getByRole("dialog", { name: "Confirm action" })).toBeTruthy();
+  });
+
+  it("follows a DialogTitle's explicit id", () => {
+    render(<TitledDialog titleId="my-title" />);
+    const dialog = screen.getByRole("dialog", { name: "Confirm action" });
+    expect(dialog.getAttribute("aria-labelledby")).toBe("my-title");
+  });
+
+  it("an explicit aria-label wins over the title", () => {
+    render(<TitledDialog aria-label="Explicit name" />);
+    const dialog = screen.getByRole("dialog", { name: "Explicit name" });
+    expect(dialog.hasAttribute("aria-labelledby")).toBe(false);
+  });
+
+  it("an explicit aria-labelledby wins over the title", () => {
+    render(<TitledDialog aria-labelledby="external-label" />);
+    const dialog = screen.getByRole("dialog", { name: "Other label" });
+    expect(dialog.getAttribute("aria-labelledby")).toBe("external-label");
+  });
+
+  it("sets no aria-labelledby when no DialogTitle is rendered", () => {
+    render(
+      <Dialog open onClose={() => {}}>
+        <DialogBody>
+          <button type="button">First</button>
+        </DialogBody>
+      </Dialog>
+    );
+    expect(screen.getByRole("dialog").hasAttribute("aria-labelledby")).toBe(false);
+  });
+
+  it("a DialogTitle outside a Dialog renders without a generated id", () => {
+    render(<DialogTitle>Loose title</DialogTitle>);
+    expect(screen.getByRole("heading", { name: "Loose title" }).hasAttribute("id")).toBe(false);
   });
 });

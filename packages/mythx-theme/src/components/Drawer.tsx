@@ -170,8 +170,12 @@ export const Drawer = React.forwardRef<HTMLDivElement, DrawerProps>(
     // drawer no longer requests close. AnimatePresence renders the exiting
     // overlay from its last open render, so its onClick closure still sees
     // open=true — read the live value through a ref instead.
+    // Written in a layout effect (not during render) so the value only
+    // changes once a render commits; it lands before any click can fire.
     const openRef = React.useRef(open);
-    openRef.current = open;
+    React.useLayoutEffect(() => {
+      openRef.current = open;
+    }, [open]);
     const handleOverlayClick = () => {
       if (openRef.current && closeOnOverlayClick && onClose) onClose();
     };

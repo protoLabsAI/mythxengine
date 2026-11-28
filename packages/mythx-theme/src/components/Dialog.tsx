@@ -14,6 +14,10 @@
  * motion runtime is mounted. The trap shares the module-level trap stack with
  * `AlertDialog`, so stacked modal surfaces compose (topmost owns Tab).
  *
+ * A rendered `DialogTitle` names the dialog: the surface's `aria-labelledby`
+ * points at it unless the caller passes `aria-label` or `aria-labelledby`
+ * (an explicit caller value always wins).
+ *
  * @example
  * <Dialog open={isOpen} onClose={() => setOpen(false)}>
  *   <DialogHeader>
@@ -98,6 +102,19 @@ const dialogClassVariants = cva(
 
 type MotionMode = DialogMotionPreset | "none";
 
+/**
+ * Links a rendered DialogTitle to its Dialog surface. `titleId` is the id a
+ * DialogTitle uses when it gets no explicit `id`; `registerTitle` reports the
+ * id the title actually rendered with, so the surface's `aria-labelledby`
+ * only ever points at a title that is mounted.
+ */
+interface DialogTitleContextValue {
+  titleId: string;
+  registerTitle: (id: string) => () => void;
+}
+
+const DialogTitleContext = React.createContext<DialogTitleContextValue | null>(null);
+
 export interface DialogProps
   extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof dialogClassVariants> {
   /** Controlled open state. */
@@ -120,7 +137,7 @@ export interface DialogProps
    * stacked modal surfaces compose (the topmost trap owns Tab).
    */
   initialFocusRef?: React.RefObject<HTMLElement | null>;
-  /** Accessible label. Required if no DialogTitle is rendered. */
+  /** Accessible label. Required if no DialogTitle is rendered; wins over the title. */
   "aria-label"?: string;
   /** ID of an element that labels the dialog (typically a DialogTitle). */
   "aria-labelledby"?: string;
@@ -142,6 +159,8 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
       initialFocusRef,
       className,
       children,
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
       ...props
     },
     ref
@@ -185,11 +204,32 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
     // dialog no longer requests close. AnimatePresence renders the exiting
     // overlay from its last open render, so its onClick closure still sees
     // open=true — read the live value through a ref instead.
+    // Written in a layout effect (not during render) so the value only
+    // changes once a render commits; it lands before any click can fire.
     const openRef = React.useRef(open);
-    openRef.current = open;
+    React.useLayoutEffect(() => {
+      openRef.current = open;
+    }, [open]);
     const handleOverlayClick = () => {
       if (openRef.current && closeOnOverlayClick && onClose) onClose();
     };
+
+    // A rendered DialogTitle names the surface unless the caller labelled
+    // it explicitly — an explicit aria-label/aria-labelledby always wins.
+    const titleId = React.useId();
+    const [registeredTitleId, setRegisteredTitleId] = React.useState<string | null>(null);
+    const registerTitle = React.useCallback((id: string) => {
+      setRegisteredTitleId(id);
+      return () => setRegisteredTitleId((current) => (current === id ? null : current));
+    }, []);
+    const titleContext = React.useMemo<DialogTitleContextValue>(
+      () => ({ titleId, registerTitle }),
+      [titleId, registerTitle]
+    );
+    const labelProps =
+      ariaLabel !== undefined || ariaLabelledBy !== undefined
+        ? { "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy }
+        : { "aria-labelledby": registeredTitleId ?? undefined };
 
     const composedClass = cn(dialogClassVariants({ variant, size, className }));
 
@@ -215,9 +255,12 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
             role="dialog"
             aria-modal="true"
             className={composedClass}
+            {...labelProps}
             {...props}
           >
-            {children}
+            <DialogTitleContext.Provider value={titleContext}>
+              {children}
+            </DialogTitleContext.Provider>
           </div>
         </>
       );
@@ -259,9 +302,12 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
               animate="visible"
               exit="exit"
               className={composedClass}
+              {...labelProps}
               {...props}
             >
-              {children}
+              <DialogTitleContext.Provider value={titleContext}>
+                {children}
+              </DialogTitleContext.Provider>
             </MotionDiv>
           </>
         )}
@@ -290,19 +336,34 @@ export interface DialogTitleProps extends React.HTMLAttributes<HTMLHeadingElemen
   pixelFont?: boolean;
 }
 
+/**
+ * Inside a `Dialog`, the title names the dialog: it renders with the
+ * dialog's generated id (or its own explicit `id`) and the surface's
+ * `aria-labelledby` points at it, unless the Dialog was labelled explicitly.
+ */
 export const DialogTitle = React.forwardRef<HTMLHeadingElement, DialogTitleProps>(
-  ({ className, pixelFont = true, ...props }, ref) => (
-    <h2
-      ref={ref}
-      className={cn(
-        "text-[length:var(--typo-title,16px)] font-semibold leading-none tracking-tight",
-        "text-[var(--foreground)]",
-        pixelFont && "font-pixel",
-        className
-      )}
-      {...props}
-    />
-  )
+  ({ className, pixelFont = true, id, ...props }, ref) => {
+    const dialog = React.useContext(DialogTitleContext);
+    const resolvedId = id ?? dialog?.titleId;
+    const registerTitle = dialog?.registerTitle;
+    React.useLayoutEffect(() => {
+      if (!registerTitle || resolvedId === undefined) return;
+      return registerTitle(resolvedId);
+    }, [registerTitle, resolvedId]);
+    return (
+      <h2
+        ref={ref}
+        id={resolvedId}
+        className={cn(
+          "text-[length:var(--typo-title,16px)] font-semibold leading-none tracking-tight",
+          "text-[var(--foreground)]",
+          pixelFont && "font-pixel",
+          className
+        )}
+        {...props}
+      />
+    );
+  }
 );
 DialogTitle.displayName = "DialogTitle";
 
