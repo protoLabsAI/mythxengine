@@ -12,19 +12,21 @@ import { endChildSpan, setSpanIO, startChildSpan } from "@mythxengine/agents";
 import { channelMarkerTransform } from "../../lib/chat/channel-marker-filter";
 import { getTelemetryConfig } from "../../lib/langfuse";
 import { toAISDKTools } from "../../lib/tool-adapter";
-import type {
-  HostGMBookkeepRequest,
-  HostGMBookkeepResult,
-  HostGMBookkeepSpec,
-  HostGMNarrateRequest,
-  HostGMNarrateResult,
-  HostGMTurnPort,
-  HostGMTurnStreamSink,
-  HostGMTurnRequest,
-  HostGMTurnResult,
-  HostGMTurnStep,
-  HostGMTurnToolExecutor,
-  HostGMTurnToolResult,
+import {
+  HELD_TOOL_RESULT,
+  type HostGMBookkeepRequest,
+  type HostGMBookkeepResult,
+  type HostGMBookkeepSpec,
+  type HostGMNarrateRequest,
+  type HostGMHeldToolCall,
+  type HostGMNarrateResult,
+  type HostGMTurnPort,
+  type HostGMTurnStreamSink,
+  type HostGMTurnRequest,
+  type HostGMTurnResult,
+  type HostGMTurnStep,
+  type HostGMTurnToolExecutor,
+  type HostGMTurnToolResult,
 } from "./host-turn";
 import { BOOKKEEP_STEP_CAP } from "./bookkeep";
 
@@ -181,7 +183,30 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
       // Anthropic cache breakpoint, the per-turn block carries none. Reused
       // verbatim by NARRATE below so it reads the same cached prefix.
       const system = toSystemMessages(request.system);
-      const tools = toAISDKTools(request.tools, request.toolContext, request.executeTool, {
+      // Stakes confirm (#577 S4): with `holdToolCall`, every RESOLVE call is
+      // offered to the host before it executes. A held call never reaches
+      // `request.executeTool` (no ledger row) and the model gets a stub; the
+      // first held call is the one the turn pauses on.
+      let held: HostGMHeldToolCall | undefined;
+      const executedToolNames: string[] = [];
+      const holdToolCall = request.holdToolCall;
+      const resolveExecutor: HostGMTurnToolExecutor | undefined = holdToolCall
+        ? async (call) => {
+            const hold = holdToolCall({
+              toolName: call.tool.name,
+              input: call.input,
+              priorToolNames: [...executedToolNames],
+            });
+            if (held) return HELD_TOOL_RESULT;
+            if (hold) {
+              held = { toolCallId: call.toolCallId, toolName: call.tool.name, input: call.input };
+              return HELD_TOOL_RESULT;
+            }
+            executedToolNames.push(call.tool.name);
+            return request.executeTool ? request.executeTool(call) : call.execute();
+          }
+        : request.executeTool;
+      const tools = toAISDKTools(request.tools, request.toolContext, resolveExecutor, {
         name: "frame:tool",
         phase: "RESOLVE",
       });
@@ -203,7 +228,9 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
         system,
         messages,
         tools,
-        stopWhen: stepCountIs(request.stepCap),
+        // A held call ends RESOLVE after its step: nothing past it may run
+        // before the player confirms.
+        stopWhen: [stepCountIs(request.stepCap), () => held !== undefined],
         prepareStep: async ({ messages: stepMessages }) => ({
           // The provider sees only the host-selected subset for this step.
           // De-duplicate and intersect defensively so a faulty resolver cannot
@@ -301,7 +328,13 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
 
       // ── DECIDE ───────────────────────────────────────────────────────
       // A turn that ends RESOLVE on a decision stops here: NARRATE waits for
-      // the player's answer and runs later through `narrate` below.
+      // the player's answer and runs later through `narrate` below. A held
+      // tool call (#577 S4) is such a decision: the player confirms or
+      // rethinks it before it runs, so NARRATE and BOOKKEEP wait too.
+      if (held) {
+        request.stream.flush();
+        return { steps, narration: "", finishReason, outcome, toolsUsed, paused: true, held };
+      }
       if (request.pauseAfterResolve?.(steps)) {
         request.stream.flush();
         return { steps, narration: "", finishReason, outcome, toolsUsed, paused: true };

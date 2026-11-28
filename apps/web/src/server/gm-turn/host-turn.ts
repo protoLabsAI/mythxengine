@@ -92,6 +92,18 @@ export interface HostGMTurnRequest {
    */
   pauseAfterResolve?(steps: readonly HostGMTurnStep[]): boolean;
   /**
+   * Hold a RESOLVE tool call unexecuted (#577 S4, stakes confirm). Asked
+   * before every RESOLVE tool call with the call's tool name and input, and
+   * `priorToolNames` — the tools already executed this turn, in order, so
+   * the host can refuse a hold once a state-changing tool ran. Returning
+   * true holds the call: it never reaches `executeTool` (no ledger row), the
+   * model sees a `{ held: true }` stub, RESOLVE stops after that step, and
+   * the turn comes back `paused` with `held` — NARRATE and BOOKKEEP do not
+   * run. Only the first held call counts; once one is held, every later
+   * call gets the stub without executing. Absent: nothing is held.
+   */
+  holdToolCall?(call: HostGMHoldCandidate): boolean;
+  /**
    * BOOKKEEP (#863 latency, part 3): after NARRATE has streamed, one more
    * tool-only call records the turn with `bookkeep.toolNames` (the next
    * actions, pacing, notes, time). Its text is never streamed. A failure or
@@ -101,6 +113,24 @@ export interface HostGMTurnRequest {
    */
   bookkeep?: HostGMBookkeepSpec;
 }
+
+/** A RESOLVE tool call offered to `holdToolCall` before it executes. */
+export interface HostGMHoldCandidate {
+  toolName: string;
+  input: unknown;
+  /** Tools already executed this turn, in the order they started. */
+  priorToolNames: readonly string[];
+}
+
+/** The RESOLVE tool call a turn was held on (`holdToolCall`), unexecuted. */
+export interface HostGMHeldToolCall {
+  toolCallId: string;
+  toolName: string;
+  input: unknown;
+}
+
+/** The stub result a held (or post-hold) call returns to the model. */
+export const HELD_TOOL_RESULT = { held: true } as const;
 
 /** What BOOKKEEP may call and what it is told. */
 export interface HostGMBookkeepSpec {
@@ -118,6 +148,11 @@ export interface HostGMTurnResult {
   toolsUsed: string[];
   /** RESOLVE ended on a decision (`pauseAfterResolve`); NARRATE did not run. */
   paused?: boolean;
+  /**
+   * The tool call RESOLVE was held on (`holdToolCall`); set with `paused`.
+   * It never executed — the host runs or drops it once the player answers.
+   */
+  held?: HostGMHeldToolCall;
   /**
    * BOOKKEEP's steps, when it ran; separate from RESOLVE's `steps`. On a
    * BOOKKEEP that failed or aborted partway, the steps whose tools already
