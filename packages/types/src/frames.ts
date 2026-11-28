@@ -411,12 +411,16 @@ const AwaitingResistSchema = z
     actorId: z.string(),
     /** Severity of the consequence being resisted. */
     severity: z.string(),
-    stressMin: z.number().int(),
-    stressMax: z.number().int(),
+    stressMin: z.number().int().nonnegative(),
+    stressMax: z.number().int().nonnegative(),
     /** Whether resisting is certain to cause trauma. */
     traumaCertain: z.boolean(),
   })
-  .strict();
+  .strict()
+  .refine((r) => r.stressMin <= r.stressMax, {
+    message: "stressMin must not exceed stressMax",
+    path: ["stressMin"],
+  });
 
 /** A devil's bargain: a plain offer with a stated cost. No odds (KJ decision 4). */
 const AwaitingBargainSchema = z
