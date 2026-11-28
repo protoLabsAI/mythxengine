@@ -6,6 +6,7 @@ import { OfflineBanner } from "@/components/ui/offline-banner";
 import { SWUpdateToast } from "@/components/ui/sw-update-toast";
 import { PWATitleBar } from "@/components/layouts/PWATitleBar";
 import { LicenseDeepLinkActivationHost } from "@/components/license/LicenseDeepLinkActivationHost";
+import { GlyphMotionProvider } from "@mythxengine/glyphkit/motion";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useServiceWorker } from "@/hooks/useServiceWorker";
 import { useFontScale } from "@/hooks/useFontScale";
@@ -56,7 +57,13 @@ export default function RootLayout({
           isLoading={isLoading}
           error={error}
         />
-        <LicenseDeepLinkActivationHost />
+        {/* The deep-link modal mounts outside (frontend)'s SettingsProviders,
+            so it needs its own motion runtime for Dialog's motion="scale".
+            Wraps only the host — never {children} — so the (frontend) tree
+            keeps exactly one GlyphMotionProvider. */}
+        <GlyphMotionProvider>
+          <LicenseDeepLinkActivationHost />
+        </GlyphMotionProvider>
         {children}
       </body>
     </html>
