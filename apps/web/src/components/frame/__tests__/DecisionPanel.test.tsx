@@ -217,6 +217,25 @@ describe("DecisionPanel", () => {
     expect(screen.getByText(/BEST CASE: STILL PARTIAL/)).toBeInTheDocument();
   });
 
+  it("treats critical failure → failure as no upgrade, since both read FAILURE (#1135)", () => {
+    renderPanel(
+      { ...push, bestReachableTier: "failure", bestReachOdds: 0.6 },
+      { currentTier: "critical_failure" }
+    );
+    expect(screen.getByText(/BEST CASE: STILL FAILURE/)).toBeInTheDocument();
+    expect(screen.queryByText(/→ FAILURE/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/60%/)).not.toBeInTheDocument();
+  });
+
+  it("shows the odds line when a push lifts a critical failure to a visibly better tier", () => {
+    renderPanel(
+      { ...push, bestReachableTier: "partial", bestReachOdds: 0.25 },
+      { currentTier: "critical_failure" }
+    );
+    expect(screen.getByText(/25% → PARTIAL/)).toBeInTheDocument();
+    expect(screen.queryByText(/BEST CASE: STILL/)).not.toBeInTheDocument();
+  });
+
   it("previews the cost on the stress bar", () => {
     const { container } = renderPanel(push);
     expect(container.querySelectorAll('[data-preview="true"]')).toHaveLength(2);
