@@ -203,6 +203,20 @@ export {
   type StakesPosition,
   type StakesEffect,
 } from "./StakesChips.js";
+export {
+  ConditionBadge,
+  ConditionList,
+  CONDITION_POLARITIES,
+  CONDITION_POLARITY_BY_NAME,
+  CONDITION_POLARITY_TOKENS,
+  CONDITION_POLARITY_CLASSES,
+  getConditionPolarity,
+  conditionAccessibleName,
+  type ConditionBadgeProps,
+  type ConditionBadgeSize,
+  type ConditionListProps,
+  type ConditionPolarity,
+} from "./ConditionBadge.js";
 export { GrainVignette, type GrainVignetteProps } from "./GrainVignette.js";
 // Re-homed for domain primitives: framer-free matchMedia hook (also exported
 // from /motion for backwards compatibility).
