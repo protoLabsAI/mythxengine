@@ -101,7 +101,7 @@ describe("StakesChips default variant (unchanged)", () => {
       />
     );
     const root = getByTestId("stakes");
-    expect(root.className).toContain("text-[7px]");
+    expect(root.className).toContain("text-[length:var(--typo-label)]");
     const spans = Array.from(root.children);
     expect(spans.map((s) => s.textContent)).toEqual(["desperate", "limited", "stealth"]);
     expect(spans[0]!.className).toBe("text-[var(--error)]");

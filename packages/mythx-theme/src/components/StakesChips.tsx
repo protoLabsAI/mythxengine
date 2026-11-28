@@ -124,8 +124,9 @@ function TintedBadge({
 }
 
 /**
- * Bordered pixel chip (the OutcomeCard chip shape). Internal until the
- * shared Chip primitive lands.
+ * Bordered pixel chip (the OutcomeCard chip shape), text at the --typo-label
+ * floor (#998: the player decides a roll on it). Internal until the shared
+ * Chip primitive lands.
  */
 function Chip({ className, children }: { className?: string; children: React.ReactNode }) {
   // cn() is safe here: `border-pixel*` is registered as its own tailwind-merge
@@ -134,7 +135,7 @@ function Chip({ className, children }: { className?: string; children: React.Rea
   return (
     <span
       className={cn(
-        "whitespace-nowrap border-pixel px-1.5 py-0.5 font-pixel text-[8px] uppercase",
+        "whitespace-nowrap border-pixel px-1.5 py-0.5 font-pixel text-[length:var(--typo-label)] uppercase",
         className
       )}
     >
@@ -147,7 +148,7 @@ export interface StakesChipsProps extends React.HTMLAttributes<HTMLSpanElement> 
   /** The stakes to display. */
   stakes: StakesDisplay;
   /**
-   * `inline` — tiny colored text spans for action buttons (ParserInput form).
+   * `inline` — colored text spans for action buttons (ParserInput form).
    * `chips` — bordered pixel chips for resolution cards (OutcomeCard form).
    * `tinted` — labeled badges ("Risky", "Standard") on a 20% tint of the
    * status token, bordered and texted in the token itself.
@@ -219,7 +220,10 @@ export function StakesChips({
 
   return (
     <span
-      className={cn("inline-flex items-center gap-1 font-pixel text-[7px] uppercase", className)}
+      className={cn(
+        "inline-flex items-center gap-1 font-pixel text-[length:var(--typo-label)] uppercase",
+        className
+      )}
       {...props}
     >
       {stakes.position && (

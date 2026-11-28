@@ -29,6 +29,8 @@ export const Inline: Story = {
     await expect(el.textContent).toContain("risky");
     await expect(el.textContent).toContain("standard");
     await expect(el.textContent).toContain("WIT · hard");
+    // #998 floor: text the player decides a roll on is at least --typo-label
+    await expect(el.className).toContain("text-[length:var(--typo-label)]");
   },
 };
 
@@ -49,7 +51,11 @@ export const Chips: Story = {
     const el = canvas.getByTestId("chips");
     // skill wins over ability in the test line
     await expect(el.textContent).toContain("stealth · easy");
-    await expect(el.querySelectorAll("span.border-pixel").length).toBeGreaterThanOrEqual(3);
+    const chips = el.querySelectorAll("span.border-pixel");
+    await expect(chips.length).toBeGreaterThanOrEqual(3);
+    for (const chip of Array.from(chips)) {
+      await expect(chip.className).toContain("text-[length:var(--typo-label)]");
+    }
   },
 };
 
@@ -106,5 +112,11 @@ export const OnActionButton: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("desperate")).toBeTruthy();
     await expect(canvas.getByText("MIGHT · hard")).toBeTruthy();
+    // At --typo-label the inline stakes still fit inside the sm button's height
+    const stakesRow = canvas.getByText("MIGHT · hard").parentElement!;
+    const button = stakesRow.closest("button")!;
+    await expect(stakesRow.getBoundingClientRect().height).toBeLessThanOrEqual(
+      button.getBoundingClientRect().height
+    );
   },
 };
