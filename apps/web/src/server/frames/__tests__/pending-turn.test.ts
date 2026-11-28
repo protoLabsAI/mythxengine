@@ -428,4 +428,31 @@ describe("resumePendingTurn", () => {
     ).rejects.toThrow(/no longer paused/);
     expect(stored().worldState).not.toHaveProperty("frameHistory");
   });
+
+  it("refuses to narrate a STAKES pause, whose roll has not run", async () => {
+    scriptedModel([roll("extreme"), {}]);
+    await playTurn("Pick the lock");
+    const pending = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+    const stakesConfirm = {
+      kind: "stakes_confirm" as const,
+      decisionId: "d-stakes",
+      actorId: pending.awaiting.actorId,
+      attempt: "Pick the lock",
+      stakes: { position: "desperate" as const },
+      traumaCertain: false,
+    };
+    const stakesPause = PendingTurnSchema.parse({
+      turn: pending.turn,
+      phase: "stakes",
+      requestId: pending.requestId,
+      awaiting: stakesConfirm,
+      beats: [{ ...pending.beats[0], beatKind: "stakes", awaiting: stakesConfirm }],
+      toolResults: [],
+      held: { toolCallId: "call-held", toolName: "roll_test", input: {} },
+    });
+
+    scriptedModel([{ text: "Should not narrate." }]);
+    await expect(resumePendingTurn(stored(), stakesPause)).rejects.toThrow(/paused at stakes/);
+    expect(stored().worldState).not.toHaveProperty("frameHistory");
+  });
 });
