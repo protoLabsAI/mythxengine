@@ -314,6 +314,7 @@ it("shares one identity claim when the frame and history both answer 401", async
     if (url.endsWith("/history")) {
       return Promise.resolve(claimed ? response({ frames: [frame(2)] }) : denied);
     }
+    if (url.endsWith("/frame/history")) return Promise.resolve(response({ frames: [] }));
     if (url.endsWith("/frame")) {
       frameReads++;
       return Promise.resolve(claimed ? response({ frame: frame(2) }) : denied);
@@ -1309,4 +1310,103 @@ it("lands a reload back on the paused turn's decision", async () => {
   expect(screen.getByText("The rope frays.")).toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   expect(submit).not.toHaveBeenCalled();
+});
+
+it("commits a reloaded push decision with the pending decisionId", async () => {
+  const beat = outcomeBeat(3, 1, "The rope frays.", { awaiting: pushOffer });
+  const answer = vi.fn((_body: Record<string, unknown>) => resumedTurn());
+  mockServer(
+    Promise.resolve(
+      response({
+        frame: frame(2),
+        pending: { requestId: "turn", awaiting: pushOffer, beats: [beat] },
+      })
+    ),
+    () => response({}),
+    undefined,
+    answer
+  );
+  render(<FramePlayPage />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Push · 2 stress" }));
+
+  await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+  expect(answer.mock.calls[0][0]).toEqual({
+    requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    decisionId: "decision-push",
+    choice: "push",
+  });
+  await expectBeat("You haul yourself over the ledge.");
+  expect(screen.queryByRole("region", { name: "Push yourself?" })).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toBeEnabled();
+});
+
+it("renders the live frame and the input when GET /frame has no pending decision", async () => {
+  mockServer(frame(2, { narration: "The tide is out." }), () => response({}));
+  render(<FramePlayPage />);
+
+  expect(await screen.findByRole("textbox")).toBeEnabled();
+  expect(await screen.findByText("The tide is out.")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Push yourself?" })).not.toBeInTheDocument();
+});
+
+it("refuses a malformed pending decision instead of showing a panel", async () => {
+  mockServer(
+    Promise.resolve(
+      response({
+        frame: frame(2),
+        pending: { requestId: "turn", awaiting: pushOffer, beats: [] },
+      })
+    ),
+    () => response({})
+  );
+  render(<FramePlayPage />);
+
+  expect(await screen.findByText("THE SAVED FRAME COULD NOT BE READ")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Push yourself?" })).not.toBeInTheDocument();
+});
+
+it("re-reads GET /frame and shows the panel when a turn answers FRAME_DECISION_PENDING", async () => {
+  const beat = outcomeBeat(3, 1, "The rope frays.", { awaiting: pushOffer });
+  let frameReads = 0;
+  const submit = vi.fn(() =>
+    response(
+      {
+        error: "A decision is waiting on the current turn. Answer it before acting.",
+        code: "FRAME_DECISION_PENDING",
+      },
+      409
+    )
+  );
+  const fetcher = mockServer(frame(2), submit, undefined, () => resumedTurn());
+  const routed = fetcher.getMockImplementation();
+  if (!routed) throw new Error("mockServer has no implementation");
+  fetcher.mockImplementation((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/frame/history")) return Promise.resolve(response({ frames: [] }));
+    if (url.endsWith("/frame")) {
+      frameReads += 1;
+      return Promise.resolve(
+        frameReads === 1
+          ? response({ frame: frame(2) })
+          : response({
+              frame: frame(2),
+              pending: { requestId: "other-tab", awaiting: pushOffer, beats: [beat] },
+            })
+      );
+    }
+    return routed(url, init);
+  });
+  render(<FramePlayPage />);
+  await playTurn();
+
+  expect(await screen.findByRole("region", { name: "Push yourself?" })).toBeInTheDocument();
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(frameReads).toBe(2);
+  expect(screen.getByText("The rope frays.")).toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  // Nothing ran: no status inspection for the refused request.
+  expect(
+    fetcher.mock.calls.some(([url, init]) => url.includes("/frame/turn/") && !init?.method)
+  ).toBe(false);
 });
