@@ -47,10 +47,16 @@ vi.mock("../../../lib/data-paths", () => ({
 }));
 // The GM runs as the orchestrator; story pages are written by the
 // scene-framer role. Each gets its own scripted model.
-vi.mock("../../../lib/ai-provider", () => ({
-  getModel: (_id: string | undefined, role?: string) =>
-    role === "scene-framer" ? fixture.summarizer : fixture.gm,
-}));
+vi.mock("../../../lib/ai-provider", async () => {
+  // BOOKKEEP (after NARRATE) goes to a silent model, off the scripted GM.
+  const { withBookkeepModel } = await import("./helpers/bookkeep-model");
+  return {
+    getModel: (_id: string | undefined, role?: string) =>
+      role === "scene-framer"
+        ? fixture.summarizer
+        : withBookkeepModel(fixture.gm as MockLanguageModelV3),
+  };
+});
 vi.mock("@mythxengine/agents", () => ({
   startChatTurnSpan: () => ({
     span: { setAttributes: vi.fn() },

@@ -66,7 +66,8 @@ import { buildGameSnapshot } from "../game-loop/sync";
 import { getWorldSummary } from "../world-summary";
 import { buildGMTurnPromptInputs } from "../gm-turn/prompt-inputs";
 import { startTrainingTurn, type TrainingTurnHandle } from "../gm-turn/training-events";
-import { createApiSdkGMTurnPort } from "../gm-turn/api-sdk-turn";
+import { createApiSdkGMTurnPort, logBookkeepFailure } from "../gm-turn/api-sdk-turn";
+import { BOOKKEEPING_TOOLS, buildBookkeepPrompt, isBookkeepingTool } from "../gm-turn/bookkeep";
 import type {
   HostGMTurnMessage,
   HostGMTurnPort,
@@ -776,33 +777,15 @@ async function frameSystemPrompt({
   const frameInstruction = [
     "",
     "## FRAME TURN MODE",
-    "A turn has two parts. First RESOLVE the player's action: make the",
-    "tool calls it needs — rolls, state changes, time, clocks, the next",
-    "moves — and write no player-facing prose while you do. Nothing you",
-    "write between tool calls reaches the player. When the action is",
-    "resolved, stop. You will then be asked for the narration beat",
-    "separately, with the results in front of you.",
-    "",
-    "Offer the player their next moves:",
-    "- Call `suggest_actions` once per turn with 2-4 concrete things they",
-    "  could do, in the world's voice. These render as chips on the action",
-    "  bar; free text stays available alongside them.",
-    ...(fitd.positionEffect
-      ? [
-          "- Attach `stakes` (position + effect) to anything you would roll. The",
-          "  player has to be able to read the odds BEFORE committing — stakes",
-          "  revealed after the dice land as fiat, and a failure framed up front",
-          "  is the one that feels fair.",
-        ]
-      : [
-          "- Attach `stakes` (the ability or skill, and the difficulty) to",
-          "  anything you would roll, so the player can read the odds BEFORE",
-          "  committing. This world has no position or effect.",
-        ]),
+    "A turn has three parts. First RESOLVE the player's action: make the",
+    "tool calls it needs — rolls, state changes, clocks — and write no",
+    "player-facing prose while you do. Nothing you write between tool calls",
+    "reaches the player. When the action is resolved, stop. You will then",
+    "be asked for the narration beat separately, with the results in front",
+    "of you, and after it to record the turn (the player's next moves,",
+    "pacing, notes and time).",
     "",
     "Keep the world moving:",
-    "- Call `advance_time` after meaningful actions (scenes, travel,",
-    "  rests, lengthy tasks) — the HUD clock only moves when you do.",
     ...(fitd.clockAutoTick
       ? [
           "- On partial/failure outcomes pass `autoTickClockIds` (the clock",
@@ -1000,7 +983,10 @@ export async function runFrameTurn(
   const resolveActiveToolNames = async (): Promise<string[]> => {
     const current = await ctx.sessions.get(sessionId);
     const phase: GamePhase = current?.combat?.active ? "combat" : "exploration";
-    return getActiveToolDefinitions(tools, phase, fitd).map((definition) => definition.name);
+    // The bookkeeping tools wait for BOOKKEEP, after the narration.
+    return getActiveToolDefinitions(tools, phase, fitd)
+      .map((definition) => definition.name)
+      .filter((name) => !isBookkeepingTool(name));
   };
 
   // ── Streaming plumbing (createFrameTurnStream) ──────────────────────
@@ -1156,6 +1142,10 @@ export async function runFrameTurn(
         stepCap: FRAME_GM_STEP_CAP,
         stream: { delta: stream.delta, flush: stream.flush },
         turn,
+        bookkeep: {
+          toolNames: BOOKKEEPING_TOOLS,
+          prompt: buildBookkeepPrompt({ positionEffect: fitd.positionEffect }),
+        },
         ...(options.pauseForDecisions
           ? {
               // DECIDE: the turn's last roll offers a push or resist.
@@ -1167,7 +1157,14 @@ export async function runFrameTurn(
           : {}),
       })
     );
-    const { steps, narration, finishReason, outcome, toolsUsed } = turnResult;
+    const { steps, narration, finishReason, outcome } = turnResult;
+    // BOOKKEEP's steps (none on a paused turn, a port without it, or a
+    // failed BOOKKEEP — then the frame keeps the fallback actions).
+    const bookkeeping = turnResult.paused ? [] : (turnResult.bookkeeping ?? []);
+    const toolsUsed = [
+      ...turnResult.toolsUsed,
+      ...bookkeeping.flatMap((step) => step.toolCalls.map((call) => call.toolName)),
+    ];
 
     // ── Merge turn artifacts onto the state projection ────────────────
     // Child spans parent to whatever context is active when they START,
@@ -1186,8 +1183,11 @@ export async function runFrameTurn(
     projectionSpan = null;
 
     const results = resultsOf(steps);
+    // RESOLVE's results, then BOOKKEEP's: the frame reads both, the outcome
+    // beats only RESOLVE's (bookkeeping rolls nothing).
+    const frameResults = [...results, ...resultsOf(bookkeeping)];
 
-    applySceneBands(frame, results);
+    applySceneBands(frame, frameResults);
 
     // Every roll is its own outcome beat; the narration beat (this frame)
     // keeps the last one so a client that reads only `frame` still shows it.
@@ -1202,7 +1202,7 @@ export async function runFrameTurn(
     // user/assistant conversation memory on later turns.
     frame.playerInput = input.text;
     if (actNumber !== undefined) frame.actNumber = actNumber;
-    applyActions(frame, results, fitd);
+    applyActions(frame, frameResults, fitd);
 
     // Turn-1 scene art from the hook's deterministic scene card — it
     // reads the world-media DB, which covers packs whose location art
@@ -1537,18 +1537,47 @@ export async function resumePendingTurn(
       })
     );
 
+    // ── BOOKKEEP (after the resumed NARRATE) ─────────────────────────
+    // Same contract as an unpaused turn: the prose is already out, and a
+    // failed or aborted BOOKKEEP commits the turn with the fallback actions.
+    const bookkept: ToolResultLike[] = [];
+    const bookkeepPort = turnPort.bookkeep?.bind(turnPort);
+    if (bookkeepPort) {
+      try {
+        const { steps: bookkeepSteps } = await turnSpan.runInContext(() =>
+          bookkeepPort({
+            system: { stable: stableSystem, perTurn: perTurnSystem },
+            messages,
+            narration,
+            tools: getToolDefinitionsForPhases(allSharedTools, ["exploration", "combat"], fitd),
+            bookkeep: {
+              toolNames: BOOKKEEPING_TOOLS,
+              prompt: buildBookkeepPrompt({ positionEffect: fitd.positionEffect }),
+            },
+            toolContext: ctx,
+            signal: options.signal,
+            turn,
+          })
+        );
+        bookkept.push(...resultsOf(bookkeepSteps));
+      } catch (err) {
+        logBookkeepFailure(sessionId, options.signal, err);
+      }
+    }
+    const frameResults = [...results, ...bookkept];
+
     // The narration beat, projected from the state the decision left.
     const frame = await projectGameFrame(sessionId, { turn });
     if (!frame) throw new Error(`Session disappeared during turn: ${sessionId}`);
     // Same frame id the paused beats were cut from, so `${id}-b${n}` holds.
     frame.id = firstBeat.id.replace(/-b\d+$/, "");
-    applySceneBands(frame, results);
+    applySceneBands(frame, frameResults);
     const lastResolution = paused.beats.at(-1)?.resolution;
     if (lastResolution) frame.resolution = lastResolution;
     frame.narration = narration || "The moment passes in silence.";
     frame.playerInput = playerInput;
     if (firstBeat.actNumber !== undefined) frame.actNumber = firstBeat.actNumber;
-    applyActions(frame, results, fitd);
+    applyActions(frame, frameResults, fitd);
     // Turn-1 opening art, as an unpaused turn 1 hangs it (runFrameTurn).
     const openingImageUrl = paused.opening?.imageUrl;
     if (openingImageUrl && frame.image.status !== "ready") {

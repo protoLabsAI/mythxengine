@@ -51,7 +51,11 @@ vi.mock("../../../lib/data-paths", () => ({
   DATA_DIR: fixture.directory,
   DB_PATH: fixture.dbPath,
 }));
-vi.mock("../../../lib/ai-provider", () => ({ getModel: () => fixture.model }));
+vi.mock("../../../lib/ai-provider", async () => {
+  // BOOKKEEP (after NARRATE) goes to a silent model, off the scripted one.
+  const { withBookkeepModel } = await import("./helpers/bookkeep-model");
+  return { getModel: () => withBookkeepModel(fixture.model as MockLanguageModelV3) };
+});
 vi.mock("@mythxengine/agents/system-prompt", () => ({
   buildSystemPromptParts: async () => ({ staticPart: "Fixture GM", dynamicPart: "" }),
 }));
@@ -179,7 +183,7 @@ function spansByName(name: string) {
 describe("runFrameTurn child telemetry through the production executor", () => {
   it("parents frame:model_step and frame:tool spans to its chat:turn span", async () => {
     scriptedModel([
-      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      { call: { name: "roll_dice", input: { sessionId, expression: "2d6" } } },
       {},
       { text: "The quay falls quiet." },
     ]);
@@ -198,11 +202,11 @@ describe("runFrameTurn child telemetry through the production executor", () => {
         phase: span.attributes["frame.phase"],
       }))
     ).toEqual([
-      { index: 0, toolNames: "add_note", phase: "RESOLVE" },
+      { index: 0, toolNames: "roll_dice", phase: "RESOLVE" },
       { index: 1, toolNames: "(none)", phase: "RESOLVE" },
     ]);
     const toolSpans = spansByName("frame:tool");
-    expect(toolSpans.map((span) => span.attributes["tool.name"])).toEqual(["add_note"]);
+    expect(toolSpans.map((span) => span.attributes["tool.name"])).toEqual(["roll_dice"]);
 
     for (const child of [...modelSteps, ...toolSpans]) {
       expect(child.parentSpanContext?.spanId).toBe(turn.spanContext().spanId);
@@ -211,7 +215,7 @@ describe("runFrameTurn child telemetry through the production executor", () => {
 
   it("parents frame:resolve and frame:narrate to its chat:turn span on every turn", async () => {
     scriptedModel([
-      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      { call: { name: "roll_dice", input: { sessionId, expression: "2d6" } } },
       // RESOLVE prose is working-out; NARRATE writes the beat regardless.
       { text: "The note is filed." },
       { text: "The quay falls quiet." },
@@ -237,7 +241,7 @@ describe("runFrameTurn child telemetry through the production executor", () => {
 describe("runFrameTurn OFFER telemetry and player-facing timings (#873 part 2)", () => {
   it("wraps projection and the beat commit in OFFER spans under chat:turn", async () => {
     scriptedModel([
-      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      { call: { name: "roll_dice", input: { sessionId, expression: "2d6" } } },
       {},
       { text: "The quay falls quiet." },
     ]);
@@ -275,7 +279,7 @@ describe("runFrameTurn OFFER telemetry and player-facing timings (#873 part 2)",
     // A tool step, an empty stop, then an empty NARRATE: the turn
     // resolves on fallback narration with no delta ever streamed.
     scriptedModel([
-      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      { call: { name: "roll_dice", input: { sessionId, expression: "2d6" } } },
       {},
       {},
     ]);
@@ -344,7 +348,7 @@ describe("runFrameTurn OFFER telemetry and player-facing timings (#873 part 2)",
 describe("runFrameTurn turn and tool I/O (#863 phase 0, part 2)", () => {
   it("records the player action and committed narration on chat:turn, observation- and trace-level", async () => {
     scriptedModel([
-      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      { call: { name: "roll_dice", input: { sessionId, expression: "2d6" } } },
       {},
       { text: "The quay falls quiet." },
     ]);
@@ -362,7 +366,7 @@ describe("runFrameTurn turn and tool I/O (#863 phase 0, part 2)", () => {
 
   it("records tool args as frame:tool input and the tool result as its output", async () => {
     scriptedModel([
-      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      { call: { name: "roll_dice", input: { sessionId, expression: "2d6" } } },
       {},
       { text: "The quay falls quiet." },
     ]);
@@ -373,16 +377,16 @@ describe("runFrameTurn turn and tool I/O (#863 phase 0, part 2)", () => {
     expect(toolSpan).toBeDefined();
     expect(JSON.parse(String(toolSpan.attributes["langfuse.observation.input"]))).toMatchObject({
       sessionId,
-      content: "A lead",
+      expression: "2d6",
     });
     expect(JSON.parse(String(toolSpan.attributes["langfuse.observation.output"]))).toMatchObject({
-      message: "Note added",
+      expression: "2d6",
     });
   });
 
   it("records the error message as frame:tool output when dispatch throws", async () => {
     scriptedModel([
-      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      { call: { name: "roll_dice", input: { sessionId, expression: "2d6" } } },
       {},
       { text: "The quay falls quiet." },
     ]);
@@ -404,7 +408,7 @@ describe("runFrameTurn turn and tool I/O (#863 phase 0, part 2)", () => {
     expect(toolSpan.status.code).toBe(SpanStatusCode.ERROR);
     expect(JSON.parse(String(toolSpan.attributes["langfuse.observation.input"]))).toMatchObject({
       sessionId,
-      content: "A lead",
+      expression: "2d6",
     });
     expect(toolSpan.attributes["langfuse.observation.output"]).toBe("Synthetic ledger failure");
   });
@@ -433,7 +437,7 @@ describe("runFrameTurn turn and tool I/O (#863 phase 0, part 2)", () => {
   it("suppresses every turn and tool content attribute under MYTHX_TRACE_CONTENT=false", async () => {
     vi.stubEnv("MYTHX_TRACE_CONTENT", "false");
     scriptedModel([
-      { call: { name: "add_note", input: { sessionId, content: "A lead" } } },
+      { call: { name: "roll_dice", input: { sessionId, expression: "2d6" } } },
       {},
       { text: "The quay falls quiet." },
     ]);
