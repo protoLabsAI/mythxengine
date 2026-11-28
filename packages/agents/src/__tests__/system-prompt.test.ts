@@ -532,3 +532,50 @@ describe("buildSystemPrompt — narrative pacing block (#1187)", () => {
     expect(prompt).not.toContain("update_pacing_state");
   });
 });
+
+describe("buildSystemPrompt — spotlight deficit (#1194)", () => {
+  const pacingState = {
+    currentPhase: "rising" as const,
+    tensionLevel: 40,
+    perPlayerSpotlight: {
+      p1: { lastSpotlightAt: "2026-11-01T00:00:00Z", totalBeats: 5 },
+      p2: { lastSpotlightAt: "2026-11-01T00:00:00Z", totalBeats: 1 },
+    },
+    sceneBeatCount: 6,
+  };
+
+  const build = (players: unknown) =>
+    buildSystemPrompt({
+      sessionId: "s1",
+      worldPackId: "test-pack",
+      phase: "gameplay",
+      sessionSnapshot: { players },
+      pacingState,
+    });
+
+  it("names the PC with the fewest beats, skipping gm and spectator roles", async () => {
+    const prompt = await build({
+      p1: { name: "Ada", role: "player" },
+      p2: { name: "Bram", role: "player" },
+      gm1: { name: "The GM", role: "gm" },
+      spec: { name: "Watcher", role: "spectator" },
+    });
+    expect(prompt).toContain("Spotlight deficit: Bram (1 beats — needs more screen time)");
+  });
+
+  it("falls back to the player id when a PC has no name", async () => {
+    const prompt = await build({ p1: { role: "player" }, p2: {} });
+    expect(prompt).toContain("Spotlight deficit: p2 (1 beats");
+  });
+
+  it("gives no spotlight-deficit line for a string players value, and doesn't throw", async () => {
+    const prompt = await build("p1p2");
+    expect(prompt).toContain("## Narrative Pacing");
+    expect(prompt).not.toContain("Spotlight deficit");
+  });
+
+  it("gives no spotlight-deficit line when a player entry isn't an object", async () => {
+    const prompt = await build({ p1: "Ada" });
+    expect(prompt).not.toContain("Spotlight deficit");
+  });
+});
