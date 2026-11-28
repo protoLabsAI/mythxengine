@@ -119,7 +119,15 @@ describe("forms use GlyphKit Field (#998)", () => {
   it("CreateWorldDialog links the server's rejection to the Name input", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => jsonResponse({ error: "name must contain at least one alphanumeric" }, 400))
+      vi.fn(async () =>
+        jsonResponse(
+          {
+            error: "name must contain at least one alphanumeric",
+            issues: [{ path: "name", message: "name must contain at least one alphanumeric" }],
+          },
+          400
+        )
+      )
     );
     render(<CreateWorldDialog open={true} onClose={vi.fn()} onCreated={vi.fn()} />);
 
