@@ -462,6 +462,31 @@ describe("FrameSurface — outcome card", () => {
     expect(screen.getByText(/The fog rolls in off the harbor/, { exact: false })).toBeDefined();
   });
 
+  it("tumbles the die only on the latest turn (#998)", () => {
+    const nav = (canNext: boolean): FrameTurnNav => ({
+      current: canNext ? 2 : 3,
+      total: 3,
+      canPrev: true,
+      canNext,
+      onPrev: () => {},
+      onNext: () => {},
+    });
+    const die = () => screen.getByRole("img", { name: "d20 rolled 4" });
+
+    const { unmount } = render(<FrameSurface frame={resolvedFrame} instantNarration />);
+    expect(die().getAttribute("data-tumbling")).toBe("true");
+    unmount();
+
+    const live = render(
+      <FrameSurface frame={resolvedFrame} instantNarration turnNav={nav(false)} />
+    );
+    expect(die().getAttribute("data-tumbling")).toBe("true");
+    live.unmount();
+
+    render(<FrameSurface frame={resolvedFrame} readOnly instantNarration turnNav={nav(true)} />);
+    expect(die().getAttribute("data-tumbling")).toBe("false");
+  });
+
   it("hides the card while streaming and omits it for dice-less frames", () => {
     const { unmount } = render(
       <FrameSurface frame={resolvedFrame} busy streamingText="The GM is typing" />

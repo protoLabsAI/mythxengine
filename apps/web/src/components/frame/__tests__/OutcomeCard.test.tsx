@@ -108,3 +108,39 @@ describe("OutcomeCard tier banner tokens", () => {
     }
   });
 });
+
+describe("OutcomeCard die face (#998)", () => {
+  const die = () => screen.getByRole("img", { name: "d20 rolled 4" });
+
+  it("shows the natural roll as a d20 face, with no roll string, total or margin", () => {
+    const { container } = render(<OutcomeCard resolution={base} />);
+    expect(die()).toBeInTheDocument();
+    const text = container.textContent ?? "";
+    expect(text).not.toMatch(/d20 4/);
+    expect(text).not.toContain("→");
+    expect(text).not.toContain("8");
+    expect(text).not.toContain("-6");
+  });
+
+  it.each([
+    ["critical_success", "critical-success"],
+    ["critical_failure", "critical-failure"],
+    ["success", "neutral"],
+    ["partial", "neutral"],
+    ["failure", "neutral"],
+  ] as Array<[FrameResolution["tier"], string]>)("%s gives the die the %s tone", (tier, tone) => {
+    render(<OutcomeCard resolution={{ ...base, tier }} />);
+    expect(die()).toHaveAttribute("data-tone", tone);
+  });
+
+  it("renders the settled face with no tumble by default", () => {
+    render(<OutcomeCard resolution={base} />);
+    expect(die()).toHaveAttribute("data-tumbling", "false");
+    expect(die().querySelector("[data-face]")).toHaveAttribute("data-face", "4");
+  });
+
+  it("tumbles when animateRoll is set", () => {
+    render(<OutcomeCard resolution={base} animateRoll />);
+    expect(die()).toHaveAttribute("data-tumbling", "true");
+  });
+});

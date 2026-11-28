@@ -17,7 +17,7 @@
  * local — it's this card's presentation, not a shared primitive.
  */
 
-import { OUTCOME_TIERS, StakesChips } from "@mythxengine/glyphkit";
+import { DieFace, OUTCOME_TIERS, StakesChips, type DieFaceTone } from "@mythxengine/glyphkit";
 import type { FrameResolution, FrameStressCosts } from "@mythxengine/types";
 
 /** Banner styles per tier: crit-gold / green / amber / red / red-on-background. */
@@ -33,6 +33,13 @@ const TIER_STYLE: Record<FrameResolution["tier"], string> = {
   critical_failure:
     "border-[var(--outcome-critical-failure,var(--error))] bg-[var(--background)] text-[var(--outcome-critical-failure,var(--error))]",
 };
+
+/** The die face takes the crit tones; every other tier is neutral. */
+function dieTone(tier: FrameResolution["tier"]): DieFaceTone {
+  if (tier === "critical_success") return "critical-success";
+  if (tier === "critical_failure") return "critical-failure";
+  return "neutral";
+}
 
 function Chip({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
@@ -53,10 +60,16 @@ function resistCostLabel(resist: FrameStressCosts["resist"] | undefined): string
 export function OutcomeCard({
   resolution,
   resistCost,
+  animateRoll = false,
 }: {
   resolution: FrameResolution;
   /** The world's resist cost range (frame.stressCosts.resist). */
   resistCost?: FrameStressCosts["resist"];
+  /**
+   * Tumble the die face — only on the live beat. Replayed turns (◀▶
+   * history) show the settled face. Reduced motion is handled by DieFace.
+   */
+  animateRoll?: boolean;
 }) {
   const {
     tier,
@@ -80,13 +93,15 @@ export function OutcomeCard({
         className={`flex items-center justify-between gap-2 border-b-pixel px-2 py-1 font-pixel text-[10px] tracking-widest ${TIER_STYLE[tier]}`}
       >
         <span>{OUTCOME_TIERS[tier].bannerLabel}</span>
-        <span className="text-[8px] opacity-80">
-          {roll.natural === roll.total
-            ? `d20 ${roll.natural}`
-            : `d20 ${roll.natural} → ${roll.total}`}
-          {typeof roll.margin === "number" &&
-            ` · ${roll.margin >= 0 ? `+${roll.margin}` : roll.margin}`}
-        </span>
+        {/* The d20 face replaces the roll text (#998): no expression,
+            total or margin on the card. */}
+        <DieFace
+          size="sm"
+          sides={20}
+          value={roll.natural}
+          tone={dieTone(tier)}
+          tumble={animateRoll}
+        />
       </div>
 
       <div className="flex flex-col gap-1.5 px-2 py-1.5">

@@ -447,7 +447,11 @@ export function FrameSurface({
             )}
 
             {!streaming && frame.resolution && (
-              <OutcomeCard resolution={frame.resolution} resistCost={frame.stressCosts?.resist} />
+              <OutcomeCard
+                resolution={frame.resolution}
+                resistCost={frame.stressCosts?.resist}
+                animateRoll={!turnNav || !turnNav.canNext}
+              />
             )}
 
             {streaming ? (
