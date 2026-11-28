@@ -199,185 +199,6 @@ function TextColors() {
 }
 
 /**
- * Paranoia clearance levels
- */
-function ClearanceLevels() {
-  const levels = [
-    { name: "Infrared", var: "--color-infrared", text: "#666" },
-    { name: "Red", var: "--color-red", text: "white" },
-    { name: "Orange", var: "--color-orange", text: "black" },
-    { name: "Yellow", var: "--color-yellow", text: "black" },
-    { name: "Green", var: "--color-green", text: "black" },
-    { name: "Blue", var: "--color-blue", text: "white" },
-    { name: "Indigo", var: "--color-indigo", text: "white" },
-    { name: "Violet", var: "--color-violet", text: "white" },
-    { name: "Ultraviolet", var: "--color-ultraviolet", text: "black" },
-  ];
-
-  return (
-    <div>
-      <h2
-        className="font-pixel text-sm mb-4"
-        style={{ color: "var(--foreground)" }}
-      >
-        Paranoia Clearance Levels
-      </h2>
-      <div className="clearance-bar mb-4 w-full max-w-2xl" />
-      <div className="flex flex-wrap gap-2">
-        {levels.map((level) => (
-          <div
-            key={level.name}
-            className="px-3 py-2 font-pixel text-[8px] uppercase"
-            style={{
-              background: `var(${level.var})`,
-              color: level.text,
-            }}
-          >
-            {level.name}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Fantasy color scale
- */
-function FantasyColors() {
-  return (
-    <div>
-      <h2
-        className="font-pixel text-sm mb-4"
-        style={{ color: "var(--foreground)" }}
-      >
-        Fantasy Theme Colors
-      </h2>
-      <div className="space-y-4">
-        <div>
-          <h3
-            className="font-pixel text-xs mb-2"
-            style={{ color: "var(--foreground-muted)" }}
-          >
-            Gold Scale
-          </h3>
-          <div className="flex">
-            {["50", "100", "200", "300", "400", "500", "600", "700", "800", "900"].map((shade) => (
-              <div
-                key={shade}
-                className="w-12 h-12"
-                style={{ background: `var(--color-gold-${shade})` }}
-                title={`--color-gold-${shade}`}
-              />
-            ))}
-          </div>
-        </div>
-        <div>
-          <h3
-            className="font-pixel text-xs mb-2"
-            style={{ color: "var(--foreground-muted)" }}
-          >
-            Purple Scale
-          </h3>
-          <div className="flex">
-            {["50", "100", "200", "300", "400", "500", "600", "700", "800", "900"].map((shade) => (
-              <div
-                key={shade}
-                className="w-12 h-12"
-                style={{ background: `var(--color-purple-${shade})` }}
-                title={`--color-purple-${shade}`}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Sci-Fi color scale
- */
-function SciFiColors() {
-  return (
-    <div>
-      <h2
-        className="font-pixel text-sm mb-4"
-        style={{ color: "var(--foreground)" }}
-      >
-        Sci-Fi Theme Colors
-      </h2>
-      <div className="space-y-4">
-        <div>
-          <h3
-            className="font-pixel text-xs mb-2"
-            style={{ color: "var(--foreground-muted)" }}
-          >
-            Cyan Scale
-          </h3>
-          <div className="flex">
-            {["50", "100", "200", "300", "400", "500", "600", "700", "800", "900"].map((shade) => (
-              <div
-                key={shade}
-                className="w-12 h-12"
-                style={{ background: `var(--color-cyan-${shade})` }}
-                title={`--color-cyan-${shade}`}
-              />
-            ))}
-          </div>
-        </div>
-        <div>
-          <h3
-            className="font-pixel text-xs mb-2"
-            style={{ color: "var(--foreground-muted)" }}
-          >
-            Magenta Scale
-          </h3>
-          <div className="flex">
-            {["50", "100", "200", "300", "400", "500", "600", "700", "800", "900"].map((shade) => (
-              <div
-                key={shade}
-                className="w-12 h-12"
-                style={{ background: `var(--color-magenta-${shade})` }}
-                title={`--color-magenta-${shade}`}
-              />
-            ))}
-          </div>
-        </div>
-        <div>
-          <h3
-            className="font-pixel text-xs mb-2"
-            style={{ color: "var(--foreground-muted)" }}
-          >
-            Neon Accents
-          </h3>
-          <div className="flex gap-2">
-            <div
-              className="w-16 h-12 flex items-center justify-center"
-              style={{ background: "var(--color-neon-green)" }}
-            >
-              <span className="font-pixel text-[6px] text-black">Neon</span>
-            </div>
-            <div
-              className="w-16 h-12 flex items-center justify-center"
-              style={{ background: "var(--color-neon-yellow)" }}
-            >
-              <span className="font-pixel text-[6px] text-black">Yellow</span>
-            </div>
-            <div
-              className="w-16 h-12 flex items-center justify-center"
-              style={{ background: "var(--color-hot-pink)" }}
-            >
-              <span className="font-pixel text-[6px] text-white">Pink</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
  * Full color palette
  */
 function ColorPalette() {
@@ -387,9 +208,6 @@ function ColorPalette() {
       <OutcomeColorSwatches />
       <SurfaceColors />
       <TextColors />
-      <ClearanceLevels />
-      <FantasyColors />
-      <SciFiColors />
     </div>
   );
 }
@@ -401,7 +219,7 @@ export const AllColors: Story = {
   parameters: {
     docs: {
       description: {
-        story: "Complete color palette showing semantic colors, surfaces, text colors, clearance levels, and genre-specific scales.",
+        story: "Complete color palette showing semantic colors, outcome tiers, surfaces, and text colors.",
       },
     },
   },
@@ -429,12 +247,4 @@ export const OutcomeTiers: Story = {
       },
     },
   },
-};
-
-export const Clearance: Story = {
-  render: () => (
-    <div className="p-4" style={{ background: "var(--background)" }}>
-      <ClearanceLevels />
-    </div>
-  ),
 };
