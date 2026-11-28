@@ -96,9 +96,8 @@ const roleToTierMap = {
   // gm-narrator is reserved for the frame turn's NARRATE prose, written
   // after the orchestrator has resolved the turn. Prose is the
   // latency-critical path to first visible text, so it defaults to the
-  // fast tier (#863). Nothing resolves this role yet: the frame turn
-  // still writes its prose on the orchestrator model until the turn
-  // port is split (#863 latency, part 2).
+  // fast tier (#863). runFrameTurn and resumeFrameTurn resolve it for
+  // the turn port's NARRATE model (apps/web/src/server/frames/executor.ts).
   "gm-narrator": "fast",
 } as const satisfies Record<RPGAgentRole, TierName>;
 
