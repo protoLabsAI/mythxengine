@@ -9,14 +9,44 @@
  *
  * The caller must hold this session's identity cookie (`requireSession`):
  * a no-store 401 otherwise, before the session is looked up or projected.
+ *
+ * A turn paused at DECIDE (`worldState.pendingTurn`, #863 Phase 1, S3) also
+ * ships as `pending: { requestId, awaiting, beats }`, read in the same
+ * revision-checked attempt as the frame, so a reload lands back on the
+ * decision. A stored pendingTurn that fails its schema is logged and omitted.
  */
 
 import { NextResponse } from "next/server";
+import { PendingTurnSchema, type PendingTurn } from "@mythxengine/types";
 import { projectGameFrame } from "@/server/frames/project";
 import { getSharedDb } from "@/lib/sqlite-tool-context";
 import { requireSession } from "@/lib/session-auth";
 
 const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
+
+type PendingDecision = Pick<PendingTurn, "requestId" | "awaiting" | "beats">;
+
+/** The paused turn's decision as GET /frame ships it, or undefined. */
+function readPendingDecision(sessionId: string): PendingDecision | undefined {
+  const row = getSharedDb().prepare("SELECT state FROM sessions WHERE id = ?").get(sessionId) as
+    | { state: string }
+    | null
+    | undefined;
+  if (!row) return undefined;
+  const state = JSON.parse(row.state) as { worldState?: { pendingTurn?: unknown } | null };
+  const stored = state.worldState?.pendingTurn;
+  if (stored === undefined || stored === null) return undefined;
+  const parsed = PendingTurnSchema.safeParse(stored);
+  if (!parsed.success) {
+    console.warn(
+      `[frame] session ${sessionId}: worldState.pendingTurn fails PendingTurnSchema; omitting pending`,
+      parsed.error.issues
+    );
+    return undefined;
+  }
+  const { requestId, awaiting, beats } = parsed.data;
+  return { requestId, awaiting, beats };
+}
 
 export async function GET(
   request: Request,
@@ -44,13 +74,18 @@ export async function GET(
       return NextResponse.json({ error: "Session not found" }, { status: 404, headers: NO_STORE });
     }
     const frame = await projectGameFrame(sessionId);
+    const pending = readPendingDecision(sessionId);
     const after = revision();
     if (!frame || !after) {
       return NextResponse.json({ error: "Session not found" }, { status: 404, headers: NO_STORE });
     }
     if (Number(before.revision) === Number(after.revision)) {
       return NextResponse.json(
-        { frame, reviewToken: `session-revision:${Number(after.revision)}` },
+        {
+          frame,
+          reviewToken: `session-revision:${Number(after.revision)}`,
+          ...(pending ? { pending } : {}),
+        },
         { headers: NO_STORE }
       );
     }
