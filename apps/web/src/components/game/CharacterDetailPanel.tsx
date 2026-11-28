@@ -1,11 +1,11 @@
 "use client";
 
+import { ConditionList } from "@mythxengine/glyphkit";
 import type { CharacterSnapshot } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 import { HPBar } from "./HPBar";
 import { StressBarCompact } from "./StressBar";
-import { ConditionList } from "./ConditionBadge";
 
 /**
  * Props for CharacterDetailPanel component

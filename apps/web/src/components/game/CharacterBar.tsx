@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { ConditionBadge } from "@mythxengine/glyphkit";
 import type { CharacterSnapshot } from "@mythxengine/types";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceInteractive, typo } from "@/lib/styles";
 import { HPBar } from "./HPBar";
 import { StressBarCompact } from "./StressBar";
-import { ConditionBadge } from "./ConditionBadge";
 import { CharacterDetailPanel } from "./CharacterDetailPanel";
 
 // ============================================================================
@@ -217,7 +217,7 @@ export function PlayerCharacterPanel({
       {visibleConditions.length > 0 && (
         <div className="flex flex-wrap gap-0.5 justify-center">
           {visibleConditions.map((condition) => (
-            <ConditionBadge key={condition} name={condition} variant="icon-only" />
+            <ConditionBadge key={condition} name={condition} size="icon" />
           ))}
           {extraConditions > 0 && (
             <span
@@ -328,7 +328,7 @@ export function PartyMemberPanel({
       {visibleConditions.length > 0 && (
         <div className="flex gap-0.5 justify-center flex-wrap">
           {visibleConditions.map((condition) => (
-            <ConditionBadge key={condition} name={condition} variant="icon-only" />
+            <ConditionBadge key={condition} name={condition} size="icon" />
           ))}
         </div>
       )}
