@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Badge } from "@mythxengine/glyphkit";
 import { PixelMotion } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
@@ -195,36 +196,19 @@ export function DiceDisplay({
       <div className={cn("flex items-center gap-2", resultClasses)}>
         <span className={cn(totalClasses[variant], "font-pixel")}>{total}</span>
         {critical === "success" && (
-          <span
-            className={cn(
-              "text-[8px] font-pixel px-2 py-0.5 rounded-none border",
-              "bg-[var(--warning)]/20 text-[var(--warning)] border-[var(--warning)]/30"
-            )}
-          >
+          <Badge variant="warning" size="sm">
             CRIT!
-          </span>
+          </Badge>
         )}
         {critical === "failure" && (
-          <span
-            className={cn(
-              "text-[8px] font-pixel px-2 py-0.5 rounded-none border",
-              "bg-[var(--destructive)]/20 text-[var(--destructive)] border-[var(--destructive)]/30"
-            )}
-          >
+          <Badge variant="error" size="sm">
             FUMBLE
-          </span>
+          </Badge>
         )}
         {success !== undefined && !critical && (
-          <span
-            className={cn(
-              "text-[8px] font-pixel px-2 py-0.5 rounded-none border",
-              success
-                ? "bg-[var(--success)]/20 text-[var(--success)] border-[var(--success)]/30"
-                : "bg-[var(--destructive)]/20 text-[var(--destructive)] border-[var(--destructive)]/30"
-            )}
-          >
+          <Badge variant={success ? "success" : "error"} size="sm">
             {success ? "SUCCESS" : "FAILURE"}
-          </span>
+          </Badge>
         )}
       </div>
     </PixelMotion>
