@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useRouter, notFound } from "next/navigation";
 import { Button, Icon, Spinner } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,18 @@ interface LobbyState {
   readyStates: Record<string, boolean>;
 }
 
+/** `GET /api/sessions/:id/switch-control` body the lobby reads. */
+interface SwitchControlResponse {
+  players?: LobbyPlayer[];
+  joinCode?: string;
+}
+
+/** `GET /api/sessions/:id` body the lobby reads. */
+interface SessionMetaResponse {
+  session?: { name?: string; worldPackId?: string };
+  gameSnapshot?: { worldPackId?: string };
+}
+
 /** Read `{ error: string }` from a failed response, falling back when absent. */
 async function readErrorMessage(res: Response, fallback: string): Promise<string> {
   const data: unknown = await res.json().catch(() => null);
@@ -56,49 +68,87 @@ function LobbyContent({ sessionId }: { sessionId: string }) {
   const [hasCharacter, setHasCharacter] = useState(false);
   const [addingAI, setAddingAI] = useState(false);
 
+  // The in-flight fetchLobby call. A newer call (e.g. another PLAYER_UPDATED)
+  // or unmount aborts it, and only the latest call may write state, so a
+  // slower earlier response can't overwrite a newer player list (#1120).
+  const lobbyRequestRef = useRef<AbortController | null>(null);
+
   // Fetch lobby state
   const fetchLobby = useCallback(async () => {
+    lobbyRequestRef.current?.abort();
+    const controller = new AbortController();
+    lobbyRequestRef.current = controller;
+    const { signal } = controller;
+
+    // Fetch players + join code (requires session cookie)
+    let data: SwitchControlResponse;
     try {
-      // Fetch players + join code (requires session cookie)
-      const res = await fetch(`/api/sessions/${sessionId}/switch-control`);
+      const res = await fetch(`/api/sessions/${sessionId}/switch-control`, { signal });
       if (!res.ok) {
         console.error(`[Lobby] switch-control failed: ${res.status}`);
         // If 401, the cookie might not match — still show lobby with empty state
       }
-      const data = res.ok ? await res.json() : { players: [], joinCode: "" };
-
-      // Fetch session metadata for name, worldPackId, and readyStates
-      // The session GET returns { session: { id, name, worldPackId }, gameSnapshot }
-      // For readyStates we need the raw session state
-      const sessionRes = await fetch(`/api/sessions/${sessionId}`);
-      const sessionData = sessionRes.ok ? await sessionRes.json() : {};
-
-      // readyStates are stored in worldState, which neither route exposes,
-      // so they are tracked client-side from PLAYER_READY events. A refetch
-      // (e.g. on PLAYER_UPDATED) keeps them, dropping only entries for players
-      // no longer in the list (#1028).
-      const players: LobbyPlayer[] = data.players ?? [];
-      const playerIds = new Set(players.map((p) => p.id));
-
-      setLobby((prev) => ({
-        sessionName: sessionData.session?.name ?? "Game Session",
-        joinCode: data.joinCode ?? "",
-        worldPackId: sessionData.session?.worldPackId ?? sessionData.gameSnapshot?.worldPackId,
-        players,
-        readyStates: Object.fromEntries(
-          Object.entries(prev?.readyStates ?? {}).filter(([id]) => playerIds.has(id))
-        ),
-      }));
+      data = res.ok ? ((await res.json()) as SwitchControlResponse) : { players: [], joinCode: "" };
     } catch (err) {
+      if (signal.aborted) return;
       console.error("[Lobby] fetchLobby error:", err);
-    } finally {
       setLoading(false);
+      return;
     }
+    if (signal.aborted) return;
+
+    // Fetch session metadata for name and worldPackId. The session GET returns
+    // { session: { id, name, worldPackId }, gameSnapshot }. Its own error
+    // handling: a failed metadata read still applies the players + join code
+    // above, keeping the previous name / world pack (#1120).
+    let sessionData: SessionMetaResponse | null = null;
+    try {
+      const sessionRes = await fetch(`/api/sessions/${sessionId}`, { signal });
+      if (sessionRes.ok) {
+        sessionData = (await sessionRes.json()) as SessionMetaResponse;
+      } else {
+        console.error(`[Lobby] session metadata failed: ${sessionRes.status}`);
+      }
+    } catch (err) {
+      if (signal.aborted) return;
+      console.error("[Lobby] session metadata error:", err);
+    }
+    if (signal.aborted) return;
+
+    // readyStates are stored in worldState, which neither route exposes,
+    // so they are tracked client-side from PLAYER_READY events. A refetch
+    // (e.g. on PLAYER_UPDATED) keeps them, dropping only entries for players
+    // no longer in the list (#1028).
+    const players: LobbyPlayer[] = data.players ?? [];
+    const playerIds = new Set(players.map((p) => p.id));
+
+    setLobby((prev) => ({
+      sessionName: sessionData
+        ? (sessionData.session?.name ?? "Game Session")
+        : (prev?.sessionName ?? "Game Session"),
+      joinCode: data.joinCode ?? "",
+      worldPackId: sessionData
+        ? (sessionData.session?.worldPackId ?? sessionData.gameSnapshot?.worldPackId)
+        : prev?.worldPackId,
+      players,
+      readyStates: Object.fromEntries(
+        Object.entries(prev?.readyStates ?? {}).filter(([id]) => playerIds.has(id))
+      ),
+    }));
+    setLoading(false);
   }, [sessionId]);
 
   useEffect(() => {
     fetchLobby();
   }, [fetchLobby]);
+
+  // Abort the in-flight lobby read on unmount (or sessionId change).
+  useEffect(() => {
+    return () => {
+      lobbyRequestRef.current?.abort();
+      lobbyRequestRef.current = null;
+    };
+  }, [sessionId]);
 
   // Subscribe to real-time lobby events
   useEffect(() => {

@@ -198,3 +198,89 @@ describe("LobbyClient — handler failures", () => {
     expect(await screen.findByText("Failed to update ready state")).toBeInTheDocument();
   });
 });
+
+describe("LobbyClient — fetchLobby resilience (#1120)", () => {
+  it("a rejected session-metadata fetch still renders the players and join code", async () => {
+    identityRef.current = { sessionId: SESSION_ID, playerId: "p1", isHost: true, role: "pc" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith("/switch-control")) {
+          return json({ players: [host, guest], joinCode: "WXYZ" });
+        }
+        throw new TypeError("Failed to fetch");
+      })
+    );
+    const { default: LobbyClient } = await import("../LobbyClient");
+    render(<LobbyClient />);
+
+    expect(await screen.findByText("Guest")).toBeInTheDocument();
+    expect(screen.getByText("Host")).toBeInTheDocument();
+    expect(screen.getByText("WXYZ")).toBeInTheDocument();
+    expect(screen.getByText("Game Session")).toBeInTheDocument();
+  });
+
+  it("a failed metadata refetch keeps the previous session name", async () => {
+    identityRef.current = { sessionId: SESSION_ID, playerId: "p1", isHost: true, role: "pc" };
+    let players = [host];
+    let metaFails = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith("/switch-control")) return json({ players, joinCode: "ABCD" });
+        if (metaFails) throw new TypeError("Failed to fetch");
+        return json({ session: { id: SESSION_ID, name: "Test Session" } });
+      })
+    );
+    await renderLobby();
+
+    players = [host, guest];
+    metaFails = true;
+    emit("PLAYER_UPDATED", {});
+    expect(await screen.findByText("Guest")).toBeInTheDocument();
+    expect(screen.getByText("Test Session")).toBeInTheDocument();
+  });
+
+  it("a slower earlier refetch does not overwrite a newer player list", async () => {
+    identityRef.current = { sessionId: SESSION_ID, playerId: "p1", isHost: true, role: "pc" };
+    // Each switch-control read after the first waits on its own gate.
+    const gates: Array<{ players: TestPlayer[]; release: () => void }> = [];
+    let initial = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith("/switch-control")) {
+          if (initial) {
+            initial = false;
+            return json({ players: [host], joinCode: "ABCD" });
+          }
+          const players = gates.length === 0 ? [host, bot] : [host, guest];
+          await new Promise<void>((resolve) => gates.push({ players, release: resolve }));
+          return json({ players, joinCode: "ABCD" });
+        }
+        return json({ session: { id: SESSION_ID, name: "Test Session" } });
+      })
+    );
+    await renderLobby();
+
+    emit("PLAYER_UPDATED", {}); // older call → [host, bot]
+    emit("PLAYER_UPDATED", {}); // newer call → [host, guest]
+    await waitFor(() => expect(gates).toHaveLength(2));
+
+    // The newer call resolves first, then the older one.
+    await act(async () => {
+      gates[1].release();
+    });
+    expect(await screen.findByText("Guest")).toBeInTheDocument();
+    await act(async () => {
+      gates[0].release();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    expect(screen.getByText("Guest")).toBeInTheDocument();
+    expect(screen.queryByText("Bot")).not.toBeInTheDocument();
+  });
+});
