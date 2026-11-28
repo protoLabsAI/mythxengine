@@ -122,6 +122,12 @@ export interface WizardState {
  */
 export type WizardAction =
   | { type: "SELECT_WORLD"; worldId: string; worldName: string }
+  /**
+   * A world chosen for the player (e.g. `/new-game?worldId=abc`): selects
+   * it and advances past world selection, but only while nothing is
+   * selected yet — it never overwrites a world the player picked.
+   */
+  | { type: "PRESELECT_WORLD"; worldId: string; worldName: string }
   | { type: "SELECT_ARCHETYPE"; archetypeId: string; archetypeName: string }
   | { type: "SET_NAME"; name: string }
   | { type: "TOGGLE_PARTY"; enabled: boolean }
@@ -170,6 +176,17 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         aiParty: { enabled: false, members: [] },
         error: null,
       };
+
+    case "PRESELECT_WORLD":
+      if (state.worldId) return state;
+      return wizardReducer(
+        wizardReducer(state, {
+          type: "SELECT_WORLD",
+          worldId: action.worldId,
+          worldName: action.worldName,
+        }),
+        { type: "NEXT" }
+      );
 
     case "SELECT_ARCHETYPE":
       return {
