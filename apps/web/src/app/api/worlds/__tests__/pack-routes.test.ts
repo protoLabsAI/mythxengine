@@ -191,6 +191,9 @@ describe("POST /api/worlds (create empty pack)", () => {
       })
     );
     expect(res.status).toBe(400);
+    // Structured so the dialog can show it on the Name field (#1078).
+    const body = (await res.json()) as { issues?: { path: string }[] };
+    expect(body.issues?.map((i) => i.path)).toEqual(["name"]);
   });
 
   it("rejects an invalid tier", async () => {

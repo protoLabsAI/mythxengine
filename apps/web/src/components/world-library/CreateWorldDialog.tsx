@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import {
+  Alert,
   Dialog,
   DialogBody,
   DialogFooter,
@@ -20,6 +21,12 @@ const TIERS = [
   { value: "large", label: "Large", hint: "Long campaign" },
 ] as const;
 
+/** Error body from POST /api/worlds; `issues` is present on validation failures. */
+interface CreateWorldErrorBody {
+  error?: string;
+  issues?: { path: string; message: string }[];
+}
+
 export interface CreateWorldDialogProps {
   open: boolean;
   onClose: () => void;
@@ -31,9 +38,11 @@ export interface CreateWorldDialogProps {
  * Modal form for creating an empty world pack via POST /api/worlds.
  *
  * Body: `{ name, tagline?, tier? }`. The server derives the slug-id
- * from `name` and rejects unsluggable inputs (pure emoji, etc.) — we
- * surface those errors verbatim from the response, as the Name field's
- * error. On success the
+ * from `name` and rejects unsluggable inputs (pure emoji, etc.). A 400
+ * whose `issues` name the `name` path is shown as the Name field's error;
+ * every other failure (network, 5xx, other validation) is a dialog-level
+ * alert, so Name isn't marked invalid for a problem it didn't cause. On
+ * success the
  * caller navigates the user into the new world's browser to start
  * filling in entities.
  */
@@ -42,6 +51,9 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
   const [tagline, setTagline] = useState("");
   const [tier, setTier] = useState<(typeof TIERS)[number]["value"]>("medium");
   const [busy, setBusy] = useState(false);
+  /** A name-validation rejection, shown on the Name field. */
+  const [nameError, setNameError] = useState<string | null>(null);
+  /** Any other create failure, shown as a dialog-level alert. */
   const [error, setError] = useState<string | null>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
@@ -52,6 +64,7 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
       setTagline("");
       setTier("medium");
       setError(null);
+      setNameError(null);
       setBusy(false);
       // Microtask so the input exists in the DOM before .focus().
       queueMicrotask(() => nameInputRef.current?.focus());
@@ -70,6 +83,7 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
       if (busy) return;
       setBusy(true);
       setError(null);
+      setNameError(null);
       try {
         const res = await fetch("/api/worlds", {
           method: "POST",
@@ -77,7 +91,13 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
           body: JSON.stringify({ name: name.trim(), tagline: tagline.trim(), tier }),
         });
         if (!res.ok) {
-          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          const data = (await res.json().catch(() => ({}))) as CreateWorldErrorBody;
+          const nameIssue =
+            res.status === 400 ? data.issues?.find((issue) => issue.path === "name") : undefined;
+          if (nameIssue) {
+            setNameError(nameIssue.message);
+            return;
+          }
           throw new Error(data.error ?? "Create failed");
         }
         const data = (await res.json()) as { id: string };
@@ -121,7 +141,12 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
 
         <DialogBody className="px-6 pt-4 pb-0">
           <div className="space-y-4">
-            <Field label="Name" required error={error}>
+            {error && (
+              <Alert variant="error" density="compact">
+                {error}
+              </Alert>
+            )}
+            <Field label="Name" required error={nameError}>
               <input
                 ref={nameInputRef}
                 id="create-world-name"

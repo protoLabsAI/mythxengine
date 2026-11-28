@@ -132,6 +132,54 @@ describe("CreateWorldDialog", () => {
     });
   });
 
+  it("shows a 500 in a dialog-level alert, not on the Name field (#1078)", async () => {
+    setupFetch(() => jsonResponse({ error: "Failed to create world" }, 500));
+
+    render(<CreateWorldDialog open={true} onClose={vi.fn()} onCreated={vi.fn()} />);
+    const name = screen.getByLabelText(/name/i);
+    fireEvent.change(name, { target: { value: "Saltmarch" } });
+    fireEvent.click(screen.getByRole("button", { name: /create world/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Failed to create world");
+    expect(alert.contains(name)).toBe(false);
+    expect(name.closest("div")?.contains(alert)).toBe(false);
+    expect(name).not.toHaveAttribute("aria-invalid", "true");
+    expect(name.getAttribute("aria-describedby") ?? "").toBe("");
+  });
+
+  it("shows a network failure in a dialog-level alert", async () => {
+    setupFetch(() => Promise.reject(new TypeError("Failed to fetch")));
+
+    render(<CreateWorldDialog open={true} onClose={vi.fn()} onCreated={vi.fn()} />);
+    const name = screen.getByLabelText(/name/i);
+    fireEvent.change(name, { target: { value: "Saltmarch" } });
+    fireEvent.click(screen.getByRole("button", { name: /create world/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Failed to fetch");
+    expect(name).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("puts a name-validation issue on the Name field", async () => {
+    setupFetch(() =>
+      jsonResponse(
+        {
+          error: "name must contain at least one alphanumeric",
+          issues: [{ path: "name", message: "name must contain at least one alphanumeric" }],
+        },
+        400
+      )
+    );
+
+    render(<CreateWorldDialog open={true} onClose={vi.fn()} onCreated={vi.fn()} />);
+    const name = screen.getByLabelText(/name/i);
+    fireEvent.change(name, { target: { value: "★★★" } });
+    fireEvent.click(screen.getByRole("button", { name: /create world/i }));
+
+    await waitFor(() => expect(name).toHaveAttribute("aria-invalid", "true"));
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
   it("Cancel closes the dialog without firing the API", async () => {
     const onClose = vi.fn();
     const { calls } = setupFetch(() => jsonResponse({}));

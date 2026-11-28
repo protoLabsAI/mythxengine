@@ -276,3 +276,42 @@ describe("EntityEditor — schema-driven enum select preserves option identity",
     expect(typeof sentBody.level).toBe("string");
   });
 });
+
+describe("EntityEditor — Field labelling for non-input controls (#1078)", () => {
+  it("the boolean toggle carries aria-pressed matching its value and flips on click", () => {
+    render(<EntityEditor {...BASE_PROPS} entity={{ id: "x", name: "X", hostile: true }} />);
+    const toggle = screen.getByRole("button", { name: "hostile" });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(toggle).toHaveTextContent("True");
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(toggle).toHaveTextContent("False");
+  });
+
+  it("names the null-field type-selector group by the field label", () => {
+    render(<EntityEditor {...BASE_PROPS} entity={{ id: "x", name: "X", secretGoal: null }} />);
+    const group = screen.getByRole("group", { name: "secret Goal" });
+    expect(group).toHaveTextContent(/empty/i);
+  });
+});
+
+describe("EntityEditor — JsonTextarea draft", () => {
+  it("keeps invalid JSON in the textarea instead of resetting to the last valid value", () => {
+    render(<EntityEditor {...BASE_PROPS} entity={{ id: "x", name: "X", stats: { str: 3 } }} />);
+    const textarea = screen.getByRole("textbox", { name: "stats" }) as HTMLTextAreaElement;
+    expect(JSON.parse(textarea.value)).toEqual({ str: 3 });
+
+    fireEvent.change(textarea, { target: { value: '{"str": 4' } });
+    expect(textarea.value).toBe('{"str": 4');
+
+    // A re-render from editing another field must not wipe the draft back
+    // to the last valid value.
+    fireEvent.change(screen.getByRole("textbox", { name: "name" }), { target: { value: "Y" } });
+    expect(textarea.value).toBe('{"str": 4');
+
+    // Once the JSON parses it commits upstream.
+    fireEvent.change(textarea, { target: { value: '{"str": 4}' } });
+    expect(JSON.parse(textarea.value)).toEqual({ str: 4 });
+  });
+});

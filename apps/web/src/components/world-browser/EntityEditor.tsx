@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo, type AriaAttributes } from "react";
+import { useState, useCallback, useEffect, useId, useMemo, type AriaAttributes } from "react";
 import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { Field, Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
@@ -82,6 +82,7 @@ interface FieldControlProps {
  */
 function FieldEditor({
   fieldKey: _fieldKey,
+  labelId,
   value,
   onChange,
   onTypeChange,
@@ -90,6 +91,8 @@ function FieldEditor({
   ...a11y
 }: FieldControlProps & {
   fieldKey: string;
+  /** Id of the Field label's text, used to name the null-field type-selector group. */
+  labelId: string;
   value: unknown;
   onChange: (val: unknown) => void;
   onTypeChange?: (newType: FieldType) => void;
@@ -158,7 +161,14 @@ function FieldEditor({
   // string "42" silently broke downstream consumers.
   if (type === "null") {
     return (
-      <div role="group" {...linkProps} className="flex items-center gap-2">
+      // A label element can't name a group via `for`, so the group points at the
+      // label text's own id instead.
+      <div
+        role="group"
+        {...linkProps}
+        aria-labelledby={labelId}
+        className="flex items-center gap-2"
+      >
         <span className="font-pixel text-[8px] text-(--foreground-muted)/60 italic">empty —</span>
         {(["string", "number", "boolean", "array", "object"] as const).map((t) => (
           <button
@@ -219,6 +229,9 @@ function FieldEditor({
       <button
         {...linkProps}
         type="button"
+        // The Field label names the toggle, so the state rides on
+        // aria-pressed rather than only in the visible True/False text.
+        aria-pressed={bval}
         onClick={() => onChange(!bval)}
         className={cn(
           "flex items-center gap-2 px-2 py-1.5 rounded-none border-2 font-pixel text-[length:var(--typo-body)]",
@@ -365,6 +378,7 @@ export function EntityEditor({
   onCancel,
   onDirtyChange,
 }: EntityEditorProps) {
+  const labelIdPrefix = `entity-field-label${useId()}`;
   const [fields, setFields] = useState<Record<string, unknown>>({ ...entity });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -533,18 +547,22 @@ export function EntityEditor({
       <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
         {fieldKeys
           .filter((key) => key !== "id")
-          .map((key) => {
+          .map((key, index) => {
+            // Indexed, not keyed: field names may hold spaces, which would
+            // split an aria-labelledby id list.
+            const labelId = `${labelIdPrefix}-${index}`;
             const fieldSchema = entitySchema.properties[key];
             const isRequired = fieldSchema?.required === true;
             return (
               <Field
                 key={key}
-                label={key.replace(/([A-Z])/g, " $1").trim()}
+                label={<span id={labelId}>{key.replace(/([A-Z])/g, " $1").trim()}</span>}
                 hint={fieldSchema?.description}
                 required={isRequired}
               >
                 <FieldEditor
                   fieldKey={key}
+                  labelId={labelId}
                   value={fields[key]}
                   onChange={(val) => updateField(key, val)}
                   onTypeChange={(newType) => recastField(key, newType)}

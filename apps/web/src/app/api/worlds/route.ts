@@ -219,8 +219,9 @@ export async function POST(request: Request) {
     // paths and need to be readable.
     const baseId = slugify(name);
     if (!baseId) {
+      const message = "`name` must contain at least one alphanumeric character";
       return NextResponse.json(
-        { error: "`name` must contain at least one alphanumeric character" },
+        { error: message, issues: [{ path: "name", message }] },
         { status: 400 }
       );
     }
