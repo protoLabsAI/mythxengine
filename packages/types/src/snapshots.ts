@@ -13,6 +13,7 @@
 
 import { z } from "zod";
 import { CharacterInventorySchema } from "./game/inventory.js";
+import { OutcomeTierSchema } from "./outcome-tier.js";
 
 // ============================================================================
 // Character Snapshot
@@ -337,13 +338,13 @@ const DiceRolledEventSchema = BaseEventSchema.extend({
 /**
  * Test resolved event
  */
-const TestResolvedEventSchema = BaseEventSchema.extend({
+export const TestResolvedEventSchema = BaseEventSchema.extend({
   type: z.literal(GameEventTypes.TEST_RESOLVED),
   payload: z.object({
     characterId: z.string().optional(),
     characterName: z.string(),
     skill: z.string(),
-    outcome: z.enum(["critical_success", "success", "partial", "failure", "critical_failure"]),
+    outcome: OutcomeTierSchema,
     margin: z.number(),
     roll: z.number().optional(),
     difficulty: z.number().optional(),

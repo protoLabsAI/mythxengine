@@ -14,6 +14,7 @@
 
 import { z } from "zod";
 import { ItemRaritySchema } from "./game/items.js";
+import { OutcomeTierSchema } from "./outcome-tier.js";
 import { CharacterSnapshotSchema, ClockSnapshotSchema, TimeSnapshotSchema } from "./snapshots.js";
 
 // ============================================================================
@@ -125,18 +126,7 @@ export const FrameClockTickSchema = z.object({
 });
 export type FrameClockTick = z.infer<typeof FrameClockTickSchema>;
 
-/**
- * The five-tier outcome of a roll — shared by the resolution beat and the
- * pending decisions that preview where a roll can land.
- */
-export const OutcomeTierSchema = z.enum([
-  "critical_success",
-  "success",
-  "partial",
-  "failure",
-  "critical_failure",
-]);
-export type OutcomeTier = z.infer<typeof OutcomeTierSchema>;
+export { OutcomeTierSchema, type OutcomeTier } from "./outcome-tier.js";
 
 /**
  * The resolution beat — a direct projection of the roll_test / attack
@@ -337,7 +327,7 @@ export const FrameEnemySchema = z
 export type FrameEnemy = z.infer<typeof FrameEnemySchema>;
 
 export const FrameCombatSchema = z.object({
-  round: z.number(),
+  round: z.number().int().nonnegative(),
   enemies: z.array(FrameEnemySchema),
   /** Display order; `active` marks whose turn it is. */
   initiative: z.array(
