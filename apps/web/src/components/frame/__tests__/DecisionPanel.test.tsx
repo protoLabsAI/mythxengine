@@ -106,6 +106,25 @@ describe("DecisionPanel", () => {
     expect(screen.getByRole("button", { name: "Roll" })).toHaveFocus();
   });
 
+  it("focuses Rethink first for stakes when trauma is certain, so Enter never rolls into it", () => {
+    renderPanel({ ...stakes, traumaCertain: true });
+    expect(screen.getByRole("button", { name: "Rethink" })).toHaveFocus();
+  });
+
+  it("shows the test line once when the stakes carry a testLabel", () => {
+    renderPanel({
+      ...stakes,
+      stakes: { ...stakes.stakes, ability: "GRIT", difficulty: "hard" },
+      testLabel: "GRIT · hard",
+    });
+    expect(screen.getAllByText("GRIT · hard")).toHaveLength(1);
+  });
+
+  it("keeps the chips' own test line when there is no testLabel", () => {
+    renderPanel(stakes);
+    expect(screen.getAllByText("GRIT")).toHaveLength(1);
+  });
+
   it.each([
     [push, "Accept"],
     [resist, "Take the hit"],
@@ -278,6 +297,7 @@ describe("DecisionPanel", () => {
     );
     expect(screen.getByText(/This will break Marlowe/)).toBeInTheDocument();
   });
+
   it("sets DecisionPanel's own labels, trauma line and buttons at the type floor (#998)", () => {
     const floor = "text-[length:var(--typo-label)]";
     const belowFloor = /text-\[(8|9|10)px\]/;
@@ -299,7 +319,10 @@ describe("DecisionPanel", () => {
     atFloor(screen.getByRole("button", { name: "Rethink" }));
     cleanup();
 
-    renderPanel(push);
+    renderPanel(push, { error: "Could not reach the GM" });
     atFloor(screen.getByText(/Marlowe · ST 3\/9/));
+    atFloor(screen.getByRole("heading", { name: "Push yourself?" }));
+    atFloor(screen.getByRole("alert"));
+    atFloor(screen.getByText(/PUSH ADDS/).parentElement as HTMLElement);
   });
 });
