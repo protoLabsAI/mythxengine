@@ -81,7 +81,8 @@ full endpoint map, error codes, and concurrency model.
 
 Session routes also include `DELETE /api/sessions/:id` (same operation
 as the `delete_session` tool, exposed for the frame surface and test
-harnesses; 404 on unknown id) and the frame-loop routes below.
+harnesses; host-only — 401 without this session's cookie, 403 for a
+non-host; 404 on unknown id) and the frame-loop routes below.
 
 ### Frame Loop (current play surface)
 

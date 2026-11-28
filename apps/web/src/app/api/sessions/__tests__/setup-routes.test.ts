@@ -403,10 +403,21 @@ describe("owned setup publication and cancellation", () => {
 it("does not replay completed authority into a deleted and recreated session ID", async () => {
   const { routes, attempt, real } = await prepared();
   await runSoloSetup(attempt, { fetch: real });
-  await routes.session.DELETE(
-    new Request(`http://localhost/api/sessions/${attempt.sessionId}`, { method: "DELETE" }),
+  const { issueSessionToken, SESSION_COOKIE_NAME } = await import("@/lib/session-token");
+  const hostToken = await issueSessionToken({
+    sessionId: attempt.sessionId,
+    playerId: attempt.characterId,
+    isHost: true,
+    role: "pc",
+  });
+  const deleted = await routes.session.DELETE(
+    new Request(`http://localhost/api/sessions/${attempt.sessionId}`, {
+      method: "DELETE",
+      headers: { cookie: `${SESSION_COOKIE_NAME}=${hostToken}` },
+    }),
     { params: Promise.resolve({ sessionId: attempt.sessionId }) }
   );
+  expect(deleted.status).toBe(200);
   await routes.sessions.POST(
     post("/api/sessions", {
       sessionId: attempt.sessionId,
