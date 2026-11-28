@@ -4,6 +4,7 @@ import { getDb, getSessionState, getSessionMeta } from "@mythxengine/storage";
 
 import { DB_PATH } from "@/lib/data-paths";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
+import { requireHost } from "@/lib/session-auth";
 
 // Role type for state filtering
 type StateRole = "gm" | "player" | "shared";
@@ -216,12 +217,20 @@ export async function GET(
  * performs, exposed on the web surface so the frame play surface and
  * test harnesses can tear down sessions they create. 404 on unknown
  * id so callers can distinguish "already gone" from success.
+ *
+ * Host-only: the caller must hold this session's host identity cookie
+ * (401 without one or with another session's, 403 for a non-host). Auth
+ * runs before the existence check so an unauthenticated caller cannot
+ * probe which session ids exist.
  */
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
   const { sessionId } = await params;
+
+  const auth = await requireHost(request, sessionId);
+  if ("response" in auth) return auth.response;
 
   const db = getDb(DB_PATH);
   if (!getSessionMeta(db, sessionId)) {
