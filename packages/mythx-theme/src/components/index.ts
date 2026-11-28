@@ -253,3 +253,13 @@ export {
   type TableCellProps,
 } from "./Table.js";
 export { Field, type FieldProps } from "./Field.js";
+export {
+  DieFace,
+  DIE_FACE_TONE_CLASSES,
+  DIE_FACE_TUMBLE_STEPS,
+  DIE_FACE_STEP_MS,
+  dieFaceTumbleValue,
+  type DieFaceProps,
+  type DieFaceTone,
+  type DieFaceSize,
+} from "./DieFace.js";
