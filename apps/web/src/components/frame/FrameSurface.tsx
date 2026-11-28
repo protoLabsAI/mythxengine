@@ -129,8 +129,10 @@ export interface FrameSurfaceProps {
   focusedBeat?: number;
   /**
    * An open decision (the page passes a DecisionPanel). Docks in the
-   * action-bar slot in place of the parser input, and the rest of the
-   * surface goes inert until it is answered. Ignored when `readOnly`.
+   * action-bar slot in place of the parser input, and every control that
+   * would change state (turn paging, scene bands, the status column) is
+   * locked until it is answered. The narration stays scrollable so the
+   * player can reread what they are deciding on. Ignored when `readOnly`.
    */
   decision?: React.ReactNode;
   className?: string;
@@ -315,6 +317,11 @@ export function FrameSurface({
   const streamIdle = useStreamIdle(streamingText ?? "", streaming);
   const proseArriving = streaming && (!streamIdle || !tw.done);
   const disabled = busy || controlsDisabled;
+  // While a decision is open the narration must stay readable (scrollable,
+  // focusable), so the play column is not inert — only its state-changing
+  // controls lock.
+  const locked = disabled || showDecision;
+  const bandsLocked = locked || readOnly;
 
   React.useEffect(() => {
     if (!turnNav || disabled || showDecision) return;
@@ -395,7 +402,7 @@ export function FrameSurface({
       <button
         type="button"
         aria-label="Previous turn"
-        disabled={disabled || !turnNav.canPrev}
+        disabled={locked || !turnNav.canPrev}
         onClick={turnNav.onPrev}
         className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-1.5 py-1 text-[var(--primary)] disabled:opacity-30"
       >
@@ -407,7 +414,7 @@ export function FrameSurface({
       <button
         type="button"
         aria-label="Next turn"
-        disabled={disabled || !turnNav.canNext}
+        disabled={locked || !turnNav.canNext}
         onClick={turnNav.onNext}
         className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-1.5 py-1 text-[var(--primary)] disabled:opacity-30"
       >
@@ -423,7 +430,7 @@ export function FrameSurface({
       {/* Main play column. On narrow/short screens it keeps the first row,
           followed immediately by the action bar; status panels reflow below
           both so they cannot squeeze narration into an unreadable strip. */}
-      <div className="flex min-w-0 flex-col gap-2 md:min-h-0" inert={showDecision}>
+      <div className="flex min-w-0 flex-col gap-2 md:min-h-0">
         <SceneViewport
           key={`${frame.id}:${frame.image.status}:${frame.image.url ?? ""}`}
           image={frame.image}
@@ -441,7 +448,7 @@ export function FrameSurface({
               combat={frame.combat}
               targetId={targetEnemyId}
               onTarget={handleTargetEnemy}
-              disabled={disabled || readOnly}
+              disabled={bandsLocked}
             />
           </div>
         )}
@@ -449,7 +456,12 @@ export function FrameSurface({
         {/* Floor of roughly three lines — prose is what the player is
               actually reading, so it is not squeezed out by art. */}
         <Frame variant="default" fillContent className="min-h-[124px] flex-1">
+          {/* Focusable so the keyboard can scroll it — including while a
+              decision is open and the player rereads the beats. */}
           <div
+            role="region"
+            aria-label="Narration"
+            tabIndex={0}
             className="flex h-full flex-col gap-3 overflow-x-hidden overflow-y-auto font-mono"
             onClick={tw.skip}
           >
@@ -526,7 +538,7 @@ export function FrameSurface({
                 dialogue={frame.dialogue}
                 selectedId={selectedChoiceId}
                 onRespond={handleDialogueResponse}
-                disabled={disabled || readOnly}
+                disabled={bandsLocked}
               />
             )}
             {showBands && frame.sceneType === "shop" && frame.shop && (
@@ -534,7 +546,7 @@ export function FrameSurface({
                 shop={frame.shop}
                 selectedId={selectedChoiceId}
                 onSelect={handleShopItem}
-                disabled={disabled || readOnly}
+                disabled={bandsLocked}
               />
             )}
             {showBands && frame.sceneType === "rest" && frame.rest && (
@@ -542,7 +554,7 @@ export function FrameSurface({
                 rest={frame.rest}
                 selectedId={selectedChoiceId}
                 onSelect={handleRestOption}
-                disabled={disabled || readOnly}
+                disabled={bandsLocked}
               />
             )}
 
