@@ -500,7 +500,8 @@ export const GameFrameSchema = z.object({
   /**
    * The ids of clocks that became playerVisible during this turn — by
    * `reveal_clock` or `tick_clock` with `reveal` — used to stage the
-   * reveal. Every id is also in `clocks`; a clock created already visible
+   * reveal — including a clock started hidden and revealed in the same
+   * turn. Every id is also in `clocks`; a clock created already visible
    * is no reveal. Stamped by the turn executor on the frames it commits;
    * a state-only projection (GET /frame, including the re-served last
    * beat) carries `[]`, so a reload never replays a reveal.

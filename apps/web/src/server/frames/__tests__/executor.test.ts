@@ -9,7 +9,7 @@ import {
 } from "@mythxengine/types";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
 import { rmSync } from "node:fs";
-import type { HostGMTurnPort, HostGMTurnRequest } from "../../gm-turn/host-turn";
+import type { HostGMTurnPort, HostGMTurnRequest, HostGMTurnStep } from "../../gm-turn/host-turn";
 import { BOOKKEEPING_TOOLS } from "../../gm-turn/bookkeep";
 
 const fixture = await vi.hoisted(async () => {
@@ -90,7 +90,8 @@ const { getSessionManager, getWorldPackManager, createSqliteToolContext } =
 const { runFrameTurn, resumePendingTurn } = await import("../executor");
 const { requestSceneArt } = await import("../scene-art");
 const { projectGameFrame } = await import("../project");
-const { endCombatTool } = await import("@mythxengine/tools");
+const { endCombatTool, startSituationClockTool, revealClockTool } =
+  await import("@mythxengine/tools");
 const { isFrameBeatCommittedPayload } = await import("../stream-events");
 const { silentModel } = await import("./helpers/bookkeep-model");
 
@@ -1756,6 +1757,97 @@ describe("runFrameTurn stamps the clocks this turn revealed (#579)", () => {
     // A reload re-serves the beat without replaying a reveal.
     const reloaded = await projectGameFrame(sessionId);
     expect(reloaded?.revealedClockIds).toEqual([]);
+  });
+
+  // The GM's active set has no start_situation_clock, so a host turn port
+  // runs the real clock tools against the turn's context, as a native
+  // transport would.
+  async function startClockTurn(playerVisible?: boolean): Promise<HostGMTurnPort> {
+    const session = (await getSessionManager().get(sessionId))!;
+    session.worldPackId = `clocks-${sessionId}`;
+    await getWorldPackManager().save(session.worldPackId, {
+      meta: { name: "Clocks" },
+      situations: {
+        flood: {
+          id: "flood",
+          name: "The Flood",
+          clock: {
+            id: "tide",
+            name: "Rising Tide",
+            doom: "The harbor drowns",
+            stages: [0, 1, 2, 3].map((n) => ({
+              id: `tide-s${n}`,
+              name: `Stage ${n}`,
+              description: `Stage ${n}`,
+              trigger: {},
+              consequences: { narrative: `Stage ${n} lands` },
+              reversible: false,
+            })),
+          },
+        },
+      },
+    });
+    await getSessionManager().save(session);
+
+    const turnPort: HostGMTurnPort = {
+      transport: "native",
+      async run({ toolContext }) {
+        const started = await startSituationClockTool.handler(
+          startSituationClockTool.inputSchema.parse({
+            sessionId,
+            situationId: "flood",
+            clockId: "tide",
+            playerVisible,
+          }),
+          toolContext
+        );
+        const toolResults: HostGMTurnStep["toolResults"] = [
+          { toolCallId: "start-1", toolName: "start_situation_clock", output: started },
+        ];
+        if (playerVisible === undefined) {
+          const revealed = await revealClockTool.handler(
+            revealClockTool.inputSchema.parse({ sessionId, clockId: "tide" }),
+            toolContext
+          );
+          toolResults.push({ toolCallId: "reveal-1", toolName: "reveal_clock", output: revealed });
+        }
+        return {
+          narration: "The bells begin to toll.",
+          finishReason: "stop",
+          outcome: "ok",
+          toolsUsed: toolResults.map((r) => r.toolName),
+          steps: [
+            {
+              text: "",
+              toolCalls: toolResults.map((r) => ({
+                toolCallId: r.toolCallId ?? r.toolName,
+                toolName: r.toolName,
+              })),
+              toolResults,
+            },
+          ],
+        };
+      },
+    };
+    return turnPort;
+  }
+
+  it("names a clock started hidden and revealed in the same turn", async () => {
+    const turnPort = await startClockTurn();
+
+    const { frame } = await runFrameTurn(sessionId, { text: "Look to the sea" }, { turnPort });
+
+    expect(frame.clocks.map((c) => c.id)).toEqual(["tide"]);
+    expect(frame.revealedClockIds).toEqual(["tide"]);
+  });
+
+  it("names nothing for a clock started already visible", async () => {
+    const turnPort = await startClockTurn(true);
+
+    const { frame } = await runFrameTurn(sessionId, { text: "Look to the sea" }, { turnPort });
+
+    expect(frame.clocks.map((c) => c.id)).toEqual(["tide"]);
+    expect(frame.revealedClockIds).toEqual([]);
   });
 
   it("serves no reveal on reload after a turn that revealed one", async () => {

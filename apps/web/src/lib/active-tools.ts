@@ -83,14 +83,16 @@ const CORE_TOOLS = [
   // Cheap (~1ms, no LLM call). Agent calls this when it needs depth the
   // system prompt doesn't carry.
   "lookup_rule",
-  // Director state-tracking — the system prompt instructs calling these
-  // after meaningful beats (companion loyalty/mood shifts via
-  // `update_companion_state`; tension/spotlight via `update_pacing_state`
-  // in the pacing slab, system-prompt-state.ts). Both must stay in the
-  // active set or those instructions are dead text / a tool-call error at
-  // runtime. They are per-beat calls, not long-tail — dropping them from
-  // the hot set was reverted in #907 (the pacing instruction references
-  // the tool even when the frame action bar does not).
+  // Director state-tracking. `update_companion_state`: the companion-state
+  // slab of the system prompt (system-prompt-state.ts) instructs calling it
+  // when a loyalty trigger fires or loyalty/opinions shift, and RESOLVE
+  // offers it — dropping it makes that instruction dead text.
+  // `update_pacing_state`: a BOOKKEEPING_TOOLS entry, so RESOLVE never offers
+  // it (frames/executor.ts filters it out); it stays here because BOOKKEEP
+  // offers its tools only from the definitions registered from this active
+  // set (getToolDefinitionsForPhases → bookkeepOver in api-sdk-turn.ts).
+  // Without it here, BOOKKEEP can never record the turn's pacing. Dropping
+  // these from the hot set was reverted in #907.
   "update_companion_state",
   "update_pacing_state",
   // Skill loader — must be in CORE so the agent can satisfy
