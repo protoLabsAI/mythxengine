@@ -3,7 +3,9 @@
  *
  * Wraps the animation-only `PixelDialog` with a centered surface, overlay,
  * and shadcn-style subcomponents (DialogHeader/Title/Description/Body/Footer/Close).
- * Falls back to a plain div when reduced motion is requested or `motion="none"`.
+ * When reduced motion is requested or `motion="none"`, the overlay and surface
+ * still render as motion divs but animate opacity only (a plain fade, no
+ * scale/slide); with no motion runtime mounted they render as plain divs.
  *
  * A modal dialog always contains focus: while open, Tab/Shift+Tab cycle
  * inside the dialog (initial focus lands on `initialFocusRef` or the first
@@ -179,8 +181,14 @@ export const Dialog = React.forwardRef<HTMLDivElement, DialogProps>(
       open && closeOnEscape && onClose ? onClose : undefined
     );
 
+    // Like Escape, a click on the fading overlay of a closing (exiting)
+    // dialog no longer requests close. AnimatePresence renders the exiting
+    // overlay from its last open render, so its onClick closure still sees
+    // open=true — read the live value through a ref instead.
+    const openRef = React.useRef(open);
+    openRef.current = open;
     const handleOverlayClick = () => {
-      if (closeOnOverlayClick && onClose) onClose();
+      if (openRef.current && closeOnOverlayClick && onClose) onClose();
     };
 
     const composedClass = cn(dialogClassVariants({ variant, size, className }));

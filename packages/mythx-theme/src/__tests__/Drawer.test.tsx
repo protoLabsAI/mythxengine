@@ -342,3 +342,88 @@ describe("Drawer keeps its trap through the exit animation", () => {
     expect(getTrapStackDepth()).toBe(0);
   });
 });
+
+/*
+ * The overlay requests close only while the drawer is open: mid-exit it is
+ * still mounted (fading out), and a click on it must not call onClose again.
+ */
+function OverlayHarness({
+  open,
+  onClose,
+  closeOnOverlayClick,
+}: {
+  open: boolean;
+  onClose: () => void;
+  closeOnOverlayClick?: boolean;
+}) {
+  return (
+    <MotionRuntimeProvider runtime={heldExitRuntime}>
+      <Drawer
+        open={open}
+        onClose={onClose}
+        closeOnOverlayClick={closeOnOverlayClick}
+        aria-label="Inventory"
+      >
+        <DrawerBody>
+          <button type="button">First</button>
+        </DrawerBody>
+      </Drawer>
+    </MotionRuntimeProvider>
+  );
+}
+
+/** The overlay is the surface's previous sibling. */
+function getOverlay(): HTMLElement {
+  const overlay = screen.getByRole("dialog", { name: "Inventory" }).previousElementSibling;
+  if (!(overlay instanceof HTMLElement)) throw new Error("no overlay rendered");
+  return overlay;
+}
+
+describe("Drawer overlay click", () => {
+  afterEach(() => {
+    pendingExit = null;
+  });
+
+  it("calls onClose once when open (closeOnOverlayClick defaults to true)", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<OverlayHarness open onClose={onClose} />);
+    await user.click(getOverlay());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not call onClose with closeOnOverlayClick={false}", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<OverlayHarness open onClose={onClose} closeOnOverlayClick={false} />);
+    await user.click(getOverlay());
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("does not call onClose on a click while the drawer is exiting", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const view = render(<OverlayHarness open onClose={onClose} />);
+    view.rerender(<OverlayHarness open={false} onClose={onClose} />);
+    // Mid-exit: the overlay is still mounted.
+    expect(pendingExit).not.toBeNull();
+    await user.click(getOverlay());
+    expect(onClose).not.toHaveBeenCalled();
+    finishExit();
+    expect(screen.queryByRole("dialog", { name: "Inventory" })).toBeNull();
+  });
+
+  it("without a motion runtime, calls onClose once on an overlay click", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <Drawer open onClose={onClose} aria-label="Inventory">
+        <DrawerBody>
+          <button type="button">First</button>
+        </DrawerBody>
+      </Drawer>
+    );
+    await user.click(getOverlay());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
