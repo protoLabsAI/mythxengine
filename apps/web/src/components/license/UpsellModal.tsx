@@ -21,7 +21,7 @@
  * consistent across surfaces.
  */
 
-import { PixelDialog } from "@mythxengine/glyphkit/motion";
+import { Dialog } from "@mythxengine/glyphkit";
 import { UpsellTile, type GateId } from "./UpsellTile";
 
 export interface UpsellModalProps {
@@ -36,15 +36,18 @@ export interface UpsellModalProps {
 
 export function UpsellModal({ open, onClose, gate, title, body }: UpsellModalProps) {
   return (
-    <PixelDialog
+    <Dialog
       open={open}
       onClose={onClose}
       aria-label={title ?? "Upgrade required"}
-      variant="scale"
-      className="max-w-md"
+      motion="scale"
+      size="md"
+      variant="primary"
     >
-      <UpsellTile gate={gate} title={title} body={body} />
-    </PixelDialog>
+      {/* The Dialog surface draws the frame, so the tile drops its own
+          border to avoid a doubled edge. */}
+      <UpsellTile gate={gate} title={title} body={body} className="border-0" />
+    </Dialog>
   );
 }
 

@@ -10,7 +10,7 @@ import { render, screen, act } from "@testing-library/react";
 import { parseActivationDeepLink, LICENSE_DEEP_LINK_EVENT } from "../LicenseDeepLinkProvider";
 import { LicenseDeepLinkActivationHost } from "../LicenseDeepLinkActivationHost";
 
-// jsdom doesn't ship matchMedia; the modal's PixelDialog uses it via
+// jsdom doesn't ship matchMedia; the modal's GlyphKit Dialog uses it via
 // the reduced-motion hook. Stub for the duration of the suite.
 beforeEach(() => {
   if (typeof window !== "undefined" && !window.matchMedia) {

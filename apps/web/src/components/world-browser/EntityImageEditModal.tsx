@@ -2,9 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { PixelDialog } from "@mythxengine/glyphkit/motion";
-import { Icon, Spinner } from "@mythxengine/glyphkit";
-import { Button } from "@mythxengine/glyphkit";
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Icon,
+  Spinner,
+} from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import type { EntityType } from "@/lib/world-entities";
 import { isImageBearingType } from "./image-bearing-types";
@@ -265,36 +272,36 @@ export function EntityImageEditModal({
   const actionsDisabled = busy !== null;
 
   return (
-    <PixelDialog
+    <Dialog
       open={open}
       onClose={() => void handleClose()}
       aria-label={`Edit image — ${displayName}`}
-      variant="scale"
+      motion="scale"
+      size="lg"
       showOverlay
       closeOnOverlayClick={false}
-      className={cn("top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2", "w-full max-w-2xl mx-4")}
     >
-      <div className="bg-[var(--surface)] border-2 border-[var(--foreground-muted)]/30 rounded-none shadow-2xl">
-        {/* Header */}
-        <div className="px-4 py-3 border-b-2 border-[var(--foreground-muted)]/30 flex items-center justify-between">
-          <h2 className="font-pixel text-[length:var(--typo-heading)] uppercase tracking-wider text-[var(--foreground)] truncate">
-            Edit Image — {displayName}
-          </h2>
-          <button
-            onClick={() => void handleClose()}
-            disabled={actionsDisabled}
-            aria-label="Close"
-            className={cn(
-              "p-1 rounded-none text-[var(--foreground-muted)]",
-              "hover:text-[var(--foreground)] hover:bg-[var(--primary)]/10",
-              "disabled:opacity-50 disabled:cursor-not-allowed"
-            )}
-          >
-            <Icon name="ui-close" size="xs" />
-          </button>
-        </div>
+      {/* Header */}
+      <DialogHeader className="px-4 py-3 flex-row items-center justify-between">
+        <DialogTitle className="text-[length:var(--typo-heading)] uppercase tracking-wider truncate leading-normal">
+          Edit Image — {displayName}
+        </DialogTitle>
+        <button
+          onClick={() => void handleClose()}
+          disabled={actionsDisabled}
+          aria-label="Close"
+          className={cn(
+            "p-1 rounded-none text-[var(--foreground-muted)]",
+            "hover:text-[var(--foreground)] hover:bg-[var(--primary)]/10",
+            "disabled:opacity-50 disabled:cursor-not-allowed"
+          )}
+        >
+          <Icon name="ui-close" size="xs" />
+        </button>
+      </DialogHeader>
 
-        {/* Body — current vs preview side-by-side */}
+      {/* Body — current vs preview side-by-side, then the action row */}
+      <DialogBody className="p-0">
         <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <ImagePane
             label="Current"
@@ -354,37 +361,37 @@ export function EntityImageEditModal({
             </span>
           )}
         </div>
+      </DialogBody>
 
-        {/* Footer — discard / cancel / promote */}
-        <div className="px-4 py-3 border-t-2 border-[var(--foreground-muted)]/30 flex items-center justify-between bg-[var(--background)]/50">
-          <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] font-pixel">
-            {pending ? "Preview ready — accept to replace current" : "ESC to close"}
-          </span>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => void handleDiscard()}
-              disabled={actionsDisabled || !pending}
-              pixelFont
-            >
-              <Icon name="ui-trash" size="xs" className="mr-1" />
-              {busy === "discard" ? "Discarding..." : "Discard"}
-            </Button>
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => void handlePromote()}
-              disabled={actionsDisabled || !pending}
-              pixelFont
-            >
-              <Icon name="ui-check" size="xs" className="mr-1" />
-              {busy === "promote" ? "Approving..." : "Use This"}
-            </Button>
-          </div>
+      {/* Footer — discard / cancel / promote */}
+      <DialogFooter className="px-4 py-3 justify-between bg-[var(--background)]/50">
+        <span className="text-[length:var(--typo-label)] text-[var(--foreground-muted)] font-pixel">
+          {pending ? "Preview ready — accept to replace current" : "ESC to close"}
+        </span>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void handleDiscard()}
+            disabled={actionsDisabled || !pending}
+            pixelFont
+          >
+            <Icon name="ui-trash" size="xs" className="mr-1" />
+            {busy === "discard" ? "Discarding..." : "Discard"}
+          </Button>
+          <Button
+            variant="default"
+            size="sm"
+            onClick={() => void handlePromote()}
+            disabled={actionsDisabled || !pending}
+            pixelFont
+          >
+            <Icon name="ui-check" size="xs" className="mr-1" />
+            {busy === "promote" ? "Approving..." : "Use This"}
+          </Button>
         </div>
-      </div>
-    </PixelDialog>
+      </DialogFooter>
+    </Dialog>
   );
 }
 
