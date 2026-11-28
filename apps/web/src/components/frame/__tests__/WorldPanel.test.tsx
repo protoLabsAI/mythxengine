@@ -1,0 +1,208 @@
+// @vitest-environment jsdom
+/**
+ * WorldPanel clock reveal set piece (#579 part 3): a clock in
+ * `revealedClockIds` steps slide → name → doom → fill → settled on the live
+ * beat, and renders settled at once with reduced motion or without the live
+ * beat. Clocks that were already showing render as before.
+ */
+import React from "react";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import type { ClockSnapshot } from "@mythxengine/types";
+import { REVEAL_TIMING, revealDuration, WorldPanel } from "../WorldPanel";
+
+const RITUAL: ClockSnapshot = {
+  id: "c1",
+  name: "Cult Ritual",
+  segments: 6,
+  filled: 3,
+  type: "countdown",
+  doom: "The bell finishes its song",
+  paused: false,
+  playerVisible: true,
+};
+
+const OIL: ClockSnapshot = {
+  id: "c2",
+  name: "Lantern Oil",
+  segments: 8,
+  filled: 5,
+  type: "countdown",
+  paused: false,
+  playerVisible: true,
+};
+
+const CLOCKS = [OIL, RITUAL];
+
+function stubReducedMotion(matches: boolean) {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn((query: string) => ({
+      matches: query.includes("prefers-reduced-motion") ? matches : false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }))
+  );
+}
+
+const row = (id: string) => screen.getByTestId(`clock-row-${id}`);
+
+function advance(ms: number) {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("WorldPanel", () => {
+  it("renders every clock as a normal row with no reveal ids", () => {
+    render(<WorldPanel clocks={CLOCKS} location="Docks" animateReveal />);
+    for (const c of CLOCKS) {
+      const r = row(c.id);
+      expect(r.dataset.phase).toBe("settled");
+      expect(r).toHaveTextContent(`${c.name}${c.filled}/${c.segments}`);
+      expect(r.className).not.toContain("--warning");
+      expect(r.querySelector(".animate-pixel-fade-in")).toBeNull();
+      expect(r.getAttribute("title") ?? undefined).toBe(c.doom);
+    }
+    expect(screen.queryByTestId("clock-doom")).not.toBeInTheDocument();
+    expect(screen.queryByText(/revealed/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps the critical treatment on a normal row one stage from doom", () => {
+    render(<WorldPanel clocks={[{ ...OIL, filled: 7 }]} location={null} />);
+    expect(row(OIL.id).className).toContain("border-[var(--error)]");
+    expect(row(OIL.id)).toHaveTextContent(/one stage left/i);
+  });
+
+  it("steps a revealed clock slide → name → doom → fill → settled on the live beat", () => {
+    vi.useFakeTimers();
+    render(
+      <WorldPanel clocks={CLOCKS} location="Docks" revealedClockIds={[RITUAL.id]} animateReveal />
+    );
+    const r = row(RITUAL.id);
+    expect(r.dataset.phase).toBe("slide");
+    expect(r.className).toContain("border-[var(--warning)]");
+    expect(r).not.toHaveTextContent(RITUAL.name);
+
+    advance(REVEAL_TIMING.slide);
+    expect(r.dataset.phase).toBe("name");
+    expect(r).toHaveTextContent(RITUAL.name);
+    expect(screen.queryByTestId("clock-doom")).not.toBeInTheDocument();
+
+    advance(REVEAL_TIMING.name);
+    expect(r.dataset.phase).toBe("doom");
+    expect(screen.getByTestId("clock-doom")).toHaveTextContent(RITUAL.doom ?? "");
+    expect(screen.getByTestId("clock-doom").className).toContain("animate-pixel-fade-in");
+    expect(screen.getByTestId("clock-doom").className).toContain("text-[length:var(--typo-label)]");
+
+    advance(REVEAL_TIMING.doom);
+    expect(r.dataset.phase).toBe("fill");
+    expect(r.dataset.filled).toBe("1");
+    advance(REVEAL_TIMING.segment);
+    expect(r.dataset.filled).toBe("2");
+    advance(REVEAL_TIMING.segment);
+    expect(r.dataset.filled).toBe("3");
+    expect(r.className).toContain("border-[var(--warning)]");
+
+    advance(REVEAL_TIMING.settle);
+    expect(r.dataset.phase).toBe("settled");
+    expect(r.className).not.toContain("--warning");
+    expect(r.dataset.critical).toBe("false");
+    expect(r).toHaveTextContent(`${RITUAL.filled}/${RITUAL.segments}`);
+    expect(screen.queryByTestId("clock-doom")).not.toBeInTheDocument();
+    // The clock that was already showing never animated.
+    expect(row(OIL.id).dataset.phase).toBe("settled");
+    expect(screen.queryByText(/revealed/i)).not.toBeInTheDocument();
+  });
+
+  it("settles a revealed clock at its last stage into the critical treatment", () => {
+    vi.useFakeTimers();
+    const critical = { ...RITUAL, filled: RITUAL.segments - 1 };
+    render(
+      <WorldPanel
+        clocks={[critical]}
+        location={null}
+        revealedClockIds={[critical.id]}
+        animateReveal
+      />
+    );
+    expect(row(critical.id).dataset.critical).toBe("false");
+    advance(revealDuration(critical.filled));
+    expect(row(critical.id).dataset.phase).toBe("settled");
+    expect(row(critical.id).dataset.critical).toBe("true");
+    expect(row(critical.id).className).toContain("border-[var(--error)]");
+    expect(row(critical.id)).toHaveTextContent(/one stage left/i);
+  });
+
+  it("renders a revealed clock settled at once with reduced motion", () => {
+    stubReducedMotion(true);
+    render(
+      <WorldPanel clocks={CLOCKS} location={null} revealedClockIds={[RITUAL.id]} animateReveal />
+    );
+    const r = row(RITUAL.id);
+    expect(r.dataset.phase).toBe("settled");
+    expect(r).toHaveTextContent(`${RITUAL.name}${RITUAL.filled}/${RITUAL.segments}`);
+    expect(r.className).not.toContain("--warning");
+    expect(r.querySelector(".animate-pixel-fade-in")).toBeNull();
+  });
+
+  it("renders a revealed clock settled at once without the live beat", () => {
+    render(<WorldPanel clocks={CLOCKS} location={null} revealedClockIds={[RITUAL.id]} />);
+    const r = row(RITUAL.id);
+    expect(r.dataset.phase).toBe("settled");
+    expect(r).toHaveTextContent(`${RITUAL.filled}/${RITUAL.segments}`);
+    expect(r.className).not.toContain("--warning");
+  });
+
+  it("settles a reveal in progress when the live beat goes away (history paging)", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(
+      <WorldPanel clocks={CLOCKS} location={null} revealedClockIds={[RITUAL.id]} animateReveal />
+    );
+    expect(row(RITUAL.id).dataset.phase).toBe("slide");
+    rerender(
+      <WorldPanel
+        clocks={CLOCKS}
+        location={null}
+        revealedClockIds={[RITUAL.id]}
+        animateReveal={false}
+      />
+    );
+    expect(row(RITUAL.id).dataset.phase).toBe("settled");
+    // Back on the live beat: the reveal the player already saw does not replay.
+    rerender(
+      <WorldPanel clocks={CLOCKS} location={null} revealedClockIds={[RITUAL.id]} animateReveal />
+    );
+    expect(row(RITUAL.id).dataset.phase).toBe("settled");
+    advance(revealDuration(RITUAL.filled));
+    expect(row(RITUAL.id).dataset.phase).toBe("settled");
+  });
+
+  it("does not replay a reveal after paging to a past turn and back", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(
+      <WorldPanel clocks={CLOCKS} location={null} revealedClockIds={[RITUAL.id]} animateReveal />
+    );
+    advance(revealDuration(RITUAL.filled));
+    // A past turn: the clock shows as a normal row.
+    rerender(<WorldPanel clocks={CLOCKS} location={null} revealedClockIds={[]} />);
+    expect(row(RITUAL.id).dataset.phase).toBe("settled");
+    // Back to the live turn.
+    rerender(
+      <WorldPanel clocks={CLOCKS} location={null} revealedClockIds={[RITUAL.id]} animateReveal />
+    );
+    expect(row(RITUAL.id).dataset.phase).toBe("settled");
+  });
+});
