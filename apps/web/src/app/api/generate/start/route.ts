@@ -70,11 +70,13 @@ const StartRequestSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const db = getDb(DB_PATH);
-  const gate = await requireLicenseOrQuota(request, "generate_new_world", { db });
-  if (gate instanceof NextResponse) return gate;
-
   try {
+    // Inside the structured try so a throw opening the db or running the
+    // gate gets the same correlation-id log + generic 500 as the rest.
+    const db = getDb(DB_PATH);
+    const gate = await requireLicenseOrQuota(request, "generate_new_world", { db });
+    if (gate instanceof NextResponse) return gate;
+
     let body: unknown;
     try {
       body = await request.json();
