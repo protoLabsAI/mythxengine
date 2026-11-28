@@ -397,6 +397,30 @@ export const AWAITING_STAKES: FrameAwaiting = {
   traumaCertain: false,
 };
 
+/** A desperate roll Wren (8/9 stress) cannot survive badly: trauma is certain. */
+export const AWAITING_STAKES_TRAUMA: FrameAwaiting = {
+  kind: "stakes_confirm",
+  decisionId: "dec-stakes-2",
+  actorId: "pc-2",
+  attempt: "Leap the gap to the bell tower",
+  stakes: { position: "desperate", effect: "standard", ability: "GRACE", difficulty: "hard" },
+  testLabel: "GRACE · DC 14",
+  traumaCertain: true,
+};
+
+/**
+ * Stakes with no position or effect: only the ability and difficulty are
+ * known, and no testLabel, so the chips render the test line on their own.
+ */
+export const AWAITING_STAKES_TEST_ONLY: FrameAwaiting = {
+  kind: "stakes_confirm",
+  decisionId: "dec-stakes-3",
+  actorId: "pc-1",
+  attempt: "Read the sigils scratched into the grate",
+  stakes: { ability: "WIT", difficulty: "hard" },
+  traumaCertain: false,
+};
+
 export const AWAITING_PUSH: FrameAwaiting = {
   kind: "push",
   decisionId: "dec-push-1",
