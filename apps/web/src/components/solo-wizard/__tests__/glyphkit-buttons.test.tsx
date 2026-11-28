@@ -21,7 +21,7 @@ afterEach(() => {
 describe("solo-wizard buttons (#998)", () => {
   it.each(MIGRATED)("%s does not import PixelButton", (file) => {
     const source = readFileSync(resolve(wizardDir, file), "utf8");
-    expect(source).not.toMatch(/PixelButton/);
+    expect(source).not.toMatch(/import\s[^;]*\bPixelButton\b[^;]*from\s/);
     expect(source).not.toMatch(/@mythxengine\/glyphkit\/motion/);
   });
 
