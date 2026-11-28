@@ -28,6 +28,18 @@ vi.mock("@/contexts/EventBusContext", () => ({
   }),
 }));
 
+// The reel's beats as FrameSurface last received them. Beat art is not drawn
+// in the reel, so a beat's image slot is only observable here.
+const surface = vi.hoisted(() => ({ beats: undefined as GameFrame[] | undefined }));
+vi.mock("@/components/frame", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/frame")>();
+  function FrameSurface(props: React.ComponentProps<typeof actual.FrameSurface>) {
+    surface.beats = props.beats;
+    return <actual.FrameSurface {...props} />;
+  }
+  return { ...actual, FrameSurface };
+});
+
 /** Deliver a server event on the session chat channel, as the WS bridge does. */
 function emit(type: string, payload: unknown) {
   const channel = `session:${route.sessionId}:chat`;
@@ -90,6 +102,7 @@ beforeEach(() => {
   bus.reconnect.mockReset();
   window.sessionStorage.clear();
   window.localStorage.clear();
+  surface.beats = undefined;
 });
 afterEach(() => {
   cleanup();
@@ -1145,6 +1158,42 @@ function resumedTurn() {
     requestId: "decision",
   });
 }
+
+it("settles a beat's pending art to none at the deadline when no art event arrives", async () => {
+  vi.useFakeTimers();
+  const narration = frame(3, {
+    id: "frame-3-narration",
+    beatKind: "narration",
+    narration: "The rope holds.",
+  });
+  const outcome = outcomeBeat(3, 1, "The rope frays.", {
+    image: { url: null, status: "pending" },
+  });
+  mockServer(frame(2), () => response({ frame: narration, beats: [outcome, narration] }));
+  await act(async () => {
+    render(<FramePlayPage />);
+  });
+  const input = screen.getByRole("textbox");
+  fireEvent.change(input, { target: { value: "Climb" } });
+  await act(async () => {
+    fireEvent.keyDown(input, { key: "Enter" });
+  });
+  const beatImage = () => surface.beats?.find((b) => b.id === outcome.id)?.image;
+  expect(beatImage()).toEqual({ url: null, status: "pending" });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(SCENE_ART_PENDING_TIMEOUT_MS - 1);
+  });
+  expect(beatImage()).toEqual({ url: null, status: "pending" });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+  });
+  expect(beatImage()).toEqual({ url: null, status: "none" });
+  // A lapsed beat is never an error: nothing is announced and play goes on.
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.queryByText(/ERROR|FAILED/i)).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toBeEnabled();
+  expect(screen.getByText("The rope frays.")).toBeInTheDocument();
+});
 
 /** A beat's text, in the stacked reel (not its screen-reader announcement). */
 async function expectBeat(text: string) {
