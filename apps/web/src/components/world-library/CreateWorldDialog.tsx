@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import {
   Alert,
+  Button,
   Dialog,
   DialogBody,
   DialogFooter,
@@ -11,7 +12,6 @@ import {
   Field,
   Icon,
 } from "@mythxengine/glyphkit";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
 import { cn } from "@/lib/utils";
 import { pixelSurface } from "@/lib/styles";
 
@@ -188,23 +188,23 @@ export function CreateWorldDialog({ open, onClose, onCreated }: CreateWorldDialo
         </DialogBody>
 
         <DialogFooter className="mx-6 mt-5 px-0 pt-4 pb-6 border-t border-(--foreground-muted)/20">
-          <PixelButton
+          <Button
             onClick={handleClose}
             type="button"
             disabled={busy}
             variant="pixel"
-            className="px-4 py-1.5 font-pixel text-[10px]"
+            className="px-4 py-1.5 font-pixel text-[length:var(--typo-label)]"
           >
             Cancel
-          </PixelButton>
-          <PixelButton
+          </Button>
+          <Button
             type="submit"
             disabled={busy || name.trim().length === 0}
             variant="pixel"
-            className="px-4 py-1.5 font-pixel text-[10px] bg-(--primary) text-(--primary-foreground)"
+            className="px-4 py-1.5 font-pixel text-[length:var(--typo-label)]"
           >
             {busy ? "Creating..." : "Create World"}
-          </PixelButton>
+          </Button>
         </DialogFooter>
       </form>
     </Dialog>

@@ -16,8 +16,14 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
-import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "@mythxengine/glyphkit";
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@mythxengine/glyphkit";
 import { LicenseError } from "@mythxengine/license-kit";
 import { activateLicense } from "@/hooks/useLicense";
 import { cn } from "@/lib/utils";
@@ -213,33 +219,33 @@ export function LicenseActivationModal({
       {status.kind !== "success" && (
         <DialogFooter>
           {showDemoEscape && (
-            <PixelButton
+            <Button
               variant="ghost"
               onClick={onClose}
               disabled={status.kind === "verifying"}
-              className="px-3 py-1.5 font-pixel text-[length:var(--typo-body)]"
+              className="px-3 py-1.5 font-pixel"
             >
               Try the demo
-            </PixelButton>
+            </Button>
           )}
           {!showDemoEscape && (
-            <PixelButton
+            <Button
               variant="ghost"
               onClick={onClose}
               disabled={status.kind === "verifying"}
-              className="px-3 py-1.5 font-pixel text-[length:var(--typo-body)]"
+              className="px-3 py-1.5 font-pixel"
             >
               Cancel
-            </PixelButton>
+            </Button>
           )}
-          <PixelButton
+          <Button
             variant="pixel"
             onClick={() => void submit()}
             disabled={status.kind === "verifying"}
-            className="px-4 py-1.5 font-pixel text-[length:var(--typo-body)]"
+            className="px-4 py-1.5 font-pixel"
           >
             {status.kind === "verifying" ? "Verifying…" : "Activate"}
-          </PixelButton>
+          </Button>
         </DialogFooter>
       )}
     </Dialog>
@@ -300,13 +306,13 @@ function SuccessPanel({ info, onClose }: { info: ActivatedInfo; onClose: () => v
         </p>
       </div>
       <div className="flex justify-end">
-        <PixelButton
+        <Button
           variant="pixel"
           onClick={onClose}
-          className="px-4 py-1.5 font-pixel text-[length:var(--typo-body)]"
+          className="px-4 py-1.5 font-pixel"
         >
           Continue
-        </PixelButton>
+        </Button>
       </div>
     </div>
   );
