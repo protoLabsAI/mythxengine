@@ -8,12 +8,15 @@
  */
 
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import * as React from "react";
 import { Popover } from "../components/Popover.js";
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 function Harness({
   onOpenChange,
@@ -197,5 +200,53 @@ describe("Popover — focus management (non-modal)", () => {
     await user.click(outside);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(outside);
+  });
+});
+
+describe("Popover — document listeners and onOpenChange (#1139)", () => {
+  function popoverListenerCalls(spy: { mock: { calls: unknown[][] } }) {
+    return spy.mock.calls.filter(([type]) => type === "mousedown" || type === "keydown").length;
+  }
+
+  function renderOpen(onOpenChange: (open: boolean) => void) {
+    return (
+      <div>
+        <button type="button">outside</button>
+        <Popover
+          open
+          onOpenChange={(next) => onOpenChange(next)}
+          trigger={<button type="button">filters</button>}
+          aria-label="Filters"
+        >
+          <button type="button">inside</button>
+        </Popover>
+      </div>
+    );
+  }
+
+  it("does not re-subscribe on re-render with a new inline onOpenChange, and calls the latest one", () => {
+    const addSpy = vi.spyOn(document, "addEventListener");
+    const first = vi.fn();
+    const { rerender } = render(renderOpen(first));
+    const initial = popoverListenerCalls(addSpy);
+    expect(initial).toBe(2);
+
+    const handlers = [vi.fn(), vi.fn(), vi.fn()];
+    for (const handler of handlers) rerender(renderOpen(handler));
+    expect(popoverListenerCalls(addSpy)).toBe(initial);
+
+    const latest = handlers[handlers.length - 1]!;
+    fireEvent.mouseDown(screen.getByRole("button", { name: "outside" }));
+    expect(latest).toHaveBeenCalledWith(false);
+
+    // Escape with focus outside the popover goes through the document listener.
+    const outside = screen.getByRole("button", { name: "outside" });
+    outside.focus();
+    fireEvent.keyDown(outside, { key: "Escape" });
+    expect(latest).toHaveBeenCalledTimes(2);
+    expect(latest).toHaveBeenLastCalledWith(false);
+
+    expect(first).not.toHaveBeenCalled();
+    for (const stale of handlers.slice(0, -1)) expect(stale).not.toHaveBeenCalled();
   });
 });

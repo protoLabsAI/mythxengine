@@ -19,7 +19,8 @@
 
 import * as React from "react";
 
-const FOCUSABLE_SELECTOR = [
+/** Tabbable-candidate selector, shared with the non-modal Popover. Internal — not in the package barrel. */
+export const FOCUSABLE_SELECTOR = [
   "a[href]",
   "button:not([disabled])",
   "input:not([disabled])",
