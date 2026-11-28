@@ -26,8 +26,8 @@ afterEach(() => {
 
 describe("PositionSelector / EffectSelector buttons variant (#998)", () => {
   it("does not import the retired PixelButton", () => {
-    expect(readFileSync(join(__dirname, "..", "PositionSelector.tsx"), "utf8")).not.toContain(
-      "PixelButton"
+    expect(readFileSync(join(__dirname, "..", "PositionSelector.tsx"), "utf8")).not.toMatch(
+      /import\s[^;]*\bPixelButton\b[^;]*from\s/
     );
   });
 

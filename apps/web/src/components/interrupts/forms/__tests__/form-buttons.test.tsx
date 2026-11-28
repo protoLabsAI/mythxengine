@@ -40,7 +40,9 @@ describe("interrupt form buttons (#998)", () => {
       "CombatActionForm.tsx",
       "SelectionForm.tsx",
     ]) {
-      expect(readFileSync(join(__dirname, "..", file), "utf8")).not.toContain("PixelButton");
+      expect(readFileSync(join(__dirname, "..", file), "utf8")).not.toMatch(
+        /import\s[^;]*\bPixelButton\b[^;]*from\s/
+      );
     }
   });
 

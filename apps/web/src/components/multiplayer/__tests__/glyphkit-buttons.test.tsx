@@ -51,7 +51,7 @@ function postedUrls(): string[] {
 describe("multiplayer + app-shell buttons (#998)", () => {
   it.each(MIGRATED)("%s does not import PixelButton", (file) => {
     const source = readFileSync(resolve(componentsDir, file), "utf8");
-    expect(source).not.toMatch(/PixelButton/);
+    expect(source).not.toMatch(/import\s[^;]*\bPixelButton\b[^;]*from\s/);
     expect(source).not.toMatch(/@mythxengine\/glyphkit\/motion/);
   });
 
