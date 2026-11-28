@@ -246,6 +246,31 @@ describe("resolutionsOf — the RESIST window (#578)", () => {
       party
     );
     expect(r?.resistable).toEqual({ severity: "4 harm — Dock Ganger", damage: 4 });
+    // The offer is the defender's: the attack result carries no characterId (#1026)
+    expect(r?.actorId).toBe("char:kez");
+  });
+
+  it("keeps a party member's own attack on its actorId — no resist, no defender override", () => {
+    const r = resolutionOf(
+      [
+        {
+          toolName: "attack",
+          output: {
+            outcome: "success",
+            summary: "Kez guts the ganger",
+            result: {
+              attacker: "Kez",
+              defender: "Dock Ganger",
+              damage: 4,
+              roll: { natural: 15, total: 18 },
+            },
+          },
+        },
+      ],
+      party
+    );
+    expect(r?.resistable).toBeUndefined();
+    expect(r?.actorId).toBeUndefined();
   });
 
   it("counts a graze as resistable harm", () => {

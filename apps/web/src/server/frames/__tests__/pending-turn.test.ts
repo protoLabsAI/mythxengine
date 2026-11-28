@@ -282,6 +282,44 @@ describe("a turn that ends RESOLVE on a decision pauses at DECIDE", () => {
     expect(await lockIsFree()).toBe(true);
   });
 
+  it("pauses on an enemy attack that hits a party member: a resist for the defender (#1026)", async () => {
+    // Shape 2: the attack result names attacker/defender, no characterId —
+    // the RESIST still belongs to the defender's roster id.
+    scriptedModel([
+      loadCombat,
+      {
+        call: {
+          name: "start_combat",
+          input: {
+            sessionId,
+            characterIds: ["hero"],
+            enemies: [{ id: "bandit", name: "Bandit", attacks: ["Hook (1d6)"] }],
+          },
+        },
+      },
+      { call: { name: "roll_initiative", input: { sessionId } } },
+      { call: { name: "attack", input: { sessionId, attackerId: "bandit", defenderId: "hero" } } },
+      {},
+    ]);
+    const { frame, beats, requestId, ledger } = await playTurn("Hold the line");
+
+    expect(beats.map((b) => b.beatKind)).toEqual(["outcome"]);
+    expect(frame.resolution?.resistable?.severity).toMatch(/harm — Bandit$/);
+    expect(frame.resolution?.actorId).toBe("hero");
+    expect(frame.awaiting).toMatchObject({ kind: "resist", actorId: "hero" });
+
+    const pending = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+    expect(pending.awaiting).toMatchObject({ kind: "resist", actorId: "hero" });
+    expect(pending.toolResults.map((r) => r.toolName)).toEqual([
+      "load_skill",
+      "start_combat",
+      "roll_initiative",
+      "attack",
+    ]);
+    expect((await ledger.get(requestId))?.status).toBe("completed");
+    expect(await lockIsFree()).toBe(true);
+  });
+
   it("narrates as usual when the last roll offers nothing", async () => {
     scriptedModel([roll("easy"), {}, { text: "The lock gives." }]);
     const { frame, beats } = await playTurn("Pick the lock");
