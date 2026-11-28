@@ -11,14 +11,6 @@ export { HPBar, HPBarSimple, type HPBarProps } from "./HPBar";
 // Dice rolling
 export { DiceDisplay, DiceRollInline, type DiceDisplayProps } from "./DiceDisplay";
 
-// Status conditions
-export {
-  ConditionBadge,
-  ConditionList,
-  type ConditionBadgeProps,
-  type ConditionListProps,
-} from "./ConditionBadge";
-
 // Combat tracker
 export { CombatStatus, CombatStatusCompact, type CombatStatusProps } from "./CombatStatus";
 
@@ -42,16 +34,6 @@ export {
   type StressControlProps,
   type StressTracker,
 } from "./StressBar";
-
-// Outcome display (three-tier resolution)
-export {
-  PositionBadge,
-  EffectBadge,
-  PositionEffectBadge,
-  type PositionBadgeProps,
-  type EffectBadgeProps,
-  type PositionEffectBadgeProps,
-} from "./OutcomeBadge";
 
 // Re-export types from @mythxengine/types
 export type { OutcomeType, Position, EffectLevel } from "@mythxengine/types";
