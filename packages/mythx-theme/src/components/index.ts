@@ -225,3 +225,14 @@ export { useReducedMotion, getReducedMotionPreference } from "../motion/hooks/us
 // so docked non-modal surfaces (the frame's DecisionPanel) contain Tab on the
 // same stack instead of growing a second trap.
 export { useFocusTrap } from "./focus-trap.js";
+export {
+  ItemSlot,
+  ITEM_SLOT_RARITIES,
+  ITEM_SLOT_RARITY_TOKENS,
+  ITEM_SLOT_RARITY_BORDER_CLASSES,
+  itemSlotAccessibleName,
+  type ItemSlotProps,
+  type ItemSlotItem,
+  type ItemSlotRarity,
+  type ItemSlotSize,
+} from "./ItemSlot.js";
