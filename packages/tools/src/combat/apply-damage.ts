@@ -19,7 +19,7 @@ import { sufferDamage, type WoundTaken } from "../health/suffer-damage.js";
 export const ApplyDamageInputSchema = z.object({
   sessionId: z.string().describe("Session ID"),
   targetId: z.string().describe("Target combatant ID"),
-  amount: z.coerce.number().nonnegative().describe("Damage amount (must be >= 0)"),
+  amount: z.coerce.number().int().nonnegative().describe("Damage amount (must be >= 0)"),
   wounds: z.coerce
     .number()
     .int()

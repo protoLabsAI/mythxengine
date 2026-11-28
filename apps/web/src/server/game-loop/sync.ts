@@ -90,6 +90,23 @@ interface RawSessionState {
 // ============================================================================
 
 /**
+ * Read a character's or enemy's HP pair for the snapshot. A missing max
+ * falls back to `maxHp`, then to the current HP (as `start_combat`
+ * defaults maxHp to hp) with a floor of 10, so a missing max never
+ * reports hp above maxHp — the frame's party and enemy schemas reject
+ * that (#1215).
+ */
+export function readHp(char: Pick<RawCharacter, "hp" | "maxHp"> | undefined): {
+  hp: number;
+  maxHp: number;
+} {
+  const raw = char?.hp;
+  const hp = (typeof raw === "object" ? raw.current : raw) ?? 0;
+  const max = typeof raw === "object" ? raw.max : undefined;
+  return { hp, maxHp: max ?? char?.maxHp ?? Math.max(hp, 10) };
+}
+
+/**
  * Build a GameSnapshot from the current persisted session state.
  * Returns null if the session does not exist.
  *
@@ -114,7 +131,7 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
     // are GM-only; clients filter via getVisibleState)
     const allCharacters = Object.values(state.characters ?? {});
     const characters = allCharacters.map((char) => {
-      const hpValue = typeof char.hp === "object" ? char.hp : { current: char.hp, max: char.maxHp };
+      const { hp, maxHp } = readHp(char);
       // Stress + trauma flow through to the HUD via `character.stress`
       // and `character.trauma`. Without this, the snapshot's optional
       // fields are always undefined and the StressBar / TraumaBadge
@@ -139,8 +156,8 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
       return {
         id: char.id,
         name: char.name,
-        hp: hpValue?.current ?? 0,
-        maxHp: hpValue?.max ?? char.maxHp ?? 10,
+        hp,
+        maxHp,
         conditions: (char.conditions ?? []).map((c) => (typeof c === "string" ? c : c.name)),
         isPlayer: Object.values(state.players ?? {}).some((p) => p.characterId === char.id),
         ...(stress ? { stress } : {}),
@@ -158,9 +175,7 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
           combatants: (sessionCombat.turnOrder ?? []).map((id: string, index: number) => {
             const char = state.characters?.[id] ?? state.enemies?.[id];
             const isEnemy = id in (state.enemies ?? {});
-            const hpValue = char?.hp;
-            const hp = typeof hpValue === "object" ? (hpValue?.current ?? 0) : (hpValue ?? 0);
-            const maxHp = typeof hpValue === "object" ? (hpValue?.max ?? 10) : (char?.maxHp ?? 10);
+            const { hp, maxHp } = readHp(char);
             return {
               id,
               name: char?.name ?? id,
