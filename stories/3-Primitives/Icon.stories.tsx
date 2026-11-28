@@ -100,6 +100,79 @@ export const Sizes: Story = {
   },
 };
 
+const ITEM_SIZES: IconSize[] = ["xs", "md"];
+
+/**
+ * Item glyphs (#863 prototypes C, D) — every registered `item` icon at
+ * xs (16px, inventory-row scale) and md (32px, slot scale). Driven by the
+ * registry, so a new item icon shows up here without touching this story.
+ */
+export const Items: Story = {
+  render: () => {
+    const ids = getIconIdsByCategory("item");
+    return (
+      <div
+        data-testid="icon-items"
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill, minmax(112px, 1fr))",
+          gap: 8,
+          maxWidth: 900,
+        }}
+      >
+        {ids.map((id) => (
+          <figure
+            key={id}
+            data-testid={`item-card-${id}`}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 6,
+              margin: 0,
+              padding: 8,
+              border: "1px solid color-mix(in srgb, var(--foreground-muted) 25%, transparent)",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "flex-end", gap: 12 }}>
+              {ITEM_SIZES.map((size) => (
+                <Icon key={size} name={id} size={size} aria-label={`${id}-${size}`} />
+              ))}
+            </div>
+            <figcaption>
+              <code
+                style={{
+                  fontSize: "var(--typo-label, 11px)",
+                  opacity: 0.7,
+                  wordBreak: "break-all",
+                }}
+              >
+                {id}
+              </code>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const ids = getIconIdsByCategory("item");
+    await expect(ids.length).toBeGreaterThan(0);
+    const grid = canvas.getByTestId("icon-items");
+    await expect(grid.querySelectorAll(".pixel-icon")).toHaveLength(ids.length * ITEM_SIZES.length);
+    for (const id of ids) {
+      const xs = canvas.getByLabelText(`${id}-xs`);
+      const md = canvas.getByLabelText(`${id}-md`);
+      await expect(xs).toHaveStyle({ width: "16px" });
+      await expect(md).toHaveStyle({ width: "32px" });
+      // Item icons resolve to pixel SVGs, not the emoji/"?" fallback.
+      await expect(md.querySelector("svg")).not.toBeNull();
+      await expect(canvas.getByTestId(`item-card-${id}`).textContent).toContain(id);
+    }
+  },
+};
+
 export const EmojiFallback: Story = {
   args: { name: "condition-poisoned", size: "lg" },
   play: async ({ canvasElement }) => {
