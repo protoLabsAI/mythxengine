@@ -490,6 +490,41 @@ describe("runOnSessionStart — clock priming", () => {
   });
 });
 
+describe("runOnSessionStart — stageless clocks (#1221)", () => {
+  it("does not prime a clock with no stages", async () => {
+    const session = createSession("s1");
+    const pack = {
+      locations: { tavern: { name: "Tavern" } },
+      situations: {
+        "sit-empty": {
+          id: "sit-empty",
+          name: "Empty Clock",
+          status: "active" as const,
+          locations: { primary: ["tavern"] },
+          clock: { ...clockStub("c-empty", "empty clock"), stages: [] },
+        },
+        "sit-real": {
+          id: "sit-real",
+          name: "Real Clock",
+          status: "active" as const,
+          locations: { primary: ["tavern"] },
+          clock: clockStub("c-real", "real clock"),
+        },
+      },
+    };
+    const { ctx, sessions } = createCtx({ session, worldPack: pack });
+
+    const result = await runOnSessionStart(ctx, { worldPackId: "pack-1" });
+
+    expect(result.ran).toBe(true);
+    const r = result as OnSessionStartRanResult;
+    expect(r.startedClocks.map((c) => c.clockId)).toEqual(["c-real"]);
+    const saved = sessions.get("s1")!;
+    expect(saved.activeClocks?.map((c) => c.clockId)).toEqual(["c-real"]);
+    expect(saved.activeClocks?.every((c) => c.totalStages >= 1)).toBe(true);
+  });
+});
+
 describe("runOnSessionStart — negative paths", () => {
   it("returns no-pc when the session has no characters", async () => {
     const session = createSession("s1", { characters: {} });

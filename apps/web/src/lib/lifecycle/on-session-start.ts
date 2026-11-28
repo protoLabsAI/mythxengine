@@ -384,7 +384,9 @@ function buildActiveClock(
   gameTime: SessionState["gameTime"]
 ): ActiveClock | null {
   const clock = situation.clock;
-  if (!clock) return null;
+  // A stageless clock has nothing to tick toward and would project as a
+  // 0-segment clock the snapshot rejects (#1221) — don't prime it.
+  if (!clock || clock.stages.length === 0) return null;
   return {
     clockId: clock.id,
     situationId,

@@ -174,6 +174,27 @@ describe("start_situation_clock — playerVisible default", () => {
   });
 });
 
+describe("start_situation_clock — stageless clocks (#1221)", () => {
+  it("refuses a clock with no stages instead of starting a 0-segment clock", async () => {
+    const session = makeSessionWithSituation("s1");
+    const situations = (
+      session.generation as unknown as {
+        generatedContent: { situations: Array<{ clock: { stages: unknown[] } }> };
+      }
+    ).generatedContent.situations;
+    situations[0].clock.stages = [];
+    const { ctx, sessions } = makeCtx(session);
+
+    await expect(
+      startSituationClockTool.handler(
+        StartSituationClockInputSchema.parse({ sessionId: "s1", situationId: "sit-1" }),
+        ctx
+      )
+    ).rejects.toThrow(/has no stages/);
+    expect(sessions.get("s1")?.activeClocks ?? []).toHaveLength(0);
+  });
+});
+
 describe("reveal_clock", () => {
   it("flips playerVisible on, persists, and emits CLOCK_REVEALED", async () => {
     const session = makeSession("s1", { activeClocks: [makeClock()] });
