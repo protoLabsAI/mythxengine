@@ -40,7 +40,7 @@ interface RoleConfig {
  */
 export const RPG_ROLE_DEFAULTS: Record<RPGAgentRole, RoleConfig> = {
   orchestrator: {
-    category: "smart",
+    category: "creative",
     temperature: 0.7,
     description: "Main GM narrative generation and session flow",
   },
@@ -78,6 +78,11 @@ export const RPG_ROLE_DEFAULTS: Record<RPGAgentRole, RoleConfig> = {
     category: "fast",
     temperature: 0.75,
     description: "Short in-between atmospheric beats and open prompts",
+  },
+  "gm-narrator": {
+    category: "fast",
+    temperature: 0.8,
+    description: "Frame turn NARRATE prose",
   },
 };
 

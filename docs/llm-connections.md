@@ -69,13 +69,17 @@ fallback (the project's hardcoded `claude-haiku-4-5` / `claude-opus-4-6`
 
 Each tier has a hint underneath explaining which roles default to it:
 
-- **fast** — `player-researcher`. Quick lookups, low cost.
-- **smart** — `orchestrator` (main GM), `ai-player` (companions). Maximum capability.
-- **creative** — `world-generator`, `scene-framer`, `combat-narrator`, `deep-roleplay`. Higher-temperature creative work.
+- **fast** — `gm-narrator` (frame turn NARRATE prose), `player-researcher`,
+  `ai-player`, `deep-roleplay`, `combat-narrator`, `scene-framer`,
+  `ambient-narrator`. Quick responses, low cost.
+- **smart** — no role defaults here; point a role at it with a role override.
+  Maximum capability.
+- **creative** — `orchestrator` (frame turn RESOLVE: flow, mechanics, tool
+  calls), `world-generator`.
 
 ### Role overrides
 
-Toggle **Show role overrides** to expose seven dropdowns, one per role.
+Toggle **Show role overrides** to expose one dropdown per role.
 Default for each role is "inherit" (use the tier dropdown above).
 
 Use a role override when you want one role to break from its tier — for

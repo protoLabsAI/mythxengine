@@ -40,6 +40,7 @@ export const RPG_AGENT_ROLES = Object.freeze([
   "combat-narrator",
   "scene-framer",
   "ambient-narrator",
+  "gm-narrator",
 ] as const);
 export type RPGAgentRole = (typeof RPG_AGENT_ROLES)[number];
 export const RPGAgentRoleSchema = z.enum(RPG_AGENT_ROLES);
@@ -63,10 +64,15 @@ export function isRPGAgentRole(value: string): value is RPGAgentRole {
  * downstream consumer can't accidentally clobber a role's tier.
  */
 const roleToTierMap = {
-  orchestrator: "smart",
+  // The orchestrator is the frame turn's RESOLVE call (flow + mechanics +
+  // tool calls). It runs on the creative tier (Sonnet-class): the smart
+  // tier (Opus-class) cost 4-9 s per model call and made turns too slow
+  // (#863 latency). Users can still point it at the smart tier via
+  // assignment.roles in connections config.
+  orchestrator: "creative",
   "player-researcher": "fast",
   "world-generator": "creative",
-  // Narration roles default to fast so the smart orchestrator (the
+  // Narration roles default to fast so the orchestrator (the
   // coordinator doing flow + mechanics + tool calls) stays free for
   // its tool-routing work while a separate fast model handles prose.
   // Users with a stronger creative tier configured can still override
@@ -83,6 +89,10 @@ const roleToTierMap = {
   "combat-narrator": "fast",
   "scene-framer": "fast",
   "ambient-narrator": "fast",
+  // gm-narrator writes the frame turn's NARRATE prose after the
+  // orchestrator has resolved the turn. Prose is the latency-critical
+  // path to first visible text, so it runs on the fast tier (#863).
+  "gm-narrator": "fast",
 } as const satisfies Record<RPGAgentRole, TierName>;
 
 export const ROLE_TO_TIER: Readonly<Record<RPGAgentRole, TierName>> = Object.freeze(roleToTierMap);

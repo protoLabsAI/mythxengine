@@ -58,8 +58,14 @@ describe("connections-resolver", () => {
       // No connections-config, no llm-config.json discoverable
       const result = resolveModelForRole("orchestrator");
       expect(result.providerKind).toBe("anthropic");
-      expect(result.modelId).toContain("opus");
+      expect(result.modelId).toBe("claude-sonnet-4-6");
       expect(["legacy-config", "fallback-default"]).toContain(result.source);
+    });
+
+    it("falls back to fast tier model for gm-narrator", () => {
+      const result = resolveModelForRole("gm-narrator");
+      expect(result.providerKind).toBe("anthropic");
+      expect(result.modelId).toBe("claude-haiku-4-5");
     });
 
     it("falls back to fast tier model for player-researcher", () => {
@@ -85,7 +91,7 @@ describe("connections-resolver", () => {
         legacyPath,
         JSON.stringify({
           tiers: {
-            smart: {
+            creative: {
               provider: "openai-compatible",
               model: "llama-3.3-70b",
               baseUrl: "https://gateway.example/v1",
@@ -109,7 +115,7 @@ describe("connections-resolver", () => {
   // -------------------------------------------------------------------------
 
   describe("step 2 (user tier assignment)", () => {
-    it("resolves smart tier through a user connection", () => {
+    it("resolves creative tier through a user connection", () => {
       saveConnectionsConfig(
         ConnectionsConfigSchema.parse({
           connections: [
@@ -123,7 +129,7 @@ describe("connections-resolver", () => {
             },
           ],
           assignment: {
-            tiers: { smart: { connectionId: "c1", modelId: "claude-opus-4-7" } },
+            tiers: { creative: { connectionId: "c1", modelId: "claude-opus-4-7" } },
             roles: {},
           },
         })
@@ -151,7 +157,7 @@ describe("connections-resolver", () => {
             },
           ],
           assignment: {
-            tiers: { smart: { connectionId: "c1", modelId: "claude-opus-4-7" } },
+            tiers: { creative: { connectionId: "c1", modelId: "claude-opus-4-7" } },
             roles: {},
           },
         })
@@ -262,7 +268,7 @@ describe("connections-resolver", () => {
             },
           ],
           assignment: {
-            tiers: { smart: { connectionId: "claude-oauth", modelId: "claude-opus-4-7" } },
+            tiers: { creative: { connectionId: "claude-oauth", modelId: "claude-opus-4-7" } },
             roles: {},
           },
         })
@@ -395,7 +401,7 @@ describe("connections-resolver", () => {
             },
           ],
           assignment: {
-            tiers: { smart: { connectionId: "ref-only", modelId: "claude-opus-4-7" } },
+            tiers: { creative: { connectionId: "ref-only", modelId: "claude-opus-4-7" } },
             roles: {},
           },
         })
@@ -450,7 +456,7 @@ describe("connections-resolver", () => {
             },
           ],
           assignment: {
-            tiers: { smart: { connectionId: "c1", modelId: "claude-opus-4-7" } },
+            tiers: { creative: { connectionId: "c1", modelId: "claude-opus-4-7" } },
             roles: {},
           },
         })
