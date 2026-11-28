@@ -17,8 +17,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { PixelButton } from "@mythxengine/glyphkit/motion";
-import { Dialog, Icon } from "@mythxengine/glyphkit";
+import { Button, Dialog, Icon } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { useConfigReady } from "@/hooks/use-config-ready";
 import { useSettingsHotkey } from "./SettingsHotkeyProvider";
@@ -99,8 +98,10 @@ export function ConfigSetupGate({ requires, children }: ConfigSetupGateProps) {
         </div>
 
         <div className="flex items-center justify-end gap-2 mt-2">
-          <PixelButton
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               // `router.back()` is a no-op on a fresh tab / deep
               // link with no prior history, which would leave the
@@ -119,9 +120,11 @@ export function ConfigSetupGate({ requires, children }: ConfigSetupGateProps) {
             )}
           >
             Go back
-          </PixelButton>
-          <PixelButton
+          </Button>
+          <Button
             type="button"
+            variant="default"
+            size="sm"
             onClick={() => openSettings(copy.settingsTab)}
             className={cn(
               "px-3 py-1.5 font-pixel text-[length:var(--typo-label)] uppercase tracking-wider",
@@ -130,7 +133,7 @@ export function ConfigSetupGate({ requires, children }: ConfigSetupGateProps) {
             )}
           >
             Open settings
-          </PixelButton>
+          </Button>
         </div>
       </div>
     </Dialog>

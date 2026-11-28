@@ -6,6 +6,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { ConfirmationForm } from "../ConfirmationForm";
 import { PlayerActionForm } from "../PlayerActionForm";
+import { SelectionForm } from "../SelectionForm";
+import { CombatActionForm } from "../CombatActionForm";
 import type { InterruptRequest } from "../../types";
 
 beforeEach(() => {
@@ -31,8 +33,13 @@ function interrupt(overrides: Partial<InterruptRequest> = {}): InterruptRequest 
 }
 
 describe("interrupt form buttons (#998)", () => {
-  it("neither form imports the retired PixelButton", () => {
-    for (const file of ["ConfirmationForm.tsx", "PlayerActionForm.tsx"]) {
+  it("no interrupt form imports the retired PixelButton", () => {
+    for (const file of [
+      "ConfirmationForm.tsx",
+      "PlayerActionForm.tsx",
+      "CombatActionForm.tsx",
+      "SelectionForm.tsx",
+    ]) {
       expect(readFileSync(join(__dirname, "..", file), "utf8")).not.toContain("PixelButton");
     }
   });
@@ -95,5 +102,74 @@ describe("interrupt form buttons (#998)", () => {
     fireEvent.click(cancel);
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("SelectionForm: every button has an explicit type and a choice submits", () => {
+    const onSubmit = vi.fn();
+    const onCancel = vi.fn();
+    const onFormSubmit = vi.fn((event: Event) => event.preventDefault());
+    const { container } = render(
+      <form>
+        <SelectionForm
+          interrupt={interrupt({
+            type: "SELECTION",
+            context: {
+              options: [
+                { id: "left", label: "Take the left fork" },
+                { id: "right", label: "Take the right fork" },
+              ],
+            },
+          })}
+          onSubmit={onSubmit}
+          onCancel={onCancel}
+        />
+      </form>
+    );
+    container.querySelector("form")?.addEventListener("submit", onFormSubmit);
+
+    for (const button of screen.getAllByRole("button")) {
+      expect(button).toHaveAttribute("type", "button");
+    }
+
+    const select = screen.getByRole("button", { name: "Select" });
+    expect(select).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /Take the right fork/ }));
+    expect(select).toBeEnabled();
+    fireEvent.click(select);
+    expect(onSubmit).toHaveBeenCalledWith({
+      selectedId: "right",
+      selectedLabel: "Take the right fork",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onFormSubmit).not.toHaveBeenCalled();
+  });
+
+  it("CombatActionForm: Execute is disabled until an action is picked, then submits", () => {
+    const onSubmit = vi.fn();
+    const onCancel = vi.fn();
+    render(
+      <CombatActionForm
+        interrupt={interrupt({ type: "CHOOSE_COMBAT_ACTION" })}
+        onSubmit={onSubmit}
+        onCancel={onCancel}
+      />
+    );
+
+    const execute = screen.getByRole("button", { name: "Execute Action" });
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(execute).toHaveAttribute("type", "button");
+    expect(cancel).toHaveAttribute("type", "button");
+    expect(execute).toBeDisabled();
+
+    fireEvent.click(screen.getByText("Defend"));
+    expect(execute).toBeEnabled();
+    fireEvent.click(execute);
+    expect(onSubmit).toHaveBeenCalledWith({ action: "defend", target: undefined });
+
+    fireEvent.click(cancel);
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });
