@@ -233,7 +233,7 @@ export function startGameplayEventSink(opts: SinkOptions): GameplayEventSink {
   // dice + gm specifically were missing pre-#418/#421 — DICE_ROLLED and
   // CLOCK_TICKED were in TYPE_MAP but never reached the sink because the
   // emitters fire on `:dice` / `:gm` channels respectively, not state.
-  // `character` was missing the same way until #1153: STRESS_CHANGED (and
+  // `character` was missing the same way until #1156 (issue #1153): STRESS_CHANGED (and
   // its meta.causedBy turn id) never reached the corpus.
   const subscriptions = [
     psubscribe("session:*:state", handler),
