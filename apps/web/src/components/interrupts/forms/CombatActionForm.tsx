@@ -154,7 +154,7 @@ export function CombatActionForm({ interrupt, onSubmit, onCancel }: InterruptFor
           variant="destructive"
           disabled={!selectedAction}
           onClick={handleSubmit}
-          className="px-4 py-2 bg-[var(--error)] text-[var(--foreground)]"
+          className="px-4 py-2"
         >
           Execute Action
         </Button>
