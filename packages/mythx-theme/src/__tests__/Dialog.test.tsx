@@ -4,12 +4,20 @@
  * Since #1146 the dialog stays mounted through its exit animation
  * (useExitPresence), so a click on the fading overlay must not call onClose
  * a second time — the same guard Escape already has.
+ * Also: accessible naming from DialogTitle, and DialogClose.
  */
 
+import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { Dialog, DialogBody, DialogHeader, DialogTitle } from "../components/Dialog.js";
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogHeader,
+  DialogTitle,
+} from "../components/Dialog.js";
 import { MotionRuntimeProvider } from "../motion-runtime/index.js";
 import { finishExit, getPendingExit, heldExitRuntime, resetPendingExit } from "./motion-harness.js";
 
@@ -162,5 +170,70 @@ describe("Dialog accessible name", () => {
   it("a DialogTitle outside a Dialog renders without a generated id", () => {
     render(<DialogTitle>Loose title</DialogTitle>);
     expect(screen.getByRole("heading", { name: "Loose title" }).hasAttribute("id")).toBe(false);
+  });
+});
+
+describe("DialogClose", () => {
+  function ControlledDialog({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
+    const [open, setOpen] = React.useState(true);
+    const setOpenAndReport = (next: boolean) => {
+      setOpen(next);
+      onOpenChange(next);
+    };
+    return (
+      <MotionRuntimeProvider runtime={heldExitRuntime}>
+        <Dialog open={open} onClose={() => setOpenAndReport(false)}>
+          <DialogHeader>
+            <DialogTitle>Confirm action</DialogTitle>
+            <DialogClose onClose={() => setOpenAndReport(false)} />
+          </DialogHeader>
+          <DialogBody>
+            <button type="button">First</button>
+          </DialogBody>
+        </Dialog>
+      </MotionRuntimeProvider>
+    );
+  }
+
+  it("renders as a button with an accessible name", () => {
+    render(<ControlledDialog onOpenChange={() => {}} />);
+    const close = screen.getByRole("button", { name: "Close dialog" });
+    expect(close.tagName).toBe("BUTTON");
+    expect(close.getAttribute("type")).toBe("button");
+  });
+
+  it("an explicit aria-label overrides the default name", () => {
+    render(
+      <Dialog open onClose={() => {}} aria-label="Confirm">
+        <DialogClose aria-label="Dismiss" />
+      </Dialog>
+    );
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Close dialog" })).toBeNull();
+  });
+
+  it("clicking it closes the dialog via onOpenChange(false)", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(<ControlledDialog onOpenChange={onOpenChange} />);
+    await user.click(screen.getByRole("button", { name: "Close dialog" }));
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    // The surface stays mounted through its exit animation, then unmounts.
+    expect(getPendingExit()).not.toBeNull();
+    finishExit();
+    expect(screen.queryByRole("dialog", { name: "Confirm action" })).toBeNull();
+  });
+
+  it("runs the caller's onClick before onClose", async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    render(
+      <Dialog open onClose={() => {}} aria-label="Confirm">
+        <DialogClose onClick={() => calls.push("click")} onClose={() => calls.push("close")} />
+      </Dialog>
+    );
+    await user.click(screen.getByRole("button", { name: "Close dialog" }));
+    expect(calls).toEqual(["click", "close"]);
   });
 });
