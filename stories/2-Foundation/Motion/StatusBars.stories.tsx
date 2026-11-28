@@ -397,6 +397,120 @@ export const CostPreviewReducedMotion: Story = {
 };
 
 /**
+ * Load meter (#863 prototype C) — carried load as segments, no numbers.
+ * `capacity` draws the capacity mark; `meter` makes the bar an ARIA meter
+ * ("10 of 14").
+ */
+export const LoadMeter: Story = {
+  render: () => (
+    <div>
+      <div style={labelStyle}>LOAD</div>
+      <div style={{ color: "var(--foreground)" }}>
+        <PixelSegmentBar value={10} max={14} capacity={14} meter={{ label: "Load" }} gap={2} />
+      </div>
+    </div>
+  ),
+};
+
+/**
+ * Load meter with the selected item's weight previewed. Pick an item: a
+ * preview that would cross the capacity mark spills past it in `--error`
+ * (`data-preview-overflow="true"`).
+ */
+export const LoadMeterWithPreview: Story = {
+  render: () => {
+    const items = [
+      { name: "ROPE", weight: 1 },
+      { name: "SHIELD", weight: 3 },
+      { name: "ANVIL", weight: 6 },
+    ];
+    const [selected, setSelected] = useState(0);
+    const item = items[selected]!;
+    return (
+      <div>
+        <div style={labelStyle}>LOAD · {item.name}</div>
+        <div style={{ color: "var(--foreground)", marginBottom: "16px" }}>
+          <PixelSegmentBar
+            value={11}
+            max={14}
+            capacity={14}
+            preview={item.weight}
+            meter={{ label: "Load" }}
+            gap={2}
+          />
+        </div>
+        <div style={{ display: "flex", gap: "8px" }}>
+          {items.map((it, i) => (
+            <button
+              key={it.name}
+              type="button"
+              onClick={() => setSelected(i)}
+              style={{
+                padding: "8px 12px",
+                fontFamily: "var(--font-pixel)",
+                fontSize: "10px",
+                border: "4px solid var(--foreground)",
+                backgroundColor: selected === i ? "var(--primary)" : "var(--surface)",
+                cursor: "pointer",
+              }}
+            >
+              {it.name}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  },
+};
+
+/**
+ * Over capacity — segments past the mark are hatched `--error` and the
+ * root carries `data-over-capacity="true"`; the meter reads
+ * "Over-encumbered, 16 of 14".
+ */
+export const LoadMeterOverCapacity: Story = {
+  render: () => (
+    <div>
+      <div style={{ ...labelStyle, color: "var(--error)" }}>LOAD · OVER-ENCUMBERED</div>
+      <div style={{ color: "var(--foreground)" }}>
+        <PixelSegmentBar value={16} max={14} capacity={14} meter={{ label: "Load" }} gap={2} />
+      </div>
+    </div>
+  ),
+};
+
+/**
+ * Load meter under prefers-reduced-motion. The over-capacity hatch is a
+ * static pattern, so nothing changes; the preview stops flashing and keeps
+ * its dashed outline. Turn on reduced motion in your OS to compare.
+ */
+export const LoadMeterReducedMotion: Story = {
+  render: () => (
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      <div>
+        <div style={labelStyle}>LOAD · SHIELD (STATIC)</div>
+        <div style={{ color: "var(--foreground)" }}>
+          <PixelSegmentBar
+            value={11}
+            max={14}
+            capacity={14}
+            preview={3}
+            meter={{ label: "Load" }}
+            gap={2}
+          />
+        </div>
+      </div>
+      <div>
+        <div style={{ ...labelStyle, color: "var(--error)" }}>LOAD · OVER-ENCUMBERED (STATIC)</div>
+        <div style={{ color: "var(--foreground)" }}>
+          <PixelSegmentBar value={16} max={14} capacity={14} meter={{ label: "Load" }} gap={2} />
+        </div>
+      </div>
+    </div>
+  ),
+};
+
+/**
  * Animated progress loading
  */
 export const LoadingProgress: Story = {

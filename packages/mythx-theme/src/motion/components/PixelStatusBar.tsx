@@ -174,6 +174,11 @@ export interface PixelSegmentRenderProps {
    * overflow ("trauma certain") state.
    */
   previewOverflow: boolean;
+  /**
+   * Segment is filled and sits past `capacity` (load meter only) — the
+   * over-encumbered spill. Always false without `capacity`.
+   */
+  overCapacity: boolean;
 }
 
 /**
@@ -191,6 +196,22 @@ export interface PixelSegmentBarProps {
    * `--error`. Omit (or pass 0) for a plain bar.
    */
   preview?: number;
+  /**
+   * Load meter: the carrying limit. When set the bar renders
+   * max(value, capacity) segments (more if a preview runs past both), draws
+   * a capacity mark after segment `capacity`, paints filled segments past it
+   * in a hatched `--error` style and sets `data-over-capacity="true"` on the
+   * root when value > capacity. A preview past `capacity` is an overflow.
+   * Omit for a plain bar — markup is unchanged.
+   */
+  capacity?: number;
+  /**
+   * Expose the bar as an ARIA meter: `role="meter"`, `aria-label`,
+   * `aria-valuemin=0`, `aria-valuemax` (capacity ?? max), `aria-valuenow`
+   * and `aria-valuetext` ("N of C", or "Over-encumbered, N of C" past
+   * capacity). Omit for no role.
+   */
+  meter?: { label: string };
   /** Segment render function */
   renderSegment?: (props: PixelSegmentRenderProps) => React.ReactNode;
   /** Gap between segments */
@@ -214,29 +235,68 @@ const segmentPreviewVariants: Variants = {
   },
 };
 
+/** Static hatch for segments past capacity — no motion, so nothing to reduce. */
+const overCapacityHatch =
+  "repeating-linear-gradient(45deg, var(--error) 0 2px, transparent 2px 4px)";
+
 export function PixelSegmentBar({
   value,
   max,
   preview,
+  capacity,
+  meter,
   renderSegment,
   gap = 4,
   className,
 }: PixelSegmentBarProps) {
   const shouldReduceMotion = useReducedMotion();
+  const safeCapacity =
+    capacity !== undefined && Number.isFinite(capacity) ? Math.max(0, Math.floor(capacity)) : null;
+  const hasCapacity = safeCapacity !== null;
   // Clamp max to non-negative to prevent Array.from errors
   const safeMax = Math.max(0, max);
-  const safeValue = Math.max(0, Math.min(value, safeMax));
   const safePreview =
     preview !== undefined && Number.isFinite(preview) ? Math.max(0, Math.floor(preview)) : 0;
   const hasPreview = safePreview > 0;
-  const previewOverflow = hasPreview && safeValue + safePreview > safeMax;
-  const previewEnd = Math.min(safeMax, safeValue + safePreview);
-  const segments = Array.from({ length: safeMax }, (_, i) => ({
+  // A load meter never clips: value (and a preview) past capacity spill
+  // beyond the mark instead of being capped at `max`.
+  const safeValue = hasCapacity
+    ? Math.max(0, Number.isFinite(value) ? Math.floor(value) : 0)
+    : Math.max(0, Math.min(value, safeMax));
+  const total = hasCapacity ? Math.max(safeValue + safePreview, safeCapacity) : safeMax;
+  const limit = hasCapacity ? safeCapacity : safeMax;
+  const overCapacity = hasCapacity && safeValue > safeCapacity;
+  const previewOverflow = hasPreview && safeValue + safePreview > limit;
+  const previewEnd = Math.min(total, safeValue + safePreview);
+  const segments = Array.from({ length: total }, (_, i) => ({
     filled: i < safeValue,
     preview: i >= safeValue && i < previewEnd,
+    overCapacity: hasCapacity && i < safeValue && i >= safeCapacity,
   }));
 
-  const defaultSegment = ({ filled, index, preview: isPreview }: PixelSegmentRenderProps) => {
+  const defaultSegment = ({
+    filled,
+    index,
+    preview: isPreview,
+    overCapacity: isOver,
+  }: PixelSegmentRenderProps) => {
+    if (isOver) {
+      return (
+        <motion.div
+          key={index}
+          data-over-capacity="true"
+          variants={shouldReduceMotion ? undefined : statusBarVariantPresets.segment}
+          animate={shouldReduceMotion ? undefined : "filled"}
+          style={{
+            width: "16px",
+            height: "16px",
+            backgroundColor: "transparent",
+            backgroundImage: overCapacityHatch,
+            border: "2px solid var(--error)",
+          }}
+        />
+      );
+    }
     if (isPreview) {
       const previewColor = previewOverflow ? "var(--error)" : "var(--warning)";
       return (
@@ -270,6 +330,21 @@ export function PixelSegmentBar({
     );
   };
 
+  const meterValueText = `${overCapacity ? "Over-encumbered, " : ""}${safeValue} of ${limit}`;
+
+  const capacityMark = (
+    <div
+      key="capacity-mark"
+      data-capacity-mark="true"
+      aria-hidden="true"
+      style={{
+        width: "var(--border-medium, 2px)",
+        alignSelf: "stretch",
+        backgroundColor: "var(--foreground-secondary)",
+      }}
+    />
+  );
+
   return (
     <div
       className={className}
@@ -281,15 +356,37 @@ export function PixelSegmentBar({
         "data-preview-count": String(safePreview),
         "data-preview-overflow": String(previewOverflow),
       })}
+      {...(hasCapacity && {
+        "data-capacity": String(safeCapacity),
+        "data-over-capacity": String(overCapacity),
+      })}
+      {...(meter && {
+        role: "meter",
+        "aria-label": meter.label,
+        "aria-valuemin": 0,
+        "aria-valuemax": limit,
+        "aria-valuenow": safeValue,
+        "aria-valuetext": meterValueText,
+      })}
     >
-      {segments.map(({ filled, preview: isPreview }, index) => {
+      {hasCapacity && safeCapacity === 0 && capacityMark}
+      {segments.map(({ filled, preview: isPreview, overCapacity: isOver }, index) => {
         const segmentProps: PixelSegmentRenderProps = {
           filled,
           index,
           preview: isPreview,
           previewOverflow: isPreview && previewOverflow,
+          overCapacity: isOver,
         };
-        return renderSegment ? renderSegment(segmentProps) : defaultSegment(segmentProps);
+        const segment = renderSegment ? renderSegment(segmentProps) : defaultSegment(segmentProps);
+        return hasCapacity && index === safeCapacity - 1 ? (
+          <React.Fragment key={index}>
+            {segment}
+            {capacityMark}
+          </React.Fragment>
+        ) : (
+          segment
+        );
       })}
     </div>
   );
