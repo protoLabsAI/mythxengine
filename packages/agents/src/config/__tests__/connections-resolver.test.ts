@@ -3,7 +3,7 @@
  * and synthetic-Connection bridging from the legacy llm-config.json shape.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mkdtempSync, writeFileSync, rmSync, statSync } from "fs";
 import { tmpdir } from "os";
 import { dirname, join, resolve } from "path";
@@ -13,6 +13,7 @@ import {
   resolveModelForRole,
   resetConnectionsCache,
   resetOAuthTokenCache,
+  resetFallbackWarnings,
   saveConnectionsConfig,
   loadConnectionsConfig,
 } from "../connections-resolver.js";
@@ -57,12 +58,56 @@ describe("connections-resolver", () => {
   // -------------------------------------------------------------------------
 
   describe("step 4 (hardcoded fallback)", () => {
+    beforeEach(() => {
+      // Seal the cwd candidate too, so a stray llm-config.json in the
+      // directory vitest runs from can't satisfy step 3.
+      vi.spyOn(process, "cwd").mockReturnValue(dataDir);
+      resetFallbackWarnings();
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      resetFallbackWarnings();
+    });
+
     it("falls back to FALLBACK_TIERS for orchestrator with no config anywhere", () => {
       // No connections-config, no llm-config.json discoverable
       const result = resolveModelForRole("orchestrator");
       expect(result.providerKind).toBe("anthropic");
       expect(result.modelId).toBe("claude-sonnet-4-6");
-      expect(["legacy-config", "fallback-default"]).toContain(result.source);
+      expect(result.source).toBe("fallback-default");
+    });
+
+    it("warns once per role when falling back", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      resolveModelForRole("orchestrator");
+      resolveModelForRole("orchestrator");
+      resolveModelForRole("gm-narrator");
+
+      const fallbackWarnings = warn.mock.calls
+        .map((args) => String(args[0]))
+        .filter((msg) => msg.startsWith("[connections] No config found"));
+      expect(fallbackWarnings).toHaveLength(2);
+      expect(fallbackWarnings[0]).toContain("role=orchestrator");
+      expect(fallbackWarnings[1]).toContain("role=gm-narrator");
+    });
+
+    it("falls back when llm-config.json exists but covers neither the role nor its tier", () => {
+      const legacyPath = join(dataDir, "legacy.json");
+      writeFileSync(
+        legacyPath,
+        JSON.stringify({
+          tiers: { fast: { provider: "anthropic", model: "claude-haiku-4-5" } },
+        })
+      );
+      process.env.RPG_LLM_CONFIG = legacyPath;
+      resetConfigCache();
+
+      // orchestrator sits on the creative tier, which the file doesn't cover
+      const result = resolveModelForRole("orchestrator");
+      expect(result.source).toBe("fallback-default");
+      expect(result.modelId).toBe("claude-sonnet-4-6");
     });
 
     it("falls back to fast tier model for gm-narrator", () => {
@@ -109,6 +154,22 @@ describe("connections-resolver", () => {
       expect(result.providerKind).toBe("openai-compatible");
       expect(result.modelId).toBe("llama-3.3-70b");
       expect(result.baseUrl).toBe("https://gateway.example/v1");
+      expect(result.source).toBe("legacy-config");
+    });
+
+    it("resolves a role override from llm-config.json with no tier entry", () => {
+      const legacyPath = join(dataDir, "legacy.json");
+      writeFileSync(
+        legacyPath,
+        JSON.stringify({
+          roles: { orchestrator: { provider: "anthropic", model: "claude-opus-4-6" } },
+        })
+      );
+      process.env.RPG_LLM_CONFIG = legacyPath;
+      resetConfigCache();
+
+      const result = resolveModelForRole("orchestrator");
+      expect(result.modelId).toBe("claude-opus-4-6");
       expect(result.source).toBe("legacy-config");
     });
   });

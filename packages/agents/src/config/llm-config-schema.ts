@@ -149,6 +149,36 @@ export function resetConfigCache(): void {
 // ---------------------------------------------------------------------------
 
 /**
+ * Finds the TierConfig llm-config.json supplies for a role and category,
+ * or `undefined` when the file is absent or covers neither.
+ *
+ * Priority:
+ * 1. Config role override
+ * 2. Config tier
+ *
+ * Unlike `resolveTierConfig`, this never substitutes FALLBACK_TIERS, so a
+ * caller can tell "configured" apart from "nothing matched" (the
+ * connections resolver needs that to reach its own fallback step).
+ */
+export function findConfiguredTierConfig(
+  role: string,
+  category: string,
+  configPath?: string
+): TierConfig | undefined {
+  const config = loadLLMConfig(configPath);
+
+  // 1. Role override in config
+  const roleOverride = config?.roles?.[role];
+  if (roleOverride) {
+    return roleOverride;
+  }
+
+  // 2. Tier from config
+  const tierKey = category as "fast" | "smart" | "creative";
+  return config?.tiers?.[tierKey];
+}
+
+/**
  * Resolves TierConfig for a given role and category.
  *
  * Priority:
@@ -157,20 +187,13 @@ export function resetConfigCache(): void {
  * 3. Fallback tier
  */
 export function resolveTierConfig(role: string, category: string, configPath?: string): TierConfig {
-  const config = loadLLMConfig(configPath);
-
-  // 1. Role override in config
-  if (config?.roles?.[role]) {
-    return config.roles[role];
-  }
-
-  // 2. Tier from config
-  const tierKey = category as "fast" | "smart" | "creative";
-  if (config?.tiers?.[tierKey]) {
-    return config.tiers[tierKey]!;
+  const configured = findConfiguredTierConfig(role, category, configPath);
+  if (configured) {
+    return configured;
   }
 
   // 3. Fallback
+  const tierKey = category as "fast" | "smart" | "creative";
   return FALLBACK_TIERS[tierKey] ?? FALLBACK_TIERS.smart;
 }
 
