@@ -95,9 +95,9 @@ export interface HostGMTurnRequest {
    * BOOKKEEP (#863 latency, part 3): after NARRATE has streamed, one more
    * tool-only call records the turn with `bookkeep.toolNames` (the next
    * actions, pacing, notes, time). Its text is never streamed. A failure or
-   * abort there never fails the turn: the result carries no `bookkeeping`
-   * steps and the host falls back. Skipped on a paused turn. Absent: no
-   * BOOKKEEP call.
+   * abort there never fails the turn: the result's `bookkeeping` keeps only
+   * the steps whose tools already ran (#1187), and the host falls back for
+   * the rest. Skipped on a paused turn. Absent: no BOOKKEEP call.
    */
   bookkeep?: HostGMBookkeepSpec;
 }
@@ -118,7 +118,11 @@ export interface HostGMTurnResult {
   toolsUsed: string[];
   /** RESOLVE ended on a decision (`pauseAfterResolve`); NARRATE did not run. */
   paused?: boolean;
-  /** BOOKKEEP's steps, when it ran and succeeded; separate from RESOLVE's `steps`. */
+  /**
+   * BOOKKEEP's steps, when it ran; separate from RESOLVE's `steps`. On a
+   * BOOKKEEP that failed or aborted partway, the steps whose tools already
+   * ran (their results are persisted, so the frame must read them).
+   */
   bookkeeping?: HostGMTurnStep[];
 }
 
@@ -146,8 +150,9 @@ export interface HostGMNarrateResult {
 /**
  * BOOKKEEP on its own, for a turn resumed after a DECIDE pause: `messages`
  * is the same canonical record NARRATE read, and `narration` what it wrote.
- * Unlike `run`, this call throws on failure; the host decides what a failed
- * BOOKKEEP means (a resumed turn still commits).
+ * Unlike `run`, a failure is reported to the host, which decides what it
+ * means (a resumed turn still commits): a failure partway resolves with the
+ * steps that already ran plus `error`; the call may also throw.
  */
 export interface HostGMBookkeepRequest {
   system: HostGMTurnSystem;
@@ -157,13 +162,17 @@ export interface HostGMBookkeepRequest {
   tools: readonly DispatchableSharedTool[];
   bookkeep: HostGMBookkeepSpec;
   toolContext: ToolContext;
+  /** Durable host-owned dispatch, as on `run`; every BOOKKEEP tool goes through it. */
   executeTool?: HostGMTurnToolExecutor;
   signal?: AbortSignal;
   turn?: number;
 }
 
 export interface HostGMBookkeepResult {
+  /** The steps that ran — all of them, or those before `error`. */
   steps: HostGMTurnStep[];
+  /** Set when BOOKKEEP failed or aborted partway; `steps` still hold what ran. */
+  error?: unknown;
 }
 
 export interface HostGMTurnPort {

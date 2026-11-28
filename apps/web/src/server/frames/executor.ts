@@ -124,7 +124,7 @@ export interface FrameTurnOptions {
 /** What resuming a paused turn needs beyond the turn's own options. */
 export type ResumePendingTurnOptions = Pick<
   FrameTurnOptions,
-  "turnPort" | "signal" | "writeFence" | "requestId"
+  "turnPort" | "signal" | "writeFence" | "requestId" | "executeTool"
 >;
 
 export interface ToolResultLike {
@@ -1165,8 +1165,9 @@ export async function runFrameTurn(
       })
     );
     const { steps, narration, finishReason, outcome } = turnResult;
-    // BOOKKEEP's steps (none on a paused turn, a port without it, or a
-    // failed BOOKKEEP — then the frame keeps the fallback actions).
+    // BOOKKEEP's steps (none on a paused turn or a port without it; on a
+    // failed BOOKKEEP, the steps that ran before the failure — the frame
+    // keeps their results and the fallback actions fill in the rest).
     const bookkeeping = turnResult.paused ? [] : (turnResult.bookkeeping ?? []);
     const toolsUsed = [
       ...turnResult.toolsUsed,
@@ -1540,13 +1541,14 @@ export async function resumePendingTurn(
     );
 
     // ── BOOKKEEP (after the resumed NARRATE) ─────────────────────────
-    // Same contract as an unpaused turn: the prose is already out, and a
-    // failed or aborted BOOKKEEP commits the turn with the fallback actions.
+    // Same contract as an unpaused turn: the prose is already out, its tools
+    // go through the request ledger, and a failed or aborted BOOKKEEP commits
+    // the turn with the results of the steps that ran plus the fallbacks.
     const bookkept: ToolResultLike[] = [];
     const bookkeepPort = turnPort.bookkeep?.bind(turnPort);
     if (bookkeepPort) {
       try {
-        const { steps: bookkeepSteps } = await turnSpan.runInContext(() =>
+        const { steps: bookkeepSteps, error } = await turnSpan.runInContext(() =>
           bookkeepPort({
             system: { stable: stableSystem, perTurn: perTurnSystem },
             messages,
@@ -1557,11 +1559,13 @@ export async function resumePendingTurn(
               prompt: buildBookkeepPrompt({ positionEffect: fitd.positionEffect }),
             },
             toolContext: ctx,
+            ...(options.executeTool ? { executeTool: options.executeTool } : {}),
             signal: options.signal,
             turn,
           })
         );
         bookkept.push(...resultsOf(bookkeepSteps));
+        if (error !== undefined) logBookkeepFailure(sessionId, options.signal, error);
       } catch (err) {
         logBookkeepFailure(sessionId, options.signal, err);
       }

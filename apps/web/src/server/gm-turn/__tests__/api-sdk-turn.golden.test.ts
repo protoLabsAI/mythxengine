@@ -1002,3 +1002,94 @@ describe("separate RESOLVE and NARRATE models (#863 latency)", () => {
     expect(result.narration).toBe("The pick slips.");
   });
 });
+
+describe("the standalone narrate port method (resume after DECIDE, #1187)", () => {
+  const narrateRequest = (
+    streamed: string[],
+    overrides: { signal?: AbortSignal; onFlush?: () => void } = {}
+  ) => ({
+    system: { stable: "STABLE pinned rules", perTurn: "PER-TURN snapshot" },
+    messages: [
+      { role: "user" as const, content: "Pick the lock" },
+      { role: "assistant" as const, content: "[resolved this turn] - roll_test: failure" },
+    ],
+    toolContext: { sessionId: "session-owned" } as ToolContext,
+    signal: overrides.signal,
+    stream: {
+      delta: (chunk: string) => streamed.push(chunk),
+      flush: overrides.onFlush ?? (() => {}),
+    },
+    turn: 3,
+  });
+
+  it("streams one tool-disabled call over the record plus the NARRATE prompt", async () => {
+    const model = scriptedModel([
+      { text: "  The pick slips; the tumblers hold.", finishReason: "length" },
+    ]);
+    const abort = new AbortController();
+    const streamed: string[] = [];
+
+    const result = await createApiSdkGMTurnPort({ resolve: model, narrate: model }).narrate!(
+      narrateRequest(streamed, { signal: abort.signal })
+    );
+
+    // Leading whitespace is trimmed from the first delta; the prose is the narration.
+    expect(streamed.join("")).toBe("The pick slips; the tumblers hold.");
+    expect(result).toEqual({
+      narration: "The pick slips; the tumblers hold.",
+      finishReason: "length",
+    });
+    expect(model.doStreamCalls).toHaveLength(1);
+    const call = model.doStreamCalls[0];
+    // No tools registered at all on resume: there is nothing to call.
+    expect(call.tools ?? []).toEqual([]);
+    expect(call.abortSignal).toBe(abort.signal);
+    // Two system blocks (stable carries the cache marker), the record, then
+    // the NARRATE prompt last, carrying the one message breakpoint.
+    expect(call.prompt.map((message) => message.role)).toEqual([
+      "system",
+      "system",
+      "user",
+      "assistant",
+      "user",
+    ]);
+    expect(call.prompt[0]).toMatchObject({ content: "STABLE pinned rules" });
+    expect(cacheControlOf(call.prompt[0])).toEqual({ type: "ephemeral" });
+    expect(call.prompt[1]).toMatchObject({ content: "PER-TURN snapshot" });
+    expect(cacheControlOf(call.prompt[1])).toBeUndefined();
+    expect(call.prompt.at(-1)).toMatchObject({
+      role: "user",
+      content: [{ type: "text", text: NARRATE_PROMPT }],
+    });
+    expect(countCacheBreakpoints(call.prompt)).toBe(2);
+  });
+
+  it("makes no provider call when the request is already aborted", async () => {
+    const model = scriptedModel([]);
+    const abort = new AbortController();
+    abort.abort(new Error("player left"));
+
+    await expect(
+      createApiSdkGMTurnPort({ resolve: model, narrate: model }).narrate!(
+        narrateRequest([], { signal: abort.signal })
+      )
+    ).rejects.toThrow("player left");
+    expect(model.doStreamCalls).toHaveLength(0);
+  });
+
+  it("rejects on a provider stream error after flushing what streamed", async () => {
+    const model = scriptedModel([
+      { text: "The pick", error: new Error("Synthetic NARRATE failure") },
+    ]);
+    const streamed: string[] = [];
+    let flushes = 0;
+
+    await expect(
+      createApiSdkGMTurnPort({ resolve: model, narrate: model }).narrate!(
+        narrateRequest(streamed, { onFlush: () => (flushes += 1) })
+      )
+    ).rejects.toThrow("Synthetic NARRATE failure");
+    expect(streamed.join("")).toBe("The pick");
+    expect(flushes).toBeGreaterThan(0);
+  });
+});

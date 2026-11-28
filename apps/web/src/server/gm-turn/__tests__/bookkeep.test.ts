@@ -306,7 +306,35 @@ describe("BOOKKEEP on the API SDK port", () => {
     expect(result.bookkeeping).toBeUndefined();
   });
 
-  it("runs alone for a resumed turn, over the record and the narration, and throws on failure", async () => {
+  it("keeps the steps that ran when a later BOOKKEEP step fails (#1187)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const resolve = scriptedModel("resolve", [{}]);
+    const narrate = scriptedModel("narrate", [
+      { text: "The lamp gutters." },
+      suggest,
+      { throws: new Error("Synthetic BOOKKEEP step-2 failure") },
+    ]);
+
+    const result = await createApiSdkGMTurnPort({ resolve, narrate }).run(request([]));
+
+    expect(narrate.doStreamCalls).toHaveLength(3);
+    expect(result.narration).toBe("The lamp gutters.");
+    // Step 1's suggest_actions already ran: its result survives the failure.
+    expect(result.bookkeeping).toHaveLength(1);
+    expect(result.bookkeeping?.[0].toolResults[0]).toMatchObject({
+      toolCallId: "bk-1",
+      toolName: "suggest_actions",
+      output: { actions: [{ label: "Descend" }] },
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("BOOKKEEP failed for session session-owned"),
+      expect.any(Error)
+    );
+    const [span] = spanExporter.getFinishedSpans().filter((s) => s.name === "frame:bookkeep");
+    expect(span?.attributes["step.tool_names"]).toBe("suggest_actions");
+  });
+
+  it("runs alone for a resumed turn, over the record and the narration, and reports a failure", async () => {
     const resolve = scriptedModel("resolve", []);
     const narrate = scriptedModel("narrate", [suggest, {}]);
     const port = createApiSdkGMTurnPort({ resolve, narrate });
@@ -332,6 +360,49 @@ describe("BOOKKEEP on the API SDK port", () => {
       resolve,
       narrate: scriptedModel("narrate", [{ throws: new Error("Synthetic BOOKKEEP failure") }]),
     });
-    await expect(failing.bookkeep!(bookkeepRequest)).rejects.toThrow("Synthetic BOOKKEEP failure");
+    const failed = await failing.bookkeep!(bookkeepRequest);
+    expect(failed.steps).toEqual([]);
+    expect(failed.error).toBeInstanceOf(Error);
+    expect((failed.error as Error).message).toContain("Synthetic BOOKKEEP failure");
+
+    // A failure after step 1 still returns step 1, which ran (#1187).
+    const partial = await createApiSdkGMTurnPort({
+      resolve,
+      narrate: scriptedModel("narrate", [
+        suggest,
+        { throws: new Error("Synthetic BOOKKEEP step-2 failure") },
+      ]),
+    }).bookkeep!(bookkeepRequest);
+    expect(partial.error).toBeInstanceOf(Error);
+    expect(partial.steps).toHaveLength(1);
+    expect(partial.steps[0].toolResults[0]).toMatchObject({ toolName: "suggest_actions" });
+  });
+
+  it("dispatches a resumed turn's BOOKKEEP tools through the host executeTool (#1187)", async () => {
+    const executeTool = vi.fn<NonNullable<HostGMTurnRequest["executeTool"]>>((call) =>
+      call.execute()
+    );
+    const { steps, error } = await createApiSdkGMTurnPort({
+      resolve: scriptedModel("resolve", []),
+      narrate: scriptedModel("narrate", [suggest, {}]),
+    }).bookkeep!({
+      system: { stable: "Fixture system prompt", perTurn: "" },
+      messages: [{ role: "user", content: "Pick the lock" }],
+      narration: "The pick slips.",
+      tools: [echoTool, suggestActionsTool],
+      bookkeep: BOOKKEEP,
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      executeTool,
+    });
+
+    expect(error).toBeUndefined();
+    expect(executeTool).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        toolCallId: "bk-1",
+        tool: suggestActionsTool,
+        input: { sessionId: "session-owned", labels: ["Descend"] },
+      })
+    );
+    expect(steps[0].toolResults[0]).toMatchObject({ toolName: "suggest_actions" });
   });
 });

@@ -328,23 +328,22 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
       if (!request.bookkeep) {
         return { steps, narration, finishReason, outcome, toolsUsed };
       }
-      let bookkeeping: HostGMTurnStep[] = [];
-      try {
-        bookkeeping = await bookkeepOver(models.narrate, {
-          system,
-          messages: [...messages, ...response.messages],
-          narration,
-          tools: request.tools,
-          bookkeep: request.bookkeep,
-          toolContext: request.toolContext,
-          executeTool: request.executeTool,
-          signal: request.signal,
-          telemetryMetadata,
-        });
-      } catch (err) {
-        logBookkeepFailure(request.toolContext.sessionId, request.signal, err);
+      const bookkept = await bookkeepOver(models.narrate, {
+        system,
+        messages: [...messages, ...response.messages],
+        narration,
+        tools: request.tools,
+        bookkeep: request.bookkeep,
+        toolContext: request.toolContext,
+        executeTool: request.executeTool,
+        signal: request.signal,
+        telemetryMetadata,
+      });
+      if (bookkept.error !== undefined) {
+        logBookkeepFailure(request.toolContext.sessionId, request.signal, bookkept.error);
       }
-      return { steps, narration, finishReason, outcome, toolsUsed, bookkeeping };
+      // Partial on a failure: the steps whose tools already ran (#1187).
+      return { steps, narration, finishReason, outcome, toolsUsed, bookkeeping: bookkept.steps };
     },
 
     async narrate(request: HostGMNarrateRequest): Promise<HostGMNarrateResult> {
@@ -358,7 +357,7 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
     },
 
     async bookkeep(request: HostGMBookkeepRequest): Promise<HostGMBookkeepResult> {
-      const steps = await bookkeepOver(models.narrate, {
+      return bookkeepOver(models.narrate, {
         system: toSystemMessages(request.system),
         messages: request.messages,
         narration: request.narration,
@@ -369,7 +368,6 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
         signal: request.signal,
         telemetryMetadata: { sessionId: request.toolContext.sessionId, turn: request.turn },
       });
-      return { steps };
     },
   };
 }
@@ -383,7 +381,7 @@ export function logBookkeepFailure(
   const what = signal?.aborted ? "aborted" : "failed";
   console.warn(
     `[api-sdk-turn] BOOKKEEP ${what} for session ${sessionId ?? "(unknown)"}; ` +
-      "committing the turn without it:",
+      "committing the turn with only the steps that ran:",
     err
   );
 }
@@ -393,8 +391,12 @@ export function logBookkeepFailure(
  * NARRATE's prompt and its narration (as the GM's own reply), then
  * `bookkeep.prompt`. Offers only `bookkeep.toolNames` (among `tools`), stops
  * after {@link BOOKKEEP_STEP_CAP} steps, and never streams: its text is
- * discarded. Throws on any failure or abort; the caller decides what that
- * means for the turn.
+ * discarded.
+ *
+ * Never throws for a failure or abort: it resolves with `error` set and the
+ * steps whose tools already ran (#1187) — those tools have persisted their
+ * effects, so the caller must keep their results. A step cut off mid-way
+ * keeps the tool results it streamed before the failure.
  */
 async function bookkeepOver(
   model: LanguageModel,
@@ -410,8 +412,20 @@ async function bookkeepOver(
     signal?: AbortSignal;
     telemetryMetadata: { sessionId?: string; turn?: number };
   }
-): Promise<HostGMTurnStep[]> {
+): Promise<HostGMBookkeepResult> {
   const span = startChildSpan("frame:bookkeep", { "frame.phase": "BOOKKEEP" });
+  // Steps as they finish on the stream, plus the step in flight, so a
+  // failure partway still reports every tool that already ran.
+  const finished: HostGMTurnStep[] = [];
+  let current: HostGMTurnStep = { text: "", toolCalls: [], toolResults: [] };
+  const ranSoFar = (): HostGMTurnStep[] =>
+    current.toolResults.length > 0 ? [...finished, current] : [...finished];
+  const recordToolNames = (steps: readonly HostGMTurnStep[]): void => {
+    span.setAttribute(
+      "step.tool_names",
+      steps.flatMap((step) => step.toolCalls.map((call) => call.toolName)).join(",") || "(none)"
+    );
+  };
   try {
     input.signal?.throwIfAborted();
     const allowed = new Set(input.bookkeep.toolNames);
@@ -446,20 +460,34 @@ async function bookkeepOver(
     // Drained, never forwarded: BOOKKEEP's text is not narration.
     let streamError: unknown;
     for await (const part of result.fullStream) {
-      if (part.type === "error") streamError = part.error;
+      if (part.type === "text-delta") {
+        current.text += part.text;
+      } else if (part.type === "tool-call") {
+        current.toolCalls.push({
+          toolCallId: part.toolCallId,
+          toolName: part.toolName,
+          input: part.input,
+        });
+      } else if (part.type === "tool-result") {
+        current.toolResults.push(...normalizeToolResults([part]));
+      } else if (part.type === "finish-step") {
+        finished.push(current);
+        current = { text: "", toolCalls: [], toolResults: [] };
+      } else if (part.type === "error") {
+        streamError = part.error;
+      }
     }
     if (streamError !== undefined) throw toStreamError(streamError);
     input.signal?.throwIfAborted();
     const steps = normalizeSteps(await result.steps);
-    span.setAttribute(
-      "step.tool_names",
-      steps.flatMap((step) => step.toolCalls.map((call) => call.toolName)).join(",") || "(none)"
-    );
+    recordToolNames(steps);
     endChildSpan(span, "ok");
-    return steps;
+    return { steps };
   } catch (err) {
+    const steps = ranSoFar();
+    recordToolNames(steps);
     endChildSpan(span, err);
-    throw err;
+    return { steps, error: err };
   }
 }
 
