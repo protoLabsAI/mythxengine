@@ -1,6 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createEmptySession, type GameFrame } from "@mythxengine/types";
-import { FrameRequestError, withFrameMutation } from "../admission";
+import {
+  createEmptySession,
+  type FrameAwaiting,
+  type GameFrame,
+  type PendingTurn,
+  type PendingTurnAnswer,
+} from "@mythxengine/types";
+import {
+  assertFrameDecision,
+  FrameRequestError,
+  withFrameMutation,
+  type FrameDecisionChoice,
+} from "../admission";
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -471,5 +482,93 @@ describe("frame mutation HTTP admission", () => {
       "ok"
     );
     expect(new FrameRequestError("busy", 409, "FRAME_BUSY").status).toBe(409);
+  });
+});
+
+describe("assertFrameDecision", () => {
+  const pushOffer: FrameAwaiting = {
+    kind: "push",
+    decisionId: "d1",
+    actorId: "hero",
+    bonusDice: 1,
+    stressCost: 2,
+    bestReachableTier: "success",
+    bestReachOdds: 0.5,
+    traumaCertain: false,
+  };
+  const resistOffer: FrameAwaiting = {
+    kind: "resist",
+    decisionId: "d1",
+    actorId: "hero",
+    severity: "moderate",
+    stressMin: 1,
+    stressMax: 3,
+    traumaCertain: false,
+  };
+
+  function pausedOn(awaiting: FrameAwaiting, answer?: PendingTurnAnswer) {
+    const pendingTurn: PendingTurn = {
+      turn: 4,
+      phase: "decide",
+      requestId: "r1",
+      awaiting,
+      beats: [gameFrame("b0", 4, { beatKind: "outcome", awaiting })],
+      toolResults: [],
+      ...(answer ? { answer } : {}),
+    };
+    const session = createEmptySession("s1", "Admission");
+    session.worldState = { ...session.worldState, pendingTurn };
+    return session;
+  }
+
+  function codeOf(run: () => unknown): string | undefined {
+    try {
+      run();
+    } catch (error) {
+      return error instanceof FrameRequestError ? error.code : "not-a-frame-error";
+    }
+    return undefined;
+  }
+
+  const pushResult = { toolCallId: "decision-d1", toolName: "push_roll", output: {} };
+  const resistResult = { toolCallId: "decision-d1", toolName: "resist_consequence", output: {} };
+
+  it.each<[FrameAwaiting, FrameDecisionChoice]>([
+    [pushOffer, "accept"],
+    [pushOffer, "push"],
+    [resistOffer, "accept"],
+    [resistOffer, "resist"],
+  ])("a recorded accept on a %o offer may be answered with %s", (offer, choice) => {
+    const session = pausedOn(offer, { choice: "accept" });
+    expect(assertFrameDecision(session, "d1", choice).answer).toEqual({ choice: "accept" });
+  });
+
+  it("a recorded push takes only push", () => {
+    const session = pausedOn(pushOffer, { choice: "push", toolResult: pushResult });
+    expect(assertFrameDecision(session, "d1", "push").answer?.choice).toBe("push");
+    expect(codeOf(() => assertFrameDecision(session, "d1", "accept"))).toBe(
+      "FRAME_DECISION_MISMATCH"
+    );
+    expect(codeOf(() => assertFrameDecision(session, "d1", "resist"))).toBe(
+      "FRAME_DECISION_MISMATCH"
+    );
+  });
+
+  it("a recorded resist takes only resist", () => {
+    const session = pausedOn(resistOffer, { choice: "resist", toolResult: resistResult });
+    expect(assertFrameDecision(session, "d1", "resist").answer?.choice).toBe("resist");
+    expect(codeOf(() => assertFrameDecision(session, "d1", "accept"))).toBe(
+      "FRAME_DECISION_MISMATCH"
+    );
+    expect(codeOf(() => assertFrameDecision(session, "d1", "push"))).toBe(
+      "FRAME_DECISION_MISMATCH"
+    );
+  });
+
+  it("a recorded accept still refuses a choice that does not answer the offer", () => {
+    const session = pausedOn(pushOffer, { choice: "accept" });
+    expect(codeOf(() => assertFrameDecision(session, "d1", "resist"))).toBe(
+      "FRAME_DECISION_MISMATCH"
+    );
   });
 });

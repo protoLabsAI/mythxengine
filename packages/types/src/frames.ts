@@ -549,7 +549,8 @@ export type PendingTurnToolResult = z.infer<typeof PendingTurnToolResultSchema>;
  * The player's answer to a paused turn, recorded once the decision's tool
  * (push_roll or resist_consequence) has run and before NARRATE does. A
  * resume that fails leaves it in place, so a later request for the same
- * decision narrates over `toolResult` instead of spending stress again.
+ * decision narrates over `toolResult` instead of spending stress again. An
+ * accept runs no tool, so a later push or resist may replace it.
  */
 export const PendingTurnAnswerSchema = z
   .object({
@@ -614,7 +615,9 @@ export const PendingTurnSchema = z
     toolResults: z.array(PendingTurnToolResultSchema),
     /**
      * Set once the decision is answered and its tool has run; `beats` then
-     * already carry the answered outcome. Absent while the turn waits.
+     * already carry the answered outcome. An accept (no tool) leaves `beats`
+     * as they were, offer intact, and may be replaced by a push or resist.
+     * Absent while the turn waits.
      */
     answer: PendingTurnAnswerSchema.optional(),
     /** Set when the paused turn is the one `onSessionStart` ran on. */
