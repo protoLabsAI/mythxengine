@@ -9,6 +9,13 @@ import { CombatantSnapshotSchema, FrameEnemySchema } from "@mythxengine/types";
 import { readHp } from "../sync";
 
 describe("readHp", () => {
+  it("reads a stored JSON null hp as absent instead of throwing", () => {
+    const stored = JSON.parse('{"hp": null, "maxHp": 12}') as Parameters<typeof readHp>[0];
+    expect(readHp(stored)).toEqual({ hp: 0, maxHp: 12 });
+    const noMax = JSON.parse('{"hp": null}') as Parameters<typeof readHp>[0];
+    expect(readHp(noMax)).toEqual({ hp: 0, maxHp: 10 });
+  });
+
   it("reads the stored {current, max} pair", () => {
     expect(readHp({ hp: { current: 4, max: 12 } })).toEqual({ hp: 4, maxHp: 12 });
   });

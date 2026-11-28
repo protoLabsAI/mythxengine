@@ -106,9 +106,12 @@ export function readHp(char: Pick<RawCharacter, "hp" | "maxHp"> | undefined): {
 } {
   const finite = (n: number | undefined): number | undefined =>
     typeof n === "number" && Number.isFinite(n) ? n : undefined;
-  const raw = char?.hp;
-  const current = finite(typeof raw === "object" ? raw.current : raw) ?? 0;
-  const max = finite(typeof raw === "object" ? raw.max : undefined);
+  // Stored JSON can hold `hp: null`, and `typeof null === "object"` — read
+  // null as absent rather than dereferencing it.
+  const raw: RawCharacter["hp"] | null = char?.hp;
+  const obj = typeof raw === "object" && raw !== null ? raw : undefined;
+  const current = finite(obj ? obj.current : typeof raw === "number" ? raw : undefined) ?? 0;
+  const max = finite(obj?.max);
   const maxHp = Math.max(1, Math.round(max ?? finite(char?.maxHp) ?? Math.max(current, 10)));
   const hp = Math.min(maxHp, Math.max(0, Math.round(current)));
   return { hp, maxHp };
