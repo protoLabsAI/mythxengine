@@ -1343,6 +1343,31 @@ describe("the frame turn runs RESOLVE and NARRATE on separate roles (#863 latenc
     expect(narrate.doStreamCalls).toHaveLength(1);
     expect(frame.narration).toContain("The pick slips.");
   });
+
+  it("a fresh turn and a resumed turn build the default port from the same roles (#1175)", async () => {
+    scriptedModel([
+      {
+        call: {
+          name: "roll_test",
+          input: { sessionId, characterId: "hero", ability: "WIT", difficulty: "extreme" },
+        },
+      },
+      {},
+    ]);
+    await runFrameTurn(sessionId, { text: "Pick the lock" }, { pauseForDecisions: true });
+    const freshRoles = [...fixture.modelRoles];
+    const pending = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+
+    scriptedNarrateModel([{ text: "The pick slips." }]);
+    fixture.modelRoles = [];
+    await resumePendingTurn(stored(), pending, [
+      { toolName: "push_roll", output: { declined: true } },
+    ]);
+    const resumedRoles = [...fixture.modelRoles];
+
+    expect(freshRoles).toEqual(["orchestrator", "gm-narrator"]);
+    expect(resumedRoles).toEqual(freshRoles);
+  });
 });
 
 /** A scripted model for BOOKKEEP alone (the narrate model's post-prose call). */
