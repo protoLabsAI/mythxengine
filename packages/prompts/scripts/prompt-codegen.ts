@@ -17,13 +17,22 @@ export interface PromptInfo {
 /**
  * Convert prompt name to valid TypeScript enum key
  * "RPG MCP World Creator System" -> "WorldCreatorSystem"
+ * "RPG MCP 2nd Act" -> "_2ndAct" (an identifier cannot start with a digit)
+ * "RPG MCP GM's Aside" -> "GmsAside" (non-identifier characters are dropped)
  */
 export function toEnumKey(name: string): string {
-  return name
+  const key = name
     .replace(/^RPG MCP\s+/i, '') // Remove prefix
     .split(/\s+/)
+    .map((word) => word.replace(/[^A-Za-z0-9_$]/g, ''))
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join('');
+  return key === '' || /^[0-9]/.test(key) ? `_${key}` : key;
+}
+
+/** Emit a string as a TypeScript literal, escaping quotes and backslashes. */
+function literal(value: string): string {
+  return JSON.stringify(value);
 }
 
 /**
@@ -50,18 +59,18 @@ export function generateCode(prompts: readonly PromptInfo[]): string {
 
   // Generate enum entries
   const enumEntries = prompts
-    .map((p) => `  ${toEnumKey(p.name)} = '${p.name}',`)
+    .map((p) => `  ${toEnumKey(p.name)} = ${literal(p.name)},`)
     .join('\n');
 
   // Generate union type
-  const unionType = prompts.map((p) => `  | '${p.name}'`).join('\n');
+  const unionType = prompts.map((p) => `  | ${literal(p.name)}`).join('\n');
 
   // Generate metadata
   const metadataEntries = prompts
     .map(
-      (p) => `  '${p.name}': {
+      (p) => `  ${literal(p.name)}: {
     version: ${p.version},
-    type: '${p.type}',
+    type: ${literal(p.type)},
     labels: ${JSON.stringify(p.labels || [])},
     tags: ${JSON.stringify(p.tags || [])},
   },`
