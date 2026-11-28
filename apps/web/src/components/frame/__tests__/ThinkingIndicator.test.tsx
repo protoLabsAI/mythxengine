@@ -20,6 +20,13 @@ describe("ThinkingIndicator", () => {
     expect(screen.getByRole("status").textContent).toContain("THE GM CONSIDERS YOUR MOVE");
   });
 
+  it("reads at the type floor, not below it (#998)", () => {
+    render(<ThinkingIndicator />);
+    const status = screen.getByRole("status");
+    expect(status.className).toContain("text-[length:var(--typo-label)]");
+    expect(status.className).not.toMatch(/text-\[\d+px\]/);
+  });
+
   it("keeps moving through a long wait instead of sitting still", () => {
     vi.useFakeTimers();
     const { container } = render(<ThinkingIndicator />);
