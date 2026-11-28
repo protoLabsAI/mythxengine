@@ -9,6 +9,7 @@ import type { ComponentType, SVGProps } from "react";
 import { uiIconDefinitions } from "./ui-icons.js";
 import { conditionIconDefinitions } from "./condition-icons.js";
 import { genreIconDefinitions } from "./genre-icons.js";
+import { itemIconDefinitions } from "./item-icons.js";
 
 /**
  * Icon size presets - all integer multiples of 8px for pixel-perfect rendering
@@ -66,7 +67,7 @@ export interface IconDefinition {
 const registry: Map<string, IconDefinition> = new Map();
 
 /**
- * Lazily register the built-in icon catalogs (UI, condition, genre).
+ * Lazily register the built-in icon catalogs (UI, condition, genre, item).
  *
  * Registration used to happen as a module side effect in each icon file,
  * which broke under `"sideEffects": false` — a strict bundler could drop
@@ -83,7 +84,12 @@ let defaultsRegistered = false;
 function ensureDefaultIcons(): void {
   if (defaultsRegistered) return;
   defaultsRegistered = true;
-  for (const definitions of [uiIconDefinitions, conditionIconDefinitions, genreIconDefinitions]) {
+  for (const definitions of [
+    uiIconDefinitions,
+    conditionIconDefinitions,
+    genreIconDefinitions,
+    itemIconDefinitions,
+  ]) {
     for (const [id, definition] of Object.entries(definitions)) {
       if (!registry.has(id)) {
         registry.set(id, definition);
