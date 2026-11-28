@@ -186,6 +186,23 @@ describe("LobbyClient — handler failures", () => {
     expect(fetcher.mock.calls.length).toBe(callsBefore + 1);
   });
 
+  it("a non-ok response in handleStart shows the server's error string", async () => {
+    identityRef.current = { sessionId: SESSION_ID, playerId: "p1", isHost: true, role: "pc" };
+    stubFetch(
+      () => [host, guest],
+      async () => json({ error: "Session already started" }, 409)
+    );
+    await renderLobby();
+
+    emit("PLAYER_READY", { playerId: "p2", ready: true });
+    const start = screen.getByRole("button", { name: /start adventure/i });
+    expect(start).toBeEnabled();
+    fireEvent.click(start);
+    expect(await screen.findByText("Session already started")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(unhandled).toEqual([]);
+  });
+
   it("a non-ok response without a JSON body falls back to a generic message", async () => {
     identityRef.current = { sessionId: SESSION_ID, playerId: "p2", isHost: false, role: "pc" };
     stubFetch(
