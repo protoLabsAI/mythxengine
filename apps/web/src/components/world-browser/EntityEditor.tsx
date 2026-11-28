@@ -662,7 +662,7 @@ export function EntityEditor({
             </Button>
             <Button
               onClick={() => setShowDeleteConfirm(false)}
-              variant="pixel"
+              variant="secondary"
               className="px-2 py-1 text-[length:var(--typo-label)]"
             >
               No
@@ -691,7 +691,7 @@ export function EntityEditor({
               </Button>
               <Button
                 onClick={() => setShowCancelConfirm(false)}
-                variant="pixel"
+                variant="secondary"
                 className="px-3 py-1.5 font-pixel text-[length:var(--typo-label)]"
               >
                 Keep editing
@@ -701,7 +701,7 @@ export function EntityEditor({
             <>
               <Button
                 onClick={handleCancelClick}
-                variant="pixel"
+                variant="secondary"
                 className="px-3 py-1.5 font-pixel text-[length:var(--typo-label)]"
               >
                 Cancel
