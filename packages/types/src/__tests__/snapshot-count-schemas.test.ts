@@ -11,8 +11,10 @@ import {
   CombatSnapshotSchema,
   CombatantSnapshotSchema,
   StressChangedEventSchema,
+  TestResolvedEventSchema,
   TimeSnapshotSchema,
 } from "../snapshots.js";
+import { FrameCombatSchema, OutcomeTierSchema } from "../frames.js";
 
 const character = (stress: { current: number; max: number }) =>
   CharacterSnapshotSchema.safeParse({
@@ -37,6 +39,16 @@ const combatant = (initiative: number) =>
 
 const combat = (round: number) =>
   CombatSnapshotSchema.safeParse({ active: true, round, currentTurnId: null, combatants: [] });
+
+const frameCombat = (round: number) =>
+  FrameCombatSchema.safeParse({ round, enemies: [], initiative: [] });
+
+const testResolved = (outcome: string) =>
+  TestResolvedEventSchema.safeParse({
+    timestamp: "2026-11-28T00:00:00Z",
+    type: "TEST_RESOLVED",
+    payload: { characterName: "Rook", skill: "athletics", outcome, margin: -2 },
+  });
 
 const time = (t: { day?: number; hour?: number; minute?: number }) =>
   TimeSnapshotSchema.safeParse({ day: 1, hour: 6, minute: 0, formatted: "Day 1, 6:00", ...t });
@@ -171,4 +183,31 @@ describe("StressChangedEventSchema payload", () => {
       expect(stressEvent({ [field]: -1 }).success).toBe(false);
     });
   }
+});
+
+describe("FrameCombatSchema round (#1228)", () => {
+  it("accepts whole rounds", () => {
+    expect(frameCombat(0).success).toBe(true);
+    expect(frameCombat(3).success).toBe(true);
+  });
+
+  it("rejects fractional round", () => {
+    expect(frameCombat(1.5).success).toBe(false);
+  });
+
+  it("rejects negative round", () => {
+    expect(frameCombat(-1).success).toBe(false);
+  });
+});
+
+describe("TestResolvedEventSchema outcome (#1228)", () => {
+  it("accepts every outcome tier", () => {
+    for (const tier of OutcomeTierSchema.options) {
+      expect(testResolved(tier).success).toBe(true);
+    }
+  });
+
+  it("rejects an unknown tier", () => {
+    expect(testResolved("mixed_success").success).toBe(false);
+  });
 });
