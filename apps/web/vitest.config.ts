@@ -19,6 +19,8 @@ export default defineConfig({
       "src/**/__tests__/**/*.test.{ts,tsx}",
       "src/lib/cache/**/*.test.ts",
       "src/app/sw.test.ts",
+      // Root-level script tests (scripts/ is in no package of its own).
+      "../../scripts/__tests__/**/*.test.ts",
     ],
     // Per-file environment is set via the @vitest-environment comment at the
     // top of each test file (e.g. "// @vitest-environment jsdom"). The

@@ -179,6 +179,7 @@ describe("frame driver CLI options", () => {
       turns: 5,
       inputsFile: "inputs.txt",
       archetype: "warrior",
+      decide: "alternate",
       json: true,
       help: false,
     });
@@ -637,6 +638,8 @@ describe("summary", () => {
       p50FirstNarrationMs: null,
       p90FirstNarrationMs: null,
       turnsWithBeats: 0,
+      decisionsAnswered: 0,
+      decisionsFailed: 0,
       startedAt: "2026-11-12T10:00:00.000Z",
       endedAt: "2026-11-12T10:12:34.567Z",
     });

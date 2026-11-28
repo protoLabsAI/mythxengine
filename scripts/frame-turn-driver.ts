@@ -15,7 +15,7 @@
  *
  *   pnpm frame:drive --base-url http://localhost:3105 --world <packId>
  *                    [--turns N] [--inputs <file>] [--archetype <id>]
- *                    [--json]
+ *                    [--decide push|accept|alternate] [--json]
  *
  *   --base-url <url>    Web app origin (required).
  *   --world <id>        World pack id (required).
@@ -24,7 +24,22 @@
  *   --inputs <file>     One player input per line; cycled to N. Default:
  *                       a built-in list of generic varied inputs.
  *   --archetype <id>    Player archetype. Default: the world's first.
- *   --json              Also print one JSON line per turn + summary.
+ *   --decide <mode>     How to answer a turn paused on a push or resist
+ *                       offer: "push" always commits (push a push offer,
+ *                       resist a resist offer), "accept" always takes the
+ *                       roll as it stands, "alternate" (default) commits on
+ *                       odd decisions and accepts on even ones.
+ *   --json              Also print one JSON line per turn, per decision,
+ *                       and the summary.
+ *
+ * ─── Paused turns ─────────────────────────────────────────────────
+ *
+ * A turn whose last beat carries `awaiting` of kind push or resist is
+ * paused (worldState.pendingTurn) and the next turn would 409
+ * FRAME_DECISION_PENDING. The driver answers it first — POST
+ * /frame/turn/decision with the session cookie — and records each
+ * answer as its own decision row. Stakes-confirm and bargain offers
+ * are not answered here.
  *
  * ─── Live timing ──────────────────────────────────────────────────
  *
@@ -38,8 +53,8 @@
  *
  * ─── Exit codes ────────────────────────────────────────────────────
  *
- *   0  all N turns committed
- *   1  the run stopped early (a failed turn, recovery, or setup failure)
+ *   0  all N turns committed and every decision was answered
+ *   1  the run stopped early (a failed turn or decision, recovery, or setup failure)
  *   2  usage errors (unknown flag, missing/invalid value, bad inputs file)
  */
 
@@ -49,7 +64,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Agent, WebSocket } from "undici";
 import { z } from "zod";
-import { GameFrameSchema, type GameFrame } from "@mythxengine/types";
+import { GameFrameSchema, type FrameAwaiting, type GameFrame } from "@mythxengine/types";
 
 // ─── Constants ───────────────────────────────────────────────────────
 
@@ -114,6 +129,16 @@ export const NARRATION_DELTA_EVENT = "FRAME_NARRATION_DELTA";
 /** Upper bound on `--turns` — a typo should not become an all-night run. */
 export const MAX_TURNS = 10_000;
 
+/**
+ * Decisions answered within one turn before the driver gives up — a
+ * decision whose answer keeps pausing on a new offer would otherwise loop.
+ */
+export const MAX_DECISIONS_PER_TURN = 4;
+
+/** `--decide` modes. */
+export const DecideModeSchema = z.enum(["push", "accept", "alternate"]);
+export type DecideMode = z.infer<typeof DecideModeSchema>;
+
 // ─── CLI parsing ─────────────────────────────────────────────────────
 
 export interface CliArgs {
@@ -122,13 +147,14 @@ export interface CliArgs {
   turns: number;
   inputsFile?: string;
   archetype?: string;
+  decide: DecideMode;
   json: boolean;
   help: boolean;
 }
 
 export const USAGE =
   "Usage: tsx scripts/frame-turn-driver.ts --base-url <url> --world <worldPackId>" +
-  " [--turns N] [--inputs <file>] [--archetype <id>] [--json]";
+  " [--turns N] [--inputs <file>] [--archetype <id>] [--decide push|accept|alternate] [--json]";
 
 function stringOption(option: string, value: string | undefined): string {
   if (value === undefined || value.startsWith("--")) {
@@ -153,7 +179,14 @@ function integerOption(option: string, value: string | undefined, min: number, m
  * missing --base-url / --world (unless --help was asked for).
  */
 export function parseCli(argv: string[]): CliArgs {
-  const args: CliArgs = { baseUrl: "", world: "", turns: 20, json: false, help: false };
+  const args: CliArgs = {
+    baseUrl: "",
+    world: "",
+    turns: 20,
+    decide: "alternate",
+    json: false,
+    help: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--base-url") {
@@ -176,6 +209,13 @@ export function parseCli(argv: string[]): CliArgs {
       args.inputsFile = stringOption(a, argv[++i]);
     } else if (a === "--archetype") {
       args.archetype = stringOption(a, argv[++i]);
+    } else if (a === "--decide") {
+      const raw = stringOption(a, argv[++i]);
+      const mode = DecideModeSchema.safeParse(raw);
+      if (!mode.success) {
+        throw new Error(`--decide must be push, accept or alternate (got ${raw})`);
+      }
+      args.decide = mode.data;
     } else if (a === "--json") {
       args.json = true;
     } else if (a === "--help" || a === "-h") {
@@ -234,14 +274,18 @@ const TurnEnvelopeSchema = z
     recoveryRequired: z.boolean().optional().catch(undefined),
     replayed: z.boolean().optional().catch(undefined),
     frame: z.unknown().optional(),
+    beats: z.unknown().optional(),
   })
   .catch({});
+
+/** The beats a committed turn (or answered decision) returns. */
+const BeatsSchema = z.array(GameFrameSchema);
 
 const QUEUED_CODES = new Set(["FRAME_BUSY", "FRAME_REQUEST_QUEUED", "FRAME_REQUEST_ACTIVE"]);
 const RECOVERY_CODES = new Set(["SESSION_RECOVERY_REQUIRED", "FRAME_RECOVERY_REQUIRED"]);
 
 export type TurnClassification =
-  | { kind: "ok"; frame: GameFrame; replayed: boolean }
+  | { kind: "ok"; frame: GameFrame; beats: GameFrame[]; replayed: boolean }
   | { kind: "stale" }
   | { kind: "queued"; code: string }
   | { kind: "queue_full"; retryAfterMs: number | null }
@@ -286,10 +330,20 @@ export function classifyTurnResponse(
   }
   if (status === 200) {
     const frame = GameFrameSchema.safeParse(envelope.frame);
-    if (frame.success) {
-      return { kind: "ok", frame: frame.data, replayed: envelope.replayed === true };
+    if (!frame.success) {
+      return { kind: "fatal", code: "MALFORMED_FRAME", message: "200 response had no valid frame" };
     }
-    return { kind: "fatal", code: "MALFORMED_FRAME", message: "200 response had no valid frame" };
+    // `beats` is the turn's committed beats, in order; absent is no beats.
+    const beats = envelope.beats === undefined ? null : BeatsSchema.safeParse(envelope.beats);
+    if (beats !== null && !beats.success) {
+      return { kind: "fatal", code: "MALFORMED_BEATS", message: "200 response had invalid beats" };
+    }
+    return {
+      kind: "ok",
+      frame: frame.data,
+      beats: beats === null ? [] : beats.data,
+      replayed: envelope.replayed === true,
+    };
   }
   if (status === 409 && code === "FRAME_STALE") {
     return { kind: "stale" };
@@ -306,6 +360,82 @@ export function classifyTurnResponse(
     code: code ?? `HTTP_${status}`,
     message: envelope.error ?? `Unexpected response (HTTP ${status})`,
   };
+}
+
+// ─── Paused-turn decisions (pure) ───────────────────────────────────
+
+/** The offers the driver answers: a push or a resist. */
+export type AnswerableAwaiting = Extract<FrameAwaiting, { kind: "push" | "resist" }>;
+
+/** What the decision route accepts as `choice`. */
+export type DecisionChoice = "push" | "resist" | "accept";
+
+/**
+ * The decision a committed turn response paused on: the `awaiting` of its
+ * last beat (`beats.at(-1)`, else `frame`) when it is a push or resist
+ * offer. Stakes-confirm and bargain offers, and no offer at all, are null.
+ */
+export function pickDecision(response: {
+  frame: GameFrame;
+  beats: readonly GameFrame[];
+}): AnswerableAwaiting | null {
+  const last = response.beats.at(-1) ?? response.frame;
+  const awaiting = last.awaiting;
+  if (awaiting === undefined) return null;
+  if (awaiting.kind === "push" || awaiting.kind === "resist") return awaiting;
+  return null;
+}
+
+/**
+ * The answer to send for an offer. `ordinal` is the run's 1-based
+ * decision count. "push" commits (push a push offer, resist a resist
+ * offer), "accept" takes the roll, "alternate" commits on odd decisions
+ * and accepts on even ones.
+ */
+export function chooseDecision(
+  kind: AnswerableAwaiting["kind"],
+  mode: DecideMode,
+  ordinal: number
+): DecisionChoice {
+  if (!Number.isSafeInteger(ordinal) || ordinal < 1) {
+    throw new Error(`decision ordinal must be a positive integer (got ${ordinal})`);
+  }
+  const commit = mode === "push" || (mode === "alternate" && ordinal % 2 === 1);
+  return commit ? kind : "accept";
+}
+
+export interface DecisionRecord {
+  /** Distinguishes decision rows from turn rows in --json output. */
+  type: "decision";
+  /** The driver turn the decision paused. */
+  turn: number;
+  /** 1-based decision count across the run. */
+  decision: number;
+  kind: AnswerableAwaiting["kind"];
+  decisionId: string;
+  choice: DecisionChoice;
+  /** HTTP status of the deciding response; null when it never arrived. */
+  status: number | null;
+  outcome: "ok" | "failed";
+  code: string | null;
+  error: string | null;
+  /** Wall-clock ms from the decision's first POST to its resolution. */
+  ms: number;
+  /** Beats the answered decision returned; null when it failed. */
+  beats: number | null;
+  frameTurn: number | null;
+}
+
+export function formatDecisionLine(record: DecisionRecord, total: number): string {
+  const n = String(record.turn).padStart(String(total).length);
+  const status = record.status === null ? "ERR" : String(record.status);
+  const code = record.outcome === "failed" && record.code ? `  (${record.code})` : "";
+  const error = record.outcome === "failed" && record.error ? `  — ${record.error}` : "";
+  return (
+    `[${n}/${total}] ${status.padEnd(3)} ${record.outcome.padEnd(6)} ${String(record.ms).padStart(7)}ms` +
+    `  decision #${record.decision} ${record.kind} → ${record.choice}` +
+    `  beats=${record.beats ?? "-"}  frame.turn=${record.frameTurn ?? "-"}${code}${error}`
+  );
 }
 
 // ─── Summary (pure) ─────────────────────────────────────────────────
@@ -373,6 +503,9 @@ export interface RunSummary {
   p90FirstNarrationMs: number | null;
   /** Committed turns with at least one live outcome beat. */
   turnsWithBeats: number;
+  /** Paused-turn decisions answered / failed. */
+  decisionsAnswered: number;
+  decisionsFailed: number;
   /** ISO window of the run, for the latency report (br-3kh.1). */
   startedAt: string;
   endedAt: string;
@@ -386,7 +519,8 @@ export function summarize(
     turnsRequested: number;
     startedAt: string;
     endedAt: string;
-  }
+  },
+  decisions: readonly DecisionRecord[] = []
 ): RunSummary {
   const committed = records.filter((r) => r.outcome === "ok");
   const times = committed.map((r) => r.ms);
@@ -407,15 +541,22 @@ export function summarize(
     p50FirstNarrationMs: percentile(firstNarrations, 50),
     p90FirstNarrationMs: percentile(firstNarrations, 90),
     turnsWithBeats: committed.filter((r) => (r.beatCount ?? 0) > 0).length,
+    decisionsAnswered: decisions.filter((d) => d.outcome === "ok").length,
+    decisionsFailed: decisions.filter((d) => d.outcome === "failed").length,
     startedAt: meta.startedAt,
     endedAt: meta.endedAt,
   };
 }
 
-/** 0 only when every requested turn committed. */
-export function exitCodeForRun(requested: number, records: readonly TurnRecord[]): 0 | 1 {
+/** 0 only when every requested turn committed and no decision failed. */
+export function exitCodeForRun(
+  requested: number,
+  records: readonly TurnRecord[],
+  decisions: readonly DecisionRecord[] = []
+): 0 | 1 {
   const committed = records.filter((r) => r.outcome === "ok").length;
-  return records.length === requested && committed === requested ? 0 : 1;
+  const decisionFailed = decisions.some((d) => d.outcome === "failed");
+  return records.length === requested && committed === requested && !decisionFailed ? 0 : 1;
 }
 
 export function formatTurnLine(record: TurnRecord, total: number): string {
@@ -637,6 +778,7 @@ const RequestStatusSchema = z.object({
   outcome: z.enum(["committed", "in_progress", "failed", "unknown", "reconciled"]),
   effectsMayHaveCommitted: z.boolean().optional(),
   frame: z.unknown().optional(),
+  beats: z.unknown().optional(),
 });
 
 /**
@@ -743,14 +885,19 @@ export interface TurnLoopOptions {
   turns: number;
   inputs: readonly string[];
   cookie: string | null;
+  /** How paused push/resist offers are answered. Default "alternate". */
+  decide?: DecideMode;
   emitLine?: (line: string) => void;
   emitJson?: (record: TurnRecord) => void;
+  /** One JSON line per answered (or failed) decision. */
+  emitDecisionJson?: (record: DecisionRecord) => void;
   /** One-off warnings (the live socket failing to connect). */
   emitWarning?: (message: string) => void;
 }
 
 export interface TurnLoopResult {
   records: TurnRecord[];
+  decisions: DecisionRecord[];
   stoppedEarly: boolean;
   startedAt: string;
   endedAt: string;
@@ -836,6 +983,85 @@ function failedRecord(
   };
 }
 
+/** What the durable requestId status route settled a request as. */
+type StatusSettlement =
+  | { kind: "committed"; status: number; frame: GameFrame | null; beats: GameFrame[] }
+  | { kind: "failed"; status: number | null; code: string; error: string };
+
+/**
+ * Poll the durable requestId status route (turn and decision requests
+ * share the ledger) until the request is no longer in progress.
+ */
+async function pollRequestStatus(
+  t: DriverTransport,
+  opts: TurnLoopOptions,
+  requestId: string,
+  firstDelayMs: number,
+  noun: "turn" | "decision"
+): Promise<StatusSettlement> {
+  const url = `${opts.baseUrl}/api/sessions/${opts.sessionId}/frame/turn/${requestId}`;
+  for (let poll = 0; poll < MAX_STATUS_POLLS; poll++) {
+    await t.sleep(poll === 0 ? firstDelayMs : STATUS_POLL_INTERVAL_MS);
+    let response: Response;
+    try {
+      response = await t.fetch(url, { headers: jsonHeaders(opts.cookie) });
+    } catch {
+      // The status route is read-only; a transient failure just re-polls.
+      continue;
+    }
+    if (response.status === 404) {
+      // The ledger never saw this request — the POST never arrived.
+      return {
+        kind: "failed",
+        status: 404,
+        code: "REQUEST_UNKNOWN",
+        error: `the ${noun} request never reached the ledger`,
+      };
+    }
+    const parsed = RequestStatusSchema.safeParse(await bodyOf(response));
+    if (!parsed.success) {
+      return {
+        kind: "failed",
+        status: response.status,
+        code: "MALFORMED_STATUS",
+        error: "the request status route returned a malformed body",
+      };
+    }
+    const status = parsed.data;
+    if (status.outcome === "in_progress") continue;
+    if (status.outcome === "committed") {
+      const frame = GameFrameSchema.safeParse(status.frame);
+      const beats = BeatsSchema.safeParse(status.beats);
+      return {
+        kind: "committed",
+        status: response.status,
+        frame: frame.success ? frame.data : null,
+        beats: beats.success ? beats.data : [],
+      };
+    }
+    // failed / unknown / reconciled — unknown and reconciled mean a
+    // recovery is (or was) in play; all three stop the run for review.
+    return {
+      kind: "failed",
+      status: response.status,
+      code: `REQUEST_${status.outcome.toUpperCase()}`,
+      error: `the ${noun} settled as ${status.outcome}`,
+    };
+  }
+  return {
+    kind: "failed",
+    status: null,
+    code: "POLL_TIMEOUT",
+    error: `the ${noun} was still in progress after the poll ceiling`,
+  };
+}
+
+/** A played turn's record plus the push/resist offer it paused on, if any. */
+interface PlayedTurn {
+  record: BaseTurnRecord;
+  awaiting: AnswerableAwaiting | null;
+}
+
 /**
  * Settle a turn whose POST did not resolve it: queued/busy admission or
  * a network error — states where the request may have a ledger row. A
@@ -850,61 +1076,28 @@ async function settleByStatus(
   ctx: TurnOutcomeContext,
   requestId: string,
   firstDelayMs: number
-): Promise<BaseTurnRecord> {
-  const url = `${opts.baseUrl}/api/sessions/${opts.sessionId}/frame/turn/${requestId}`;
-  for (let poll = 0; poll < MAX_STATUS_POLLS; poll++) {
-    await t.sleep(poll === 0 ? firstDelayMs : STATUS_POLL_INTERVAL_MS);
-    let response: Response;
-    try {
-      response = await t.fetch(url, { headers: jsonHeaders(opts.cookie) });
-    } catch {
-      // The status route is read-only; a transient failure just re-polls.
-      continue;
-    }
-    if (response.status === 404) {
-      // The ledger never saw this request — the POST never arrived.
-      return failedRecord(t, ctx, {
-        status: 404,
-        code: "REQUEST_UNKNOWN",
-        error: "the turn request never reached the ledger",
+): Promise<PlayedTurn> {
+  const settled = await pollRequestStatus(t, opts, requestId, firstDelayMs, "turn");
+  if (settled.kind === "failed") {
+    return {
+      record: failedRecord(t, ctx, {
+        status: settled.status,
+        code: settled.code,
+        error: settled.error,
         queuedResolved: true,
-      });
-    }
-    const parsed = RequestStatusSchema.safeParse(await bodyOf(response));
-    if (!parsed.success) {
-      return failedRecord(t, ctx, {
-        status: response.status,
-        code: "MALFORMED_STATUS",
-        error: "the request status route returned a malformed body",
-        queuedResolved: true,
-      });
-    }
-    const status = parsed.data;
-    if (status.outcome === "in_progress") continue;
-    if (status.outcome === "committed") {
-      const frame = GameFrameSchema.safeParse(status.frame);
-      const committed = frame.success ? frame.data : await getFrame(t, opts);
-      return committedRecord(t, ctx, committed, {
-        status: response.status,
-        replayed: false,
-        queuedResolved: true,
-      });
-    }
-    // failed / unknown / reconciled — unknown and reconciled mean a
-    // recovery is (or was) in play; all three stop the run for review.
-    return failedRecord(t, ctx, {
-      status: response.status,
-      code: `REQUEST_${status.outcome.toUpperCase()}`,
-      error: `the turn settled as ${status.outcome}`,
-      queuedResolved: true,
-    });
+      }),
+      awaiting: null,
+    };
   }
-  return failedRecord(t, ctx, {
-    status: null,
-    code: "POLL_TIMEOUT",
-    error: "the turn was still in progress after the poll ceiling",
-    queuedResolved: true,
-  });
+  const committed = settled.frame ?? (await getFrame(t, opts));
+  return {
+    record: committedRecord(t, ctx, committed, {
+      status: settled.status,
+      replayed: false,
+      queuedResolved: true,
+    }),
+    awaiting: pickDecision({ frame: committed, beats: settled.beats }),
+  };
 }
 
 /** Play one turn to resolution: commit, settle via status, or fail. */
@@ -915,7 +1108,8 @@ async function playTurn(
   text: string,
   initialExpectedTurn: number,
   live: LiveTurnTimer
-): Promise<BaseTurnRecord> {
+): Promise<PlayedTurn> {
+  const failed = (record: BaseTurnRecord): PlayedTurn => ({ record, awaiting: null });
   const ctx: TurnOutcomeContext = {
     turn,
     input: text,
@@ -949,29 +1143,36 @@ async function playTurn(
     );
     switch (classified.kind) {
       case "ok":
-        return committedRecord(t, ctx, classified.frame, {
-          status: response.status,
-          replayed: classified.replayed,
-          queuedResolved: false,
-        });
+        return {
+          record: committedRecord(t, ctx, classified.frame, {
+            status: response.status,
+            replayed: classified.replayed,
+            queuedResolved: false,
+          }),
+          awaiting: pickDecision(classified),
+        };
       case "stale": {
         if (ctx.staleRetried) {
-          return failedRecord(t, ctx, {
-            status: response.status,
-            code: "FRAME_STALE",
-            error: "the frame changed again after a stale retry",
-          });
+          return failed(
+            failedRecord(t, ctx, {
+              status: response.status,
+              code: "FRAME_STALE",
+              error: "the frame changed again after a stale retry",
+            })
+          );
         }
         ctx.staleRetried = true;
         let fresh: GameFrame;
         try {
           fresh = await getFrame(t, opts);
         } catch {
-          return failedRecord(t, ctx, {
-            status: response.status,
-            code: "FRAME_REFRESH_FAILED",
-            error: "the frame could not be re-read after a stale turn",
-          });
+          return failed(
+            failedRecord(t, ctx, {
+              status: response.status,
+              code: "FRAME_REFRESH_FAILED",
+              error: "the frame could not be re-read after a stale turn",
+            })
+          );
         }
         expectedTurn = fresh.turn;
         continue;
@@ -983,22 +1184,138 @@ async function playTurn(
         // — wait and resend the same text (a fresh requestId is fine:
         // the server never saw this one), up to the attempt cap.
         if (ctx.queueFullRetries >= QUEUE_FULL_MAX_ATTEMPTS - 1) {
-          return failedRecord(t, ctx, {
-            status: response.status,
-            code: "QUEUE_FULL",
-            error: `the turn queue stayed full after ${QUEUE_FULL_MAX_ATTEMPTS} attempts`,
-          });
+          return failed(
+            failedRecord(t, ctx, {
+              status: response.status,
+              code: "QUEUE_FULL",
+              error: `the turn queue stayed full after ${QUEUE_FULL_MAX_ATTEMPTS} attempts`,
+            })
+          );
         }
         ctx.queueFullRetries++;
         await t.sleep(queueFullDelayMs(classified.retryAfterMs, ctx.queueFullRetries));
         continue;
       }
       case "fatal":
-        return failedRecord(t, ctx, {
-          status: response.status,
-          code: classified.code,
-          error: classified.message,
-        });
+        return failed(
+          failedRecord(t, ctx, {
+            status: response.status,
+            code: classified.code,
+            error: classified.message,
+          })
+        );
+    }
+  }
+}
+
+/** An answered decision's record plus the next offer its beats paused on, if any. */
+interface AnsweredDecision {
+  record: DecisionRecord;
+  awaiting: AnswerableAwaiting | null;
+}
+
+/**
+ * Answer a paused turn's push/resist offer through POST
+ * /frame/turn/decision, the same way the frame client does: one request,
+ * the session cookie, settled through the requestId status route when
+ * admission queues it or the connection drops, resent on 429 QUEUE_FULL.
+ */
+async function answerDecision(
+  t: DriverTransport,
+  opts: TurnLoopOptions,
+  turn: number,
+  ordinal: number,
+  awaiting: AnswerableAwaiting,
+  choice: DecisionChoice
+): Promise<AnsweredDecision> {
+  const t0 = t.now();
+  const base = {
+    type: "decision" as const,
+    turn,
+    decision: ordinal,
+    kind: awaiting.kind,
+    decisionId: awaiting.decisionId,
+    choice,
+  };
+  const ok = (status: number, frame: GameFrame, beats: GameFrame[]): AnsweredDecision => ({
+    record: {
+      ...base,
+      status,
+      outcome: "ok",
+      code: null,
+      error: null,
+      ms: t.now() - t0,
+      beats: beats.length,
+      frameTurn: frame.turn,
+    },
+    awaiting: pickDecision({ frame, beats }),
+  });
+  const fail = (status: number | null, code: string, error: string): AnsweredDecision => ({
+    record: {
+      ...base,
+      status,
+      outcome: "failed",
+      code,
+      error,
+      ms: t.now() - t0,
+      beats: null,
+      frameTurn: null,
+    },
+    awaiting: null,
+  });
+  const settle = async (requestId: string, firstDelayMs: number): Promise<AnsweredDecision> => {
+    const settled = await pollRequestStatus(t, opts, requestId, firstDelayMs, "decision");
+    if (settled.kind === "failed") return fail(settled.status, settled.code, settled.error);
+    const frame = settled.frame ?? (await getFrame(t, opts));
+    return ok(settled.status, frame, settled.beats);
+  };
+
+  let queueFullRetries = 0;
+  for (;;) {
+    const requestId = t.randomUUID();
+    let response: Response;
+    let body: unknown;
+    try {
+      response = await t.fetch(
+        `${opts.baseUrl}/api/sessions/${opts.sessionId}/frame/turn/decision`,
+        {
+          method: "POST",
+          headers: jsonHeaders(opts.cookie),
+          body: JSON.stringify({ requestId, decisionId: awaiting.decisionId, choice }),
+        }
+      );
+      body = await bodyOf(response);
+    } catch {
+      // The decision may still be running — ask the ledger.
+      return settle(requestId, 0);
+    }
+    const classified = classifyTurnResponse(
+      response.status,
+      body,
+      response.headers.get("retry-after")
+    );
+    switch (classified.kind) {
+      case "ok":
+        return ok(response.status, classified.frame, classified.beats);
+      case "queued":
+        return settle(requestId, STATUS_POLL_INTERVAL_MS);
+      case "queue_full": {
+        if (queueFullRetries >= QUEUE_FULL_MAX_ATTEMPTS - 1) {
+          return fail(
+            response.status,
+            "QUEUE_FULL",
+            `the turn queue stayed full after ${QUEUE_FULL_MAX_ATTEMPTS} attempts`
+          );
+        }
+        queueFullRetries++;
+        await t.sleep(queueFullDelayMs(classified.retryAfterMs, queueFullRetries));
+        continue;
+      }
+      case "stale":
+        // The decision route has no expectedTurn; a stale code is unexpected.
+        return fail(response.status, "FRAME_STALE", "the decision was refused as stale");
+      case "fatal":
+        return fail(response.status, classified.code, classified.message);
     }
   }
 }
@@ -1038,10 +1355,12 @@ export async function runTurns(t: DriverTransport, opts: TurnLoopOptions): Promi
     let expectedTurn = current.turn;
 
     const records: TurnRecord[] = [];
+    const decisions: DecisionRecord[] = [];
+    const decide = opts.decide ?? "alternate";
     let stoppedEarly = false;
-    for (let i = 0; i < texts.length; i++) {
-      const base = await playTurn(t, opts, i + 1, texts[i], expectedTurn, live);
-      const record: TurnRecord = { ...base, ...live.finishTurn() };
+    turns: for (let i = 0; i < texts.length; i++) {
+      const played = await playTurn(t, opts, i + 1, texts[i], expectedTurn, live);
+      const record: TurnRecord = { ...played.record, ...live.finishTurn() };
       records.push(record);
       opts.emitLine?.(formatTurnLine(record, opts.turns));
       opts.emitJson?.(record);
@@ -1050,8 +1369,39 @@ export async function runTurns(t: DriverTransport, opts: TurnLoopOptions): Promi
         break;
       }
       expectedTurn = record.frameTurn;
+
+      // A paused turn must be answered before the next turn, which would
+      // otherwise 409 FRAME_DECISION_PENDING.
+      let awaiting = played.awaiting;
+      for (let answered = 0; awaiting !== null; answered++) {
+        if (answered >= MAX_DECISIONS_PER_TURN) {
+          opts.emitWarning?.(
+            `turn ${record.turn} still awaits a decision after ${MAX_DECISIONS_PER_TURN} answers — stopping`
+          );
+          stoppedEarly = true;
+          break turns;
+        }
+        const ordinal = decisions.length + 1;
+        const choice = chooseDecision(awaiting.kind, decide, ordinal);
+        const result = await answerDecision(t, opts, record.turn, ordinal, awaiting, choice);
+        decisions.push(result.record);
+        opts.emitLine?.(formatDecisionLine(result.record, opts.turns));
+        opts.emitDecisionJson?.(result.record);
+        if (result.record.outcome !== "ok" || result.record.frameTurn === null) {
+          stoppedEarly = true;
+          break turns;
+        }
+        expectedTurn = result.record.frameTurn;
+        awaiting = result.awaiting;
+      }
     }
-    return { records, stoppedEarly, startedAt, endedAt: new Date(t.now()).toISOString() };
+    return {
+      records,
+      decisions,
+      stoppedEarly,
+      startedAt,
+      endedAt: new Date(t.now()).toISOString(),
+    };
   } finally {
     socket?.close();
   }
@@ -1138,6 +1488,9 @@ function printSummary(summary: RunSummary, json: boolean): void {
       `  first-prose p50=${ms(summary.p50FirstNarrationMs)} p90=${ms(summary.p90FirstNarrationMs)}` +
       `  beats in ${summary.turnsWithBeats}/${summary.turnsOk} turns`
   );
+  console.log(
+    `decisions: ${summary.decisionsAnswered} answered, ${summary.decisionsFailed} failed`
+  );
   console.log(`window:   ${summary.startedAt} → ${summary.endedAt}`);
   if (json) console.log(JSON.stringify({ summary }));
 }
@@ -1189,8 +1542,10 @@ export async function main(argv: string[]): Promise<number> {
       turns: cli.turns,
       inputs,
       cookie: setup.cookie,
+      decide: cli.decide,
       emitLine: (line) => console.log(line),
       emitJson: cli.json ? (record) => console.log(JSON.stringify(record)) : undefined,
+      emitDecisionJson: cli.json ? (record) => console.log(JSON.stringify(record)) : undefined,
       emitWarning: (message) => console.warn(`[frame-driver] warning: ${message}`),
     });
   } catch (err) {
@@ -1198,15 +1553,19 @@ export async function main(argv: string[]): Promise<number> {
     return 1;
   }
 
-  const summary = summarize(result.records, {
-    sessionId: setup.sessionId,
-    world: cli.world,
-    turnsRequested: cli.turns,
-    startedAt: result.startedAt,
-    endedAt: result.endedAt,
-  });
+  const summary = summarize(
+    result.records,
+    {
+      sessionId: setup.sessionId,
+      world: cli.world,
+      turnsRequested: cli.turns,
+      startedAt: result.startedAt,
+      endedAt: result.endedAt,
+    },
+    result.decisions
+  );
   printSummary(summary, cli.json);
-  return exitCodeForRun(cli.turns, result.records);
+  return exitCodeForRun(cli.turns, result.records, result.decisions);
 }
 
 // Importing this module (tests) must not run the CLI.
