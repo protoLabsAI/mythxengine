@@ -140,10 +140,14 @@ export function readClockSegments(
  * Build a GameSnapshot from the current persisted session state.
  * Returns null if the session does not exist.
  *
- * The snapshot contains all public characters and combat state — the same
- * data every connected client is entitled to see. Role-based filtering of
- * GM-only / player-private fields is handled client-side by GameStateContext
- * via getVisibleState().
+ * The snapshot contains only the characters every connected client is
+ * entitled to see: characters stored with `hidden: true` are GM-only and
+ * are dropped here, server-side, because `publishStateSync` broadcasts
+ * this snapshot to every client in the session (#1220). The client-side
+ * getVisibleState() filter in GameStateContext only hides things in the
+ * UI and is not a privacy boundary. None of the callers (the frame
+ * projection, the frame executor's "now" block, STATE_SYNC) needs hidden
+ * characters, so there is no option to include them.
  */
 export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
   try {
@@ -157,10 +161,12 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
 
     const state = JSON.parse(stateJson) as RawSessionState;
 
-    // Build character list — include all non-hidden characters (hidden ones
-    // are GM-only; clients filter via getVisibleState)
-    const allCharacters = Object.values(state.characters ?? {});
-    const characters = allCharacters.map((char) => {
+    // Build character list — non-hidden characters only. Hidden ones are
+    // GM-only and must never reach a player's browser (#1220).
+    const visibleCharacters = Object.values(state.characters ?? {}).filter(
+      (char) => char.hidden !== true
+    );
+    const characters = visibleCharacters.map((char) => {
       const { hp, maxHp } = readHp(char);
       // Stress + trauma flow through to the HUD via `character.stress`
       // and `character.trauma`. Without this, the snapshot's optional
