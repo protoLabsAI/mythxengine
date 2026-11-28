@@ -7,11 +7,27 @@
  * already claimed), lets the joiner pick one and name their character.
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { z } from "zod";
 import { Button, Icon, Spinner } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { pixelSurfaceV4 as pixelSurface } from "@/lib/styles";
 import { PixelWindow } from "@/components/fantasy";
+
+/** Body of a successful POST /api/sessions/:id/characters. */
+const CreatedCharacterSchema = z.object({ characterId: z.string().min(1) });
+
+/**
+ * A character this joiner already created, keyed by the selection it was
+ * created for. A retry after a failed link reuses it instead of creating a
+ * second (orphaned) character; the characters route has no delete to roll
+ * back with.
+ */
+interface CreatedCharacter {
+  archetypeId: string;
+  name: string;
+  characterId: string;
+}
 
 interface Archetype {
   id: string;
@@ -42,6 +58,7 @@ export function JoinerCharacterSelect({
   const [characterName, setCharacterName] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const createdRef = useRef<CreatedCharacter | null>(null);
 
   // Fetch available archetypes
   useEffect(() => {
@@ -72,30 +89,37 @@ export function JoinerCharacterSelect({
     setError(null);
 
     try {
-      // Create character — pass isPlayer: false so the characters API
-      // doesn't create a duplicate player record. We'll link the character
-      // to the existing joiner player record ourselves.
-      const charRes = await fetch(`/api/sessions/${sessionId}/characters`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: finalName,
-          archetypeId: selectedId,
-          isPlayer: false,
-          characterOnly: true,
-        }),
-      });
+      const created = createdRef.current;
+      let characterId: string;
+      if (created && created.archetypeId === selectedId && created.name === finalName) {
+        // Retry after a failed link: the character already exists.
+        characterId = created.characterId;
+      } else {
+        // Create character — pass isPlayer: false so the characters API
+        // doesn't create a duplicate player record. We'll link the character
+        // to the existing joiner player record ourselves.
+        const charRes = await fetch(`/api/sessions/${sessionId}/characters`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: finalName,
+            archetypeId: selectedId,
+            isPlayer: false,
+            characterOnly: true,
+          }),
+        });
 
-      if (!charRes.ok) {
-        const data = await charRes.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to create character");
-      }
+        if (!charRes.ok) {
+          const data = await charRes.json().catch(() => ({}));
+          throw new Error(data.error || "Failed to create character");
+        }
 
-      const charData = await charRes.json();
-      const characterId = charData?.characterId;
-
-      if (!characterId) {
-        throw new Error("No characterId returned from character creation");
+        const parsed = CreatedCharacterSchema.safeParse(await charRes.json().catch(() => null));
+        if (!parsed.success) {
+          throw new Error("No characterId returned from character creation");
+        }
+        characterId = parsed.data.characterId;
+        createdRef.current = { archetypeId: selectedId, name: finalName, characterId };
       }
 
       // Link character to the existing joiner player record
@@ -111,6 +135,7 @@ export function JoinerCharacterSelect({
         throw new Error(data.error || "Failed to assign character");
       }
 
+      createdRef.current = null;
       onComplete();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create character");
