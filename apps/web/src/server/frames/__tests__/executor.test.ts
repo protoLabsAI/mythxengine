@@ -1686,3 +1686,85 @@ describe("BOOKKEEP runs after the narration (#863 latency, part 3)", () => {
     warn.mockRestore();
   });
 });
+
+describe("runFrameTurn stamps the clocks this turn revealed (#579)", () => {
+  async function seedClock(clockId: string, playerVisible: boolean): Promise<void> {
+    const session = (await getSessionManager().get(sessionId))!;
+    session.activeClocks = [
+      ...(session.activeClocks ?? []),
+      {
+        clockId,
+        situationId: "fixture-situation",
+        name: `Clock ${clockId}`,
+        doom: "Something closes in",
+        currentStage: 0,
+        startedAt: session.gameTime,
+        paused: false,
+        playerVisible,
+        totalStages: 4,
+        stages: [0, 1, 2, 3].map((n) => ({
+          id: `${clockId}-s${n}`,
+          name: `Stage ${n}`,
+          description: `Stage ${n}`,
+          trigger: {},
+          consequences: { narrative: `Stage ${n} lands` },
+          reversible: false,
+        })),
+      },
+    ];
+    await getSessionManager().save(session);
+  }
+
+  function clockTurn(call: ScriptStep["call"]): void {
+    scriptedModel([
+      { call: { name: "load_skill", input: { name: "engine-flows" } } },
+      { call },
+      {},
+      { text: "The bells begin to toll." },
+    ]);
+  }
+
+  it("names a hidden clock reveal_clock surfaced, and shows it", async () => {
+    await seedClock("tide", false);
+    await seedClock("watch", false);
+    clockTurn({ name: "reveal_clock", input: { sessionId, clockId: "tide" } });
+
+    const { frame } = await runFrameTurn(sessionId, { text: "Look to the sea" });
+
+    expect(frame.revealedClockIds).toEqual(["tide"]);
+    expect(frame.clocks.map((c) => c.id)).toEqual(["tide"]);
+  });
+
+  it("names a hidden clock tick_clock revealed", async () => {
+    await seedClock("tide", false);
+    clockTurn({ name: "tick_clock", input: { sessionId, clockId: "tide", reveal: true } });
+
+    const { frame } = await runFrameTurn(sessionId, { text: "Wait for the tide" });
+
+    expect(frame.revealedClockIds).toEqual(["tide"]);
+    expect(frame.clocks.map((c) => c.id)).toEqual(["tide"]);
+  });
+
+  it("names nothing when the turn only ticks a clock already shown", async () => {
+    await seedClock("tide", true);
+    clockTurn({ name: "tick_clock", input: { sessionId, clockId: "tide" } });
+
+    const { frame } = await runFrameTurn(sessionId, { text: "Wait for the tide" });
+
+    expect(frame.clocks.map((c) => c.id)).toEqual(["tide"]);
+    expect(frame.revealedClockIds).toEqual([]);
+    // A reload re-serves the beat without replaying a reveal.
+    const reloaded = await projectGameFrame(sessionId);
+    expect(reloaded?.revealedClockIds).toEqual([]);
+  });
+
+  it("serves no reveal on reload after a turn that revealed one", async () => {
+    await seedClock("tide", false);
+    clockTurn({ name: "reveal_clock", input: { sessionId, clockId: "tide" } });
+    await runFrameTurn(sessionId, { text: "Look to the sea" });
+
+    const reloaded = await projectGameFrame(sessionId);
+    expect(reloaded?.clocks.map((c) => c.id)).toEqual(["tide"]);
+    expect(reloaded?.revealedClockIds).toEqual([]);
+  });
+});

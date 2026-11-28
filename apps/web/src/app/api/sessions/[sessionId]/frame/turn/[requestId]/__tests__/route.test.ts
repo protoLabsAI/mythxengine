@@ -23,6 +23,7 @@ const frame: GameFrame = {
   narration: "The harbor wakes.",
   party: [],
   clocks: [],
+  revealedClockIds: [],
   actions: [],
   hints: [],
   allowFreeText: true,

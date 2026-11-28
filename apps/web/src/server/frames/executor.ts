@@ -420,6 +420,22 @@ export function resolutionsOf(
   return resolutions;
 }
 
+/** The ids of the session's clocks still hidden from the player. */
+export function hiddenClockIdsOf(session: SessionState): Set<string> {
+  return new Set(
+    (session.activeClocks ?? []).filter((c) => !c.playerVisible).map((c) => c.clockId)
+  );
+}
+
+/**
+ * The clocks this turn revealed: on the frame (so player-visible now) and
+ * hidden when the turn began. Covers `reveal_clock` and `tick_clock` with
+ * `reveal`; a clock created already visible was never hidden, so is no reveal.
+ */
+export function revealedClockIdsOf(frame: GameFrame, hiddenBefore: ReadonlySet<string>): string[] {
+  return frame.clocks.filter((c) => hiddenBefore.has(c.id)).map((c) => c.id);
+}
+
 /**
  * The beats one turn commits, in order: an outcome beat per roll, then the
  * narration beat (the turn's frame itself). Outcome beats share the frame's
@@ -953,6 +969,10 @@ export async function runFrameTurn(
 
   const turnPort = options.turnPort ?? defaultTurnPort();
 
+  // The clocks hidden before the GM acts: any of them on the projected
+  // frame afterwards was revealed this turn (frame.revealedClockIds).
+  const hiddenClocksBefore = hiddenClockIdsOf(session);
+
   const { stableSystem, perTurnSystem, fullSystemPrompt, snapshot } = await frameSystemPrompt({
     sessionId,
     session,
@@ -1189,6 +1209,8 @@ export async function runFrameTurn(
     }
     endChildSpan(projectionSpan, "ok");
     projectionSpan = null;
+    // Before the beats are cut, so every beat of the turn carries it.
+    frame.revealedClockIds = revealedClockIdsOf(frame, hiddenClocksBefore);
 
     const results = resultsOf(steps);
     // RESOLVE's results, then BOOKKEEP's: the frame reads both, the outcome
@@ -1500,6 +1522,11 @@ export async function resumePendingTurn(
 
   const firstBeat = paused.beats[0];
   const playerInput = firstBeat.playerInput ?? "(the player acts)";
+  // The turn began before the pause: what it revealed then rides on the
+  // paused beats, and what was still hidden now may yet be revealed by the
+  // resumed BOOKKEEP.
+  const hiddenClocksBefore = hiddenClockIdsOf(session);
+  for (const id of paused.beats.at(-1)?.revealedClockIds ?? []) hiddenClocksBefore.add(id);
   const results = [...paused.toolResults, ...extraToolResults];
   const messages = frameMemoryMessages((session.worldState ?? {}) as Record<string, unknown>);
   messages.push({ role: "user", content: playerInput });
@@ -1577,6 +1604,7 @@ export async function resumePendingTurn(
     if (!frame) throw new Error(`Session disappeared during turn: ${sessionId}`);
     // Same frame id the paused beats were cut from, so `${id}-b${n}` holds.
     frame.id = firstBeat.id.replace(/-b\d+$/, "");
+    frame.revealedClockIds = revealedClockIdsOf(frame, hiddenClocksBefore);
     applySceneBands(frame, frameResults);
     const lastResolution = paused.beats.at(-1)?.resolution;
     if (lastResolution) frame.resolution = lastResolution;

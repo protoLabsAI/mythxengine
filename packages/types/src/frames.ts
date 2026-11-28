@@ -497,6 +497,15 @@ export const GameFrameSchema = z.object({
   awaiting: FrameAwaitingSchema.optional(),
   party: z.array(CharacterSnapshotSchema),
   clocks: z.array(ClockSnapshotSchema).default([]),
+  /**
+   * The ids of clocks that became playerVisible during this turn — by
+   * `reveal_clock` or `tick_clock` with `reveal` — used to stage the
+   * reveal. Every id is also in `clocks`; a clock created already visible
+   * is no reveal. Stamped by the turn executor on the frames it commits;
+   * a state-only projection (GET /frame, including the re-served last
+   * beat) carries `[]`, so a reload never replays a reveal.
+   */
+  revealedClockIds: z.array(z.string()).default([]),
   time: TimeSnapshotSchema.optional(),
   actions: z.array(SuggestedActionSchema).default([]),
   /**

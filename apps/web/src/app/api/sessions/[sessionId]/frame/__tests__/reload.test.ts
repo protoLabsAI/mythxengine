@@ -79,6 +79,7 @@ function frameAt(turn: number): GameFrame {
     narration: `Beat ${turn}.`,
     party: [],
     clocks: [],
+    revealedClockIds: [],
     actions: [],
     allowFreeText: true,
     hints: [],
