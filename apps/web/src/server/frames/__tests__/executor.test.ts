@@ -10,6 +10,7 @@ import {
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
 import { rmSync } from "node:fs";
 import type { HostGMTurnPort, HostGMTurnRequest } from "../../gm-turn/host-turn";
+import { BOOKKEEPING_TOOLS } from "../../gm-turn/bookkeep";
 
 const fixture = await vi.hoisted(async () => {
   const { mkdtempSync } = await import("node:fs");
@@ -23,6 +24,9 @@ const fixture = await vi.hoisted(async () => {
     // NARRATE's model when a test gives it its own; otherwise every role
     // shares `model`.
     narrateModel: undefined as unknown,
+    // BOOKKEEP's model when a test scripts it; otherwise BOOKKEEP gets a
+    // silent model and never touches the scripted ones.
+    bookkeepModel: undefined as unknown,
     modelRoles: [] as Array<string | undefined>,
     publish: vi.fn(),
     endSpan: vi.fn(),
@@ -37,12 +41,18 @@ vi.mock("../../../lib/data-paths", () => ({
   DATA_DIR: fixture.directory,
   DB_PATH: fixture.dbPath,
 }));
-vi.mock("../../../lib/ai-provider", () => ({
-  getModel: (_id: string | undefined, role?: string) => {
-    fixture.modelRoles.push(role);
-    return role === "gm-narrator" && fixture.narrateModel ? fixture.narrateModel : fixture.model;
-  },
-}));
+vi.mock("../../../lib/ai-provider", async () => {
+  const { withBookkeepModel } = await import("./helpers/bookkeep-model");
+  return {
+    getModel: (_id: string | undefined, role?: string) => {
+      fixture.modelRoles.push(role);
+      const model = (
+        role === "gm-narrator" && fixture.narrateModel ? fixture.narrateModel : fixture.model
+      ) as MockLanguageModelV3;
+      return withBookkeepModel(model, fixture.bookkeepModel as MockLanguageModelV3 | undefined);
+    },
+  };
+});
 vi.mock("@mythxengine/agents/system-prompt", () => ({
   // The turn-1 framing context renders into the dynamic half, so a test can
   // read it off the provider prompt; every other turn gets the empty one.
@@ -82,6 +92,7 @@ const { requestSceneArt } = await import("../scene-art");
 const { projectGameFrame } = await import("../project");
 const { endCombatTool } = await import("@mythxengine/tools");
 const { isFrameBeatCommittedPayload } = await import("../stream-events");
+const { silentModel } = await import("./helpers/bookkeep-model");
 
 type StreamPart =
   Awaited<ReturnType<MockLanguageModelV3["doStream"]>>["stream"] extends ReadableStream<infer Part>
@@ -160,6 +171,7 @@ let counter = 0;
 beforeEach(async () => {
   vi.clearAllMocks();
   fixture.narrateModel = undefined;
+  fixture.bookkeepModel = undefined;
   fixture.modelRoles = [];
   sessionId = `executor-${++counter}`;
   const session = createEmptySession(sessionId, "Executor fixture");
@@ -244,12 +256,15 @@ describe("runFrameTurn in a world without the FitD layer (#815)", () => {
     });
     await getSessionManager().save(session);
     const model = scriptedModel([{}, { text: "Nothing stirs." }]);
+    const bookkeep = silentModel();
+    fixture.bookkeepModel = bookkeep;
     await runFrameTurn(sessionId, { text: "Wait" });
 
     const names = providerToolNames(model, 0);
     expect(names).toContain("roll_test");
     for (const tool of STRESS_SPEND) expect(names).not.toContain(tool);
-    const prompt = JSON.stringify(model.doStreamCalls[0]?.prompt);
+    // The stakes guidance rides with suggest_actions, in BOOKKEEP's prompt.
+    const prompt = JSON.stringify(bookkeep.doStreamCalls[0]?.prompt);
     expect(prompt).toContain("This world has no position or effect");
     expect(prompt).not.toContain("Attach `stakes` (position + effect)");
   });
@@ -762,12 +777,12 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
   });
 
   it("keeps cap metadata and NARRATE prose when combat starts on the last step", async () => {
-    const notes = Array.from({ length: 10 }, (_, index) => ({
-      call: { name: "add_note", input: { sessionId: "untrusted", content: `Lead ${index}` } },
+    const rolls = Array.from({ length: 10 }, () => ({
+      call: { name: "roll_dice", input: { sessionId: "untrusted", expression: "1d6" } },
     }));
     const model = scriptedModel([
       { call: { name: "load_skill", input: { name: "combat-runner" } } },
-      ...notes,
+      ...rolls,
       {
         call: {
           name: "start_combat",
@@ -788,7 +803,8 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     expect(model.doStreamCalls[12]?.toolChoice).toEqual({ type: "none" });
     expect(providerToolNames(model, 12)).toEqual([]);
     expect(stored().combat).toMatchObject({ active: true });
-    expect(stored().notes).toHaveLength(10);
+    // One die per roll_dice call: every filler step ran.
+    expect(stored().rng.cursor).toBe(10);
     expect(frame).toMatchObject({
       sceneType: "combat",
       narration: "The warden bars the gate and draws steel.",
@@ -797,7 +813,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       outcome: "capped",
       finishReason: "stop",
       stepCount: 12,
-      toolsUsed: ["load_skill", ...Array(10).fill("add_note"), "start_combat"],
+      toolsUsed: ["load_skill", ...Array(10).fill("roll_dice"), "start_combat"],
     });
   });
 
@@ -823,29 +839,29 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
 
   it("still narrates a RESOLVE that hits the step cap, and records the actual cap", async () => {
     const model = scriptedModel([
-      ...Array.from({ length: 12 }, (_, index) => ({
-        call: { name: "add_note", input: { sessionId, content: `Note ${index}` } },
+      ...Array.from({ length: 12 }, () => ({
+        call: { name: "roll_dice", input: { sessionId, expression: "1d6" } },
       })),
       // RESOLVE hit the cap: this is NARRATE.
       { text: "You finish recording the evidence." },
     ]);
     const { frame } = await runFrameTurn(sessionId, { text: "Record the evidence" });
     expect(frame.narration).toBe("You finish recording the evidence.");
-    expect(stored().notes).toHaveLength(12);
+    expect(stored().rng.cursor).toBe(12);
     expect(model.doStreamCalls).toHaveLength(13);
     expect(model.doStreamCalls[12].toolChoice).toEqual({ type: "none" });
     expect(finished()[0].payload).toMatchObject({
       outcome: "capped",
       finishReason: "stop",
       stepCount: 12,
-      toolsUsed: Array(12).fill("add_note"),
+      toolsUsed: Array(12).fill("roll_dice"),
     });
   });
 
   it("fails the turn and commits nothing when NARRATE errors after streaming prose", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     scriptedModel([
-      { call: { name: "add_note", input: { sessionId, content: "Already committed" } } },
+      { call: { name: "roll_dice", input: { sessionId, expression: "1d6" } } },
       {},
       { text: "The lantern gutters as", error: new Error("Synthetic NARRATE failure") },
     ]);
@@ -862,13 +878,13 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
 
   it("does not append a frame on model failure, without pretending to roll back tools", async () => {
     scriptedModel([
-      { call: { name: "add_note", input: { sessionId, content: "Already committed" } } },
+      { call: { name: "roll_dice", input: { sessionId, expression: "1d6" } } },
       { error: new Error("Synthetic provider failure") },
     ]);
     await expect(runFrameTurn(sessionId, { text: "Make a note" })).rejects.toThrow(
       "Synthetic provider failure"
     );
-    expect(stored().notes).toHaveLength(1);
+    expect(stored().rng.cursor).toBe(1);
     expect(stored().worldState).not.toHaveProperty("lastFrame");
     expect(stored().worldState).not.toHaveProperty("frameHistory");
     expect(finished()).toHaveLength(1);
@@ -1326,5 +1342,229 @@ describe("the frame turn runs RESOLVE and NARRATE on separate roles (#863 latenc
     expect(resolve.doStreamCalls).toHaveLength(0);
     expect(narrate.doStreamCalls).toHaveLength(1);
     expect(frame.narration).toContain("The pick slips.");
+  });
+});
+
+/** A scripted model for BOOKKEEP alone (the narrate model's post-prose call). */
+function scriptedBookkeepModel(script: ScriptStep[]): MockLanguageModelV3 {
+  const resolve = fixture.model;
+  const bookkeep = scriptedModel(script);
+  fixture.model = resolve;
+  fixture.bookkeepModel = bookkeep;
+  return bookkeep;
+}
+
+function narrationDeltaCount(): number {
+  return fixture.publish.mock.calls.filter(([, event]) => event.type === "FRAME_NARRATION_DELTA")
+    .length;
+}
+
+describe("BOOKKEEP runs after the narration (#863 latency, part 3)", () => {
+  const descend = (): ScriptStep => ({
+    call: {
+      name: "suggest_actions",
+      input: { sessionId, actions: [{ label: "Descend the stair" }, { label: "Call out" }] },
+    },
+  });
+
+  it("never offers RESOLVE the bookkeeping tools, in exploration or combat", async () => {
+    const offered: string[][] = [];
+    const turnPort: HostGMTurnPort = {
+      transport: "native",
+      async run(request) {
+        offered.push([...(await request.resolveActiveToolNames())]);
+        const session = (await getSessionManager().get(sessionId))!;
+        session.combat = {
+          active: true,
+          round: 1,
+          turnOrder: [],
+          currentTurnIndex: 0,
+          combatants: {},
+          log: [],
+        } as unknown as SessionState["combat"];
+        await getSessionManager().save(session);
+        offered.push([...(await request.resolveActiveToolNames())]);
+        // The bookkeeping tools are still registered, for BOOKKEEP.
+        expect(request.tools.map((tool) => tool.name)).toEqual(
+          expect.arrayContaining([...BOOKKEEPING_TOOLS])
+        );
+        expect(request.bookkeep?.toolNames).toEqual(BOOKKEEPING_TOOLS);
+        expect(request.bookkeep?.prompt).toContain("Record the turn");
+        return {
+          steps: [],
+          narration: "Quiet.",
+          finishReason: "stop",
+          outcome: "ok",
+          toolsUsed: [],
+        };
+      },
+    };
+
+    await runFrameTurn(sessionId, { text: "Wait" }, { turnPort });
+
+    expect(offered).toHaveLength(2);
+    expect(offered[0]).toContain("roll_test");
+    expect(offered[1]).toContain("attack");
+    for (const names of offered) {
+      for (const tool of BOOKKEEPING_TOOLS) expect(names).not.toContain(tool);
+    }
+  });
+
+  it("keeps the bookkeeping instructions out of RESOLVE's system prompt", async () => {
+    const model = scriptedModel([{}, { text: "Nothing stirs." }]);
+    await runFrameTurn(sessionId, { text: "Wait" });
+    const prompt = JSON.stringify(model.doStreamCalls[0]?.prompt);
+    expect(prompt).not.toContain("suggest_actions");
+    expect(prompt).not.toContain("advance_time");
+    for (const tool of BOOKKEEPING_TOOLS) expect(providerToolNames(model, 0)).not.toContain(tool);
+  });
+
+  it("fills frame.actions from a port's bookkeeping steps", async () => {
+    const turnPort: HostGMTurnPort = {
+      transport: "native",
+      async run() {
+        return {
+          steps: [],
+          narration: "A brass hatch opens.",
+          finishReason: "stop",
+          outcome: "ok",
+          toolsUsed: [],
+          bookkeeping: [
+            {
+              text: "",
+              toolCalls: [{ toolCallId: "actions-1", toolName: "suggest_actions" }],
+              toolResults: [
+                {
+                  toolCallId: "actions-1",
+                  toolName: "suggest_actions",
+                  output: {
+                    actions: [{ id: "descend", label: "Descend", kind: "custom", disabled: false }],
+                  },
+                },
+              ],
+            },
+          ],
+        };
+      },
+    };
+
+    const { frame } = await runFrameTurn(sessionId, { text: "Open it" }, { turnPort });
+
+    expect(frame.actions).toEqual([
+      { id: "descend", label: "Descend", kind: "custom", disabled: false },
+    ]);
+    expect(finished()[0].payload).toMatchObject({ toolsUsed: ["suggest_actions"] });
+  });
+
+  it("starts after the last narration delta, offers only bookkeeping tools, and its actions land", async () => {
+    scriptedModel([{}]);
+    scriptedNarrateModel([{ text: "The stair drops into the dark." }]);
+    let deltasAtBookkeep = -1;
+    const bookkeep = scriptedBookkeepModel([descend(), { text: "Recorded." }]);
+    const doStream = bookkeep.doStream.bind(bookkeep);
+    bookkeep.doStream = async (options) => {
+      if (deltasAtBookkeep < 0) deltasAtBookkeep = narrationDeltaCount();
+      return doStream(options);
+    };
+
+    const { frame } = await runFrameTurn(sessionId, { text: "Look down" });
+
+    // Every narration delta was out before BOOKKEEP's first call, and
+    // BOOKKEEP's own text never streamed.
+    expect(deltasAtBookkeep).toBeGreaterThan(0);
+    expect(narrationDeltaCount()).toBe(deltasAtBookkeep);
+    expect(bookkeep.doStreamCalls).toHaveLength(2);
+    expect(providerToolNames(bookkeep, 0).sort()).toEqual([...BOOKKEEPING_TOOLS].sort());
+    // It reads the narration as the GM's own reply.
+    expect(JSON.stringify(bookkeep.doStreamCalls[0].prompt)).toContain(
+      "The stair drops into the dark."
+    );
+    expect(frame.narration).toBe("The stair drops into the dark.");
+    expect(frame.actions.map((action) => action.label)).toEqual(["Descend the stair", "Call out"]);
+    expect(stored().worldState).toMatchObject({ lastFrame: { actions: frame.actions } });
+  });
+
+  it("commits the turn with its narration and the fallback actions when BOOKKEEP throws", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    scriptedModel([{}]);
+    scriptedNarrateModel([{ text: "The lamp gutters." }]);
+    scriptedBookkeepModel([{ error: new Error("Synthetic BOOKKEEP failure") }]);
+
+    const { frame } = await runFrameTurn(sessionId, { text: "Wait" });
+
+    expect(frame.narration).toBe("The lamp gutters.");
+    expect(frame.actions).toEqual([]);
+    expect(stored().worldState).toMatchObject({ frameTurn: 1, lastFrame: { id: frame.id } });
+    expect(finished()[0].payload).toMatchObject({ outcome: "ok" });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(`BOOKKEEP failed for session ${sessionId}`),
+      expect.any(Error)
+    );
+    warn.mockRestore();
+  });
+
+  it("skips BOOKKEEP on a paused turn and runs it after the resumed NARRATE", async () => {
+    scriptedModel([
+      {
+        call: {
+          name: "roll_test",
+          input: { sessionId, characterId: "hero", ability: "WIT", difficulty: "extreme" },
+        },
+      },
+      {},
+    ]);
+    const pausedBookkeep = scriptedBookkeepModel([]);
+    await runFrameTurn(sessionId, { text: "Pick the lock" }, { pauseForDecisions: true });
+    expect(pausedBookkeep.doStreamCalls).toHaveLength(0);
+    const pending = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+
+    scriptedModel([]);
+    scriptedNarrateModel([{ text: "The pick slips." }]);
+    let deltasAtBookkeep = -1;
+    const bookkeep = scriptedBookkeepModel([descend(), {}]);
+    const doStream = bookkeep.doStream.bind(bookkeep);
+    bookkeep.doStream = async (options) => {
+      if (deltasAtBookkeep < 0) deltasAtBookkeep = narrationDeltaCount();
+      return doStream(options);
+    };
+    const { frame } = await resumePendingTurn(stored(), pending, [
+      { toolName: "push_roll", output: { declined: true } },
+    ]);
+
+    expect(bookkeep.doStreamCalls).toHaveLength(2);
+    expect(deltasAtBookkeep).toBe(narrationDeltaCount());
+    expect(providerToolNames(bookkeep, 0).sort()).toEqual([...BOOKKEEPING_TOOLS].sort());
+    expect(frame.narration).toBe("The pick slips.");
+    expect(frame.actions.map((action) => action.label)).toEqual(["Descend the stair", "Call out"]);
+  });
+
+  it("still commits a resumed turn when its BOOKKEEP throws", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    scriptedModel([
+      {
+        call: {
+          name: "roll_test",
+          input: { sessionId, characterId: "hero", ability: "WIT", difficulty: "extreme" },
+        },
+      },
+      {},
+    ]);
+    await runFrameTurn(sessionId, { text: "Pick the lock" }, { pauseForDecisions: true });
+    const pending = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+
+    scriptedNarrateModel([{ text: "The pick slips." }]);
+    scriptedBookkeepModel([{ error: new Error("Synthetic BOOKKEEP failure") }]);
+    const { frame } = await resumePendingTurn(stored(), pending, [
+      { toolName: "push_roll", output: { declined: true } },
+    ]);
+
+    expect(frame.narration).toBe("The pick slips.");
+    expect(stored().worldState).not.toHaveProperty("pendingTurn");
+    expect(stored().worldState).toMatchObject({ lastFrame: { id: frame.id } });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(`BOOKKEEP failed for session ${sessionId}`),
+      expect.any(Error)
+    );
+    warn.mockRestore();
   });
 });

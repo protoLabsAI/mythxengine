@@ -37,7 +37,11 @@ const fixture = await vi.hoisted(async () => {
 });
 
 vi.mock("@/lib/data-paths", () => ({ DATA_DIR: fixture.directory, DB_PATH: fixture.dbPath }));
-vi.mock("@/lib/ai-provider", () => ({ getModel: () => fixture.model }));
+vi.mock("@/lib/ai-provider", async () => {
+  // BOOKKEEP (after NARRATE) goes to a silent model, off the scripted one.
+  const { withBookkeepModel } = await import("@/server/frames/__tests__/helpers/bookkeep-model");
+  return { getModel: () => withBookkeepModel(fixture.model as MockLanguageModelV3) };
+});
 vi.mock("@mythxengine/agents/system-prompt", () => ({
   buildSystemPromptParts: async () => ({ staticPart: "Fixture GM", dynamicPart: "" }),
 }));

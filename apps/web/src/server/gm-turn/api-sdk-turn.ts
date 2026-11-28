@@ -13,6 +13,9 @@ import { channelMarkerTransform } from "../../lib/chat/channel-marker-filter";
 import { getTelemetryConfig } from "../../lib/langfuse";
 import { toAISDKTools } from "../../lib/tool-adapter";
 import type {
+  HostGMBookkeepRequest,
+  HostGMBookkeepResult,
+  HostGMBookkeepSpec,
   HostGMNarrateRequest,
   HostGMNarrateResult,
   HostGMTurnPort,
@@ -20,8 +23,10 @@ import type {
   HostGMTurnRequest,
   HostGMTurnResult,
   HostGMTurnStep,
+  HostGMTurnToolExecutor,
   HostGMTurnToolResult,
 } from "./host-turn";
+import { BOOKKEEP_STEP_CAP } from "./bookkeep";
 
 /**
  * Preserve a non-Error stream failure (e.g. a {code, retryAfter} object) in
@@ -162,6 +167,10 @@ export interface ApiSdkGMTurnModels {
  *   Its text is the only thing streamed, and it is the narration. Because it
  *   starts after RESOLVE ends, every live beat is published before the first
  *   prose delta.
+ * - BOOKKEEP — when the request asks for it, one tool-only call on
+ *   `models.narrate` after NARRATE has streamed (#863 latency, part 3). It
+ *   records the turn (next actions, pacing, notes, time); its text is
+ *   discarded. Its failure never fails the turn.
  */
 export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPort {
   return {
@@ -313,7 +322,29 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
       const narration = narrated.narration;
       finishReason = narrated.finishReason;
 
-      return { steps, narration, finishReason, outcome, toolsUsed };
+      // ── BOOKKEEP ─────────────────────────────────────────────────────
+      // Only now that every narration delta is out: the player reads the
+      // prose while the turn is recorded. Never fails the turn.
+      if (!request.bookkeep) {
+        return { steps, narration, finishReason, outcome, toolsUsed };
+      }
+      let bookkeeping: HostGMTurnStep[] = [];
+      try {
+        bookkeeping = await bookkeepOver(models.narrate, {
+          system,
+          messages: [...messages, ...response.messages],
+          narration,
+          tools: request.tools,
+          bookkeep: request.bookkeep,
+          toolContext: request.toolContext,
+          executeTool: request.executeTool,
+          signal: request.signal,
+          telemetryMetadata,
+        });
+      } catch (err) {
+        logBookkeepFailure(request.toolContext.sessionId, request.signal, err);
+      }
+      return { steps, narration, finishReason, outcome, toolsUsed, bookkeeping };
     },
 
     async narrate(request: HostGMNarrateRequest): Promise<HostGMNarrateResult> {
@@ -325,7 +356,111 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
         telemetryMetadata: { sessionId: request.toolContext.sessionId, turn: request.turn },
       });
     },
+
+    async bookkeep(request: HostGMBookkeepRequest): Promise<HostGMBookkeepResult> {
+      const steps = await bookkeepOver(models.narrate, {
+        system: toSystemMessages(request.system),
+        messages: request.messages,
+        narration: request.narration,
+        tools: request.tools,
+        bookkeep: request.bookkeep,
+        toolContext: request.toolContext,
+        executeTool: request.executeTool,
+        signal: request.signal,
+        telemetryMetadata: { sessionId: request.toolContext.sessionId, turn: request.turn },
+      });
+      return { steps };
+    },
   };
+}
+
+/** A failed or aborted BOOKKEEP is logged, never thrown out of the turn. */
+export function logBookkeepFailure(
+  sessionId: string | undefined,
+  signal: AbortSignal | undefined,
+  err: unknown
+): void {
+  const what = signal?.aborted ? "aborted" : "failed";
+  console.warn(
+    `[api-sdk-turn] BOOKKEEP ${what} for session ${sessionId ?? "(unknown)"}; ` +
+      "committing the turn without it:",
+    err
+  );
+}
+
+/**
+ * BOOKKEEP — one tool-only call over the transcript NARRATE read, then
+ * NARRATE's prompt and its narration (as the GM's own reply), then
+ * `bookkeep.prompt`. Offers only `bookkeep.toolNames` (among `tools`), stops
+ * after {@link BOOKKEEP_STEP_CAP} steps, and never streams: its text is
+ * discarded. Throws on any failure or abort; the caller decides what that
+ * means for the turn.
+ */
+async function bookkeepOver(
+  model: LanguageModel,
+  input: {
+    system: SystemModelMessage[];
+    /** The transcript NARRATE read, before its prompt. */
+    messages: ModelMessage[];
+    narration: string;
+    tools: HostGMTurnRequest["tools"];
+    bookkeep: HostGMBookkeepSpec;
+    toolContext: HostGMTurnRequest["toolContext"];
+    executeTool?: HostGMTurnToolExecutor;
+    signal?: AbortSignal;
+    telemetryMetadata: { sessionId?: string; turn?: number };
+  }
+): Promise<HostGMTurnStep[]> {
+  const span = startChildSpan("frame:bookkeep", { "frame.phase": "BOOKKEEP" });
+  try {
+    input.signal?.throwIfAborted();
+    const allowed = new Set(input.bookkeep.toolNames);
+    // Only the bookkeeping tools are registered, so a model that names any
+    // other tool cannot run it here.
+    const selected = input.tools.filter((definition) => allowed.has(definition.name));
+    const tools = toAISDKTools(selected, input.toolContext, input.executeTool, {
+      name: "frame:tool",
+      phase: "BOOKKEEP",
+    });
+    const activeTools = selected.map((definition) => definition.name);
+    const messages: ModelMessage[] = [
+      ...input.messages,
+      { role: "user", content: NARRATE_PROMPT },
+      // An empty assistant turn is rejected by some providers.
+      { role: "assistant", content: input.narration || "(no narration)" },
+      { role: "user", content: input.bookkeep.prompt },
+    ];
+    const result = streamText({
+      model,
+      system: input.system,
+      messages,
+      tools,
+      stopWhen: stepCountIs(BOOKKEEP_STEP_CAP),
+      prepareStep: ({ messages: stepMessages }) => ({
+        activeTools,
+        messages: withTrailingCacheBreakpoint(stepMessages),
+      }),
+      abortSignal: input.signal,
+      ...getTelemetryConfig("frame-bookkeep", input.telemetryMetadata),
+    });
+    // Drained, never forwarded: BOOKKEEP's text is not narration.
+    let streamError: unknown;
+    for await (const part of result.fullStream) {
+      if (part.type === "error") streamError = part.error;
+    }
+    if (streamError !== undefined) throw toStreamError(streamError);
+    input.signal?.throwIfAborted();
+    const steps = normalizeSteps(await result.steps);
+    span.setAttribute(
+      "step.tool_names",
+      steps.flatMap((step) => step.toolCalls.map((call) => call.toolName)).join(",") || "(none)"
+    );
+    endChildSpan(span, "ok");
+    return steps;
+  } catch (err) {
+    endChildSpan(span, err);
+    throw err;
+  }
 }
 
 /**

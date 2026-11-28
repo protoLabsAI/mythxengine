@@ -91,6 +91,23 @@ export interface HostGMTurnRequest {
    * back with `paused: true` and no narration. Absent: NARRATE always runs.
    */
   pauseAfterResolve?(steps: readonly HostGMTurnStep[]): boolean;
+  /**
+   * BOOKKEEP (#863 latency, part 3): after NARRATE has streamed, one more
+   * tool-only call records the turn with `bookkeep.toolNames` (the next
+   * actions, pacing, notes, time). Its text is never streamed. A failure or
+   * abort there never fails the turn: the result carries no `bookkeeping`
+   * steps and the host falls back. Skipped on a paused turn. Absent: no
+   * BOOKKEEP call.
+   */
+  bookkeep?: HostGMBookkeepSpec;
+}
+
+/** What BOOKKEEP may call and what it is told. */
+export interface HostGMBookkeepSpec {
+  /** The only tools BOOKKEEP offers; intersected with the request's `tools`. */
+  toolNames: readonly string[];
+  /** The closing instruction, appended after the narration. */
+  prompt: string;
 }
 
 export interface HostGMTurnResult {
@@ -101,6 +118,8 @@ export interface HostGMTurnResult {
   toolsUsed: string[];
   /** RESOLVE ended on a decision (`pauseAfterResolve`); NARRATE did not run. */
   paused?: boolean;
+  /** BOOKKEEP's steps, when it ran and succeeded; separate from RESOLVE's `steps`. */
+  bookkeeping?: HostGMTurnStep[];
 }
 
 /**
@@ -124,9 +143,34 @@ export interface HostGMNarrateResult {
   finishReason: string;
 }
 
+/**
+ * BOOKKEEP on its own, for a turn resumed after a DECIDE pause: `messages`
+ * is the same canonical record NARRATE read, and `narration` what it wrote.
+ * Unlike `run`, this call throws on failure; the host decides what a failed
+ * BOOKKEEP means (a resumed turn still commits).
+ */
+export interface HostGMBookkeepRequest {
+  system: HostGMTurnSystem;
+  messages: HostGMTurnMessage[];
+  narration: string;
+  /** Host-selected definitions; only `bookkeep.toolNames` among them are offered. */
+  tools: readonly DispatchableSharedTool[];
+  bookkeep: HostGMBookkeepSpec;
+  toolContext: ToolContext;
+  executeTool?: HostGMTurnToolExecutor;
+  signal?: AbortSignal;
+  turn?: number;
+}
+
+export interface HostGMBookkeepResult {
+  steps: HostGMTurnStep[];
+}
+
 export interface HostGMTurnPort {
   readonly transport: "api-sdk" | "native";
   run(request: HostGMTurnRequest): Promise<HostGMTurnResult>;
   /** NARRATE-only call that resumes a paused turn. Required to resume one. */
   narrate?(request: HostGMNarrateRequest): Promise<HostGMNarrateResult>;
+  /** BOOKKEEP-only call that follows a resumed turn's NARRATE. */
+  bookkeep?(request: HostGMBookkeepRequest): Promise<HostGMBookkeepResult>;
 }
