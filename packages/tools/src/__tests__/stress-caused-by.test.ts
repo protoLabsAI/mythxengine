@@ -10,6 +10,7 @@ import type { BusEvent, Character, IEventBus, SessionState, ToolContext } from "
 import { createRulesContext, type RulesContext } from "@mythxengine/engine";
 import { adjustStressTool, AdjustStressInputSchema } from "../stress/adjust-stress.js";
 import { rollTestTool, RollTestInputSchema } from "../dice/roll-test.js";
+import { pushRollTool, PushRollInputSchema } from "../stress/push-roll.js";
 import { EventTypes } from "../events/index.js";
 import { createSessionManagerDouble } from "./helpers/session-manager-double.js";
 import { createWorldPackManagerDouble } from "./helpers/worldpack-manager-double.js";
@@ -42,7 +43,13 @@ function pc(): Character {
   };
 }
 
-function setup(seed = 1, { inTurn = true }: { inTurn?: boolean } = {}) {
+/** The default (spend) stress model, so push_roll is allowed. */
+const spendRules: RulesContext = createRulesContext({});
+
+function setup(
+  seed = 1,
+  { inTurn = true, rulesCtx = rules }: { inTurn?: boolean; rulesCtx?: RulesContext } = {}
+) {
   const session = {
     metadata: { id: "s1", name: "s1", createdAt: "", updatedAt: "" },
     rng: { seed, cursor: 0 },
@@ -70,7 +77,7 @@ function setup(seed = 1, { inTurn = true }: { inTurn?: boolean } = {}) {
   const ctx: ToolContext = {
     sessions: createSessionManagerDouble(sessions),
     worldPacks: createWorldPackManagerDouble(),
-    getRules: vi.fn(async () => rules),
+    getRules: vi.fn(async () => rulesCtx),
     eventBus,
     ...(inTurn ? { currentTurnId: TURN_ID } : {}),
   };
@@ -126,5 +133,22 @@ describe("STRESS_CHANGED causedBy", () => {
       return;
     }
     throw new Error("no failing seed in range");
+  });
+
+  it("push_roll tags its stress event with ctx.currentTurnId", async () => {
+    const { ctx, stressEvents } = setup(1, { rulesCtx: spendRules });
+    await pushRollTool.handler(
+      PushRollInputSchema.parse({
+        sessionId: "s1",
+        characterId: "pc",
+        originalRoll: 9,
+        originalMargin: -2,
+      }),
+      ctx
+    );
+
+    const events = stressEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0].meta?.causedBy).toBe(TURN_ID);
   });
 });

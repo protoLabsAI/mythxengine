@@ -118,7 +118,8 @@ export const flashbackTool = defineSharedTool({
         reason: "flashback",
         cost: result.stressCost,
       },
-      "flashback"
+      "flashback",
+      ctx.currentTurnId
     );
 
     // Emit trauma event if triggered

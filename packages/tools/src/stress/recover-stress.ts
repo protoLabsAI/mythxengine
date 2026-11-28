@@ -108,7 +108,8 @@ export const recoverStressTool = defineSharedTool({
         reason: "recovery",
         recovered: result.recovered,
       },
-      "recover_stress"
+      "recover_stress",
+      ctx.currentTurnId
     );
 
     return {
