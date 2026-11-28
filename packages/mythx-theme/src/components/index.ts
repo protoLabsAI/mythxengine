@@ -236,3 +236,19 @@ export {
   type ItemSlotRarity,
   type ItemSlotSize,
 } from "./ItemSlot.js";
+export {
+  Table,
+  TableHead,
+  TableBody,
+  TableRow,
+  TableHeaderCell,
+  TableCell,
+  TABLE_CELL_PADDING,
+  type TableProps,
+  type TableDensity,
+  type TableHeadProps,
+  type TableBodyProps,
+  type TableRowProps,
+  type TableHeaderCellProps,
+  type TableCellProps,
+} from "./Table.js";
