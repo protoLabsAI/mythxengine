@@ -6,7 +6,9 @@
  *
  * Key responsibilities:
  * - Build a full game snapshot from persisted session state
- * - Publish STATE_SYNC on the session state channel (all clients receive it)
+ * - Publish STATE_SYNC on the session state channel (all clients receive it).
+ *   The broadcast snapshot is player-safe (no hidden characters); GM sockets
+ *   get a per-socket GM snapshot in server.ts via `stateEventForRole`.
  * - Provide a per-client full-state send for reconnecting players
  */
 
@@ -25,7 +27,8 @@
  */
 
 import { getDb, getSessionMeta, getSessionState } from "@mythxengine/storage";
-import { getEventBus, Channels, createEvent } from "../eventBus";
+import { getEventBus, Channels, createEvent, type BusEvent } from "../eventBus";
+import type { ConnectionRole } from "../websocket/types";
 import { DB_PATH } from "../../lib/data-paths";
 import type { GameSnapshot } from "@mythxengine/types";
 
@@ -145,11 +148,43 @@ export function readClockSegments(
  * are dropped here, server-side, because `publishStateSync` broadcasts
  * this snapshot to every client in the session (#1220). The client-side
  * getVisibleState() filter in GameStateContext only hides things in the
- * UI and is not a privacy boundary. None of the callers (the frame
- * projection, the frame executor's "now" block, STATE_SYNC) needs hidden
- * characters, so there is no option to include them.
+ * UI and is not a privacy boundary. The broadcast stays player-safe; GM
+ * sockets get a per-socket GM snapshot (`buildGmGameSnapshot`, swapped in
+ * by `stateEventForRole` in server.ts), so this builder has no option to
+ * include hidden characters.
  */
 export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
+  return buildSnapshot(sessionId, false);
+}
+
+/**
+ * GM-only variant of `buildGameSnapshot`: the same snapshot, but with
+ * characters stored as `hidden: true` included. Never broadcast this —
+ * it is sent only to a GM socket, per socket, by server.ts (#1234).
+ */
+export function buildGmGameSnapshot(sessionId: string): GameSnapshot | null {
+  return buildSnapshot(sessionId, true);
+}
+
+/**
+ * Tailor a state-channel event for one socket. A STATE_SYNC bound for a
+ * GM socket gets its player-safe snapshot replaced with the GM snapshot
+ * (hidden characters included); every other event, and every event for
+ * a player or shared socket, is returned unchanged. Falls back to the
+ * original event when the GM snapshot cannot be built.
+ */
+export function stateEventForRole(
+  event: BusEvent,
+  role: ConnectionRole | undefined,
+  sessionId: string
+): BusEvent {
+  if (event.type !== "STATE_SYNC" || role !== "gm") return event;
+  const snapshot = buildGmGameSnapshot(sessionId);
+  if (!snapshot) return event;
+  return { ...event, payload: { snapshot } };
+}
+
+function buildSnapshot(sessionId: string, includeHidden: boolean): GameSnapshot | null {
   try {
     const db = getDb(DB_PATH);
     const meta = getSessionMeta(db, sessionId);
@@ -161,10 +196,11 @@ export function buildGameSnapshot(sessionId: string): GameSnapshot | null {
 
     const state = JSON.parse(stateJson) as RawSessionState;
 
-    // Build character list — non-hidden characters only. Hidden ones are
-    // GM-only and must never reach a player's browser (#1220).
+    // Build character list — non-hidden characters only unless this is
+    // the GM snapshot. Hidden ones are GM-only and must never reach a
+    // player's browser (#1220).
     const visibleCharacters = Object.values(state.characters ?? {}).filter(
-      (char) => char.hidden !== true
+      (char) => includeHidden || char.hidden !== true
     );
     const characters = visibleCharacters.map((char) => {
       const { hp, maxHp } = readHp(char);
