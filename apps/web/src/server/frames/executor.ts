@@ -420,6 +420,45 @@ export function resolutionsOf(
   return resolutions;
 }
 
+/** The ids of the session's clocks still hidden from the player. */
+export function hiddenClockIdsOf(session: SessionState): Set<string> {
+  return new Set(
+    (session.activeClocks ?? []).filter((c) => !c.playerVisible).map((c) => c.clockId)
+  );
+}
+
+/** The `start_situation_clock` output fields a reveal reads. */
+interface StartedClockLike {
+  clock?: { id?: string; playerVisible?: boolean };
+}
+
+/** The ids of the clocks this turn's `start_situation_clock` calls started hidden. */
+function clocksStartedHiddenOf(results: readonly ToolResultLike[]): string[] {
+  const ids: string[] = [];
+  for (const result of results) {
+    if (result.toolName !== "start_situation_clock") continue;
+    const clock = ((result.output ?? result.result) as StartedClockLike | undefined)?.clock;
+    if (clock?.id && clock.playerVisible === false) ids.push(clock.id);
+  }
+  return ids;
+}
+
+/**
+ * The clocks this turn revealed: on the frame (so player-visible now) and
+ * hidden at some point during the turn — hidden when it began, or started
+ * hidden by one of this turn's `start_situation_clock` calls. Covers
+ * `reveal_clock` and `tick_clock` with `reveal`; a clock created already
+ * visible was never hidden, so is no reveal.
+ */
+export function revealedClockIdsOf(
+  frame: GameFrame,
+  hiddenBefore: ReadonlySet<string>,
+  results: readonly ToolResultLike[]
+): string[] {
+  const hidden = new Set([...hiddenBefore, ...clocksStartedHiddenOf(results)]);
+  return frame.clocks.filter((c) => hidden.has(c.id)).map((c) => c.id);
+}
+
 /**
  * The beats one turn commits, in order: an outcome beat per roll, then the
  * narration beat (the turn's frame itself). Outcome beats share the frame's
@@ -953,6 +992,10 @@ export async function runFrameTurn(
 
   const turnPort = options.turnPort ?? defaultTurnPort();
 
+  // The clocks hidden before the GM acts: any of them on the projected
+  // frame afterwards was revealed this turn (frame.revealedClockIds).
+  const hiddenClocksBefore = hiddenClockIdsOf(session);
+
   const { stableSystem, perTurnSystem, fullSystemPrompt, snapshot } = await frameSystemPrompt({
     sessionId,
     session,
@@ -1194,6 +1237,8 @@ export async function runFrameTurn(
     // RESOLVE's results, then BOOKKEEP's: the frame reads both, the outcome
     // beats only RESOLVE's (bookkeeping rolls nothing).
     const frameResults = [...results, ...resultsOf(bookkeeping)];
+    // Before the beats are cut, so every beat of the turn carries it.
+    frame.revealedClockIds = revealedClockIdsOf(frame, hiddenClocksBefore, frameResults);
 
     applySceneBands(frame, frameResults);
 
@@ -1500,6 +1545,11 @@ export async function resumePendingTurn(
 
   const firstBeat = paused.beats[0];
   const playerInput = firstBeat.playerInput ?? "(the player acts)";
+  // The turn began before the pause: what it revealed then rides on the
+  // paused beats, and what was still hidden now may yet be revealed by the
+  // resumed BOOKKEEP.
+  const hiddenClocksBefore = hiddenClockIdsOf(session);
+  for (const id of paused.beats.at(-1)?.revealedClockIds ?? []) hiddenClocksBefore.add(id);
   const results = [...paused.toolResults, ...extraToolResults];
   const messages = frameMemoryMessages((session.worldState ?? {}) as Record<string, unknown>);
   messages.push({ role: "user", content: playerInput });
@@ -1577,6 +1627,7 @@ export async function resumePendingTurn(
     if (!frame) throw new Error(`Session disappeared during turn: ${sessionId}`);
     // Same frame id the paused beats were cut from, so `${id}-b${n}` holds.
     frame.id = firstBeat.id.replace(/-b\d+$/, "");
+    frame.revealedClockIds = revealedClockIdsOf(frame, hiddenClocksBefore, frameResults);
     applySceneBands(frame, frameResults);
     const lastResolution = paused.beats.at(-1)?.resolution;
     if (lastResolution) frame.resolution = lastResolution;

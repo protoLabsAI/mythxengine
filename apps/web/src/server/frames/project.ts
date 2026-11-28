@@ -227,6 +227,10 @@ export async function projectGameFrame(
     // off it until the GM calls `reveal_clock`. The full clock list
     // remains on GameSnapshot for GM surfaces.
     clocks: snapshot.clocks.filter((c) => c.playerVisible),
+    // Reveals belong to the turn that made them: the turn executor stamps
+    // them. A state-only projection — including the re-served last beat
+    // below — names none, so a reload stays static.
+    revealedClockIds: [],
     time: snapshot.time,
     actions: [],
     stressSpends,

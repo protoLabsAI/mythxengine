@@ -61,6 +61,7 @@ function frame(turn = 2, overrides: Partial<GameFrame> = {}): GameFrame {
     narration: "Ready.",
     party: [],
     clocks: [],
+    revealedClockIds: [],
     actions: [],
     hints: [],
     allowFreeText: true,

@@ -24,6 +24,7 @@
         }
       ],
       "clocks": [],
+      "revealedClockIds": [],
       "time": {
         "day": 1,
         "hour": 6,
@@ -228,6 +229,7 @@
         }
       ],
       "clocks": [],
+      "revealedClockIds": [],
       "time": {
         "day": 1,
         "hour": 6,
@@ -460,6 +462,7 @@
         }
       ],
       "clocks": [],
+      "revealedClockIds": [],
       "time": {
         "day": 1,
         "hour": 6,
@@ -686,6 +689,7 @@
         }
       ],
       "clocks": [],
+      "revealedClockIds": [],
       "time": {
         "day": 1,
         "hour": 6,

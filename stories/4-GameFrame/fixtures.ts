@@ -120,6 +120,7 @@ const base = {
   sessionId: SESSION_ID,
   party: PARTY,
   clocks: CLOCKS,
+  revealedClockIds: [] as string[],
   time: TIME,
   allowFreeText: true,
   hints: [] as string[],

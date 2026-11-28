@@ -81,6 +81,7 @@ function beat(id: string, overrides: Partial<GameFrame> = {}): GameFrame {
     narration: `Beat ${id}.`,
     party: [],
     clocks: [],
+    revealedClockIds: [],
     actions: [],
     allowFreeText: true,
     hints: [],

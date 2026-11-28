@@ -723,6 +723,7 @@ function frameAt(turn: number, actNumber = 1): GameFrame {
     actNumber,
     party: [],
     clocks: [],
+    revealedClockIds: [],
     actions: [],
     allowFreeText: true,
     hints: [],

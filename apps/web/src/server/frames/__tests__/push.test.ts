@@ -44,6 +44,7 @@ function makeFrame(over: Partial<GameFrame["resolution"]> = {}): GameFrame {
       },
     ],
     clocks: [],
+    revealedClockIds: [],
     actions: [],
     allowFreeText: true,
     hints: [],

@@ -99,6 +99,7 @@ function makeFrame(id: string, overrides: Partial<GameFrame> = {}): GameFrame {
     narration: "The stair ends at a flooded landing.",
     party: [],
     clocks: [],
+    revealedClockIds: [],
     actions: [],
     allowFreeText: true,
     hints: [],
