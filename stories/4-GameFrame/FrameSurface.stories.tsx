@@ -19,10 +19,11 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { expect, within } from "storybook/test";
-import type { GameFrame } from "@mythxengine/types";
+import type { FrameResolution, FrameStressCosts, GameFrame } from "@mythxengine/types";
 import {
   DecisionPanel,
   FrameSurface,
+  RollStrip,
   type BeatDecisionChoice,
 } from "../../apps/web/src/components/frame";
 import {
@@ -242,3 +243,110 @@ export const AwaitingPush: Story = {
     await expect(canvas.queryByPlaceholderText("what do you do?")).not.toBeInTheDocument();
   },
 };
+
+// ---------------------------------------------- RollStrip (action-bar dock)
+
+/**
+ * RollStrip comps (KJ playtest 2026-11-28: "show the roll somewhere else so
+ * its not where images should render and doesnt shift the prose down").
+ * One fixed 32px line meant to dock directly above the action bar; the
+ * FrameSurface wiring is the next card. Each story stacks the strip on a
+ * stand-in action bar at the 960px floor width, in deep-dungeon and
+ * kingdom-quest.
+ */
+const STRIP_SUCCESS: FrameResolution = {
+  ...(BEAT_OUTCOME_LANTERN.resolution as FrameResolution),
+};
+
+const STRIP_PARTIAL: FrameResolution = {
+  ...(BEAT_OUTCOME_GRATE.resolution as FrameResolution),
+};
+
+const STRIP_CRIT_FAIL: FrameResolution = {
+  tier: "critical_failure",
+  summary: "The rung snaps; Bram drops into the black water and the bell stops.",
+  testLabel: "MIGHT · DC 16",
+  roll: { natural: 1, total: 3, margin: -13 },
+  position: "desperate",
+  effect: "limited",
+  gmMoves: [],
+  clocksTicked: [],
+  pushAvailable: false,
+};
+
+const STRIP_LONG_LABEL: FrameResolution = {
+  ...STRIP_PARTIAL,
+  testLabel:
+    "Rusted Grappling Hook of the Drowned Bellwarden vs Silt-Choked Iron Grate · DC 18 · second attempt",
+};
+
+/** A world with mechanics.fitd.positionEffect off: test label only. */
+const STRIP_NO_STAKES: FrameResolution = {
+  ...STRIP_SUCCESS,
+  position: undefined,
+  effect: undefined,
+};
+
+const STRIP_RESIST: FrameStressCosts["resist"] = { min: 1, max: 3 };
+
+function RollStripDock({
+  resolution,
+  resistCost,
+}: {
+  resolution: FrameResolution;
+  resistCost?: FrameStressCosts["resist"];
+}) {
+  return (
+    <div style={{ width: 960 }} className="flex flex-col bg-[var(--background)]">
+      <RollStrip resolution={resolution} resistCost={resistCost} animateRoll />
+      <div className="flex h-10 items-center border-pixel border-t-0 border-[var(--foreground-muted)] px-2 font-pixel text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
+        what do you do?
+      </div>
+    </div>
+  );
+}
+
+const STRIP_CASES: Array<{
+  name: string;
+  resolution: FrameResolution;
+  resistCost?: FrameStressCosts["resist"];
+}> = [
+  { name: "success", resolution: STRIP_SUCCESS },
+  {
+    name: "partial, resist cost",
+    resolution: STRIP_PARTIAL,
+    resistCost: STRIP_RESIST,
+  },
+  { name: "critical failure", resolution: STRIP_CRIT_FAIL },
+  { name: "long test label truncates", resolution: STRIP_LONG_LABEL },
+  { name: "no position/effect", resolution: STRIP_NO_STAKES },
+];
+
+function stripStory(
+  c: (typeof STRIP_CASES)[number],
+  theme: "deep-dungeon" | "kingdom-quest"
+): Story {
+  return {
+    name: `RollStrip — ${c.name} (${theme})`,
+    args: { frame: EXPLORATION_FRAME },
+    globals: { theme },
+    render: () => <RollStripDock resolution={c.resolution} resistCost={c.resistCost} />,
+    play: async ({ canvasElement }) => {
+      const canvas = within(canvasElement);
+      const strip = canvas.getByRole("status");
+      await expect(strip.getBoundingClientRect().height).toBe(32);
+    },
+  };
+}
+
+export const RollStripSuccessDeepDungeon = stripStory(STRIP_CASES[0], "deep-dungeon");
+export const RollStripPartialResistDeepDungeon = stripStory(STRIP_CASES[1], "deep-dungeon");
+export const RollStripCritFailDeepDungeon = stripStory(STRIP_CASES[2], "deep-dungeon");
+export const RollStripLongLabelDeepDungeon = stripStory(STRIP_CASES[3], "deep-dungeon");
+export const RollStripNoStakesDeepDungeon = stripStory(STRIP_CASES[4], "deep-dungeon");
+
+export const RollStripSuccessKingdomQuest = stripStory(STRIP_CASES[0], "kingdom-quest");
+export const RollStripPartialResistKingdomQuest = stripStory(STRIP_CASES[1], "kingdom-quest");
+export const RollStripCritFailKingdomQuest = stripStory(STRIP_CASES[2], "kingdom-quest");
+export const RollStripLongLabelKingdomQuest = stripStory(STRIP_CASES[3], "kingdom-quest");
+export const RollStripNoStakesKingdomQuest = stripStory(STRIP_CASES[4], "kingdom-quest");
