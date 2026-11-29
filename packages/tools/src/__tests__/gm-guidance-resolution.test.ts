@@ -41,6 +41,28 @@ describe("generateResolutionGuidance", () => {
     const { suggestions } = generateResolutionGuidance("search the desk");
     expectRollTest(suggestions);
     expect(suggestions[0]).toContain("Roll only when all three hold");
-    expect(suggestions).toContain("If obvious, auto-succeed. If hidden, WIT test (STANDARD)");
+    expect(suggestions.join("\n")).not.toContain("If hidden, WIT test");
+  });
+
+  it.each(["search the room", "talk to the dockmaster", "attack the guard", "sneak past"])(
+    "with action %j, includes the no-roll list and the one-roll rule",
+    (action) => {
+      const { suggestions } = generateResolutionGuidance(action);
+      expectRollTest(suggestions);
+      const text = suggestions.join("\n");
+      expect(text).toContain("No roll for: moving through a space with no hazard");
+      expect(text).toContain("looking around or examining something that isn't dangerous");
+      expect(text).toContain("At most one roll per player action outside combat");
+      expect(text).toContain("Never roll again to retry the same action in the same turn");
+    }
+  );
+
+  it("search and talk branches roll only when failure would cost something", () => {
+    for (const action of ["search the room", "look around", "persuade the clerk"]) {
+      const text = generateResolutionGuidance(action).suggestions.join("\n");
+      expect(text).toContain("failure would cost something");
+      expect(text).not.toContain("WIT test if outcome uncertain");
+      expect(text).not.toContain("If hidden, WIT test");
+    }
   });
 });

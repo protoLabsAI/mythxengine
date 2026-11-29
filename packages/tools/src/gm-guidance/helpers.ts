@@ -187,7 +187,9 @@ export function generateResolutionGuidance(action?: string): GuidanceResult {
       actionLower.includes("look") ||
       actionLower.includes("find")
     ) {
-      suggestions.push("If obvious, auto-succeed. If hidden, WIT test (STANDARD)");
+      suggestions.push(
+        "Looking around or examining something that isn't dangerous: no roll, describe what they find. Roll only if the thing is hidden or guarded and failure would cost something (time, a trap, being noticed)"
+      );
       suggestions.push("Failure: Find partial info or notice something that complicates things");
     } else if (
       actionLower.includes("attack") ||
@@ -201,7 +203,9 @@ export function generateResolutionGuidance(action?: string): GuidanceResult {
       actionLower.includes("convince") ||
       actionLower.includes("persuade")
     ) {
-      suggestions.push("WIT test if outcome uncertain; difficulty based on NPC disposition");
+      suggestions.push(
+        "Talking to an ally or companion: no roll. Roll only if the NPC resists and failure would cost something (a lost chance, a worsened attitude); difficulty based on NPC disposition"
+      );
       suggestions.push("Failure: NPC reveals their concern or makes a counter-demand");
     } else if (
       actionLower.includes("sneak") ||
@@ -217,9 +221,9 @@ export function generateResolutionGuidance(action?: string): GuidanceResult {
   } else {
     suggestions.push("Auto-succeed: Within capabilities, no opposition, or no cost to failure");
     suggestions.push("Auto-fail: Impossible, but still provide useful information");
-    suggestions.push(NO_ROLL_FOR);
-    suggestions.push(ONE_ROLL_PER_ACTION);
   }
+  suggestions.push(NO_ROLL_FOR);
+  suggestions.push(ONE_ROLL_PER_ACTION);
 
   return {
     guidance:
