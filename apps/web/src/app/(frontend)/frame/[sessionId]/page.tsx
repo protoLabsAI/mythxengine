@@ -19,9 +19,12 @@
  * the parser text.
  *
  * Turn history: GET /frame/history on load hydrates prior turns, and
- * FrameSurface's turn log shows every held turn under the scene band
- * (#1291) — there is no turn paging. The page still keeps `viewIndex`
- * (null = live) for a read-only past frame, but nothing sets it now.
+ * FrameSurface's turn log is the history (#1291 M1.4): it gets every held
+ * turn, oldest first, ending on the live frame, and the surface always
+ * shows the live turn. There is no turn paging — no ◀/▶, no arrow keys,
+ * no "viewing a past turn" strip. Every player submit (parser, dialogue
+ * response, rest option) bumps `submitSignal`, re-pinning the log to its
+ * bottom.
  *
  * Beats (#863 Phase 1): a turn answers with every beat it committed —
  * outcome cards, then narration — and the page stacks them in the
@@ -30,8 +33,8 @@
  * DecisionPanel takes the parser's slot until the player answers. The
  * answer POSTs /frame/turn/decision, whose narration streams in under the
  * outcome beats and whose returned beats replace the paused ones. A
- * reload lands back on the decision (GET /frame `pending`); paging
- * history shows each past turn's beats (GET /frame/history `beats`).
+ * reload lands back on the decision (GET /frame `pending`); the log shows
+ * each past turn's beats (GET /frame/history `beats`).
  *
  * Scene art: a frame whose art is still generating ships `pending`
  * (the CONJURING pulse). FRAME_IMAGE_READY swaps the art in and
@@ -394,9 +397,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const [reviewToken, setReviewToken] = React.useState<string | null>(null);
 
   // Turn history: played frames oldest→newest (server-capped at 100).
-  // `viewIndex` indexes into `pastFrames` below; null = live frame.
   const [history, setHistory] = React.useState<GameFrame[]>([]);
-  const [viewIndex, setViewIndex] = React.useState<number | null>(null);
+  // Bumped on every player submit: the turn log re-pins to the bottom.
+  const [submitSignal, setSubmitSignal] = React.useState(0);
   // Each turn's beats by turn number: the live turn's from its POST (or the
   // paused turn's from GET /frame), past turns' from GET /frame/history.
   const [beatsByTurn, setBeatsByTurn] = React.useState<Record<number, GameFrame[]>>({});
@@ -415,8 +418,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // Live narration streamed from the in-flight turn. `streamingText`
   // mirrors `streamedRef` for rendering; the ref keeps the accumulator
   // stable inside the event handler. `instantNarration` shows a frame's
-  // prose at once: used when paging history and on returning to live —
-  // never for a freshly played turn, whose beat always types in.
+  // prose at once: used on load and refresh — never for a freshly played
+  // turn, whose beat always types in.
   const [streamingText, setStreamingText] = React.useState("");
   const [instantNarration, setInstantNarration] = React.useState(false);
   // Echo of the submitted action, shown dim in the terminal panel until
@@ -698,7 +701,6 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       setFrame((current) =>
         reason === "initial" && current && current.turn > live.turn ? current : live
       );
-      setViewIndex(null);
       setInstantNarration(true);
       setLoadError(null);
       setError(null);
@@ -1131,13 +1133,11 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           withTurnBeats(all, [[next.turn, beats.map((b) => settleArt(b, outcomes))]])
         );
         setDecisionError(null);
-        // Mirror the executor's history append (cap 100) and snap back
-        // to live — a new beat always lands on the present. `frame` is the
+        // Mirror the executor's history append (cap 100). `frame` is the
         // copy from before the POST; art may have settled it since.
         setHistory((h) =>
           mergeFrames(h, paused ? [settleArt(frame, outcomes)] : [settleArt(frame, outcomes), next])
         );
-        setViewIndex(null);
         setTargetEnemyId(null);
         setChoiceId(null);
         persistPendingTurn(null);
@@ -1207,6 +1207,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         : item
           ? `${s.text} (item: ${item.name} [${item.id}])`
           : s.text;
+      setSubmitSignal((n) => n + 1);
       return submitTurn(text, { draft: s.text, actionId: s.action?.id });
     },
     [submitTurn, targetEnemyId, choiceId, frame]
@@ -1216,7 +1217,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     (id: string) => {
       setChoiceId(id);
       const r = frame?.dialogue?.responses.find((x) => x.id === id);
-      if (r) void submitTurn(r.text, { draft: r.text });
+      if (!r) return;
+      setSubmitSignal((n) => n + 1);
+      void submitTurn(r.text, { draft: r.text });
     },
     [frame, submitTurn]
   );
@@ -1225,7 +1228,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     (id: string) => {
       setChoiceId(id);
       const o = frame?.rest?.options.find((x) => x.id === id);
-      if (o) void submitTurn(o.label, { draft: o.label });
+      if (!o) return;
+      setSubmitSignal((n) => n + 1);
+      void submitTurn(o.label, { draft: o.label });
     },
     [frame, submitTurn]
   );
@@ -1350,7 +1355,6 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
             return rest;
           });
           setHistory((h) => mergeFrames(h, [next]));
-          setViewIndex(null);
           setRecovery(null);
           setFocusDraft(true);
           settle();
@@ -1376,7 +1380,6 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         if (!answerableAwaiting(next)) setHistory((h) => mergeFrames(h, [next]));
         // The roll ran: the action the draft held is spent.
         if (choice === "roll") updateDraft("");
-        setViewIndex(null);
         setTargetEnemyId(null);
         setChoiceId(null);
         setRecovery(null);
@@ -1401,18 +1404,6 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       updateDraft,
     ]
   );
-
-  // ── Turn-history navigation ─────────────────────────────────────────
-  // Past frames are strictly older than the live one (the live frame is
-  // ALSO the last history entry once a turn has played — filtering by
-  // turn number keeps it out of the back-pageable list).
-  const liveTurn = frame?.turn ?? 0;
-  const pastFrames = React.useMemo(
-    () => history.filter((f) => f.turn < liveTurn),
-    [history, liveTurn]
-  );
-  const viewingPast = viewIndex !== null && viewIndex >= 0 && viewIndex < pastFrames.length;
-  const viewedFrame = viewingPast ? pastFrames[viewIndex] : frame;
 
   const resolveRecoveryHold = React.useCallback(async () => {
     const lifetime = lifetimeRef.current;
@@ -1506,16 +1497,15 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // A new turn in flight types its prose over the previous frame, as a
   // single beat; the previous turn's reel would stack it under old beats.
   const turnInFlight = busy && !decisionBusy;
-  const viewedBeats =
-    viewedFrame && !(turnInFlight && !viewingPast)
-      ? reelBeatsFor(viewedFrame, beatsByTurn[viewedFrame.turn])
-      : undefined;
+  const liveBeats =
+    frame && !turnInFlight ? reelBeatsFor(frame, beatsByTurn[frame.turn]) : undefined;
+  // The log: every held past turn, oldest first, then the live frame.
   const logFrames = React.useMemo(
-    () => (viewedFrame ? logFramesFor(history, viewedFrame, beatsByTurn) : undefined),
-    [history, viewedFrame, beatsByTurn]
+    () => (frame ? logFramesFor(history, frame, beatsByTurn) : undefined),
+    [history, frame, beatsByTurn]
   );
   const decisionPanel =
-    liveDecision && decisionActor && !viewingPast && !recoveryBlocksInput && !rollingStakes ? (
+    liveDecision && decisionActor && !recoveryBlocksInput && !rollingStakes ? (
       <DecisionPanel
         awaiting={liveDecision}
         actor={decisionActor}
@@ -1585,7 +1575,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
                   CHECK STATUS
                 </button>
               )}
-              {recoveryHold && recovery.kind === "unknown" && !viewingPast && (
+              {recoveryHold && recovery.kind === "unknown" && (
                 <button
                   type="button"
                   className="underline"
@@ -1634,33 +1624,27 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           </div>
         )}
         <div className="relative min-h-0 flex-1">
-          {viewedFrame ? (
+          {frame ? (
             <div className="h-full">
               <FrameSurface
-                frame={viewedFrame}
-                busy={viewingPast ? false : busy}
+                frame={frame}
+                busy={busy}
                 busyLabel={
-                  !viewingPast && queuePosition
-                    ? `WAITING FOR TURN — POSITION ${queuePosition}`
-                    : undefined
+                  queuePosition ? `WAITING FOR TURN — POSITION ${queuePosition}` : undefined
                 }
-                draft={viewingPast ? undefined : draft}
-                onDraftChange={viewingPast ? undefined : updateDraft}
-                focusInput={!viewingPast && focusDraft}
-                controlsDisabled={
-                  resolvingRecovery ||
-                  recoveryBlocksInput ||
-                  (liveDecision !== null && !viewingPast)
-                }
-                streamingText={!viewingPast && busy ? streamingText : undefined}
-                pendingPlayerLine={!viewingPast && busy ? pendingPlayerLine : null}
-                instantNarration={viewingPast ? true : instantNarration}
-                readOnly={viewingPast}
+                draft={draft}
+                onDraftChange={updateDraft}
+                focusInput={focusDraft}
+                controlsDisabled={resolvingRecovery || recoveryBlocksInput || liveDecision !== null}
+                streamingText={busy ? streamingText : undefined}
+                pendingPlayerLine={busy ? pendingPlayerLine : null}
+                instantNarration={instantNarration}
+                submitSignal={submitSignal}
                 frames={logFrames}
-                beats={viewedBeats}
+                beats={liveBeats}
                 decision={decisionPanel}
-                targetEnemyId={viewingPast ? null : targetEnemyId}
-                selectedChoiceId={viewingPast ? null : choiceId}
+                targetEnemyId={targetEnemyId}
+                selectedChoiceId={choiceId}
                 onTargetEnemy={setTargetEnemyId}
                 onSelectDialogueResponse={onDialogueResponse}
                 onSelectShopItem={setChoiceId}

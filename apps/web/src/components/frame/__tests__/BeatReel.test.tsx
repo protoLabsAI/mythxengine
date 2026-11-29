@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * BeatReel (#863 Phase 1): a turn's beats stack in commit order, a past
- * beat is shown by dimming the others (no "VIEWING TURN" banner), a
+ * beat is shown by dimming the others (no viewing banner), a
  * resolved decision collapses to one line, and only committed beats reach
  * the live region.
  */
@@ -149,7 +149,7 @@ describe("BeatReel", () => {
         expect(li).toHaveClass("opacity-40");
       }
     });
-    expect(screen.queryByText(/VIEWING TURN/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/VIEWING/i)).not.toBeInTheDocument();
   });
 
   it("dims nothing when not paging", () => {

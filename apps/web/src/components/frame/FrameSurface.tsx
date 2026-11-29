@@ -28,7 +28,8 @@
  *   HUD plates and the log takes the height.
  * - **The HUD is minimal.** SceneHud is the only thing on the art: no turn
  *   counter, paging arrows or labels (#863 play-surface rule; KJ: "keep the
- *   HUD minimal and clean").
+ *   HUD minimal and clean"). There is no turn paging: the log is the
+ *   history, and the surface always shows the live turn.
  * - **The log is the story.** TurnLog renders `toLogBlocks(frames,
  *   { pendingPlayerLine })`: every turn the page holds, then the player's
  *   pending line with the streamed prose under it. Blocks that land while
@@ -114,17 +115,16 @@ export interface FrameSurfaceProps {
    */
   instantNarration?: boolean;
   /**
-   * Render the frame as read-only: the parser input is replaced by a
-   * "VIEWING TURN N" banner, band selection callbacks are dropped and
-   * nothing animates.
+   * Bumped by the page on every submit: the log re-pins to the bottom.
+   * Omitted: the surface counts its own parser submits.
    */
-  readOnly?: boolean;
+  submitSignal?: number;
   /**
    * An open decision (the page passes a DecisionPanel). Docks in the
    * action-bar slot in place of the parser input, and every control that
    * would change state (scene bands, the input) is locked until it is
    * answered. The log stays scrollable so the player can reread what they
-   * are deciding on. Ignored when `readOnly`.
+   * are deciding on.
    */
   decision?: React.ReactNode;
   className?: string;
@@ -246,8 +246,6 @@ function useStreamIdle(text: string, streaming: boolean): boolean {
   return streaming && idleText === text;
 }
 
-const NO_LIVE_KEYS: ReadonlySet<string> = new Set();
-
 /** How much of a prose block's opening must match the stream to count as read. */
 const STREAMED_PREFIX = 32;
 
@@ -266,7 +264,6 @@ const STREAMED_PREFIX = 32;
  */
 function useLiveKeys(
   blocks: readonly TurnLogBlock[],
-  enabled: boolean,
   instantProse: boolean,
   streamedText: string
 ): ReadonlySet<string> {
@@ -291,10 +288,10 @@ function useLiveKeys(
       (instantProse ||
         (block.text.trim().length > 0 &&
           streamedRef.current.includes(block.text.trim().slice(0, STREAMED_PREFIX))));
-    if (!enabled || read || block.turn < newestBefore) history.add(block.key);
+    if (read || block.turn < newestBefore) history.add(block.key);
     else live.add(block.key);
   }
-  return enabled ? live : NO_LIVE_KEYS;
+  return live;
 }
 
 export function FrameSurface({
@@ -318,13 +315,12 @@ export function FrameSurface({
   streamingText,
   pendingPlayerLine,
   instantNarration = false,
-  readOnly = false,
+  submitSignal: submitSignalProp,
   decision,
   className,
 }: FrameSurfaceProps) {
   const hasBeats = !!beats && beats.length > 0;
-  // A decision only docks on the live turn — a read-only frame keeps its banner.
-  const showDecision = !readOnly && decision !== undefined && decision !== null;
+  const showDecision = decision !== undefined && decision !== null;
   // Only VISIBLE prose counts as streaming — whitespace-only deltas must not
   // open a bare cursor row in the log.
   const streaming = (streamingText ?? "").trim().length > 0;
@@ -334,7 +330,7 @@ export function FrameSurface({
   const streamIdle = useStreamIdle(streamingText ?? "", streaming);
   const proseArriving = streaming && !streamIdle;
   const disabled = busy || controlsDisabled;
-  const bandsLocked = disabled || showDecision || readOnly;
+  const bandsLocked = disabled || showDecision;
   // Without beats a streaming turn is the NEXT turn, so the settled frame's
   // ticks would be stale.
   const roll = hasBeats ? rollOf(frame, beats) : streaming ? null : rollOf(frame, undefined);
@@ -347,7 +343,7 @@ export function FrameSurface({
     () => toLogBlocks(logFrames, { pendingPlayerLine }),
     [logFrames, pendingPlayerLine]
   );
-  const liveKeys = useLiveKeys(blocks, !readOnly, instantNarration, streamingText ?? "");
+  const liveKeys = useLiveKeys(blocks, instantNarration, streamingText ?? "");
   // The docked decision IS the turn's open decision: the log must not also
   // draw it as a settled line (an unanswered push would read "Accepted the
   // roll"). Earlier, answered decisions keep their lines.
@@ -368,24 +364,21 @@ export function FrameSurface({
   }
   const showBand = frame.image.status !== "none" || (artConfigured ?? sawArtRef.current);
 
-  // Bumped on every submit: the log re-pins to the bottom.
-  const [submitSignal, setSubmitSignal] = React.useState(0);
+  // Bumped on every submit: the log re-pins to the bottom. The page owns
+  // the counter when it passes one; otherwise parser submits bump our own.
+  const pageCountsSubmits = submitSignalProp !== undefined;
+  const [ownSubmitSignal, setOwnSubmitSignal] = React.useState(0);
+  const submitSignal = submitSignalProp ?? ownSubmitSignal;
   const handleSubmit = React.useMemo<ParserSubmit | undefined>(
     () =>
-      onSubmit
+      onSubmit && !pageCountsSubmits
         ? (submission) => {
-            setSubmitSignal((n) => n + 1);
+            setOwnSubmitSignal((n) => n + 1);
             return onSubmit(submission);
           }
-        : undefined,
-    [onSubmit]
+        : onSubmit,
+    [onSubmit, pageCountsSubmits]
   );
-
-  // Read-only frames render their bands inert — selections are no-ops.
-  const handleTargetEnemy = readOnly ? undefined : onTargetEnemy;
-  const handleDialogueResponse = readOnly ? undefined : onSelectDialogueResponse;
-  const handleShopItem = readOnly ? undefined : onSelectShopItem;
-  const handleRestOption = readOnly ? undefined : onSelectRestOption;
 
   const showBands = !streaming;
 
@@ -407,7 +400,6 @@ export function FrameSurface({
   const canFlashback =
     frame.stressSpends !== false &&
     frame.sceneType === "exploration" &&
-    !readOnly &&
     flashbackCost !== undefined &&
     !!pc?.stress &&
     pc.stress.current + flashbackCost <= pc.stress.max;
@@ -435,8 +427,7 @@ export function FrameSurface({
       // Visible clocks the turn's roll ticked — hidden ticks are not in
       // frame.clocks, so they never reach the HUD.
       tickedClockIds={roll?.clocksTicked.filter((t) => !t.hidden).map((t) => t.clockId)}
-      // The set pieces play on the live frame only.
-      animateReveal={!readOnly}
+      animateReveal
       variant={showBand ? "overlay" : "row"}
     />
   );
@@ -481,7 +472,7 @@ export function FrameSurface({
           <CombatBand
             combat={frame.combat}
             targetId={targetEnemyId}
-            onTarget={handleTargetEnemy}
+            onTarget={onTargetEnemy}
             disabled={bandsLocked}
           />
         </div>
@@ -500,7 +491,7 @@ export function FrameSurface({
             <DialogueBand
               dialogue={frame.dialogue}
               selectedId={selectedChoiceId}
-              onRespond={handleDialogueResponse}
+              onRespond={onSelectDialogueResponse}
               disabled={bandsLocked}
             />
           )}
@@ -508,7 +499,7 @@ export function FrameSurface({
             <ShopBand
               shop={frame.shop}
               selectedId={selectedChoiceId}
-              onSelect={handleShopItem}
+              onSelect={onSelectShopItem}
               disabled={bandsLocked}
             />
           )}
@@ -516,7 +507,7 @@ export function FrameSurface({
             <RestBand
               rest={frame.rest}
               selectedId={selectedChoiceId}
-              onSelect={handleRestOption}
+              onSelect={onSelectRestOption}
               disabled={bandsLocked}
             />
           )}
@@ -524,11 +515,7 @@ export function FrameSurface({
       )}
 
       <div className="flex min-w-0 flex-shrink-0 flex-col gap-2">
-        {readOnly ? (
-          <div className="flex flex-shrink-0 items-center justify-center border-pixel border-[var(--accent)] bg-[var(--surface)] p-3 font-pixel text-[length:var(--typo-label)] tracking-widest text-[var(--accent)]">
-            VIEWING TURN {frame.turn}
-          </div>
-        ) : showDecision ? (
+        {showDecision ? (
           decision
         ) : (
           <ParserInput
