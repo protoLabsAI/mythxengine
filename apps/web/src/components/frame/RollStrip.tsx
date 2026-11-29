@@ -1,23 +1,23 @@
 "use client";
 
 /**
- * RollStrip — the roll result as ONE fixed-height line, docked directly
- * above the action bar (KJ playtest 2026-11-28: the multi-line
- * OutcomeCard landed where scene art goes and shoved the prose down when
- * it mounted).
+ * RollStrip — the roll result as a small inline card at the BOTTOM of the
+ * turn's narration (KJ playtest 2026-11-29: the card must never push the
+ * prose down, and must carry only what the player needs).
  *
- * Left to right: the d20 face, the tier's short label in the tier colour,
- * the test label (truncated, never wrapping), position/effect when the
- * world frames rolls by them, and — right-aligned — the resist cost when
- * the world has one. Always h-8, so mounting it never moves anything.
+ * Left to right: the d20 face (the natural roll), the tier's short label in
+ * the tier colour, the trait ("STEALTH" from "STEALTH · DC 12"), and what
+ * the roll needed ("needs 12" = total − margin). Attacks carry no margin, so
+ * they show their test label as is and no "needs". No position/effect, no
+ * summary sentence, no resist cost — no mechanic chrome (#863).
  *
- * The visible line is decorative for assistive tech: the root is a
+ * The visible card is decorative for assistive tech: the root is a
  * `role="status"` region whose accessible text is "<TIER>. <summary>",
- * the diegetic summary the strip has no room to show.
+ * the diegetic summary the card does not show.
  */
 
-import { DieFace, OUTCOME_TIERS, StakesChips, type DieFaceTone } from "@mythxengine/glyphkit";
-import type { FrameResolution, FrameStressCosts } from "@mythxengine/types";
+import { DieFace, OUTCOME_TIERS, type DieFaceTone } from "@mythxengine/glyphkit";
+import type { FrameResolution } from "@mythxengine/types";
 
 /** Tier label colour — the `--outcome-*` tokens with status-colour fallbacks. */
 const TIER_TEXT: Record<FrameResolution["tier"], string> = {
@@ -35,39 +35,50 @@ export function dieTone(tier: FrameResolution["tier"]): DieFaceTone {
   return "neutral";
 }
 
-/** What a resist spends in this world: "1–3 stress", or "2 stress" when flat. */
-export function resistCostLabel(resist: FrameStressCosts["resist"] | undefined): string {
-  if (!resist) return "stress";
-  return resist.min === resist.max ? `${resist.min} stress` : `${resist.min}–${resist.max} stress`;
+/**
+ * The trait the roll tested: the part of a test's label before " · "
+ * ("WIT · DC 14" → "WIT"). Attacks (no margin) keep their label as is
+ * ("Iron Knife vs Enforcer").
+ */
+export function rollTrait(resolution: FrameResolution): string | undefined {
+  const { testLabel, roll } = resolution;
+  if (!testLabel) return undefined;
+  if (roll.margin === undefined) return testLabel;
+  return testLabel.split(" · ")[0]?.trim() || testLabel;
+}
+
+/** What the roll needed — total minus margin — or undefined for attacks. */
+export function rollNeeded(roll: FrameResolution["roll"]): number | undefined {
+  return roll.margin === undefined ? undefined : roll.total - roll.margin;
 }
 
 export function RollStrip({
   resolution,
-  resistCost,
   animateRoll = false,
 }: {
   resolution: FrameResolution;
-  /** The world's resist cost range (frame.stressCosts.resist). */
-  resistCost?: FrameStressCosts["resist"];
   /**
    * Tumble the die face — only on the live beat. Replayed turns show the
    * settled face. Reduced motion is handled by DieFace.
    */
   animateRoll?: boolean;
 }) {
-  const { tier, summary, testLabel, roll, position, effect } = resolution;
+  const { tier, summary, roll } = resolution;
   const tierLabel = OUTCOME_TIERS[tier].shortLabel;
   const spoken = `${tierLabel}. ${summary}`;
+  const trait = rollTrait(resolution);
+  const needed = rollNeeded(roll);
 
   return (
     <div
       role="status"
       aria-label={spoken}
       data-tier={tier}
-      className="flex h-8 shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap border-pixel border-[var(--foreground-muted)] bg-[var(--surface)] px-2 font-pixel text-[length:var(--typo-label)] uppercase"
+      data-testid="roll-card"
+      className="flex shrink-0 items-center gap-2 self-start overflow-hidden whitespace-nowrap border-pixel border-[var(--foreground-muted)] bg-[var(--surface)] px-2 py-1 font-pixel text-[length:var(--typo-label)] uppercase"
     >
       <span className="sr-only">{spoken}</span>
-      <span aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-2">
+      <span aria-hidden="true" className="flex min-w-0 items-center gap-2">
         <DieFace
           size="sm"
           sides={20}
@@ -75,30 +86,21 @@ export function RollStrip({
           tone={dieTone(tier)}
           tumble={animateRoll}
         />
-        <span className={`shrink-0 tracking-widest ${TIER_TEXT[tier]}`}>{tierLabel}</span>
-        {testLabel && (
+        {trait && (
           <span data-testid="roll-strip-test" className="min-w-0 truncate text-[var(--info)]">
-            {testLabel}
+            {trait}
           </span>
         )}
-        {(position || effect) && (
-          <StakesChips
-            variant="inline"
-            showTest={false}
-            stakes={{ position, effect }}
-            className="shrink-0 text-[length:var(--typo-label)]"
-          />
+        {needed !== undefined && (
+          <span
+            data-testid="roll-strip-needed"
+            className="shrink-0 normal-case text-[var(--foreground-muted)]"
+          >
+            needs {needed}
+          </span>
         )}
+        <span className={`shrink-0 tracking-widest ${TIER_TEXT[tier]}`}>{tierLabel}</span>
       </span>
-      {resistCost && (
-        <span
-          aria-hidden="true"
-          data-testid="roll-strip-resist"
-          className="ml-auto shrink-0 text-[var(--foreground-muted)]"
-        >
-          RESIST · {resistCostLabel(resistCost)}
-        </span>
-      )}
     </div>
   );
 }

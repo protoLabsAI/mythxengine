@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * RollStrip — the one-line roll result docked above the action bar
- * (KJ playtest 2026-11-28). Fixed height, never wraps, and hands screen
- * readers the summary the line has no room to show.
+ * RollStrip — the inline roll card at the bottom of the turn (KJ playtest
+ * 2026-11-29): die, trait, what the roll needed and the tier — nothing
+ * else. Screen readers get the summary the card does not show.
  */
 import React from "react";
 import { render, screen, cleanup } from "@testing-library/react";
@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { OUTCOME_TIERS } from "@mythxengine/glyphkit";
 import type { FrameResolution } from "@mythxengine/types";
-import { RollStrip, resistCostLabel } from "../RollStrip";
+import { RollStrip, rollNeeded, rollTrait } from "../RollStrip";
 
 const base: FrameResolution = {
   tier: "partial",
@@ -51,45 +51,58 @@ describe("RollStrip", () => {
     expect(screen.getByRole("img", { hidden: true })).toHaveAttribute("data-tone", "neutral");
   });
 
-  it("truncates the test label instead of wrapping", () => {
+  it("shows only the trait, the roll, what it needed and the tier (KJ playtest 2026-11-29)", () => {
+    render(
+      <RollStrip
+        resolution={{
+          ...base,
+          tier: "success",
+          summary: "Garrett Ash succeeded at stealth (standard, risky)",
+          testLabel: "STEALTH · DC 12",
+          roll: { natural: 13, total: 13, margin: 1 },
+          position: "risky",
+          effect: "standard",
+          resistable: { severity: "2 harm" },
+        }}
+      />
+    );
+    const card = screen.getByRole("status");
+    expect(screen.getByText("STEALTH")).toBeInTheDocument();
+    expect(screen.getByText("13")).toBeInTheDocument();
+    expect(screen.getByText("needs 12")).toBeInTheDocument();
+    expect(screen.getByText("SUCCESS")).toBeInTheDocument();
+    // The summary is spoken, never shown.
+    const summary = "Garrett Ash succeeded at stealth (standard, risky)";
+    expect(card.querySelector(".sr-only")).toHaveTextContent(summary);
+    // Everything visible: no position/effect, no DC, no resist cost, no summary.
+    const visible = card.querySelector(':scope > [aria-hidden="true"]') as HTMLElement;
+    expect(card.children).toHaveLength(2);
+    expect(visible.textContent).toBe("13STEALTHneeds 12SUCCESS");
+    expect(visible.textContent).not.toMatch(/risky|standard|DC 12|RESIST|stress|succeeded/i);
+  });
+
+  it("an attack (no margin) shows its test label as is and no 'needs'", () => {
+    render(
+      <RollStrip
+        resolution={{
+          ...base,
+          testLabel: "Iron Knife vs Enforcer",
+          roll: { natural: 15, total: 18 },
+        }}
+      />
+    );
+    expect(screen.getByTestId("roll-strip-test")).toHaveTextContent("Iron Knife vs Enforcer");
+    expect(screen.queryByTestId("roll-strip-needed")).not.toBeInTheDocument();
+  });
+
+  it("truncates a long trait instead of wrapping", () => {
     render(
       <RollStrip resolution={{ ...base, testLabel: "Rusted Grappling Hook vs Gate Warden" }} />
     );
     const label = screen.getByTestId("roll-strip-test");
     expect(label).toHaveTextContent("Rusted Grappling Hook vs Gate Warden");
     expect(label).toHaveClass("truncate", "min-w-0");
-  });
-
-  it("shows position and effect when the resolution has them", () => {
-    render(<RollStrip resolution={{ ...base, position: "desperate", effect: "great" }} />);
-    expect(screen.getByText("desperate")).toBeInTheDocument();
-    expect(screen.getByText("great")).toBeInTheDocument();
-  });
-
-  it("shows no position/effect in worlds without them", () => {
-    render(<RollStrip resolution={base} />);
-    for (const word of ["controlled", "risky", "desperate", "limited", "standard", "great"]) {
-      expect(screen.queryByText(word)).not.toBeInTheDocument();
-    }
-  });
-
-  it("shows the resist cost only when one is given", () => {
-    const { rerender } = render(<RollStrip resolution={base} />);
-    expect(screen.queryByTestId("roll-strip-resist")).not.toBeInTheDocument();
-    rerender(<RollStrip resolution={base} resistCost={{ min: 1, max: 3 }} />);
-    expect(screen.getByTestId("roll-strip-resist")).toHaveTextContent("RESIST · 1–3 stress");
-    rerender(<RollStrip resolution={base} resistCost={{ min: 2, max: 2 }} />);
-    expect(screen.getByTestId("roll-strip-resist")).toHaveTextContent("RESIST · 2 stress");
-  });
-
-  it("is a fixed h-8 single line", () => {
-    render(<RollStrip resolution={{ ...base, position: "risky", effect: "standard" }} />);
-    const root = screen.getByRole("status");
-    expect(root).toHaveClass("h-8", "whitespace-nowrap", "overflow-hidden");
-    expect(root.className).not.toMatch(/\bflex-wrap\b/);
-    for (const el of root.querySelectorAll("*")) {
-      expect(el.getAttribute("class") ?? "").not.toMatch(/\bflex-wrap\b/);
-    }
+    expect(screen.getByRole("status")).toHaveClass("whitespace-nowrap");
   });
 
   it("keeps readable text at or above the --typo-label floor", () => {
@@ -110,10 +123,19 @@ describe("RollStrip", () => {
   });
 });
 
-describe("resistCostLabel", () => {
-  it("formats a range, a flat cost, and the unknown case", () => {
-    expect(resistCostLabel({ min: 1, max: 3 })).toBe("1–3 stress");
-    expect(resistCostLabel({ min: 2, max: 2 })).toBe("2 stress");
-    expect(resistCostLabel(undefined)).toBe("stress");
+describe("rollTrait / rollNeeded", () => {
+  it("takes the trait before ' · ' and keeps attack labels whole", () => {
+    expect(rollTrait(base)).toBe("WIT");
+    expect(rollTrait({ ...base, testLabel: "STEALTH" })).toBe("STEALTH");
+    expect(rollTrait({ ...base, testLabel: undefined })).toBeUndefined();
+    expect(
+      rollTrait({ ...base, testLabel: "Axe · vs Ogre", roll: { natural: 9, total: 11 } })
+    ).toBe("Axe · vs Ogre");
+  });
+
+  it("needs = total − margin, undefined without a margin", () => {
+    expect(rollNeeded({ natural: 12, total: 13, margin: -1 })).toBe(14);
+    expect(rollNeeded({ natural: 13, total: 13, margin: 1 })).toBe(12);
+    expect(rollNeeded({ natural: 20, total: 20 })).toBeUndefined();
   });
 });

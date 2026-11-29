@@ -8,8 +8,8 @@
  *   │  location · time · turn nav overlaid     │ │       │
  *   ├─ combat tableau (pinned, combat only) ───┤ ├───────┤
  *   ├─ narration + scene band ─────────────────┤ │ world │
+ *   │  … roll card last, when the turn rolled  │ │       │
  *   ├──────────────────────────────────────────┴─┴───────┤
- *   │ roll strip (one line, when the turn rolled)        │
  *   │ action bar — full width                            │
  *
  * This is layout **A (Crawler)** from docs/frame-loop-design.md. The June
@@ -46,7 +46,7 @@
 
 import React from "react";
 import { Frame } from "@mythxengine/glyphkit";
-import type { FrameResolution, FrameStressCosts, GameFrame } from "@mythxengine/types";
+import type { FrameResolution, GameFrame } from "@mythxengine/types";
 import { BeatReel, type BeatDecisionChoice } from "./BeatReel";
 import { CombatBand } from "./bands/CombatBand";
 import { DialogueBand } from "./bands/DialogueBand";
@@ -125,7 +125,7 @@ export interface FrameSurfaceProps {
   /**
    * The turn's beats in commit order (#863 Phase 1). When non-empty they
    * render stacked in the narration frame (BeatReel) in place of the single
-   * prose paragraph, and the roll strip docks the latest outcome beat's
+   * prose paragraph, and the inline roll card shows the latest outcome beat's
    * resolution; `streamingText` becomes the beat still arriving.
    */
   beats?: GameFrame[];
@@ -258,24 +258,14 @@ function SceneViewport({
 export const STREAM_IDLE_MS = 600;
 
 /**
- * The resolution the action-bar dock shows, with the resist cost priced
- * beside it. The price rides only when the roll carries a `resistable`
- * consequence (#578) — the server always sets `stressCosts`, so without the
- * gate a clean success would price a harm that never landed.
+ * The resolution the turn's inline roll card shows: the latest outcome
+ * beat's when the turn has beats, else the frame's own.
  */
-function rollOf(
-  frame: GameFrame,
-  beats: GameFrame[] | undefined
-): { resolution: FrameResolution; resistCost: FrameStressCosts["resist"] | undefined } | null {
+function rollOf(frame: GameFrame, beats: GameFrame[] | undefined): FrameResolution | null {
   const source = beats
     ? [...beats].reverse().find((b) => b.beatKind === "outcome" && b.resolution)
     : frame;
-  const resolution = source?.resolution;
-  if (!resolution) return null;
-  return {
-    resolution,
-    resistCost: resolution.resistable ? source.stressCosts?.resist : undefined,
-  };
+  return source?.resolution ?? null;
 }
 
 /**
@@ -345,9 +335,11 @@ export function FrameSurface({
   const streamIdle = useStreamIdle(streamingText ?? "", streaming);
   const proseArriving = streaming && (!streamIdle || !tw.done);
   const disabled = busy || controlsDisabled;
-  // The roll to dock: the latest outcome beat's when the turn has beats,
-  // else the frame's own. Hidden while the turn streams.
-  const roll = streaming ? null : rollOf(frame, hasBeats ? beats : undefined);
+  // The roll card closing the turn's narration: the latest outcome beat's
+  // when the turn has beats — shown as soon as that beat exists, also while
+  // prose streams in above it. Without beats the streamed text is the NEXT
+  // turn's, so the settled frame's roll would be stale: hide it.
+  const roll = hasBeats ? rollOf(frame, beats) : streaming ? null : rollOf(frame, undefined);
   // While a decision is open the narration must stay readable (scrollable,
   // focusable), so the play column is not inert — only its state-changing
   // controls lock.
@@ -581,6 +573,11 @@ export function FrameSurface({
             )}
 
             {busy && !proseArriving && <ThinkingIndicator label={busyLabel} />}
+
+            {/* The roll closes the turn: the narration's last item, so prose
+                streams in above it and it never pushes the prose down (KJ
+                playtest 2026-11-29). */}
+            {roll && <RollStrip resolution={roll} animateRoll={!turnNav || !turnNav.canNext} />}
           </div>
         </Frame>
       </div>
@@ -588,16 +585,6 @@ export function FrameSurface({
       {/* Action bar is the second mobile row, ahead of the reflowed status
           panels. At desktop width it spans the play and status columns. */}
       <div className="flex min-w-0 flex-col gap-2 md:col-span-2 md:row-start-2">
-        {/* The roll docks here, one fixed-height line above the controls —
-            never where the art goes, and never pushing the prose down
-            (KJ playtest 2026-11-28). */}
-        {roll && (
-          <RollStrip
-            resolution={roll.resolution}
-            resistCost={roll.resistCost}
-            animateRoll={!turnNav || !turnNav.canNext}
-          />
-        )}
         {readOnly ? (
           <div className="flex flex-shrink-0 items-center justify-center border-pixel border-[var(--accent)] bg-[var(--surface)] p-3 font-pixel text-[10px] tracking-widest text-[var(--accent)]">
             VIEWING TURN {frame.turn} — ▶ TO RETURN
@@ -640,11 +627,9 @@ export function FrameSurface({
           location={frame.location}
           time={frame.time}
           revealedClockIds={frame.revealedClockIds}
-          // Visible clocks the docked roll ticked — hidden ticks are not in
+          // Visible clocks the turn's roll ticked — hidden ticks are not in
           // frame.clocks, so they never reach the panel.
-          tickedClockIds={roll?.resolution.clocksTicked
-            .filter((t) => !t.hidden)
-            .map((t) => t.clockId)}
+          tickedClockIds={roll?.clocksTicked.filter((t) => !t.hidden).map((t) => t.clockId)}
           // The reveal plays on the live beat only — history paging and
           // read-only past turns show the revealed rows settled.
           animateReveal={!readOnly && focusedBeat === undefined}

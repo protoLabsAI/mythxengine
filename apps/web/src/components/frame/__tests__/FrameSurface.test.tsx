@@ -424,7 +424,7 @@ describe("FrameSurface — scene viewport", () => {
   });
 });
 
-describe("FrameSurface — the roll docks above the action bar (KJ playtest 2026-11-28)", () => {
+describe("FrameSurface — the roll is an inline card closing the turn (KJ playtest 2026-11-29)", () => {
   const resolvedFrame: GameFrame = {
     ...baseFrame,
     resolution: {
@@ -460,24 +460,41 @@ describe("FrameSurface — the roll docks above the action bar (KJ playtest 2026
     image: { url: "https://example.test/scene.png", status: "ready" },
   };
 
+  /** The Frame wrapping the narration region — the last thing above the action bar. */
+  const narrationFrame = () => narration().parentElement as HTMLElement;
+
   for (const [label, frame] of [
     ["without scene art", resolvedFrame],
     ["with scene art", withArt],
   ] as const) {
-    it(`renders the RollStrip in the action bar, not the narration frame — ${label}`, () => {
+    it(`renders the roll card as the narration region's last child — ${label}`, () => {
       render(<FrameSurface frame={frame} instantNarration />);
       const roll = strip();
       expect(roll.getAttribute("data-tier")).toBe("failure");
-      expect(actionBar()).not.toBeNull();
-      expect(actionBar().contains(roll)).toBe(true);
-      expect(narration().contains(roll)).toBe(false);
-      expect(screen.getByText("WIT · DC 14")).toBeDefined();
-      expect(screen.getByText("controlled")).toBeDefined();
-      // The prose's first line is the narration frame's — no card above it.
-      expect(narration().querySelector("[data-tier]")).toBeNull();
-      expect(narration().textContent).toContain("The fog rolls in off the harbor");
+      expect(narration().contains(roll)).toBe(true);
+      expect(narration().lastElementChild).toBe(roll);
+      expect(actionBar().contains(roll)).toBe(false);
+      // The prose sits above the card.
+      const prose = screen.getByText(/The fog rolls in off the harbor/, { selector: "p" });
+      expect(prose.compareDocumentPosition(roll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // Trait only — no DC, no position/effect.
+      expect(screen.getByTestId("roll-strip-test").textContent).toBe("WIT");
+      expect(screen.getByText("needs 14")).toBeDefined();
+      expect(screen.queryByText("controlled")).toBeNull();
+      expect(screen.queryByText("great")).toBeNull();
     });
   }
+
+  it("nothing renders between the narration Frame and the action bar", () => {
+    render(<FrameSurface frame={resolvedFrame} instantNarration />);
+    // The narration Frame closes the play column; the action bar's
+    // container holds only the parser.
+    expect(narrationFrame().nextElementSibling).toBeNull();
+    expect(actionBar().querySelector("[data-tier]")).toBeNull();
+    expect(
+      actionBar().firstElementChild?.contains(screen.getByPlaceholderText("what do you do?"))
+    ).toBe(true);
+  });
 
   it("with no art the narration frame's first child is the header, not the roll", () => {
     render(<FrameSurface frame={resolvedFrame} instantNarration />);
@@ -493,19 +510,10 @@ describe("FrameSurface — the roll docks above the action bar (KJ playtest 2026
     expect(screen.queryByText(resolvedFrame.resolution!.summary, { selector: "p" })).toBeNull();
   });
 
-  it("the ParserInput renders below the strip", () => {
-    render(<FrameSurface frame={resolvedFrame} instantNarration />);
-    const input = screen.getByPlaceholderText("what do you do?");
-    expect(strip().compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("the read-only strip renders below the roll on a past turn", () => {
+  it("a past turn shows its own card under its prose", () => {
     render(<FrameSurface frame={resolvedFrame} readOnly instantNarration />);
-    const viewing = screen.getByText(/VIEWING TURN 2/);
-    expect(viewing.parentElement?.contains(strip())).toBe(true);
-    expect(
-      strip().compareDocumentPosition(viewing) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
+    expect(narration().lastElementChild).toBe(strip());
+    expect(screen.getByText(/VIEWING TURN 2/)).toBeDefined();
   });
 
   it("tumbles the die only on the latest turn (#998)", () => {
@@ -533,7 +541,8 @@ describe("FrameSurface — the roll docks above the action bar (KJ playtest 2026
     expect(die().getAttribute("data-tumbling")).toBe("false");
   });
 
-  it("hides the strip while streaming and omits it for dice-less frames", () => {
+  it("hides the settled frame's roll while a beat-less turn streams, and omits it for dice-less frames", () => {
+    // Without beats the streamed text is the next turn's — the frame's roll is stale.
     const { unmount } = render(
       <FrameSurface frame={resolvedFrame} busy streamingText="The GM is typing" />
     );
@@ -544,63 +553,17 @@ describe("FrameSurface — the roll docks above the action bar (KJ playtest 2026
     expect(container.querySelector("[data-tier]")).toBeNull();
   });
 
-  it("prices the world's resist cost on the strip when the harm is resistable (#804, #578)", () => {
+  it("shows no resist cost, even when the harm is resistable", () => {
     const frame: GameFrame = {
       ...resolvedFrame,
       resolution: { ...resolvedFrame.resolution!, resistable: { severity: "2 harm — hook" } },
       stressCosts: { ...defaultCosts, resist: { min: 2, max: 2 } },
     };
     render(<FrameSurface frame={frame} instantNarration />);
-    expect(screen.getByTestId("roll-strip-resist").textContent).toContain("RESIST · 2 stress");
+    expect(strip().textContent).not.toMatch(/RESIST|stress/);
   });
 
-  it("prices no resist when nothing is resistable — a clean success or an unharmed failure", () => {
-    const success: GameFrame = {
-      ...resolvedFrame,
-      resolution: {
-        ...resolvedFrame.resolution!,
-        tier: "success",
-        summary: "Marlowe succeeded at WIT",
-        roll: { natural: 17, total: 19, margin: 5 },
-        gmMoves: [],
-        clocksTicked: [],
-        pushAvailable: false,
-      },
-      stressCosts: defaultCosts,
-    };
-    const { unmount } = render(<FrameSurface frame={success} instantNarration />);
-    expect(screen.getByRole("status", { name: /^SUCCESS/ })).toBeTruthy();
-    expect(screen.queryByTestId("roll-strip-resist")).toBeNull();
-    unmount();
-
-    render(
-      <FrameSurface frame={{ ...resolvedFrame, stressCosts: defaultCosts }} instantNarration />
-    );
-    expect(strip()).toBeTruthy();
-    expect(screen.queryByTestId("roll-strip-resist")).toBeNull();
-  });
-
-  it("gates the resist price on the latest outcome beat's resistable", () => {
-    const outcome = (resistable: boolean): GameFrame => ({
-      ...resolvedFrame,
-      beatKind: "outcome",
-      stressCosts: defaultCosts,
-      resolution: {
-        ...resolvedFrame.resolution!,
-        ...(resistable ? { resistable: { severity: "2 harm — hook" } } : {}),
-      },
-    });
-    const { unmount } = render(
-      <FrameSurface frame={baseFrame} beats={[outcome(false)]} instantNarration />
-    );
-    expect(screen.queryByTestId("roll-strip-resist")).toBeNull();
-    unmount();
-
-    render(<FrameSurface frame={baseFrame} beats={[outcome(true)]} instantNarration />);
-    expect(screen.getByTestId("roll-strip-resist")).toBeTruthy();
-  });
-
-  it("hands the WorldPanel only the visible clocks the docked roll ticked (#1259)", () => {
+  it("hands the WorldPanel only the visible clocks the turn's roll ticked (#1259)", () => {
     const leak = {
       id: "clock:leak",
       name: "The Leak Spreads",
@@ -861,13 +824,14 @@ describe("FrameSurface — beats and decisions (#863 Phase 1)", () => {
   };
   const dice = () => screen.queryAllByRole("img", { hidden: true, name: /^d20 rolled/ });
 
-  it("stacks the beats in order and docks only the latest outcome beat's roll, not frame.resolution", () => {
+  it("stacks the beats in order and shows only the latest outcome beat's roll, not frame.resolution", () => {
     const { container } = render(<FrameSurface frame={settled} beats={beats} />);
     expect(dice().map((d) => d.getAttribute("aria-label"))).toEqual(["d20 rolled 17"]);
     const narration = screen.getByRole("region", { name: "Narration" });
-    expect(narration.contains(dice()[0])).toBe(false);
     const roll = screen.getByRole("status", { name: "SUCCESS. The grate gives." });
-    expect(roll.closest(".md\\:row-start-2")).not.toBeNull();
+    // The card closes the turn: after the reel, the region's last child.
+    expect(narration.lastElementChild).toBe(roll);
+    expect(roll.closest(".md\\:row-start-2")).toBeNull();
     const items = Array.from(container.querySelectorAll("li[data-beat-kind]"));
     expect(items.map((li) => li.getAttribute("data-beat-kind"))).toEqual([
       "outcome",
@@ -895,9 +859,15 @@ describe("FrameSurface — beats and decisions (#863 Phase 1)", () => {
         pendingPlayerLine="Pry the grate"
       />
     );
-    // The strip waits out the stream.
-    expect(dice()).toHaveLength(0);
-    expect(container.querySelector("[data-streaming]")?.textContent).toContain("Iron screams");
+    // The card shows as soon as the outcome beat exists — the prose streams
+    // in above it, so it stays pinned as the narration's last child.
+    expect(dice().map((d) => d.getAttribute("aria-label"))).toEqual(["d20 rolled 17"]);
+    const narration = screen.getByRole("region", { name: "Narration" });
+    const roll = screen.getByRole("status", { name: "SUCCESS. The grate gives." });
+    expect(narration.lastElementChild).toBe(roll);
+    const streamed = container.querySelector("[data-streaming]") as HTMLElement;
+    expect(streamed.textContent).toContain("Iron screams");
+    expect(streamed.compareDocumentPosition(roll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText(/> Pry the grate/)).toBeDefined();
   });
 
@@ -917,13 +887,10 @@ describe("FrameSurface — beats and decisions (#863 Phase 1)", () => {
       />
     );
     expect(screen.getByTestId("decision")).toBeDefined();
-    // The roll docks above the decision, in the same action-bar container.
+    // The roll stays in the narration; the decision alone fills the action bar.
     const roll = screen.getByRole("status", { name: "SUCCESS. The grate gives." });
-    expect(roll.parentElement?.contains(screen.getByTestId("decision"))).toBe(true);
-    expect(
-      roll.compareDocumentPosition(screen.getByTestId("decision")) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Narration" }).lastElementChild).toBe(roll);
+    expect(roll.parentElement?.contains(screen.getByTestId("decision"))).toBe(false);
     expect(screen.queryByPlaceholderText("what do you do?")).toBeNull();
     expect(screen.queryByText("Flashback")).toBeNull();
     expect(
