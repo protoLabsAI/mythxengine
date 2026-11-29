@@ -80,7 +80,9 @@
         "$TURBO_ROOT$/scripts/generate-bundled-packs.ts",
         "$TURBO_ROOT$/scripts/lib/offline-imagegen.ts",
         "$TURBO_ROOT$/scripts/frame-turn-driver.ts",
-        "$TURBO_ROOT$/scripts/__tests__/**"
+        "$TURBO_ROOT$/scripts/__tests__/**",
+        "$TURBO_ROOT$/scripts/frame-latency-report.ts",
+        "$TURBO_ROOT$/scripts/gm-evals/**"
       ],
       "outputs": []
     },
@@ -96,7 +98,9 @@
         "$TURBO_ROOT$/scripts/generate-bundled-packs.ts",
         "$TURBO_ROOT$/scripts/lib/offline-imagegen.ts",
         "$TURBO_ROOT$/scripts/frame-turn-driver.ts",
-        "$TURBO_ROOT$/scripts/__tests__/**"
+        "$TURBO_ROOT$/scripts/__tests__/**",
+        "$TURBO_ROOT$/scripts/frame-latency-report.ts",
+        "$TURBO_ROOT$/scripts/gm-evals/**"
       ],
       "outputs": []
     }

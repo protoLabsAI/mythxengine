@@ -28,6 +28,7 @@
     "**/*.ts",
     "**/*.tsx",
     "../../scripts/__tests__/**/*.ts",
+    "../../scripts/gm-evals/**/*.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
