@@ -1741,3 +1741,164 @@ it("re-reads GET /frame and shows the panel when a turn answers FRAME_DECISION_P
     fetcher.mock.calls.some(([url, init]) => url.includes("/frame/turn/") && !init?.method)
   ).toBe(false);
 });
+
+// ── Stakes confirm (#577 S4, C9) ──────────────────────────────────────
+
+const stakesOffer = {
+  kind: "stakes_confirm",
+  decisionId: "decision-stakes",
+  actorId: "pc",
+  attempt: "Leap the gap",
+  stakes: { position: "desperate", effect: "standard" },
+  traumaCertain: false,
+} as const;
+
+function stakesBeat(): GameFrame {
+  return frame(3, {
+    id: "frame-3-stakes-1",
+    beatKind: "stakes",
+    narration: "",
+    party: [MARA],
+    awaiting: stakesOffer,
+  });
+}
+
+/** POST /frame/turn's answer for a turn held on "Roll or Rethink?". */
+function stakesPausedTurn() {
+  const beat = stakesBeat();
+  return response({ frame: beat, beats: [beat], requestId: "turn" });
+}
+
+async function playStakesTurn(text = "Leap the gap") {
+  const input = await screen.findByRole("textbox");
+  fireEvent.change(input, { target: { value: text } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  return screen.findByRole("region", { name: "Leap the gap" });
+}
+
+it("closes the stakes panel at once on Roll, then plays the turn and clears the draft", async () => {
+  const decision = deferred<Response>();
+  const answer = vi.fn((_body: Record<string, unknown>) => decision.promise);
+  mockServer(frame(2, { party: [MARA] }), () => stakesPausedTurn(), undefined, answer);
+  render(<FramePlayPage />);
+  await playStakesTurn();
+
+  expect(screen.getByRole("button", { name: "Roll" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Rethink" })).toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Roll" }));
+  expect(answer).toHaveBeenCalledTimes(1);
+  expect(answer.mock.calls[0][0]).toEqual({
+    requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    decisionId: "decision-stakes",
+    choice: "roll",
+  });
+  // The panel is gone before the decision answers; the GM is working.
+  expect(screen.queryByRole("region", { name: "Leap the gap" })).not.toBeInTheDocument();
+  expect(screen.getByText("THE GM CONSIDERS YOUR MOVE")).toBeInTheDocument();
+  // The stakes line stays in the reel while the roll plays.
+  expect(document.querySelector('li[data-beat-kind="stakes"]')).not.toBeNull();
+
+  const narration = frame(3, {
+    id: "frame-3-narration",
+    beatKind: "narration",
+    narration: "You land hard on the far side.",
+    party: [MARA],
+  });
+  await act(async () =>
+    decision.resolve(
+      response({
+        frame: narration,
+        beats: [stakesBeat(), outcomeBeat(3, 2, "You clear it."), narration],
+        requestId: "decision",
+      })
+    )
+  );
+
+  await expectBeat("You land hard on the far side.");
+  expect(rollStrip("You clear it.")).toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toHaveValue("");
+  expect(window.sessionStorage.getItem("mythxengine:frame-draft:session-a")).toBeNull();
+});
+
+it("reopens the stakes panel with the error when the Roll answer fails", async () => {
+  const answer = vi.fn((_body: Record<string, unknown>) => response({ error: "Try again" }, 503));
+  mockServer(frame(2, { party: [MARA] }), () => stakesPausedTurn(), undefined, answer);
+  render(<FramePlayPage />);
+  await playStakesTurn();
+
+  fireEvent.click(screen.getByRole("button", { name: "Roll" }));
+
+  expect(await screen.findByRole("region", { name: "Leap the gap" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Roll" })).toBeEnabled();
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+});
+
+it("Rethink restores the draft with focus, commits nothing, and keeps the pre-pause turn", async () => {
+  const before = frame(2, { party: [MARA], narration: "The gap yawns." });
+  let turns = 0;
+  const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Response>(() =>
+    ++turns === 1 ? stakesPausedTurn() : response({ frame: frame(3) })
+  );
+  const answer = vi.fn((_body: Record<string, unknown>) =>
+    response({ rethink: true, frame: before, requestId: "decision" })
+  );
+  mockServer(before, submit, undefined, answer);
+  render(<FramePlayPage />);
+  await playStakesTurn("Leap the gap blindly");
+
+  fireEvent.click(screen.getByRole("button", { name: "Rethink" }));
+  expect(answer).toHaveBeenCalledTimes(1);
+  expect(answer.mock.calls[0][0]).toEqual({
+    requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    decisionId: "decision-stakes",
+    choice: "rethink",
+  });
+
+  const input = await screen.findByRole("textbox");
+  expect(screen.queryByRole("region", { name: "Leap the gap" })).not.toBeInTheDocument();
+  expect(input).toHaveValue("Leap the gap blindly");
+  await waitFor(() => expect(input).toHaveFocus());
+  // The stakes beat is dropped: the frame is the pre-turn one again.
+  expect(document.querySelector('li[data-beat-kind="stakes"]')).toBeNull();
+  expect(await screen.findByText("The gap yawns.")).toBeInTheDocument();
+
+  fireEvent.change(input, { target: { value: "Find a plank" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+  expect(submit.mock.calls[1][0]).toMatchObject({ text: "Find a plank", expectedTurn: 2 });
+});
+
+it("reopens the stakes panel on reload while a stakes pause is open", async () => {
+  const submit = vi.fn(() => response({}));
+  const answer = vi.fn((_body: Record<string, unknown>) =>
+    response({ rethink: true, frame: frame(2, { party: [MARA] }), requestId: "decision" })
+  );
+  mockServer(
+    Promise.resolve(
+      response({
+        frame: frame(2, { party: [MARA] }),
+        pending: { requestId: "turn", awaiting: stakesOffer, beats: [stakesBeat()] },
+      })
+    ),
+    submit,
+    undefined,
+    answer
+  );
+  window.sessionStorage.setItem("mythxengine:frame-draft:session-a", "Leap the gap");
+  render(<FramePlayPage />);
+
+  expect(await screen.findByRole("region", { name: "Leap the gap" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Roll" })).toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(submit).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Rethink" }));
+  await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+  expect(answer.mock.calls[0][0]).toMatchObject({
+    decisionId: "decision-stakes",
+    choice: "rethink",
+  });
+  expect(await screen.findByRole("textbox")).toHaveValue("Leap the gap");
+});

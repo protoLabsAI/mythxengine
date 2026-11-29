@@ -153,3 +153,21 @@ describe("ParserInput — stakes chips", () => {
     expect(screen.queryByText("risky")).toBeNull();
   });
 });
+
+describe("ParserInput autoFocus", () => {
+  it("focuses the text input once it is usable, and not while disabled", () => {
+    const { rerender } = render(
+      <ParserInput actions={[]} allowFreeText value="Leap the gap" disabled autoFocus />
+    );
+    const input = screen.getByRole("textbox");
+    expect(input).not.toHaveFocus();
+    rerender(<ParserInput actions={[]} allowFreeText value="Leap the gap" autoFocus />);
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("Leap the gap");
+  });
+
+  it("leaves focus alone without autoFocus", () => {
+    render(<ParserInput actions={[]} allowFreeText value="" />);
+    expect(screen.getByRole("textbox")).not.toHaveFocus();
+  });
+});
