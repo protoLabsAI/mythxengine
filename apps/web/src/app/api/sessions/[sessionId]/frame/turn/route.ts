@@ -121,7 +121,7 @@ export async function POST(
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Invalid request body", details: parsed.error.format() },
-      { status: 400 }
+      { status: 400, headers: NO_STORE }
     );
   }
 
@@ -143,7 +143,7 @@ export async function POST(
     // rather than a SQLite constraint error.
     const initialSession = await getSessionManager().get(sessionId);
     if (!initialSession) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
+      return NextResponse.json({ error: "Session not found" }, { status: 404, headers: NO_STORE });
     }
 
     const registration = await ledger.register({
@@ -350,7 +350,7 @@ export async function POST(
     }
     const message = err instanceof Error ? err.message : String(err);
     if (message.startsWith("Session not found")) {
-      return NextResponse.json({ error: message }, { status: 404 });
+      return NextResponse.json({ error: message }, { status: 404, headers: NO_STORE });
     }
     if (isCredentialResolutionError(message)) {
       console.error(`[/api/sessions/${sessionId}/frame/turn] credential unavailable:`, err);
