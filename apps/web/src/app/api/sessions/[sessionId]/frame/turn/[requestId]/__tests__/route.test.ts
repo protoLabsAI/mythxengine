@@ -95,6 +95,32 @@ describe("frame request recovery status", () => {
     expect(await foreign.json()).not.toHaveProperty("frame");
   });
 
+  it("returns a stored rethink result with its frame and no beats", async () => {
+    mocks.inspect.mockResolvedValue({
+      request: record("completed", { frame: { rethink: true, frame } }),
+    });
+    const rethink = await GET(new Request("http://localhost/status"), params());
+    const json = await rethink.json();
+    expect(json).toMatchObject({ outcome: "committed", rethink: true, frame });
+    expect(json).not.toHaveProperty("beats");
+
+    const foreignFrame = { ...frame, sessionId: "another-session" };
+    mocks.inspect.mockResolvedValue({
+      request: record("completed", { frame: { rethink: true, frame: foreignFrame } }),
+    });
+    const foreign = await GET(new Request("http://localhost/status"), params());
+    const foreignJson = await foreign.json();
+    expect(foreignJson).not.toHaveProperty("frame");
+    expect(foreignJson).not.toHaveProperty("rethink");
+
+    // A rethink carrying beats is neither shape: both schemas are strict.
+    mocks.inspect.mockResolvedValue({
+      request: record("completed", { frame: { rethink: true, frame, beats: [frame] } }),
+    });
+    const mixed = await GET(new Request("http://localhost/status"), params());
+    expect(await mixed.json()).not.toHaveProperty("frame");
+  });
+
   it("returns the same non-cacheable 404 for missing and wrong-session requests", async () => {
     mocks.inspect.mockResolvedValue(null);
     for (const value of [params(), params("wrong-session")]) {

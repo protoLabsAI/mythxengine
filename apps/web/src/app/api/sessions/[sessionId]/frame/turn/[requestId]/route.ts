@@ -4,7 +4,7 @@
  * a no-store 401 otherwise, before the ledger is read.
  */
 import { NextResponse } from "next/server";
-import { FrameTurnResultSchema } from "@/server/frames/turn-result";
+import { FrameDecisionResultSchema } from "@/server/frames/turn-result";
 import { getFrameTurnRequestManager } from "@/lib/sqlite-tool-context";
 import { requireSession } from "@/lib/session-auth";
 
@@ -30,9 +30,10 @@ export async function GET(
   }
 
   const { request, queuePosition } = inspected;
-  // The ledger stores the turn's whole result: its frame and its beats.
+  // The ledger stores the turn's whole result — its frame and its beats —
+  // or, for a Rethink on a stakes pause, `{ rethink: true, frame }`.
   const completed =
-    request.status === "completed" ? FrameTurnResultSchema.safeParse(request.frame) : null;
+    request.status === "completed" ? FrameDecisionResultSchema.safeParse(request.frame) : null;
   const outcome =
     request.status === "completed"
       ? "committed"
@@ -54,7 +55,9 @@ export async function GET(
       updatedAt: request.updatedAt,
       ...(queuePosition === undefined ? {} : { queuePosition }),
       ...(completed?.success && completed.data.frame.sessionId === sessionId
-        ? { frame: completed.data.frame, beats: completed.data.beats }
+        ? "rethink" in completed.data
+          ? { rethink: true, frame: completed.data.frame }
+          : { frame: completed.data.frame, beats: completed.data.beats }
         : {}),
     },
     { headers: NO_STORE }
