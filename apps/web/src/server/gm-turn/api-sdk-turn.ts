@@ -11,6 +11,7 @@ import {
 import { endChildSpan, setSpanIO, startChildSpan } from "@mythxengine/agents";
 import { channelMarkerTransform } from "../../lib/chat/channel-marker-filter";
 import { getTelemetryConfig } from "../../lib/langfuse";
+import { checkSharedToolGate } from "../../lib/guarded-tool-dispatch";
 import { toAISDKTools } from "../../lib/tool-adapter";
 import {
   HELD_TOOL_RESULT,
@@ -190,20 +191,36 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
       let held: HostGMHeldToolCall | undefined;
       const executedToolNames: string[] = [];
       const holdToolCall = request.holdToolCall;
+      // A step's calls run concurrently, but each hold decision awaits the
+      // gate check; chaining the decisions keeps them in call order, so a
+      // call after the held one can never run first.
+      let holdDecisions: Promise<unknown> = Promise.resolve();
       const resolveExecutor: HostGMTurnToolExecutor | undefined = holdToolCall
         ? async (call) => {
-            const hold = holdToolCall({
-              toolName: call.tool.name,
-              input: call.input,
-              priorToolNames: [...executedToolNames],
-            });
-            if (held) return HELD_TOOL_RESULT;
-            if (hold) {
+            const run = () => (request.executeTool ? request.executeTool(call) : call.execute());
+            const decided = holdDecisions.then(async (): Promise<"held" | "run" | "counted"> => {
+              const hold = holdToolCall({
+                toolName: call.tool.name,
+                input: call.input,
+                priorToolNames: [...executedToolNames],
+              });
+              if (held) return "held";
+              if (!hold) {
+                executedToolNames.push(call.tool.name);
+                return "counted";
+              }
+              // Hold only a call that would run: Roll must be able to roll
+              // it. One its gate refuses (say, attack before load_skill)
+              // runs as usual so the model reads the refusal and retries.
+              // It changed nothing, so it does not count as a prior tool:
+              // the corrected retry is still held.
+              const gate = await checkSharedToolGate(call.tool, call.input, request.toolContext);
+              if (!gate.allow) return "run";
               held = { toolCallId: call.toolCallId, toolName: call.tool.name, input: call.input };
-              return HELD_TOOL_RESULT;
-            }
-            executedToolNames.push(call.tool.name);
-            return request.executeTool ? request.executeTool(call) : call.execute();
+              return "held";
+            });
+            holdDecisions = decided.catch(() => undefined);
+            return (await decided) === "held" ? HELD_TOOL_RESULT : run();
           }
         : request.executeTool;
       const tools = toAISDKTools(request.tools, request.toolContext, resolveExecutor, {

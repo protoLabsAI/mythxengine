@@ -44,6 +44,26 @@ function hookFailureMessage(error: unknown): string {
 }
 
 /**
+ * Would `dispatchSharedTool` get past schema and gate for this call? Runs
+ * only those two read-only steps, on a copy of the input, so a host can ask
+ * before deciding to defer a call (stakes confirm holds only a call that
+ * would run). A schema failure is a refusal.
+ */
+export async function checkSharedToolGate(
+  t: DispatchableSharedTool,
+  input: unknown,
+  ctx: ToolContext
+): Promise<GateResult> {
+  const copy = typeof input === "object" && input !== null ? structuredClone(input) : input;
+  if (ctx.sessionId && typeof copy === "object" && copy !== null) {
+    (copy as Record<string, unknown>).sessionId = ctx.sessionId;
+  }
+  const parsed = t.inputSchema.safeParse(copy);
+  if (!parsed.success) return { allow: false, reason: parsed.error.message };
+  return t.gate ? Promise.resolve(t.gate(parsed.data, ctx)) : { allow: true };
+}
+
+/**
  * Preserve the GM tool lifecycle across transports:
  * host session override → schema → gate → preTool → handler → postTool.
  * Validation and gate errors reject; handler errors become bounded denials;

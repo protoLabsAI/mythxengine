@@ -20,7 +20,14 @@ import {
   type SessionState,
 } from "@mythxengine/types";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
-import { pushRollTool, resistConsequenceTool } from "@mythxengine/tools";
+import {
+  attackTool,
+  pushRollTool,
+  resistConsequenceTool,
+  rollInitiativeTool,
+  rollTestTool,
+  startCombatTool,
+} from "@mythxengine/tools";
 import { issueSessionToken, SESSION_COOKIE_NAME } from "@/lib/session-token";
 
 const fixture = await vi.hoisted(async () => {
@@ -65,7 +72,9 @@ vi.mock("@/server/eventBus", async (original) => ({
   getEventBus: () => ({ publish: fixture.publish }),
 }));
 
-const { getSessionManager, getFrameTurnRequestManager } = await import("@/lib/sqlite-tool-context");
+const { createSqliteToolContext, getSessionManager, getFrameTurnRequestManager } =
+  await import("@/lib/sqlite-tool-context");
+const { dispatchSharedTool } = await import("@/lib/guarded-tool-dispatch");
 const { runFrameTurn } = await import("@/server/frames/executor");
 const { createLedgerToolExecutor } = await import("@/server/frames/request-ledger");
 const { POST } = await import("../decision/route");
@@ -190,6 +199,40 @@ async function pauseTurn(script: ScriptStep[]) {
   );
   await ledger.complete(requestId, ownerToken, result);
   return PendingTurnSchema.parse(stored().worldState.pendingTurn);
+}
+
+/** A desperate roll the player typed with no stakes: the STAKES gate holds it. */
+const desperateRoll = (difficulty = "easy"): ScriptStep => ({
+  call: {
+    name: "roll_test",
+    input: { sessionId, characterId: "hero", ability: "WIT", difficulty, position: "desperate" },
+  },
+});
+
+/** Play one unstaked turn as POST /frame/turn does, pausing at STAKES. */
+async function pauseAtStakes(script: ScriptStep[]) {
+  scriptedModel(script);
+  const ledger = getFrameTurnRequestManager();
+  const requestId = randomUUID();
+  const ownerToken = randomUUID();
+  await ledger.register({ requestId, sessionId, inputHash: "hash", expectedTurn: 0, ownerToken });
+  expect((await ledger.tryClaim(requestId, ownerToken)).kind).toBe("acquired");
+  const result = await runFrameTurn(
+    sessionId,
+    { text: "Leap the chasm" },
+    {
+      requestId,
+      pauseForDecisions: true,
+      stakesConfirm: "desperate",
+      staked: false,
+      executeTool: createLedgerToolExecutor(ledger, requestId, ownerToken),
+      writeFence: { sessionId, operationId: requestId, ownerToken },
+    }
+  );
+  await ledger.complete(requestId, ownerToken, result);
+  const pending = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+  if (pending.phase !== "stakes") throw new Error("expected a STAKES pause");
+  return pending;
 }
 
 /** This session's identity cookie — the turn routes refuse a request without it. */
@@ -597,6 +640,189 @@ describe("POST /frame/turn/decision", () => {
       expect(resist.mock.calls[0][0]).toMatchObject({
         damage: { amount: Math.round(damage!), alreadyApplied: true },
       });
+    });
+  });
+
+  describe("roll on a STAKES pause (#577 S4)", () => {
+    it("runs the held roll once, continues RESOLVE and commits stakes, outcome, narration", async () => {
+      const pending = await pauseAtStakes([desperateRoll()]);
+      expect(pending.awaiting.kind).toBe("stakes_confirm");
+      expect(stored().worldState).not.toHaveProperty("frameTurn");
+      const rolled = vi.spyOn(rollTestTool, "handler");
+      onTestFinished(() => rolled.mockRestore());
+
+      // The continued RESOLVE ends without a tool call; then NARRATE.
+      const model = scriptedModel([{}, { text: "Marlowe clears the gap." }]);
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "roll",
+      });
+      expect(response.status).toBe(200);
+      const { frame, beats } = (await response.json()) as { frame: GameFrame; beats: GameFrame[] };
+      expect(rolled).toHaveBeenCalledTimes(1);
+      // The continued RESOLVE reads the roll's record instead of rolling.
+      expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain("roll_test");
+
+      expect(beats.map((b) => b.beatKind)).toEqual(["stakes", "outcome", "narration"]);
+      expect(beats.every((b) => b.awaiting === undefined)).toBe(true);
+      expect(beats[1].resolution?.tier).toBeDefined();
+      expect(frame).toMatchObject({ narration: "Marlowe clears the gap.", turn: pending.turn });
+
+      const session = stored();
+      expect(session.worldState).not.toHaveProperty("pendingTurn");
+      expect(session.worldState.frameTurn).toBe(pending.turn);
+      const { beats: turnBeats } = await history();
+      expect(turnBeats[String(pending.turn)].map((b) => b.beatKind)).toEqual([
+        "stakes",
+        "outcome",
+        "narration",
+      ]);
+    });
+
+    it("rolls a held attack: Roll admits the combat-runner skill the turn loaded", async () => {
+      // Combat is already running, so the turn's only tools before the
+      // attack are read-only and the desperate attack is held.
+      const setup = { ...createSqliteToolContext(), sessionId };
+      await setup.sessions.mutate(sessionId, (session) => {
+        session.characters.hero.equipment.weapons = ["Sword (1d6)"];
+      });
+      await dispatchSharedTool(
+        startCombatTool,
+        {
+          sessionId,
+          characterIds: ["hero"],
+          enemies: [{ id: "bandit", name: "Bandit", attacks: ["Hook (1d6)"] }],
+        },
+        setup
+      );
+      await dispatchSharedTool(rollInitiativeTool, { sessionId }, setup);
+      const pending = await pauseAtStakes([
+        loadCombat,
+        {
+          call: {
+            name: "attack",
+            input: { sessionId, attackerId: "hero", defenderId: "bandit", position: "desperate" },
+          },
+        },
+      ]);
+      expect(pending.held.toolName).toBe("attack");
+      const attacked = vi.spyOn(attackTool, "handler");
+      onTestFinished(() => attacked.mockRestore());
+
+      scriptedModel([{}, { text: "Marlowe swings." }]);
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "roll",
+      });
+      expect(response.status).toBe(200);
+      const { beats } = (await response.json()) as { beats: GameFrame[] };
+      expect(attacked).toHaveBeenCalledTimes(1);
+      expect(beats.map((b) => b.beatKind)).toEqual(["stakes", "outcome", "narration"]);
+      expect(stored().worldState).not.toHaveProperty("pendingTurn");
+    });
+
+    it("a retry after a failed continuation reuses the recorded roll and never rolls again", async () => {
+      const pending = await pauseAtStakes([desperateRoll()]);
+      const rolled = vi.spyOn(rollTestTool, "handler");
+      onTestFinished(() => rolled.mockRestore());
+
+      const failedRequestId = randomUUID();
+      // No scripted step: the continued RESOLVE's model call throws.
+      scriptedModel([]);
+      const failed = await decide({
+        requestId: failedRequestId,
+        decisionId: pending.awaiting.decisionId,
+        choice: "roll",
+      });
+      expect(failed.status).toBe(500);
+      expect(await failed.json()).toMatchObject({ code: "FRAME_RECOVERY_REQUIRED" });
+      expect(rolled).toHaveBeenCalledTimes(1);
+
+      const afterFailure = stored();
+      const answered = PendingTurnSchema.parse(afterFailure.worldState.pendingTurn);
+      expect(answered.phase).toBe("stakes");
+      expect(answered.answer).toMatchObject({
+        choice: "roll",
+        toolResult: {
+          toolCallId: `stakes-${pending.awaiting.decisionId}`,
+          toolName: "roll_test",
+        },
+      });
+      expect(afterFailure.worldState).not.toHaveProperty("frameTurn");
+
+      const { revision } = getDb(fixture.dbPath)
+        .prepare("SELECT revision FROM sessions WHERE id = ?")
+        .get(sessionId) as { revision: number };
+      expect(
+        await getFrameTurnRequestManager().resolveSessionRecovery({
+          sessionId,
+          recoveryId: failedRequestId,
+          reviewToken: `session-revision:${revision}`,
+          frameId: "",
+          turn: 0,
+        })
+      ).toBe("resolved");
+      rolled.mockClear();
+
+      scriptedModel([{}, { text: "Marlowe clears the gap, at last." }]);
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "roll",
+      });
+      expect(response.status).toBe(200);
+      const { frame, beats } = (await response.json()) as { frame: GameFrame; beats: GameFrame[] };
+      expect(rolled).not.toHaveBeenCalled();
+      expect(frame.narration).toBe("Marlowe clears the gap, at last.");
+      expect(beats.map((b) => b.beatKind)).toEqual(["stakes", "outcome", "narration"]);
+      // The outcome beat is the recorded roll's, not a fresh one.
+      const recorded = answered.answer!.toolResult!.output as {
+        result: { roll: { total: number } };
+      };
+      expect(beats[1].resolution?.roll.total).toBe(recorded.result.roll.total);
+      // The RNG did not move again for the retry's roll.
+      expect(stored().rng).toEqual(afterFailure.rng);
+
+      const session = stored();
+      expect(session.worldState).not.toHaveProperty("pendingTurn");
+      expect(session.worldState.frameTurn).toBe(pending.turn);
+    });
+
+    it.each(["push", "resist", "accept"] as const)(
+      "%s on a stakes pause is a 409 that changes nothing",
+      async (choice) => {
+        const pending = await pauseAtStakes([desperateRoll()]);
+        const before = stored();
+        const model = scriptedModel([]);
+        const response = await decide({
+          requestId: randomUUID(),
+          decisionId: pending.awaiting.decisionId,
+          choice,
+        });
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({ code: "FRAME_DECISION_MISMATCH" });
+        expect(model.doStreamCalls).toHaveLength(0);
+        expect(stored()).toEqual(before);
+      }
+    );
+
+    it("roll on a push decision is a 409 FRAME_DECISION_MISMATCH that changes nothing", async () => {
+      const pending = await pauseTurn([roll(), {}]);
+      expect(pending.awaiting.kind).toBe("push");
+      const before = stored();
+      const rolled = vi.spyOn(rollTestTool, "handler");
+      onTestFinished(() => rolled.mockRestore());
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "roll",
+      });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: "FRAME_DECISION_MISMATCH" });
+      expect(rolled).not.toHaveBeenCalled();
+      expect(stored()).toEqual(before);
     });
   });
 
