@@ -609,7 +609,7 @@ export type GameFrame = z.infer<typeof GameFrameSchema>;
 
 /** The response of one phased turn: the beats it committed, in order. */
 export const FrameTurnBeatsSchema = z.object({
-  turn: z.number(),
+  turn: z.number().int().nonnegative(),
   beats: z.array(GameFrameSchema).min(1),
 });
 export type FrameTurnBeats = z.infer<typeof FrameTurnBeatsSchema>;
