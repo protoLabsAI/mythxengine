@@ -48,6 +48,8 @@ export type HostGMTurnToolExecutor = (call: {
   input: unknown;
   /** The guarded host dispatch for this selected definition. */
   execute: () => Promise<unknown>;
+  /** Set attributes on this call's tool span (frame:tool), when it has one. */
+  annotateSpan?: (attrs: Record<string, string | number | boolean>) => void;
 }) => Promise<unknown>;
 
 /**

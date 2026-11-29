@@ -12,6 +12,9 @@ export interface ToolSpanOptions {
   phase: string;
 }
 
+/** Attributes an executor may add to the call's tool span. */
+export type ToolSpanAttributes = Record<string, string | number | boolean>;
+
 /**
  * Only the transport shape lives here. All execution goes through the shared
  * schema, gate and lifecycle boundary so native adapters can reuse it too.
@@ -24,6 +27,8 @@ export function toAISDKTools(
     tool: DispatchableSharedTool;
     input: unknown;
     execute: () => Promise<unknown>;
+    /** Set attributes on this call's tool span; a no-op without spanOptions. */
+    annotateSpan?: (attrs: ToolSpanAttributes) => void;
   }) => Promise<unknown>,
   spanOptions?: ToolSpanOptions
 ): ToolSet {
@@ -55,6 +60,7 @@ export function toAISDKTools(
                 tool: t,
                 input,
                 execute: () => dispatchSharedTool(t, input, ctx),
+                annotateSpan: (attrs) => span?.setAttributes(attrs),
               })
             : dispatchSharedTool(t, input, ctx));
           if (span) {

@@ -269,6 +269,153 @@ type CacheTally = ReturnType<typeof createCacheTally>;
  * prose rules live here, not in the RESOLVE system prompt: RESOLVE is asked
  * for tool calls only, and this call is the only player-facing text.
  */
+/**
+ * Tools that only read state, so an identical repeat within one RESOLVE is
+ * answered from the earlier result instead of running again (#1291 E2).
+ * Explicit allowlist: a tool absent here always runs. State-changing tools
+ * (roll_test, attack, adjust_stress, set_party_location, …) must never be
+ * listed — the engine runs every roll. `load_skill` is left out because it
+ * changes what the turn's gates admit.
+ */
+export const REPEAT_SAFE_TOOLS: ReadonlySet<string> = new Set([
+  "quick_research",
+  "batch_lookup",
+  "lookup_rule",
+  "load_world_summary",
+  "get_character",
+  "list_characters",
+  "list_inventory",
+  "get_stress",
+  "get_time",
+  "get_combat_state",
+  "get_location",
+  "get_npc",
+  "get_monster",
+  "get_item",
+  "get_encounter",
+  "get_condition",
+  "get_situation",
+  "get_arc",
+  "get_faction",
+  "get_archetype",
+  "get_active_clocks",
+  "get_available_leads",
+  "get_discovered_leads",
+  "search_leads",
+  "get_relationship",
+  "list_relationships",
+  "get_npc_disposition",
+  "search_notes",
+  "get_investigation_status",
+  "get_unrevealed_clues",
+]);
+
+/** The note a repeated read-only call's result carries. */
+export function repeatCallNote(step: number): string {
+  return `Same call as step ${step}; result unchanged.`;
+}
+
+/** A result the repeat guard must not hand back: held, or a dispatch denial. */
+function isUnreusableResult(output: unknown): boolean {
+  if (output === HELD_TOOL_RESULT) return true;
+  return (
+    typeof output === "object" &&
+    output !== null &&
+    (output as { status?: unknown }).status === "denied"
+  );
+}
+
+/** JSON with object keys sorted, so key order never defeats deep equality. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "undefined";
+}
+
+/** Resolves after pending I/O callbacks, letting sibling calls start first. */
+function afterSiblingCallsStart(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+/**
+ * Wrap a RESOLVE executor so a REPEAT_SAFE_TOOLS call deep-equal to an
+ * earlier one in the same RESOLVE returns that call's result with a note,
+ * without executing (no dispatch, no ledger row). Any call to a tool outside
+ * the allowlist may change state, so it clears what was remembered both when
+ * it starts and when it settles. Calls in one step run concurrently: while a
+ * state-changing call is in flight, a lookup runs normally and is not
+ * remembered (its read may land either side of the change), and a lookup
+ * that was in flight when the change started is dropped too. A lookup yields
+ * once before deciding, so a state-changing call issued alongside it in the
+ * same step is already counted. A failed, denied or held earlier call is
+ * never reused: the repeat runs normally (dispatchSharedTool turns a handler
+ * or gate failure into a `{ status: "denied" }` result, which may not hold a
+ * step later).
+ */
+function withRepeatCallGuard(
+  inner: HostGMTurnToolExecutor | undefined,
+  currentStep: () => number
+): HostGMTurnToolExecutor {
+  const seen = new Map<string, { step: number; output: Promise<unknown> }>();
+  let writesInFlight = 0;
+  // Bumps whenever a state-changing call starts or settles.
+  let epoch = 0;
+  const invalidate = () => {
+    epoch += 1;
+    seen.clear();
+  };
+  return async (call) => {
+    const run = () => (inner ? inner(call) : call.execute());
+    if (!REPEAT_SAFE_TOOLS.has(call.tool.name)) {
+      invalidate();
+      writesInFlight += 1;
+      try {
+        return await run();
+      } finally {
+        writesInFlight -= 1;
+        invalidate();
+      }
+    }
+    await afterSiblingCallsStart();
+    if (writesInFlight > 0) return run();
+    const key = `${call.tool.name}:${canonicalJson(call.input)}`;
+    const earlier = seen.get(key);
+    if (earlier) {
+      const lookupEpoch = epoch;
+      const reused = await earlier.output.then(
+        (output) => (isUnreusableResult(output) ? undefined : { output }),
+        () => undefined
+      );
+      if (reused && epoch === lookupEpoch) {
+        call.annotateSpan?.({ "gm.repeat_call": true });
+        const note = repeatCallNote(earlier.step);
+        return typeof reused.output === "string"
+          ? `${note}\n\n${reused.output}`
+          : { note, result: reused.output };
+      }
+      if (writesInFlight > 0) return run();
+    }
+    const entry = { step: currentStep(), output: run() };
+    const entryEpoch = epoch;
+    seen.set(key, entry);
+    entry.output.then(
+      (output) => {
+        const stale = isUnreusableResult(output) || epoch !== entryEpoch;
+        if (stale && seen.get(key) === entry) seen.delete(key);
+      },
+      () => {
+        if (seen.get(key) === entry) seen.delete(key);
+      }
+    );
+    return entry.output;
+  };
+}
+
 export const NARRATE_PROMPT =
   "Write the narration beat for what just happened: 2–5 sentences of pure " +
   "prose, second person, present tense. Narrate the results above as they " +
@@ -352,7 +499,11 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
             return (await decided) === "held" ? HELD_TOOL_RESULT : run();
           }
         : request.executeTool;
-      const tools = toAISDKTools(request.tools, request.toolContext, resolveExecutor, {
+      // Repeated read-only lookups (#1291 E2): the 1-based RESOLVE step a
+      // call runs in, set by prepareStep before that step's model call.
+      let resolveStepNumber = 1;
+      const guardedExecutor = withRepeatCallGuard(resolveExecutor, () => resolveStepNumber);
+      const tools = toAISDKTools(request.tools, request.toolContext, guardedExecutor, {
         name: "frame:tool",
         phase: "RESOLVE",
       });
@@ -385,22 +536,27 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
         // A held call ends RESOLVE after its step: nothing past it may run
         // before the player confirms.
         stopWhen: [stepCountIs(request.stepCap), () => held !== undefined],
-        prepareStep: async ({ messages: stepMessages }) => ({
-          // The provider sees only the host-selected subset for this step.
-          // De-duplicate and intersect defensively so a faulty resolver cannot
-          // expand the fixed turn-level allowlist.
-          activeTools: [
-            ...new Set(
-              (await request.resolveActiveToolNames()).filter((name) => allowedToolNames.has(name))
-            ),
-          ],
-          // Cache breakpoint on the step's last message. On step 1 it marks
-          // the current input; on later steps it walks forward over the
-          // accumulated tool transcript, so each step reads the previous
-          // ones from cache. Exactly one message breakpoint plus the stable
-          // system block = two per request, under Anthropic's max of four.
-          messages: withTrailingCacheBreakpoint(stepMessages),
-        }),
+        prepareStep: async ({ messages: stepMessages, stepNumber }) => {
+          resolveStepNumber = stepNumber + 1;
+          return {
+            // The provider sees only the host-selected subset for this step.
+            // De-duplicate and intersect defensively so a faulty resolver cannot
+            // expand the fixed turn-level allowlist.
+            activeTools: [
+              ...new Set(
+                (await request.resolveActiveToolNames()).filter((name) =>
+                  allowedToolNames.has(name)
+                )
+              ),
+            ],
+            // Cache breakpoint on the step's last message. On step 1 it marks
+            // the current input; on later steps it walks forward over the
+            // accumulated tool transcript, so each step reads the previous
+            // ones from cache. Exactly one message breakpoint plus the stable
+            // system block = two per request, under Anthropic's max of four.
+            messages: withTrailingCacheBreakpoint(stepMessages),
+          };
+        },
         experimental_transform: channelMarkerTransform(),
         abortSignal: request.signal,
         ...getTelemetryConfig("frame-turn", telemetryMetadata),
