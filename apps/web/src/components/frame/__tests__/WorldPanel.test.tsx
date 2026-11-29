@@ -205,4 +205,39 @@ describe("WorldPanel", () => {
     );
     expect(row(RITUAL.id).dataset.phase).toBe("settled");
   });
+
+  describe("type floor (#998)", () => {
+    const TOKEN = "text-[length:var(--typo-label)]";
+    const RAW_PX = /\btext-\[\d+px\]/;
+
+    function expectAtFloor(el: HTMLElement) {
+      expect(el.className).toContain(TOKEN);
+      expect(el.className).not.toMatch(RAW_PX);
+    }
+
+    it("sets the Where line, time, and settled clock rows at --typo-label", () => {
+      const critical: ClockSnapshot = { ...RITUAL, filled: RITUAL.segments - 1 };
+      const { container } = render(
+        <WorldPanel
+          clocks={[OIL, critical]}
+          location="Docks"
+          time={{ day: 1, hour: 6, minute: 0, formatted: "Day 1, 6:00" }}
+        />
+      );
+      expectAtFloor(screen.getByText("Where").closest("span") as HTMLElement);
+      expectAtFloor(screen.getByText("Day 1, 6:00"));
+      expectAtFloor(screen.getByText("Docks", { exact: false }).closest("div") as HTMLElement);
+      expectAtFloor(screen.getByText(OIL.name));
+      expectAtFloor(screen.getByText(`${OIL.filled}/${OIL.segments}`));
+      expectAtFloor(screen.getByText("◆ one stage left"));
+      for (const el of container.querySelectorAll<HTMLElement>("[class]")) {
+        expect(el.className).not.toMatch(RAW_PX);
+      }
+    });
+
+    it("sets the empty-clocks line at --typo-label", () => {
+      render(<WorldPanel clocks={[]} location={null} />);
+      expectAtFloor(screen.getByText("No clocks running."));
+    });
+  });
 });

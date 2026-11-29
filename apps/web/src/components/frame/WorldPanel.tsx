@@ -131,7 +131,7 @@ function ClockRow({ clock: c }: { clock: ClockSnapshot }) {
     >
       <div className="flex items-baseline justify-between gap-2">
         <span
-          className={`min-w-0 truncate font-pixel text-[8px] uppercase ${
+          className={`min-w-0 truncate font-pixel text-[length:var(--typo-label)] uppercase ${
             critical ? "animate-pulse text-[var(--error)]" : "text-[var(--foreground-muted)]"
           }`}
         >
@@ -139,7 +139,7 @@ function ClockRow({ clock: c }: { clock: ClockSnapshot }) {
           {c.paused ? " ⏸" : ""}
         </span>
         <span
-          className={`flex-shrink-0 font-pixel text-[8px] ${
+          className={`flex-shrink-0 font-pixel text-[length:var(--typo-label)] ${
             critical ? "text-[var(--error)]" : "text-[var(--foreground-muted)]"
           }`}
         >
@@ -153,7 +153,7 @@ function ClockRow({ clock: c }: { clock: ClockSnapshot }) {
         className="text-[var(--error)] [&>div]:!h-2.5 [&>div]:!w-2.5"
       />
       {critical && (
-        <span className="font-pixel text-[7px] uppercase tracking-widest text-[var(--error)]">
+        <span className="font-pixel text-[length:var(--typo-label)] uppercase tracking-widest text-[var(--error)]">
           {c.filled >= c.segments ? "◆ doom" : "◆ one stage left"}
         </span>
       )}
@@ -292,17 +292,17 @@ export function WorldPanel({
     <Frame variant="default" title={title} fillContent className={className}>
       {/* overflow-x-hidden: a reveal slides in from past the panel's right edge. */}
       <div className="flex h-full flex-col gap-2 overflow-y-auto overflow-x-hidden">
-        <div className="break-words text-[10px] leading-snug text-[var(--foreground-muted)] [overflow-wrap:anywhere]">
-          <span className="font-pixel text-[8px] uppercase text-[var(--foreground)]">Where </span>
+        <div className="break-words text-[length:var(--typo-label)] leading-snug text-[var(--foreground-muted)] [overflow-wrap:anywhere]">
+          <span className="font-pixel text-[length:var(--typo-label)] uppercase text-[var(--foreground)]">Where </span>
           {location ?? "Unknown"}
           {time && (
-            <div className="mt-0.5 font-pixel text-[8px] text-[var(--foreground-muted)]">
+            <div className="mt-0.5 font-pixel text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
               {time.formatted}
             </div>
           )}
         </div>
         {clocks.length === 0 ? (
-          <span className="text-[10px] italic text-[var(--foreground-muted)]">
+          <span className="text-[length:var(--typo-label)] italic text-[var(--foreground-muted)]">
             No clocks running.
           </span>
         ) : (
