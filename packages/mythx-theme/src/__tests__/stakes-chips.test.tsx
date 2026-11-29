@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 /**
  * StakesChips type floor (#998, #577): the stakes are text the player
- * decides a roll on, so both the `inline` and `chips` variants render at
+ * decides a roll on, so the `inline`, `chips` and `tinted` variants render at
  * `--typo-label` (11px) — never the old 7px / 8px.
  */
 
 import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { StakesChips, type StakesDisplay } from "../StakesChips.js";
+import { StakesChips, type StakesDisplay } from "../components/StakesChips.js";
 
 afterEach(cleanup);
 
@@ -48,6 +48,19 @@ describe("StakesChips type floor", () => {
       expect(chip.className).toContain(LABEL);
       // the size class survives cn()'s merge with the chip's color class
       expect(chip.className).toMatch(/text-\[var\(--/);
+    }
+    expect(root.outerHTML).not.toMatch(SUB_FLOOR);
+  });
+
+  it("tinted variant sizes every badge at --typo-label", () => {
+    const { getByTestId } = render(
+      <StakesChips data-testid="stakes" variant="tinted" stakes={stakes} />
+    );
+    const root = getByTestId("stakes");
+    const badges = Array.from(root.children);
+    expect(badges.map((b) => b.textContent)).toEqual(["Risky", "Standard", "WIT · hard"]);
+    for (const badge of badges) {
+      expect(badge.className).toContain(LABEL);
     }
     expect(root.outerHTML).not.toMatch(SUB_FLOOR);
   });

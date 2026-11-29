@@ -2,7 +2,7 @@
 /**
  * StakesChips `tinted` variant (#998): labeled position/effect badges on a
  * 20% color-mix tint of the status token, bordered and texted in the token.
- * The default (`inline`) and `chips` outputs stay unchanged.
+ * The `inline` and `chips` variants are covered in stakes-chips.test.tsx.
  */
 
 import { describe, it, expect, afterEach } from "vitest";
