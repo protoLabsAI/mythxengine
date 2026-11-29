@@ -51,6 +51,29 @@ describe("ParserInput action delivery", () => {
     expect(input).toHaveValue("");
   });
 
+  it("keeps the text and re-enables submit when onSubmit rejects", async () => {
+    let calls = 0;
+    const submit = vi.fn(() =>
+      ++calls === 1 ? Promise.reject(new Error("network down")) : Promise.resolve(true)
+    );
+    render(<ParserInput actions={[action]} allowFreeText onSubmit={submit} />);
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "A careful move" } });
+    await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
+    expect(submit).toHaveBeenCalledTimes(1);
+
+    // The rejection is swallowed: the text stays and both controls are usable.
+    expect(input).toHaveValue("A careful move");
+    expect(input).toBeEnabled();
+    const button = screen.getByRole("button", { name: "Submit action" });
+    expect(button).toBeEnabled();
+
+    await act(async () => fireEvent.click(button));
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect(submit).toHaveBeenLastCalledWith({ action: null, text: "A careful move" });
+    expect(input).toHaveValue("");
+  });
+
   it("focuses a prefilled choice and does not submit a disabled choice by typing its label", async () => {
     const submit = vi.fn();
     const disabled = { ...action, id: "locked", label: "Locked door", disabled: true };
