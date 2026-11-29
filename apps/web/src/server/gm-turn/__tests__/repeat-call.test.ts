@@ -229,6 +229,71 @@ describe("repeated identical tool calls in one RESOLVE", () => {
     expect(characterHandler).toHaveBeenCalledTimes(2);
   });
 
+  describe("a state-changing call in the same step as the lookup", () => {
+    // roll_test lowers Rook's hp after a delay; get_character reads it.
+    let hp = 7;
+    beforeEach(() => {
+      hp = 7;
+      characterHandler.mockImplementation(async (input: unknown) => ({ character: input, hp }));
+      rollHandler.mockImplementation(async (input: unknown) => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        hp -= 2;
+        return { rolled: input, total: ++rollTotal };
+      });
+    });
+    afterEach(() => {
+      characterHandler.mockImplementation(async (input: unknown) => ({ character: input, hp: 7 }));
+      rollHandler.mockImplementation(async (input: unknown) => ({
+        rolled: input,
+        total: ++rollTotal,
+      }));
+    });
+
+    const roll = { id: "r1", name: "roll_test", input: { characterId: "rook", position: "risky" } };
+    const look = (id: string) => ({ id, name: "get_character", input: { characterId: "rook" } });
+
+    it.each([
+      ["roll first", [roll, look("c1")]],
+      ["lookup first", [look("c1"), roll]],
+    ])("does not remember a lookup that ran alongside it (%s)", async (_order, calls) => {
+      const resolve = scriptedModel([{ calls }, { calls: [look("c2")] }, { text: "Done." }]);
+
+      const result = await createApiSdkGMTurnPort({
+        resolve,
+        narrate: scriptedModel([{ text: "." }]),
+      }).run(request());
+
+      expect(characterHandler).toHaveBeenCalledTimes(2);
+      expect(toolOutputs(result).at(-1)).toEqual({ character: { characterId: "rook" }, hp: 5 });
+      const toolSpans = spanExporter
+        .getFinishedSpans()
+        .filter((span) => span.name === "frame:tool");
+      expect(toolSpans.every((span) => span.attributes["gm.repeat_call"] === undefined)).toBe(
+        true
+      );
+    });
+
+    it.each([
+      ["roll first", [roll, look("c2")]],
+      ["lookup first", [look("c2"), roll]],
+    ])("does not reuse an earlier lookup (%s)", async (_order, calls) => {
+      const resolve = scriptedModel([
+        { calls: [look("c1")] },
+        { calls },
+        { calls: [look("c3")] },
+        { text: "Done." },
+      ]);
+
+      const result = await createApiSdkGMTurnPort({
+        resolve,
+        narrate: scriptedModel([{ text: "." }]),
+      }).run(request());
+
+      expect(characterHandler).toHaveBeenCalledTimes(3);
+      expect(toolOutputs(result).at(-1)).toEqual({ character: { characterId: "rook" }, hp: 5 });
+    });
+  });
+
   it("does not reuse an earlier call whose handler failed (a denial)", async () => {
     characterHandler.mockRejectedValueOnce(new Error("db busy"));
     const resolve = scriptedModel([

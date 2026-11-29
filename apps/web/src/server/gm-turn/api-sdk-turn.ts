@@ -337,46 +337,76 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? "undefined";
 }
 
+/** Resolves after pending I/O callbacks, letting sibling calls start first. */
+function afterSiblingCallsStart(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
 /**
  * Wrap a RESOLVE executor so a REPEAT_SAFE_TOOLS call deep-equal to an
  * earlier one in the same RESOLVE returns that call's result with a note,
  * without executing (no dispatch, no ledger row). Any call to a tool outside
- * the allowlist may have changed state, so it clears what was remembered.
- * A failed, denied or held earlier call is never reused: the repeat runs
- * normally (dispatchSharedTool turns a handler or gate failure into a
- * `{ status: "denied" }` result, which may not hold a step later).
+ * the allowlist may change state, so it clears what was remembered both when
+ * it starts and when it settles. Calls in one step run concurrently: while a
+ * state-changing call is in flight, a lookup runs normally and is not
+ * remembered (its read may land either side of the change), and a lookup
+ * that was in flight when the change started is dropped too. A lookup yields
+ * once before deciding, so a state-changing call issued alongside it in the
+ * same step is already counted. A failed, denied or held earlier call is
+ * never reused: the repeat runs normally (dispatchSharedTool turns a handler
+ * or gate failure into a `{ status: "denied" }` result, which may not hold a
+ * step later).
  */
 function withRepeatCallGuard(
   inner: HostGMTurnToolExecutor | undefined,
   currentStep: () => number
 ): HostGMTurnToolExecutor {
   const seen = new Map<string, { step: number; output: Promise<unknown> }>();
+  let writesInFlight = 0;
+  // Bumps whenever a state-changing call starts or settles.
+  let epoch = 0;
+  const invalidate = () => {
+    epoch += 1;
+    seen.clear();
+  };
   return async (call) => {
     const run = () => (inner ? inner(call) : call.execute());
     if (!REPEAT_SAFE_TOOLS.has(call.tool.name)) {
-      seen.clear();
-      return run();
+      invalidate();
+      writesInFlight += 1;
+      try {
+        return await run();
+      } finally {
+        writesInFlight -= 1;
+        invalidate();
+      }
     }
+    await afterSiblingCallsStart();
+    if (writesInFlight > 0) return run();
     const key = `${call.tool.name}:${canonicalJson(call.input)}`;
     const earlier = seen.get(key);
     if (earlier) {
+      const lookupEpoch = epoch;
       const reused = await earlier.output.then(
         (output) => (isUnreusableResult(output) ? undefined : { output }),
         () => undefined
       );
-      if (reused) {
+      if (reused && epoch === lookupEpoch) {
         call.annotateSpan?.({ "gm.repeat_call": true });
         const note = repeatCallNote(earlier.step);
         return typeof reused.output === "string"
           ? `${note}\n\n${reused.output}`
           : { note, result: reused.output };
       }
+      if (writesInFlight > 0) return run();
     }
     const entry = { step: currentStep(), output: run() };
+    const entryEpoch = epoch;
     seen.set(key, entry);
     entry.output.then(
       (output) => {
-        if (isUnreusableResult(output) && seen.get(key) === entry) seen.delete(key);
+        const stale = isUnreusableResult(output) || epoch !== entryEpoch;
+        if (stale && seen.get(key) === entry) seen.delete(key);
       },
       () => {
         if (seen.get(key) === entry) seen.delete(key);
