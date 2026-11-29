@@ -1822,6 +1822,53 @@ it("closes the stakes panel at once on Roll, then plays the turn and clears the 
   expect(window.sessionStorage.getItem("mythxengine:frame-draft:session-a")).toBeNull();
 });
 
+it("keeps a Roll that pauses on push out of history until the push commits it", async () => {
+  let turns = 0;
+  const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Response>(() =>
+    ++turns === 1 ? stakesPausedTurn() : response({ frame: frame(4, { party: [MARA] }) })
+  );
+  const pushBeat = outcomeBeat(3, 1, "The rope frays.", { awaiting: pushOffer });
+  let decisions = 0;
+  const answer = vi.fn((_body: Record<string, unknown>) =>
+    ++decisions === 1
+      ? response({ frame: pushBeat, beats: [stakesBeat(), pushBeat], requestId: "decision" })
+      : resumedTurn()
+  );
+  mockServer(frame(2, { party: [MARA] }), submit, undefined, answer);
+  render(<FramePlayPage />);
+  await playStakesTurn();
+
+  fireEvent.click(screen.getByRole("button", { name: "Roll" }));
+  await screen.findByRole("region", { name: "Push yourself?" });
+  expect(answer.mock.calls[0][0]).toMatchObject({ decisionId: "decision-stakes", choice: "roll" });
+
+  // Paused on push, the pager is locked, and history is keyed by frame id
+  // and never drops an entry. So if the push-paused beat had landed in
+  // history now, it would still be there as a second turn-3 entry below.
+  expect(screen.getByRole("button", { name: "Previous turn" })).toBeDisabled();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+  await waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
+  expect(answer.mock.calls[1][0]).toMatchObject({ decisionId: "decision-push", choice: "accept" });
+  await expectBeat("You haul yourself over the ledge.");
+
+  // Play on so turn 3 becomes a past turn the pager can reach.
+  const input = await screen.findByRole("textbox");
+  await waitFor(() => expect(input).toBeEnabled());
+  fireEvent.change(input, { target: { value: "Keep going" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(screen.getByText("TURN 4")).toBeInTheDocument());
+
+  // Turn 3 is in history once, as the committed frame: the push-paused
+  // beat never landed there, so one more step back reaches turn 2.
+  fireEvent.click(screen.getByRole("button", { name: "Previous turn" }));
+  expect(screen.getByText("VIEWING TURN 3 — ▶ TO RETURN")).toBeInTheDocument();
+  await expectBeat("You haul yourself over the ledge.");
+  fireEvent.click(screen.getByRole("button", { name: "Previous turn" }));
+  expect(screen.getByText("VIEWING TURN 2 — ▶ TO RETURN")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Previous turn" })).toBeDisabled();
+});
+
 it("reopens the stakes panel with the error when the Roll answer fails", async () => {
   const answer = vi.fn((_body: Record<string, unknown>) => response({ error: "Try again" }, 503));
   mockServer(frame(2, { party: [MARA] }), () => stakesPausedTurn(), undefined, answer);
