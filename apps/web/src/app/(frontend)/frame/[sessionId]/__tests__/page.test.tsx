@@ -36,6 +36,7 @@ const surface = vi.hoisted(() => ({
   frames: undefined as GameFrame[] | undefined,
   submitSignal: undefined as number | undefined,
   pendingPlayerLine: undefined as string | null | undefined,
+  streamingText: undefined as string | undefined,
 }));
 vi.mock("@/components/frame", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/frame")>();
@@ -44,6 +45,7 @@ vi.mock("@/components/frame", async (importOriginal) => {
     surface.frames = props.frames;
     surface.submitSignal = props.submitSignal;
     surface.pendingPlayerLine = props.pendingPlayerLine;
+    surface.streamingText = props.streamingText;
     return <actual.FrameSurface {...props} />;
   }
   return { ...actual, FrameSurface };
@@ -137,6 +139,7 @@ beforeEach(() => {
   surface.frames = undefined;
   surface.submitSignal = undefined;
   surface.pendingPlayerLine = undefined;
+  surface.streamingText = undefined;
 });
 afterEach(() => {
   cleanup();
@@ -1467,6 +1470,59 @@ async function playTurn() {
   fireEvent.change(input, { target: { value: "Climb" } });
   fireEvent.keyDown(input, { key: "Enter" });
 }
+
+it("streams the concatenated deltas, batched per animation frame and flushed at turn end", async () => {
+  const turn = deferred<Response>();
+  const post = vi.fn((_body: Record<string, unknown>) => turn.promise);
+  mockServer(frame(2), post);
+  render(<FramePlayPage />);
+  await playTurn();
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+  const requestId = String(post.mock.calls[0][0].requestId);
+
+  emit(FrameStreamEventTypes.TURN_STARTED, { requestId, turnToken: "t1", turn: 3 });
+  const deltas = ["The ", "rope ", "holds, ", "barely", "."];
+  const rendersBefore = surface.streamingText;
+  act(() => {
+    const listener = bus.listeners.get(`session:${route.sessionId}:chat`);
+    for (const delta of deltas) {
+      listener?.({
+        id: "delta",
+        type: FrameStreamEventTypes.NARRATION_DELTA,
+        channel: `session:${route.sessionId}:chat`,
+        timestamp: 0,
+        source: { type: "server" },
+        payload: { requestId, turnToken: "t1", delta },
+      });
+    }
+  });
+  // No commit per delta: the text waits on the next animation frame.
+  expect(surface.streamingText).toBe(rendersBefore);
+
+  // Turn end flushes the pending frame — the final text is never lost.
+  emit(FrameStreamEventTypes.TURN_FINISHED, { requestId, turnToken: "t1", turn: 3, status: "ok" });
+  expect(surface.streamingText).toBe(deltas.join(""));
+
+  await act(async () => turn.resolve(response({ frame: frame(3) })));
+});
+
+it("commits streamed deltas on the next animation frame without a turn-end flush", async () => {
+  const turn = deferred<Response>();
+  const post = vi.fn((_body: Record<string, unknown>) => turn.promise);
+  mockServer(frame(2), post);
+  render(<FramePlayPage />);
+  await playTurn();
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+  const requestId = String(post.mock.calls[0][0].requestId);
+
+  emit(FrameStreamEventTypes.TURN_STARTED, { requestId, turnToken: "t1", turn: 3 });
+  emit(FrameStreamEventTypes.NARRATION_DELTA, { requestId, turnToken: "t1", delta: "Salt " });
+  emit(FrameStreamEventTypes.NARRATION_DELTA, { requestId, turnToken: "t1", delta: "spray." });
+  await waitFor(() => expect(surface.streamingText).toBe("Salt spray."));
+
+  await act(async () => turn.resolve(response({ frame: frame(3) })));
+  await expectLatestTurn(3);
+});
 
 it("stacks every outcome beat a turn returns", async () => {
   const narration = frame(3, {
