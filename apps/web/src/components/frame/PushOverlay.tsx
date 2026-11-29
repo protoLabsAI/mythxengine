@@ -93,7 +93,8 @@ export function PushOverlay({
   onAccept,
   busy = false,
 }: PushOverlayProps) {
-  const margin = resolution.roll.margin ?? 0;
+  // Absent for attacks: there is no margin to show, and no odds to derive from one.
+  const margin = resolution.roll.margin;
   const pushCost = costs.push;
   // An actor without a tracker gets the world's fresh one on their first spend.
   const stress = actor.stress ?? costs.newTracker;
@@ -101,7 +102,7 @@ export function PushOverlay({
 
   // Best reachable tier and its odds, when the bonus is plain dice.
   const dice = costs.pushBonus.dice;
-  const reach = dice ? bestReach(margin, dice) : null;
+  const reach = dice && margin !== undefined ? bestReach(margin, dice) : null;
   // An upgrade is only one the player can see: a critical failure the dice
   // can lift no further than failure still reads "FAILURE", so it isn't one.
   const improves = reach !== null && TIER_LABEL[reach.best] !== TIER_LABEL[resolution.tier];
@@ -147,7 +148,8 @@ export function PushOverlay({
       {/* The odds, precomputed — the decision is an odds-reading moment. */}
       <div className="mb-3 border-pixel border-[var(--foreground-muted)] bg-[var(--background)] p-2 text-[11px] leading-relaxed text-[var(--foreground)]">
         <div>
-          MARGIN {margin >= 0 ? `+${margin}` : margin} · PUSH ADDS +{costs.pushBonus.expression}
+          {margin !== undefined && <>MARGIN {margin >= 0 ? `+${margin}` : margin} · </>}
+          PUSH ADDS +{costs.pushBonus.expression}
         </div>
         {reach &&
           (improves ? (

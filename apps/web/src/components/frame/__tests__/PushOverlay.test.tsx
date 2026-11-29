@@ -89,6 +89,38 @@ describe("PushOverlay", () => {
     expect(screen.queryByText(/trauma is certain/i)).toBeNull();
   });
 
+  it("shows no margin line when the roll carries no margin (attacks)", () => {
+    render(
+      <PushOverlay
+        resolution={{ ...resolution, roll: { natural: 4, total: 8 } }}
+        actor={actor(0)}
+        costs={costs}
+        onPush={vi.fn()}
+        onAccept={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByText(/MARGIN/)).toBeNull();
+    // The push's cost still reads; no odds are derived from a margin it doesn't have.
+    expect(screen.getByText(/PUSH ADDS \+1d6/)).toBeDefined();
+    expect(screen.queryByText(/→ SUCCESS/)).toBeNull();
+    expect(screen.queryByText(/BEST CASE/)).toBeNull();
+  });
+
+  it("signs a non-negative margin with a plus", () => {
+    render(
+      <PushOverlay
+        resolution={{ ...resolution, tier: "success", roll: { natural: 14, total: 17, margin: 3 } }}
+        actor={actor(0)}
+        costs={costs}
+        onPush={vi.fn()}
+        onAccept={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/MARGIN \+3 · PUSH ADDS \+1d6/)).toBeDefined();
+  });
+
   it("warns plainly when the push guarantees trauma", () => {
     render(
       <PushOverlay

@@ -142,10 +142,16 @@ export const FrameResolutionSchema = z.object({
   /** What was attempted, for the card header (e.g. "WIT · DC 14" or "Iron Knife vs Enforcer"). */
   testLabel: z.string().optional(),
   roll: z.object({
-    natural: z.number(),
-    total: z.number(),
+    /** The dice alone; 0 is a real face on zero-based dice (d100 00–99). */
+    natural: z.number().int().nonnegative(),
+    /**
+     * Natural plus modifiers, as the player reads it. Never below zero: the
+     * frame floors a total a penalty took under zero (`frameRollTotal`); the
+     * margin keeps the real distance, and the tier comes from the engine.
+     */
+    total: z.number().int().nonnegative(),
     /** Roll total minus difficulty; absent for attacks (not exposed). */
-    margin: z.number().optional(),
+    margin: z.number().int().optional(),
   }),
   /** Absent in worlds without position and effect (mechanics.fitd.positionEffect). */
   position: z.enum(["controlled", "risky", "desperate"]).optional(),
@@ -471,7 +477,7 @@ export const GameFrameSchema = z.object({
   id: z.string(),
   sessionId: z.string(),
   /** Monotonic per-session frame counter. */
-  turn: z.number(),
+  turn: z.number().int().nonnegative(),
   sceneType: SceneTypeSchema,
   /** Display name of where the party is; null before first framing. */
   location: z.string().nullable(),

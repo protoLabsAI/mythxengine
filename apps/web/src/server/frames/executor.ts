@@ -85,6 +85,7 @@ import { awaitingFor, decisionKindOf } from "./decide";
 import { buildStakesAwaiting, rollActorOf, stakesGateOf, type StakesConfirmPolicy } from "./stakes";
 import { FRAME_REPLAY_WINDOW } from "./memory";
 import { projectGameFrame } from "./project";
+import { frameRollTotal } from "./roll-total";
 import { prefetchSceneArt, requestSceneArt } from "./scene-art";
 import type { FrameTurnResult, StoredTurnBeats } from "./turn-result";
 import {
@@ -423,7 +424,7 @@ export function resolutionsOf(
       testLabel,
       roll: {
         natural: roll.natural,
-        total: roll.total,
+        total: frameRollTotal(roll.total),
         margin: typeof env.result?.margin === "number" ? env.result.margin : undefined,
       },
       // Only worlds with position and effect put them on the envelope
