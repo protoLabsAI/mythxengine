@@ -46,6 +46,7 @@ vi.mock("../../eventBus", () => ({
 
 const { FrameStreamEventTypes } = await import("../stream-events");
 let requestSceneArt: (typeof import("../scene-art"))["requestSceneArt"];
+let prefetchSceneArt: (typeof import("../scene-art"))["prefetchSceneArt"];
 
 const SESSION = "s1";
 /** What the tool hands back when pixelgen is unreachable: no image. */
@@ -64,7 +65,7 @@ beforeEach(async () => {
   // In-flight claims and the provider cool-down are process state; each
   // test gets a fresh copy of the module rather than inheriting them.
   vi.resetModules();
-  ({ requestSceneArt } = await import("../scene-art"));
+  ({ requestSceneArt, prefetchSceneArt } = await import("../scene-art"));
 
   dir = mkdtempSync(join(tmpdir(), "mythx-scene-art-"));
   dbPath = join(dir, "mythx.db");
@@ -609,4 +610,131 @@ it("contains storage failure and releases the claim for later frames", async () 
   await settle();
   expect(mocks.handler).toHaveBeenCalledTimes(2);
   expect(storedImage("later")?.status).toBe("ready");
+});
+
+describe("prefetchSceneArt — art started before the frame commits", () => {
+  const prefetch = (locationId: string | null = "loc-stair", worldPackId: string | null = "pack") =>
+    prefetchSceneArt(ctx(), { sessionId: SESSION, worldPackId, locationId });
+
+  it("ships finished prefetched art ready at commit, with one generation", async () => {
+    mocks.handler.mockResolvedValue({ imageUrl: "/stair.png" });
+    prefetch();
+    await settle();
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+    expect(mocks.handler.mock.calls[0][0]).toEqual({ sessionId: SESSION, locationId: "loc-stair" });
+
+    const frame = makeFrame("frame-7");
+    const request = await playTurn(frame);
+    await settle();
+
+    // No pending flash: the art is on the frame as it is stored.
+    expect(request).toBeNull();
+    expect(frame.image).toEqual({ url: "/stair.png", status: "ready" });
+    expect(storedImage("frame-7")).toEqual({ url: "/stair.png", status: "ready" });
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+    // A second prefetch of the same location is remembered, not regenerated.
+    prefetch();
+    await settle();
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("joins a prefetch still in flight and resolves the frame when it lands", async () => {
+    const art = deferred<{ imageUrl: string }>();
+    mocks.handler.mockReturnValue(art.promise);
+    prefetch();
+
+    const frame = makeFrame("frame-7");
+    const request = await playTurn(frame);
+    expect(request).not.toBeNull();
+    expect(frame.image).toEqual({ url: null, status: "pending" });
+    expect(storedImage("frame-7")).toEqual({ url: null, status: "pending" });
+
+    art.resolve({ imageUrl: "/stair.png" });
+    await settle();
+
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+    expect(storedImage("frame-7")).toEqual({ url: "/stair.png", status: "ready" });
+    expect(published(FrameStreamEventTypes.IMAGE_READY)).toEqual([
+      { frameId: "frame-7", url: "/stair.png" },
+    ]);
+  });
+
+  it("settles a frame marked pending before a prefetch finished, without regenerating", async () => {
+    const art = deferred<{ imageUrl: string }>();
+    mocks.handler.mockReturnValue(art.promise);
+    prefetch();
+
+    // The slot is decided while the prefetch runs...
+    const frame = makeFrame("frame-7");
+    const request = requestSceneArt(ctx(), frame, {
+      sessionId: SESSION,
+      worldPackId: "pack",
+      locationId: "loc-stair",
+    });
+    expect(frame.image.status).toBe("pending");
+    // ...and the prefetch lands before the frame is stored and started.
+    art.resolve({ imageUrl: "/stair.png" });
+    await settle();
+    await storeFrame(frame);
+    request?.start();
+    await settle();
+
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+    expect(storedImage("frame-7")).toEqual({ url: "/stair.png", status: "ready" });
+  });
+
+  it("leaves the turn unaffected when the prefetch fails: the frame settles to none", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.handler.mockRejectedValue(new Error("pixelgen down"));
+    expect(() => prefetch()).not.toThrow();
+    await settle();
+    expect(error).toHaveBeenCalled();
+    // Nothing was stored or announced for a prefetch with no frame.
+    expect(mocks.publish).not.toHaveBeenCalled();
+
+    // Not remembered: the frame tries again, and settles pending → none.
+    const frame = makeFrame("frame-7");
+    await playTurn(frame);
+    expect(frame.image.status).toBe("pending");
+    await settle();
+
+    expect(mocks.handler).toHaveBeenCalledTimes(2);
+    expect(storedImage("frame-7")).toEqual({ url: null, status: "none" });
+    expect(published(FrameStreamEventTypes.IMAGE_UNAVAILABLE)).toEqual([{ frameId: "frame-7" }]);
+    error.mockRestore();
+  });
+
+  it("joins a failing prefetch still in flight and settles the frame to none", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const art = deferred<{ imageUrl: string }>();
+    mocks.handler.mockReturnValue(art.promise.then(() => Promise.reject(new Error("boom"))));
+    prefetch();
+    const frame = makeFrame("frame-7");
+    await playTurn(frame);
+    art.resolve({ imageUrl: "unused" });
+    await settle();
+
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+    expect(storedImage("frame-7")).toEqual({ url: null, status: "none" });
+    error.mockRestore();
+  });
+
+  it("does nothing without a world pack or location, or while the session cools down", async () => {
+    prefetch(null);
+    prefetch("loc-stair", null);
+    expect(mocks.handler).not.toHaveBeenCalled();
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mocks.handler.mockResolvedValue(NO_IMAGE);
+    await playTurn(makeFrame("f1", { turn: 1 }), "a");
+    await settle();
+    await playTurn(makeFrame("f2", { turn: 2 }), "b");
+    await settle();
+    expect(mocks.handler).toHaveBeenCalledTimes(2);
+
+    prefetch("c");
+    await settle();
+    expect(mocks.handler).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
 });
