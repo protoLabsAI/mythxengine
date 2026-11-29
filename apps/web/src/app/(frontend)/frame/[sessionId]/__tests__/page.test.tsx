@@ -170,6 +170,8 @@ it("delivers a curated-only action once with its displayed turn", async () => {
     requestId: expect.any(String),
     text: "Inspect",
     expectedTurn: 2,
+    stakesConfirm: "desperate",
+    actionId: "look",
   });
   await act(async () => pending.resolve(response({ frame: frame(3) })));
 });
@@ -249,7 +251,89 @@ it("includes the selected shop item in the submitted intent", async () => {
     requestId: expect.any(String),
     text: "Buy (item: Rope [rope])",
     expectedTurn: 2,
+    stakesConfirm: "desperate",
+    actionId: "buy",
   });
+});
+
+it("sends a clicked staked suggestion's actionId with the stakes-confirm policy", async () => {
+  const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Response>(() =>
+    response({ frame: frame(3) })
+  );
+  mockServer(
+    frame(2, {
+      actions: [
+        {
+          id: "leap",
+          label: "Leap the gap",
+          kind: "custom",
+          disabled: false,
+          stakes: { position: "desperate", effect: "great" },
+        },
+      ],
+    }),
+    submit
+  );
+  render(<FramePlayPage />);
+  fireEvent.click(await screen.findByRole("button", { name: /Leap the gap/ }));
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  expect(submit.mock.calls[0][0]).toEqual({
+    requestId: expect.any(String),
+    text: "Leap the gap",
+    expectedTurn: 2,
+    stakesConfirm: "desperate",
+    actionId: "leap",
+  });
+});
+
+it("sends free text with the stakes-confirm policy and no actionId", async () => {
+  const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Response>(() =>
+    response({ frame: frame(3) })
+  );
+  mockServer(
+    frame(2, { actions: [{ id: "look", label: "Inspect", kind: "custom", disabled: false }] }),
+    submit
+  );
+  render(<FramePlayPage />);
+  const input = await screen.findByRole("textbox");
+  fireEvent.change(input, { target: { value: "Inspect the hinges closely" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  expect(submit.mock.calls[0][0]).toEqual({
+    requestId: expect.any(String),
+    text: "Inspect the hinges closely",
+    expectedTurn: 2,
+    stakesConfirm: "desperate",
+  });
+});
+
+it("keeps the draft when the turn comes back paused on the stakes confirm", async () => {
+  const stakes = frame(3, {
+    id: "frame-3-stakes-1",
+    beatKind: "stakes",
+    narration: "",
+    awaiting: {
+      kind: "stakes_confirm",
+      decisionId: "decision-stakes",
+      actorId: "pc",
+      attempt: "Leap the gap",
+      stakes: { position: "desperate", effect: "standard" },
+      traumaCertain: false,
+    },
+  });
+  const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Response>(() =>
+    response({ frame: stakes, beats: [stakes], requestId: "turn" })
+  );
+  mockServer(frame(2), submit);
+  render(<FramePlayPage />);
+  const input = await screen.findByRole("textbox");
+  fireEvent.change(input, { target: { value: "Leap the gap" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.queryByText("THE GM CONSIDERS YOUR MOVE")).toBeNull());
+  expect(screen.getByRole("textbox")).toHaveValue("Leap the gap");
+  expect(window.sessionStorage.getItem("mythxengine:frame-draft:session-a")).toBe("Leap the gap");
 });
 
 it("retains the player's draft after a rejected turn", async () => {
@@ -868,9 +952,11 @@ it("retries a confirmed uncommitted turn only after the player asks", async () =
     draft: "Search the desk",
     expectedTurn: 2,
     echo: true,
+    actionId: "search",
   };
   window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
   let posts = 0;
+  let retried: Record<string, unknown> | null = null;
   const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
     if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
     if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(2)] }));
@@ -888,6 +974,7 @@ it("retries a confirmed uncommitted turn only after the player asks", async () =
     }
     if (url.endsWith("/turn") && init.method === "POST") {
       posts++;
+      retried = JSON.parse(String(init.body)) as Record<string, unknown>;
       return Promise.resolve(response({ frame: frame(3) }));
     }
     return Promise.resolve(response({ frame: frame(2) }));
@@ -898,6 +985,8 @@ it("retries a confirmed uncommitted turn only after the player asks", async () =
   fireEvent.click(await screen.findByRole("button", { name: "RETRY ACTION" }));
   expect(await screen.findByText("TURN 3")).toBeInTheDocument();
   expect(posts).toBe(1);
+  // The retry is the same suggestion, so it keeps its actionId.
+  expect(retried).toMatchObject({ text: "Search the desk", actionId: "search" });
 });
 
 it("surfaces disconnect, reconnects intentionally, and orders reconciliation history before live", async () => {
