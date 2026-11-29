@@ -57,7 +57,6 @@ import type { HostGMTurnToolExecutor } from "../gm-turn/host-turn";
 import { assertFrameDecision, FrameRequestError, type FrameDecisionChoice } from "./admission";
 import { continuePendingTurn, resumePendingTurn, type ResumePendingTurnOptions } from "./executor";
 import { projectGameFrame } from "./project";
-import { frameRollTotal } from "./roll-total";
 import { HELD_TOOL_SKILLS } from "./stakes";
 import type { FrameRethinkResult, FrameTurnResult } from "./turn-result";
 
@@ -159,7 +158,7 @@ function answeredPendingTurn(
       summary: envelope.summary,
       roll: {
         ...resolution.roll,
-        total: frameRollTotal(envelope.result.newTotal),
+        total: envelope.result.newTotal,
         margin: envelope.result.newMargin,
       },
       // The partial/failure GM moves no longer apply once the push clears

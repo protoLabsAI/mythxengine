@@ -145,11 +145,12 @@ export const FrameResolutionSchema = z.object({
     /** The dice alone; 0 is a real face on zero-based dice (d100 00–99). */
     natural: z.number().int().nonnegative(),
     /**
-     * Natural plus modifiers, as the player reads it. Never below zero: the
-     * frame floors a total a penalty took under zero (`frameRollTotal`); the
-     * margin keeps the real distance, and the tier comes from the engine.
+     * Natural plus modifiers: the engine's signed total. A penalty can take it
+     * under zero (a natural 1 at -2 totals -1; a roll-under push subtracts its
+     * bonus), and the card derives "needs N" from total and margin, so it is
+     * never clipped.
      */
-    total: z.number().int().nonnegative(),
+    total: z.number().int(),
     /**
      * Roll total minus difficulty; absent for attacks (not exposed). In a
      * roll-under world it is target minus total (≥ 0 still a success).

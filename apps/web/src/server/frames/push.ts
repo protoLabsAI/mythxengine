@@ -23,7 +23,6 @@ import {
 import type { GameFrame, ToolContext } from "@mythxengine/types";
 import { createSqliteToolContext } from "../../lib/sqlite-tool-context";
 import type { StoredTurnBeats } from "./turn-result";
-import { frameRollTotal } from "./roll-total";
 
 /** Error with the HTTP status the route should surface. */
 export class FramePushError extends Error {
@@ -133,7 +132,7 @@ export async function runFramePush(
         summary: envelope.summary,
         roll: {
           ...currentResolution.roll,
-          total: frameRollTotal(envelope.result.newTotal),
+          total: envelope.result.newTotal,
           margin: envelope.result.newMargin,
         },
         // The partial/failure GM moves no longer apply once the push

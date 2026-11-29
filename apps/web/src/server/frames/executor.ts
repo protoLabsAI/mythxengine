@@ -85,7 +85,6 @@ import { awaitingFor, decisionKindOf } from "./decide";
 import { buildStakesAwaiting, rollActorOf, stakesGateOf, type StakesConfirmPolicy } from "./stakes";
 import { FRAME_REPLAY_WINDOW } from "./memory";
 import { projectGameFrame } from "./project";
-import { frameRollTotal } from "./roll-total";
 import { prefetchSceneArt, requestSceneArt } from "./scene-art";
 import type { FrameTurnResult, StoredTurnBeats } from "./turn-result";
 import {
@@ -424,7 +423,7 @@ export function resolutionsOf(
       testLabel,
       roll: {
         natural: roll.natural,
-        total: frameRollTotal(roll.total),
+        total: roll.total,
         margin: typeof env.result?.margin === "number" ? env.result.margin : undefined,
         // Margin reads target − total there, so the card needs the mode (#781)
         ...(rollUnder && toolName === "roll_test" ? { rollUnder: true } : {}),

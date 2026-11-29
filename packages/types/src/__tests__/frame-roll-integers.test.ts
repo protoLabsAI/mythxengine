@@ -1,8 +1,8 @@
 /**
  * #1289: dice and frame counters are whole numbers. The frame's roll fields
- * and its turn reject fractions; the dice face can't be negative and neither
- * can the total or the turn. The margin stays signed and optional (attacks
- * don't expose one).
+ * and its turn reject fractions; the dice face and the turn can't be negative.
+ * The total is signed (a natural 1 at -2 totals -1), and the margin stays
+ * signed and optional (attacks don't expose one).
  */
 
 import { describe, it, expect } from "vitest";
@@ -39,8 +39,8 @@ describe("FrameResolutionSchema roll", () => {
     expect(withRoll({ natural: 0, total: 0, margin: -50 }).success).toBe(true);
   });
 
-  it("rejects a negative total", () => {
-    expect(withRoll({ natural: 1, total: -1, margin: -15 }).success).toBe(false);
+  it("accepts a negative total (a natural 1 at -2)", () => {
+    expect(withRoll({ natural: 1, total: -1, margin: -15 }).success).toBe(true);
   });
 
   it("rejects a fractional natural", () => {
@@ -53,6 +53,7 @@ describe("FrameResolutionSchema roll", () => {
 
   it("rejects a fractional total", () => {
     expect(withRoll({ natural: 3, total: 4.5 }).success).toBe(false);
+    expect(withRoll({ natural: 2, total: 2.5 }).success).toBe(false);
   });
 
   it("rejects a fractional margin", () => {
