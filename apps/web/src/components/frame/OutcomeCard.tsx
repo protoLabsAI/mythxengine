@@ -1,9 +1,11 @@
 "use client";
 
 /**
- * RollStrip — the roll result as a small inline card at the BOTTOM of the
- * turn's narration (KJ playtest 2026-11-29: the card must never push the
- * prose down, and must carry only what the player needs).
+ * OutcomeCard — the roll result as a small inline card in the turn log, the
+ * renderer of TurnLog's `outcome` blocks (#1291; it was the RollStrip docked
+ * under the narration before the chat-log screen). KJ playtest 2026-11-29:
+ * the card must never push the prose down, and must carry only what the
+ * player needs.
  *
  * Left to right: the d20 face (the natural roll), the tier's short label in
  * the tier colour, the trait ("STEALTH" from "STEALTH · DC 12"), and what
@@ -57,7 +59,7 @@ export function rollNeeded(roll: FrameResolution["roll"]): number | undefined {
   return roll.rollUnder ? roll.total + roll.margin : roll.total - roll.margin;
 }
 
-export function RollStrip({
+export function OutcomeCard({
   resolution,
   animateRoll = false,
 }: {
