@@ -12,6 +12,13 @@
  * motion, or when the frame is shown without its live beat (history paging,
  * a read-only past turn), the row renders settled at once. Narration never
  * waits on it — the reveal runs on its own timers inside this panel.
+ *
+ * A visible clock that ticked this beat (`tickedClockIds`, from the focused
+ * beat's `resolution.clocksTicked`, #1259) plays a shorter variant of the
+ * same set piece: the row pulses inside the `--warning` border, its new
+ * segment fades in, and it settles into the normal or critical row. Same
+ * gates as the reveal — live beat only, never replayed, settled at once with
+ * reduced motion. A clock revealed this turn plays the reveal, not both.
  */
 
 import React from "react";
@@ -19,6 +26,7 @@ import { motion } from "framer-motion";
 import { Frame } from "@mythxengine/glyphkit";
 import {
   PixelSegmentBar,
+  type PixelSegmentRenderProps,
   slideRightVariants,
   useReducedMotion,
 } from "@mythxengine/glyphkit/motion";
@@ -66,17 +74,31 @@ function isCritical(c: ClockSnapshot): boolean {
 
 const LABEL = "font-pixel text-[length:var(--typo-label)]";
 
+/** Total time a tick takes, from mount to settled (ms). */
+export function tickDuration(): number {
+  return REVEAL_TIMING.segment + REVEAL_TIMING.settle;
+}
+
+type RevealMode = "reveal" | "tick";
+
 /**
  * Drive one row through its reveal. `live` is decided once, at mount: a row
  * that mounts settled never replays. If `animate` turns false mid-reveal
  * (the player pages history), the row settles at once and stays settled.
+ *
+ * `mode: "tick"` is the short variant for a clock that advanced this beat:
+ * it opens on the fill phase showing the previous count (`filled - 1`), adds
+ * the new segment after one segment step, then holds and settles.
  */
-function useRevealPhase(filled: number, live: boolean) {
+function useRevealPhase(filled: number, live: boolean, mode: RevealMode = "reveal") {
+  const startShown = mode === "tick" ? Math.max(0, filled - 1) : 0;
+  const startPhase: RevealPhase = mode === "tick" ? "fill" : "slide";
   const [running, setRunning] = React.useState(live);
-  const [phase, setPhase] = React.useState<RevealPhase>(live ? "slide" : "settled");
-  const [shown, setShown] = React.useState(live ? 0 : filled);
+  const [phase, setPhase] = React.useState<RevealPhase>(live ? startPhase : "settled");
+  const [shown, setShown] = React.useState(live ? startShown : filled);
   // The fill count the reveal counts up to is the one it mounted with.
   const filledAtMount = React.useRef(filled);
+  const modeAtMount = React.useRef(mode);
 
   React.useEffect(() => {
     if (!live) setRunning(false);
@@ -85,9 +107,16 @@ function useRevealPhase(filled: number, live: boolean) {
   React.useEffect(() => {
     if (!running) return;
     const target = filledAtMount.current;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    if (modeAtMount.current === "tick") {
+      setPhase("fill");
+      setShown(Math.max(0, target - 1));
+      timers.push(setTimeout(() => setShown(target), REVEAL_TIMING.segment));
+      timers.push(setTimeout(() => setRunning(false), tickDuration()));
+      return () => timers.forEach(clearTimeout);
+    }
     setPhase("slide");
     setShown(0);
-    const timers: ReturnType<typeof setTimeout>[] = [];
     let at = REVEAL_TIMING.slide;
     timers.push(setTimeout(() => setPhase("name"), at));
     at += REVEAL_TIMING.name;
@@ -255,6 +284,98 @@ function RevealClockRow({
   );
 }
 
+/** A visible clock that ticked this beat: pulse, fill the new segment, settle. */
+function TickClockRow({
+  clock,
+  animate,
+  played,
+}: {
+  clock: ClockSnapshot;
+  /** Stage the tick (live beat, motion allowed). */
+  animate: boolean;
+  /** Keys of set pieces that already played in this panel — never replay. */
+  played: Set<string>;
+}) {
+  // Keyed by the stage it ticked to, so a later tick of the same clock plays.
+  const key = `tick:${clock.id}:${clock.filled}`;
+  const [liveAtMount] = React.useState(() => animate && !played.has(key));
+  React.useEffect(() => {
+    if (liveAtMount) played.add(key);
+  }, [liveAtMount, played, key]);
+
+  const { phase, shown, live } = useRevealPhase(clock.filled, liveAtMount && animate, "tick");
+  const settled = phase === "settled";
+  const critical = settled && isCritical(clock);
+  // The segment that just filled — the only one that fades in.
+  const newIndex = live && shown >= clock.filled ? clock.filled - 1 : -1;
+
+  const border = !settled
+    ? "border-pixel border-[var(--warning)] p-1.5"
+    : critical
+      ? "border-pixel border-[var(--error)] p-1.5"
+      : "";
+
+  const renderSegment = ({ filled, index }: PixelSegmentRenderProps) => (
+    <div
+      key={index}
+      data-testid={index === newIndex ? "clock-tick-segment" : undefined}
+      className={index === newIndex ? "animate-pixel-fade-in" : undefined}
+      style={{
+        width: "16px",
+        height: "16px",
+        backgroundColor: filled ? "currentColor" : "transparent",
+        border: "2px solid currentColor",
+      }}
+    />
+  );
+
+  return (
+    <div
+      data-testid={`clock-row-${clock.id}`}
+      data-phase={phase}
+      data-filled={shown}
+      data-critical={critical ? "true" : "false"}
+      className={`flex flex-col gap-1 ${border}`}
+      title={clock.doom}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span
+          className={`min-w-0 truncate uppercase ${LABEL} ${
+            critical
+              ? "animate-pulse text-[var(--error)]"
+              : settled
+                ? "text-[var(--foreground-muted)]"
+                : "animate-pulse text-[var(--warning)]"
+          }`}
+        >
+          {clock.name}
+          {clock.paused ? " ⏸" : ""}
+        </span>
+        <span
+          className={`flex-shrink-0 ${LABEL} ${
+            critical ? "text-[var(--error)]" : "text-[var(--foreground-muted)]"
+          }`}
+        >
+          {shown}/{clock.segments}
+        </span>
+      </div>
+      <PixelSegmentBar
+        value={shown}
+        max={clock.segments}
+        gap={2}
+        renderSegment={live ? renderSegment : undefined}
+        className="text-[var(--error)] [&>div]:!h-2.5 [&>div]:!w-2.5"
+      />
+      {critical ? (
+        <span className={`uppercase tracking-widest text-[var(--error)] ${LABEL}`}>
+          <span aria-hidden="true">◆ </span>
+          {clock.filled >= clock.segments ? "doom" : "one stage left"}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Panel
 // ---------------------------------------------------------------------------
@@ -265,6 +386,7 @@ export function WorldPanel({
   time,
   title = "World",
   revealedClockIds = [],
+  tickedClockIds = [],
   animateReveal = false,
   className,
 }: {
@@ -275,6 +397,13 @@ export function WorldPanel({
   /** Clocks that became player-visible this turn (`GameFrame.revealedClockIds`). */
   revealedClockIds?: string[];
   /**
+   * Visible clocks that ticked this beat (the focused beat's
+   * `resolution.clocksTicked`, hidden ticks excluded). Each row pulses and
+   * fills its new segment on the live beat; a revealed clock plays the
+   * reveal instead.
+   */
+  tickedClockIds?: string[];
+  /**
    * Stage the reveal set piece — true only on the live beat. History paging
    * and read-only past turns pass false and the revealed rows show settled.
    */
@@ -284,6 +413,7 @@ export function WorldPanel({
   const reduceMotion = useReducedMotion();
   const animate = animateReveal && !reduceMotion;
   const revealed = new Set(revealedClockIds);
+  const ticked = new Set(tickedClockIds);
   // Survives frame changes within this panel, so paging back to the live
   // frame does not replay a reveal the player already watched.
   const played = React.useRef(new Set<string>()).current;
@@ -293,7 +423,9 @@ export function WorldPanel({
       {/* overflow-x-hidden: a reveal slides in from past the panel's right edge. */}
       <div className="flex h-full flex-col gap-2 overflow-y-auto overflow-x-hidden">
         <div className="break-words text-[length:var(--typo-label)] leading-snug text-[var(--foreground-muted)] [overflow-wrap:anywhere]">
-          <span className="font-pixel text-[length:var(--typo-label)] uppercase text-[var(--foreground)]">Where </span>
+          <span className="font-pixel text-[length:var(--typo-label)] uppercase text-[var(--foreground)]">
+            Where{" "}
+          </span>
           {location ?? "Unknown"}
           {time && (
             <div className="mt-0.5 font-pixel text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
@@ -309,6 +441,8 @@ export function WorldPanel({
           clocks.map((c) =>
             revealed.has(c.id) ? (
               <RevealClockRow key={c.id} clock={c} animate={animate} played={played} />
+            ) : ticked.has(c.id) ? (
+              <TickClockRow key={c.id} clock={c} animate={animate} played={played} />
             ) : (
               <ClockRow key={c.id} clock={c} />
             )

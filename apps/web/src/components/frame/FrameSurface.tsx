@@ -640,6 +640,11 @@ export function FrameSurface({
           location={frame.location}
           time={frame.time}
           revealedClockIds={frame.revealedClockIds}
+          // Visible clocks the docked roll ticked — hidden ticks are not in
+          // frame.clocks, so they never reach the panel.
+          tickedClockIds={roll?.resolution.clocksTicked
+            .filter((t) => !t.hidden)
+            .map((t) => t.clockId)}
           // The reveal plays on the live beat only — history paging and
           // read-only past turns show the revealed rows settled.
           animateReveal={!readOnly && focusedBeat === undefined}

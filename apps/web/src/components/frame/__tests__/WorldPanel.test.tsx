@@ -10,7 +10,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import type { ClockSnapshot } from "@mythxengine/types";
-import { REVEAL_TIMING, revealDuration, WorldPanel } from "../WorldPanel";
+import { REVEAL_TIMING, revealDuration, tickDuration, WorldPanel } from "../WorldPanel";
 
 const RITUAL: ClockSnapshot = {
   id: "c1",
@@ -204,6 +204,156 @@ describe("WorldPanel", () => {
       <WorldPanel clocks={CLOCKS} location={null} revealedClockIds={[RITUAL.id]} animateReveal />
     );
     expect(row(RITUAL.id).dataset.phase).toBe("settled");
+  });
+
+  describe("clock tick (#1259)", () => {
+    it("pulses a ticked row from its previous count to the new segment, then settles", () => {
+      vi.useFakeTimers();
+      render(
+        <WorldPanel clocks={CLOCKS} location={null} tickedClockIds={[RITUAL.id]} animateReveal />
+      );
+      const r = row(RITUAL.id);
+      expect(r.dataset.phase).not.toBe("settled");
+      expect(r.className).toContain("border-pixel border-[var(--warning)] p-1.5");
+      expect(r.dataset.filled).toBe(String(RITUAL.filled - 1));
+      expect(r).toHaveTextContent(`${RITUAL.filled - 1}/${RITUAL.segments}`);
+      expect(screen.getByText(RITUAL.name).className).toContain("animate-pulse");
+      // No doom line, no chip — the row itself carries the tick.
+      expect(screen.queryByTestId("clock-doom")).not.toBeInTheDocument();
+      expect(screen.queryByText(/tick/i)).not.toBeInTheDocument();
+
+      advance(REVEAL_TIMING.segment);
+      expect(r.dataset.filled).toBe(String(RITUAL.filled));
+      const segment = screen.getByTestId("clock-tick-segment");
+      expect(segment.className).toContain("animate-pixel-fade-in");
+      expect(r.className).toContain("border-[var(--warning)]");
+
+      advance(REVEAL_TIMING.settle);
+      expect(r.dataset.phase).toBe("settled");
+      expect(r.dataset.filled).toBe(String(RITUAL.filled));
+      expect(r.className).not.toContain("--warning");
+      expect(r.querySelector(".animate-pixel-fade-in")).toBeNull();
+      expect(row(OIL.id).dataset.phase).toBe("settled");
+    });
+
+    it("clamps the starting count at 0 for a first tick", () => {
+      vi.useFakeTimers();
+      const fresh = { ...RITUAL, filled: 0 };
+      render(
+        <WorldPanel clocks={[fresh]} location={null} tickedClockIds={[fresh.id]} animateReveal />
+      );
+      expect(row(fresh.id).dataset.filled).toBe("0");
+      advance(tickDuration());
+      expect(row(fresh.id).dataset.phase).toBe("settled");
+    });
+
+    it("settles a tick to its last stage into the critical treatment", () => {
+      vi.useFakeTimers();
+      const critical = { ...RITUAL, filled: RITUAL.segments - 1 };
+      render(
+        <WorldPanel
+          clocks={[critical]}
+          location={null}
+          tickedClockIds={[critical.id]}
+          animateReveal
+        />
+      );
+      expect(row(critical.id).dataset.critical).toBe("false");
+      advance(tickDuration());
+      expect(row(critical.id).dataset.critical).toBe("true");
+      expect(row(critical.id).className).toContain("border-[var(--error)]");
+      expect(row(critical.id)).toHaveTextContent(/one stage left/i);
+    });
+
+    it("renders a ticked row settled at once without the live beat", () => {
+      render(<WorldPanel clocks={CLOCKS} location={null} tickedClockIds={[RITUAL.id]} />);
+      const r = row(RITUAL.id);
+      expect(r.dataset.phase).toBe("settled");
+      expect(r.dataset.filled).toBe(String(RITUAL.filled));
+      expect(r.className).not.toContain("--warning");
+      expect(r.querySelector(".animate-pixel-fade-in")).toBeNull();
+    });
+
+    it("renders a ticked row settled at once with reduced motion", () => {
+      stubReducedMotion(true);
+      render(
+        <WorldPanel clocks={CLOCKS} location={null} tickedClockIds={[RITUAL.id]} animateReveal />
+      );
+      const r = row(RITUAL.id);
+      expect(r.dataset.phase).toBe("settled");
+      expect(r.dataset.filled).toBe(String(RITUAL.filled));
+      expect(r.className).not.toContain("--warning");
+      expect(r.querySelector(".animate-pixel-fade-in")).toBeNull();
+    });
+
+    it("plays only the reveal for a clock both revealed and ticked", () => {
+      vi.useFakeTimers();
+      render(
+        <WorldPanel
+          clocks={CLOCKS}
+          location={null}
+          revealedClockIds={[RITUAL.id]}
+          tickedClockIds={[RITUAL.id]}
+          animateReveal
+        />
+      );
+      const r = row(RITUAL.id);
+      expect(r.dataset.phase).toBe("slide");
+      advance(revealDuration(RITUAL.filled));
+      expect(r.dataset.phase).toBe("settled");
+      expect(screen.queryByTestId("clock-tick-segment")).not.toBeInTheDocument();
+      advance(tickDuration());
+      expect(row(RITUAL.id).dataset.phase).toBe("settled");
+    });
+
+    it("does not replay a tick on re-render, or after paging away and back", () => {
+      vi.useFakeTimers();
+      const { rerender } = render(
+        <WorldPanel clocks={CLOCKS} location={null} tickedClockIds={[RITUAL.id]} animateReveal />
+      );
+      advance(tickDuration());
+      expect(row(RITUAL.id).dataset.phase).toBe("settled");
+      rerender(
+        <WorldPanel clocks={CLOCKS} location={null} tickedClockIds={[RITUAL.id]} animateReveal />
+      );
+      expect(row(RITUAL.id).dataset.phase).toBe("settled");
+      // A past turn shows the clock as a normal row; back on the live beat
+      // the same tick stays settled.
+      rerender(<WorldPanel clocks={CLOCKS} location={null} />);
+      rerender(
+        <WorldPanel clocks={CLOCKS} location={null} tickedClockIds={[RITUAL.id]} animateReveal />
+      );
+      expect(row(RITUAL.id).dataset.phase).toBe("settled");
+      expect(row(RITUAL.id).dataset.filled).toBe(String(RITUAL.filled));
+    });
+
+    it("plays a later tick of the same clock", () => {
+      vi.useFakeTimers();
+      const { rerender } = render(
+        <WorldPanel clocks={[RITUAL]} location={null} tickedClockIds={[RITUAL.id]} animateReveal />
+      );
+      advance(tickDuration());
+      rerender(<WorldPanel clocks={[RITUAL]} location={null} />);
+      const next = { ...RITUAL, filled: RITUAL.filled + 1 };
+      rerender(
+        <WorldPanel clocks={[next]} location={null} tickedClockIds={[next.id]} animateReveal />
+      );
+      expect(row(next.id).dataset.phase).not.toBe("settled");
+      expect(row(next.id).dataset.filled).toBe(String(RITUAL.filled));
+    });
+
+    it("keeps a ticking row's text at --typo-label", () => {
+      const { container } = render(
+        <WorldPanel clocks={[RITUAL]} location={null} tickedClockIds={[RITUAL.id]} animateReveal />
+      );
+      expect(screen.getByText(RITUAL.name).className).toContain("text-[length:var(--typo-label)]");
+      expect(screen.getByText(`${RITUAL.filled - 1}/${RITUAL.segments}`).className).toContain(
+        "text-[length:var(--typo-label)]"
+      );
+      for (const el of container.querySelectorAll<HTMLElement>("[class]")) {
+        expect(el.className).not.toMatch(/\btext-\[\d+px\]/);
+      }
+    });
   });
 
   describe("type floor (#998)", () => {
