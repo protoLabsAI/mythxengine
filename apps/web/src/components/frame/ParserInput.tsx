@@ -7,7 +7,7 @@
  */
 
 import React from "react";
-import { Button, Input, StakesChips } from "@mythxengine/glyphkit";
+import { Button, Input } from "@mythxengine/glyphkit";
 import type { SuggestedAction } from "@mythxengine/types";
 
 export interface ParserSubmission {
@@ -98,7 +98,6 @@ export function ParserInput({
               title={a.hint}
             >
               {a.label}
-              {a.stakes && <StakesChips stakes={a.stakes} className="ml-1" />}
             </Button>
           ))}
         </div>
