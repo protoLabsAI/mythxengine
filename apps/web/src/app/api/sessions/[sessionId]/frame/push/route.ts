@@ -50,12 +50,12 @@ export async function POST(
 
   const parsed = BodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400, headers: NO_STORE });
   }
 
   try {
     if (!(await getSessionManager().get(sessionId))) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
+      return NextResponse.json({ error: "Session not found" }, { status: 404, headers: NO_STORE });
     }
     const ledger = getFrameTurnRequestManager();
     const operationId = `push:${randomUUID()}`;
