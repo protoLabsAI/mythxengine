@@ -7,7 +7,7 @@
  *
  * Left to right: the d20 face (the natural roll), the tier's short label in
  * the tier colour, the trait ("STEALTH" from "STEALTH · DC 12"), and what
- * the roll needed ("needs 12" = total − margin). Attacks carry no margin, so
+ * the roll needed ("needs 12"; "needs ≤45" in roll-under worlds). Attacks carry no margin, so
  * they show their test label as is and no "needs". No position/effect, no
  * summary sentence, no resist cost — no mechanic chrome (#863).
  *
@@ -47,9 +47,14 @@ export function rollTrait(resolution: FrameResolution): string | undefined {
   return testLabel.split(" · ")[0]?.trim() || testLabel;
 }
 
-/** What the roll needed — total minus margin — or undefined for attacks. */
+/**
+ * What the roll needed, or undefined for attacks (no margin). Roll-high:
+ * margin = total − DC, so the DC is total − margin. Roll-under: margin =
+ * target − total, so the target is total + margin.
+ */
 export function rollNeeded(roll: FrameResolution["roll"]): number | undefined {
-  return roll.margin === undefined ? undefined : roll.total - roll.margin;
+  if (roll.margin === undefined) return undefined;
+  return roll.rollUnder ? roll.total + roll.margin : roll.total - roll.margin;
 }
 
 export function RollStrip({
@@ -96,7 +101,7 @@ export function RollStrip({
             data-testid="roll-strip-needed"
             className="shrink-0 normal-case text-[var(--foreground-muted)]"
           >
-            needs {needed}
+            needs {roll.rollUnder ? `≤${needed}` : needed}
           </span>
         )}
         <span className={`shrink-0 tracking-widest ${TIER_TEXT[tier]}`}>{tierLabel}</span>

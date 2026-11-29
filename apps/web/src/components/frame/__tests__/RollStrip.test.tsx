@@ -138,4 +138,22 @@ describe("rollTrait / rollNeeded", () => {
     expect(rollNeeded({ natural: 13, total: 13, margin: 1 })).toBe(12);
     expect(rollNeeded({ natural: 20, total: 20 })).toBeUndefined();
   });
+
+  it("roll-under: needs = total + margin (the target), shown as ≤N", () => {
+    // Engine: margin = target − total; 12 against under 45 → margin 33
+    expect(rollNeeded({ natural: 12, total: 12, margin: 33, rollUnder: true })).toBe(45);
+    expect(rollNeeded({ natural: 50, total: 50, margin: -5, rollUnder: true })).toBe(45);
+    render(
+      <RollStrip
+        resolution={{
+          ...base,
+          tier: "success",
+          testLabel: "STR · under 45",
+          roll: { natural: 12, total: 12, margin: 33, rollUnder: true },
+        }}
+      />
+    );
+    expect(screen.getByTestId("roll-strip-test")).toHaveTextContent("STR");
+    expect(screen.getByTestId("roll-strip-needed")).toHaveTextContent("needs ≤45");
+  });
 });

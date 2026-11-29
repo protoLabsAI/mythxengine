@@ -1,12 +1,12 @@
 /**
  * Stories for StakesChips — position/effect/test readout ported from
- * the frame surface (ParserInput inline chips + RollStrip stakes).
+ * the frame surface (BeatReel stakes beats + RollStrip stakes).
  */
 
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { expect, within } from "storybook/test";
-import { Button, StakesChips } from "@mythxengine/glyphkit";
+import { StakesChips } from "@mythxengine/glyphkit";
 
 const meta: Meta<typeof StakesChips> = {
   title: "4 Domain/StakesChips",
@@ -86,37 +86,5 @@ export const Tinted: Story = {
     await expect(el.textContent).toContain("Great");
     await expect(canvas.getByText("Desperate").className).toContain("var(--error)");
     await expect(canvas.getByText("MIGHT · hard")).toBeTruthy();
-  },
-};
-
-export const OnActionButton: Story = {
-  render: () => (
-    <div className="flex flex-wrap gap-1.5">
-      <Button variant="secondary" size="sm">
-        SNEAK PAST
-        <StakesChips
-          className="ml-1"
-          stakes={{ position: "controlled", effect: "limited", skill: "stealth" }}
-        />
-      </Button>
-      <Button variant="secondary" size="sm">
-        RUSH THE DOOR
-        <StakesChips
-          className="ml-1"
-          stakes={{ position: "desperate", effect: "great", ability: "MIGHT", difficulty: "hard" }}
-        />
-      </Button>
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText("desperate")).toBeTruthy();
-    await expect(canvas.getByText("MIGHT · hard")).toBeTruthy();
-    // At --typo-label the inline stakes still fit inside the sm button's height
-    const stakesRow = canvas.getByText("MIGHT · hard").parentElement!;
-    const button = stakesRow.closest("button")!;
-    await expect(stakesRow.getBoundingClientRect().height).toBeLessThanOrEqual(
-      button.getBoundingClientRect().height
-    );
   },
 };

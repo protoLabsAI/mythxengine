@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * ParserInput stakes-chips tests — actions with structured stakes show
- * position (color-coded), effect, and the test line on the button, so
- * the player reads the risk BEFORE committing (feel-report §(b)1).
+ * ParserInput tests — action delivery, draft retention, and suggestion
+ * buttons that show only the action text (no stakes chips; KJ playtest
+ * 2026-11-29).
  */
 import React from "react";
 import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
@@ -119,61 +119,43 @@ describe("ParserInput action delivery", () => {
   });
 });
 
-describe("ParserInput — stakes chips", () => {
-  it("renders position, effect, and the test line for staked actions", () => {
-    const actions: SuggestedAction[] = [
-      {
-        id: "press",
-        label: "Press Dr. Kross",
-        kind: "custom",
-        stakes: {
-          position: "risky",
-          effect: "standard",
-          ability: "WIT",
-          difficulty: "hard",
-        },
-        disabled: false,
-      },
-    ];
-    render(<ParserInput actions={actions} allowFreeText onSubmit={() => {}} />);
+describe("ParserInput — suggestions show only the action", () => {
+  const staked: SuggestedAction = {
+    id: "press",
+    label: "Press Dr. Kross",
+    kind: "custom",
+    stakes: {
+      position: "risky",
+      effect: "standard",
+      ability: "WIT",
+      skill: "persuasion",
+      difficulty: "hard",
+    },
+    disabled: false,
+  };
 
-    expect(screen.getByText("Press Dr. Kross", { exact: false })).toBeDefined();
-    expect(screen.getByText("risky")).toBeDefined();
-    expect(screen.getByText("standard")).toBeDefined();
-    expect(screen.getByText("WIT · hard")).toBeDefined();
+  it("renders the label and no position, effect or test text for a staked action", () => {
+    render(<ParserInput actions={[staked]} allowFreeText onSubmit={() => {}} />);
+
+    const button = screen.getByRole("button", { name: "Press Dr. Kross" });
+    expect(button).toHaveTextContent(/^Press Dr\. Kross$/);
+    for (const text of ["risky", "standard", "WIT", "persuasion", "hard"]) {
+      expect(screen.queryByText(text, { exact: false })).toBeNull();
+    }
   });
 
-  it("prefers skill over ability in the test line and omits it when absent", () => {
-    const actions: SuggestedAction[] = [
-      {
-        id: "sneak",
-        label: "Slip past",
-        kind: "move",
-        stakes: { position: "desperate", effect: "limited", ability: "AGI", skill: "stealth" },
-        disabled: false,
-      },
-      {
-        id: "flee",
-        label: "Flee",
-        kind: "move",
-        stakes: { position: "desperate", effect: "limited" },
-        disabled: false,
-      },
-    ];
-    render(<ParserInput actions={actions} allowFreeText onSubmit={() => {}} />);
+  it("clicking a staked action still submits it with its id", async () => {
+    const submit = vi.fn();
+    render(<ParserInput actions={[staked]} allowFreeText={false} onSubmit={submit} />);
 
-    expect(screen.getByText("stealth")).toBeDefined();
-    expect(screen.getAllByText("desperate")).toHaveLength(2);
-  });
-
-  it("renders plain buttons for actions without stakes", () => {
-    const actions: SuggestedAction[] = [
-      { id: "item", label: "Item", kind: "use_item", disabled: false },
-    ];
-    render(<ParserInput actions={actions} allowFreeText onSubmit={() => {}} />);
-
-    expect(screen.getByText("Item")).toBeDefined();
-    expect(screen.queryByText("risky")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Press Dr. Kross" }));
+    });
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0]![0]).toMatchObject({
+      action: { id: "press" },
+      text: "Press Dr. Kross",
+    });
   });
 });
 
