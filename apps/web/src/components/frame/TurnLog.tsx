@@ -9,9 +9,16 @@
  *
  * - **Registry.** `TURN_LOG_RENDERERS` maps every block kind to its renderer.
  *   It is a `Record<TurnLogBlockKind, …>`, so a kind added to the union
- *   without a renderer is a compile error. This card draws player, prose,
- *   outcome, consequence and lead; image, decision, dialogue, shop, rest and
- *   combat render nothing yet (later #1291 cards fill them).
+ *   without a renderer is a compile error. It draws player, prose, outcome,
+ *   consequence, lead and decision; image, dialogue, shop, rest and combat
+ *   render nothing yet (later #1291 cards fill them).
+ * - **Decisions** (#1291 M2.1a) are answered inline, as protoagent's
+ *   HitlDisplay does: only the block with `live: true` is answerable. It
+ *   renders the DecisionPanel (stakes confirm, push, resist, bargain) with
+ *   its focus trap, its initial focus and its inert Escape, and scrolls
+ *   itself into view on mount. Every other decision is one settled line
+ *   (BeatReel's `decisionLine`): no buttons, nothing focusable. A taken push
+ *   draws no line — the consequence row's push line already says it.
  * - **Rows.** Each row is `React.memo`, keyed by `block.key`, so a streaming
  *   delta re-renders only the live streaming row, never a settled one.
  * - **Effects** — the prose reveal, the die tumble — run only on blocks in
@@ -30,8 +37,16 @@
  */
 
 import React from "react";
-import { ScrollArea } from "@mythxengine/glyphkit";
+import { ScrollArea, StakesChips, useReducedMotion } from "@mythxengine/glyphkit";
+import type {
+  CharacterSnapshot,
+  FrameAwaiting,
+  FrameStressCosts,
+  OutcomeTier,
+} from "@mythxengine/types";
+import { decisionLine, type BeatDecisionChoice } from "./BeatReel";
 import { ConsequenceLines } from "./ConsequenceLines";
+import { DecisionPanel } from "./DecisionPanel";
 import { RollStrip } from "./RollStrip";
 import type { TurnLogBlock, TurnLogBlockKind } from "./turn-log";
 import { useProgressiveReveal } from "./useProgressiveReveal";
@@ -50,7 +65,34 @@ export interface TurnLogProps {
   liveKeys?: ReadonlySet<string>;
   /** Any number; bumping it (a submit) re-pins the log and jumps to the bottom. */
   submitSignal?: number;
+  /**
+   * Answers the live decision block. Without it the live block is not
+   * answerable and renders as its settled line (the page withholds it while
+   * paging history or recovering a turn).
+   */
+  onDecide?: (decisionId: string, choice: BeatDecisionChoice) => void;
+  /** What the live decision panel needs besides its block. */
+  decision?: TurnLogDecisionState;
+  /**
+   * The player's answer per `decisionId`, for the settled lines. A push needs
+   * none: a later pushed outcome in its turn says it was taken.
+   */
+  choices?: Readonly<Record<string, BeatDecisionChoice>>;
   className?: string;
+}
+
+/** The live decision panel's inputs that the block itself does not carry. */
+export interface TurnLogDecisionState {
+  /** The party (frame.party); the panel's actor is the entry matching `awaiting.actorId`. */
+  party: readonly CharacterSnapshot[];
+  /** The answer is in flight: the buttons disable, the panel stays. */
+  submitting?: boolean;
+  /** The answer failed: shown in the panel, focus returns to commit. */
+  error?: string;
+  /** The tier the roll stands at (frame.resolution.tier), for the push line. */
+  currentTier?: OutcomeTier;
+  /** The world's fresh stress tracker (frame.stressCosts.newTracker). */
+  newTracker?: FrameStressCosts["newTracker"];
 }
 
 /** What a renderer gets: its block, and whether it arrived live. */
@@ -131,6 +173,135 @@ function LeadRow({ block }: TurnLogRowProps<"lead">) {
   );
 }
 
+/** How a settled decision reads: the player's answer, or nothing (a taken push). */
+interface SettledDecision {
+  choice: BeatDecisionChoice | undefined;
+  /** A later outcome in the turn carries the push; its push line says it. */
+  pushShown: boolean;
+}
+
+interface DecisionContextValue {
+  onDecide?: (decisionId: string, choice: BeatDecisionChoice) => void;
+  state?: TurnLogDecisionState;
+  /** Per decision block key. */
+  settled: ReadonlyMap<string, SettledDecision>;
+}
+
+const DecisionContext = React.createContext<DecisionContextValue>({ settled: new Map() });
+
+/** For each decision block: the answer it got, and whether a later row already shows a push. */
+function settleDecisions(
+  blocks: readonly TurnLogBlock[],
+  choices: Readonly<Record<string, BeatDecisionChoice>> | undefined
+): Map<string, SettledDecision> {
+  const settled = new Map<string, SettledDecision>();
+  blocks.forEach((block, i) => {
+    if (block.kind !== "decision") return;
+    let pushShown = false;
+    if (block.awaiting.kind === "push") {
+      for (let j = i + 1; j < blocks.length; j++) {
+        const later = blocks[j];
+        if (!later || later.turn !== block.turn) break;
+        if (later.kind === "outcome" && later.resolution.pushed) pushShown = true;
+        if (later.kind === "consequence" && later.pushed) pushShown = true;
+      }
+    }
+    const explicit = choices?.[block.awaiting.decisionId];
+    settled.set(block.key, {
+      choice: explicit ?? (pushShown ? "commit" : undefined),
+      pushShown,
+    });
+  });
+  return settled;
+}
+
+/** The settled one-liner: no buttons, nothing focusable. */
+function SettledDecisionLine({
+  awaiting,
+  settled,
+}: {
+  awaiting: FrameAwaiting;
+  settled: SettledDecision | undefined;
+}) {
+  if (settled?.pushShown) return null;
+  // A stakes confirm's collapsed form is its stakes line: the attempt and
+  // the chips (the stakes beat itself draws no row in the log).
+  if (awaiting.kind === "stakes_confirm") {
+    return (
+      <div
+        data-decision-line
+        className="flex flex-wrap items-center gap-2 font-pixel text-[length:var(--typo-label)] uppercase tracking-widest text-[var(--foreground-muted)]"
+      >
+        <span>{awaiting.attempt}</span>
+        <StakesChips variant="chips" stakes={awaiting.stakes} />
+      </div>
+    );
+  }
+  const line = decisionLine(awaiting, [], settled?.choice);
+  if (!line) return null;
+  return (
+    <p
+      data-decision-line
+      className="font-pixel text-[length:var(--typo-label)] uppercase tracking-widest text-[var(--foreground-muted)]"
+    >
+      {line}
+    </p>
+  );
+}
+
+/** The answerable decision: the DecisionPanel, scrolled into view on mount. */
+function LiveDecision({
+  awaiting,
+  actor,
+  state,
+  onDecide,
+}: {
+  awaiting: FrameAwaiting;
+  actor: CharacterSnapshot;
+  state: TurnLogDecisionState | undefined;
+  onDecide: (decisionId: string, choice: BeatDecisionChoice) => void;
+}) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const reducedRef = React.useRef(reduced);
+  reducedRef.current = reduced;
+
+  // Once per decision: bring the panel into view, without moving the log
+  // further than it has to. No smooth scroll under reduced motion.
+  React.useEffect(() => {
+    ref.current?.scrollIntoView?.({
+      block: "nearest",
+      behavior: reducedRef.current ? "auto" : "smooth",
+    });
+  }, [awaiting.decisionId]);
+
+  return (
+    <div ref={ref} data-decision-live>
+      <DecisionPanel
+        awaiting={awaiting}
+        actor={actor}
+        submitting={state?.submitting}
+        error={state?.error}
+        currentTier={state?.currentTier}
+        newTracker={state?.newTracker}
+        onCommit={() => onDecide(awaiting.decisionId, "commit")}
+        onDecline={() => onDecide(awaiting.decisionId, "decline")}
+      />
+    </div>
+  );
+}
+
+function DecisionRow({ block }: TurnLogRowProps<"decision">) {
+  const { onDecide, state, settled } = React.useContext(DecisionContext);
+  const actor = state?.party.find((c) => c.id === block.awaiting.actorId);
+  if (block.live && onDecide && actor) {
+    return (
+      <LiveDecision awaiting={block.awaiting} actor={actor} state={state} onDecide={onDecide} />
+    );
+  }
+  return <SettledDecisionLine awaiting={block.awaiting} settled={settled.get(block.key)} />;
+}
+
 const renderNothing = (): React.ReactNode => null;
 
 /**
@@ -143,9 +314,9 @@ export const TURN_LOG_RENDERERS: TurnLogRegistry = {
   outcome: OutcomeRow,
   consequence: ConsequenceRow,
   lead: LeadRow,
+  decision: DecisionRow,
   // Later #1291 cards fill these in.
   image: renderNothing,
-  decision: renderNothing,
   dialogue: renderNothing,
   shop: renderNothing,
   rest: renderNothing,
@@ -165,7 +336,12 @@ const TurnLogRow = React.memo(function TurnLogRow({
   const Render = TURN_LOG_RENDERERS[block.kind] as (props: TurnLogRowProps) => React.ReactNode;
   if (Render === renderNothing) return null;
   return (
-    <li data-log-kind={block.kind} data-log-key={block.key} className="flex flex-col gap-2">
+    // `empty:hidden`: a renderer may draw nothing (a taken push's decision line).
+    <li
+      data-log-kind={block.kind}
+      data-log-key={block.key}
+      className="flex flex-col gap-2 empty:hidden"
+    >
       <Render block={block} live={live} />
     </li>
   );
@@ -205,6 +381,9 @@ export function TurnLog({
   streamingText,
   liveKeys,
   submitSignal,
+  onDecide,
+  decision,
+  choices,
   className,
 }: TurnLogProps) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -212,6 +391,11 @@ export function TurnLog({
   useStickToBottom({ scrollRef, contentRef, signal: submitSignal });
 
   const groups = React.useMemo(() => groupByTurn(blocks), [blocks]);
+  const settled = React.useMemo(() => settleDecisions(blocks, choices), [blocks, choices]);
+  const decisionContext = React.useMemo<DecisionContextValue>(
+    () => ({ onDecide, state: decision, settled }),
+    [onDecide, decision, settled]
+  );
   const streaming = streamingText !== undefined && streamingText.length > 0;
   // The stream belongs to the latest turn; with no turn yet it opens one.
   const rendered = groups.length > 0 || !streaming ? groups : [{ turn: 0, blocks: [] }];
@@ -226,30 +410,32 @@ export function TurnLog({
       tabIndex={0}
       className={`min-h-0 font-mono ${className ?? ""}`}
     >
-      <div ref={contentRef} className="flex flex-col gap-4">
-        {rendered.map((group, i) => {
-          const past = i < rendered.length - 1;
-          return (
-            <section
-              key={group.turn}
-              data-turn={group.turn}
-              data-past={past ? "true" : "false"}
-              className={past ? TURN_LOG_PAST : TURN_LOG_CURRENT}
-            >
-              <ol className="flex flex-col gap-2">
-                {group.blocks.map((block) => (
-                  <TurnLogRow
-                    key={block.key}
-                    block={block}
-                    live={liveKeys?.has(block.key) ?? false}
-                  />
-                ))}
-                {!past && streaming && <StreamingRow text={streamingText} />}
-              </ol>
-            </section>
-          );
-        })}
-      </div>
+      <DecisionContext.Provider value={decisionContext}>
+        <div ref={contentRef} className="flex flex-col gap-4">
+          {rendered.map((group, i) => {
+            const past = i < rendered.length - 1;
+            return (
+              <section
+                key={group.turn}
+                data-turn={group.turn}
+                data-past={past ? "true" : "false"}
+                className={past ? TURN_LOG_PAST : TURN_LOG_CURRENT}
+              >
+                <ol className="flex flex-col gap-2">
+                  {group.blocks.map((block) => (
+                    <TurnLogRow
+                      key={block.key}
+                      block={block}
+                      live={liveKeys?.has(block.key) ?? false}
+                    />
+                  ))}
+                  {!past && streaming && <StreamingRow text={streamingText} />}
+                </ol>
+              </section>
+            );
+          })}
+        </div>
+      </DecisionContext.Provider>
     </ScrollArea>
   );
 }
