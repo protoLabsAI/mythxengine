@@ -600,6 +600,50 @@ describe("FrameSurface — the roll docks above the action bar (KJ playtest 2026
     expect(screen.getByTestId("roll-strip-resist")).toBeTruthy();
   });
 
+  it("hands the WorldPanel only the visible clocks the docked roll ticked (#1259)", () => {
+    const leak = {
+      id: "clock:leak",
+      name: "The Leak Spreads",
+      segments: 3,
+      filled: 2,
+      type: "countdown" as const,
+      paused: false,
+      playerVisible: true,
+    };
+    const tide = { ...leak, id: "clock:tide", name: "The Tide", filled: 1 };
+    const frame: GameFrame = {
+      ...resolvedFrame,
+      clocks: [leak, tide],
+      resolution: {
+        ...resolvedFrame.resolution!,
+        clocksTicked: [
+          ...resolvedFrame.resolution!.clocksTicked,
+          // A hidden tick never animates a row, even one sharing an id.
+          { clockId: "clock:tide", name: "▓▓▓▓▓", hidden: true, reachedDoom: false },
+        ],
+      },
+    };
+    render(<FrameSurface frame={frame} instantNarration />);
+    const leakRow = screen.getByTestId("clock-row-clock:leak");
+    expect(leakRow.dataset.phase).toBe("fill");
+    expect(leakRow.dataset.filled).toBe("1");
+    expect(screen.getByTestId("clock-row-clock:tide").dataset.phase).toBe("settled");
+  });
+
+  it("plays no tick on a read-only past turn", () => {
+    const leak = {
+      id: "clock:leak",
+      name: "The Leak Spreads",
+      segments: 3,
+      filled: 2,
+      type: "countdown" as const,
+      paused: false,
+      playerVisible: true,
+    };
+    render(<FrameSurface frame={{ ...resolvedFrame, clocks: [leak] }} instantNarration readOnly />);
+    expect(screen.getByTestId("clock-row-clock:leak").dataset.phase).toBe("settled");
+  });
+
   it("leaks nothing of a hidden clock tick", () => {
     const frame: GameFrame = {
       ...resolvedFrame,
