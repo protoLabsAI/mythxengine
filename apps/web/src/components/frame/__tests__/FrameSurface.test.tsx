@@ -423,6 +423,28 @@ describe("FrameSurface — the turn log", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ text: "pick the lock" });
   });
+
+  it("re-pins the log to the bottom when the page bumps submitSignal", () => {
+    const { rerender } = render(<FrameSurface frame={baseFrame} submitSignal={0} />);
+    const el = log();
+    const viewport = 200;
+    const height = 1200;
+    let top = 0;
+    Object.defineProperty(el, "scrollHeight", { configurable: true, get: () => height });
+    Object.defineProperty(el, "clientHeight", { configurable: true, get: () => viewport });
+    Object.defineProperty(el, "scrollTop", {
+      configurable: true,
+      get: () => top,
+      set: (v: number) => {
+        top = Math.max(0, Math.min(v, height - viewport));
+      },
+    });
+    el.scrollTop = 0; // the player scrolled back up
+    rerender(<FrameSurface frame={baseFrame} submitSignal={0} />);
+    expect(el.scrollTop).toBe(0);
+    rerender(<FrameSurface frame={baseFrame} submitSignal={1} />);
+    expect(el.scrollTop).toBe(height - viewport);
+  });
 });
 
 describe("FrameSurface — thinking pips across the whole turn (#863 Phase 1)", () => {
@@ -490,14 +512,11 @@ describe("FrameSurface's standing Flashback chip", () => {
     expect(screen.queryByText("Flashback")).toBeNull();
   });
 
-  it("is not offered on a frame without the world's costs, outside exploration, or read-only", () => {
+  it("is not offered on a frame without the world's costs, or outside exploration", () => {
     render(<FrameSurface frame={{ ...withStress(baseFrame), stressCosts: undefined }} />);
     expect(screen.queryByText("Flashback")).toBeNull();
     cleanup();
     render(<FrameSurface frame={{ ...withStress(baseFrame), sceneType: "combat" }} />);
-    expect(screen.queryByText("Flashback")).toBeNull();
-    cleanup();
-    render(<FrameSurface frame={withStress(baseFrame)} readOnly />);
     expect(screen.queryByText("Flashback")).toBeNull();
   });
 });
@@ -608,13 +627,10 @@ describe("FrameSurface — decisions and locks", () => {
     expect(screen.queryByText("Enforcer")).toBeNull();
   });
 
-  it("read-only replaces the input with the banner and ignores a decision", () => {
-    render(
-      <FrameSurface frame={baseFrame} readOnly decision={<div data-testid="decision">Push?</div>} />
-    );
-    expect(screen.queryByPlaceholderText(/what do you do/)).toBeNull();
-    expect(screen.queryByTestId("decision")).toBeNull();
-    expect(screen.getByText("VIEWING TURN 2")).toBeDefined();
+  it("never draws a viewing strip: the input or the decision always holds the action bar", () => {
+    render(<FrameSurface frame={baseFrame} decision={<div data-testid="decision">Push?</div>} />);
+    expect(screen.getByTestId("decision")).toBeDefined();
+    expect(screen.queryByText(/VIEWING/i)).toBeNull();
     expect(within(log()).getByText(/The fog rolls in off the harbor/)).toBeDefined();
   });
 });
@@ -651,12 +667,9 @@ describe("FrameSurface — HUD clocks", () => {
     expect(screen.queryByText(/▓▓▓▓▓/)).toBeNull();
   });
 
-  it("stages a revealed clock on the live frame and shows it settled read-only", () => {
+  it("stages a revealed clock on the live frame", () => {
     const reveal: GameFrame = { ...baseFrame, clocks: [leak], revealedClockIds: [leak.id] };
     render(<FrameSurface frame={reveal} />);
     expect(screen.getByTestId("hud-clock-clock:leak").dataset.phase).toBe("slide");
-    cleanup();
-    render(<FrameSurface frame={reveal} readOnly />);
-    expect(screen.getByTestId("hud-clock-clock:leak").dataset.phase).toBe("settled");
   });
 });

@@ -34,12 +34,16 @@ vi.mock("@/contexts/EventBusContext", () => ({
 const surface = vi.hoisted(() => ({
   beats: undefined as GameFrame[] | undefined,
   frames: undefined as GameFrame[] | undefined,
+  submitSignal: undefined as number | undefined,
+  pendingPlayerLine: undefined as string | null | undefined,
 }));
 vi.mock("@/components/frame", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/frame")>();
   function FrameSurface(props: React.ComponentProps<typeof actual.FrameSurface>) {
     surface.beats = props.beats;
     surface.frames = props.frames;
+    surface.submitSignal = props.submitSignal;
+    surface.pendingPlayerLine = props.pendingPlayerLine;
     return <actual.FrameSurface {...props} />;
   }
   return { ...actual, FrameSurface };
@@ -131,6 +135,8 @@ beforeEach(() => {
   window.localStorage.clear();
   surface.beats = undefined;
   surface.frames = undefined;
+  surface.submitSignal = undefined;
+  surface.pendingPlayerLine = undefined;
 });
 afterEach(() => {
   cleanup();
@@ -2019,4 +2025,65 @@ it("reopens the stakes panel on reload while a stakes pause is open", async () =
     choice: "rethink",
   });
   expect(await screen.findByRole("textbox")).toHaveValue("Leap the gap");
+});
+
+// ── The log is the history (#1291 M1.4): no turn paging ───────────────
+
+it("hands the log every past frame plus the live frame, oldest first", async () => {
+  mockServer(frame(3), () => response({}), response({ frames: [frame(2), frame(1), frame(3)] }));
+  render(<FramePlayPage />);
+  await waitFor(() =>
+    expect(surface.frames?.map((f) => f.id)).toEqual(["frame-1", "frame-2", "frame-3"])
+  );
+  await expectLatestTurn(3);
+});
+
+it("renders no paging controls, and ArrowLeft/ArrowRight do nothing", async () => {
+  mockServer(frame(3), () => response({}), response({ frames: [frame(1), frame(2), frame(3)] }));
+  render(<FramePlayPage />);
+  await waitFor(() =>
+    expect(surface.frames?.map((f) => f.id)).toEqual(["frame-1", "frame-2", "frame-3"])
+  );
+  for (const name of [/◀/, /▶/, /previous turn/i, /next turn/i, /back to live/i]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+  expect(screen.queryByText(/VIEWING/i)).toBeNull();
+
+  fireEvent.keyDown(window, { key: "ArrowLeft" });
+  fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+  fireEvent.keyDown(window, { key: "ArrowRight" });
+
+  await expectLatestTurn(3);
+  expect(screen.queryByText(/VIEWING/i)).toBeNull();
+  expect(screen.getByRole("textbox")).toBeInTheDocument();
+  expect(surface.frames?.map((f) => f.id)).toEqual(["frame-1", "frame-2", "frame-3"]);
+});
+
+it("bumps submitSignal on every submit so the log re-pins to the bottom", async () => {
+  const pending = deferred<Response>();
+  const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Promise<Response>>(
+    () => pending.promise
+  );
+  mockServer(frame(2), submit);
+  render(<FramePlayPage />);
+  const input = await screen.findByRole("textbox");
+  const before = surface.submitSignal;
+  expect(before).toBe(0);
+
+  fireEvent.change(input, { target: { value: "Pick the lock" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  expect(surface.submitSignal).toBe(1);
+  expect(surface.pendingPlayerLine).toBe("Pick the lock");
+
+  await act(async () => pending.resolve(response({ frame: frame(3) })));
+  await expectLatestTurn(3);
+  expect(surface.submitSignal).toBe(1);
+
+  submit.mockImplementation(() => Promise.resolve(response({ frame: frame(4) })));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Slip inside" } });
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+  expect(surface.submitSignal).toBe(2);
+  await expectLatestTurn(4);
 });
