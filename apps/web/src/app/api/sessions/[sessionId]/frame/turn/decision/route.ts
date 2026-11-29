@@ -3,10 +3,13 @@
  *
  * Answers a turn paused at DECIDE (#863 Phase 1, S3b) and commits it.
  * Body: { requestId, decisionId, choice } with choice "push" | "resist" |
- * "accept". A push runs push_roll and a resist runs resist_consequence as
- * host tool calls (seeded dice); accept runs no tool. Then the paused turn
- * narrates and commits as one turn, clearing worldState.pendingTurn
- * (server/frames/decision.ts → resumePendingTurn).
+ * "accept" | "roll". A push runs push_roll and a resist runs
+ * resist_consequence as host tool calls (seeded dice); accept runs no tool.
+ * Then the paused turn narrates and commits as one turn, clearing
+ * worldState.pendingTurn (server/frames/decision.ts → resumePendingTurn).
+ * "roll" answers a STAKES pause (#577 S4): the held roll_test/attack runs,
+ * then the turn continues — RESOLVE applies the roll, NARRATE, commit — via
+ * continuePendingTurn, which may pause again at DECIDE.
  *
  * Admission is the turn route's: the durable request ledger (idempotent on
  * requestId — a completed request replays its result) and its session lock,
@@ -33,6 +36,7 @@ import { getFrameTurnRequestManager, getSessionManager } from "@/lib/sqlite-tool
 import { requireSession } from "@/lib/session-auth";
 import {
   assertFrameDecision,
+  FRAME_DECISION_CHOICES,
   FrameRequestError,
   withFrameMutation,
 } from "@/server/frames/admission";
@@ -54,7 +58,7 @@ const BodySchema = z
   .object({
     requestId: z.string().uuid(),
     decisionId: z.string().min(1),
-    choice: z.enum(["push", "resist", "accept"]),
+    choice: z.enum(FRAME_DECISION_CHOICES),
   })
   .strict();
 

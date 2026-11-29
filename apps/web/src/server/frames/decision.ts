@@ -18,11 +18,20 @@
  * output and runs no tool, and a different choice is refused (409). An
  * accept runs no tool, so a recorded accept keeps the paused beats as they
  * were (offer intact) and may still be replaced by a push or resist.
+ *
+ * A "roll" answers a STAKES pause (#577 S4): the held roll_test/attack runs
+ * through the same executor (toolCallId `stakes-<decisionId>`), the answer
+ * and the roll's result are recorded on pendingTurn, and `continuePendingTurn`
+ * runs the continued RESOLVE, NARRATE and the commit (or a DECIDE pause). A
+ * continuation that fails leaves the recorded roll in place, so a retry
+ * continues over it and never rolls again.
  */
 import { getFitd, type RulesContext } from "@mythxengine/engine";
 import {
+  attackTool,
   pushRollTool,
   resistConsequenceTool,
+  rollTestTool,
   type PushRollEnvelope,
   type ResistConsequenceInput,
 } from "@mythxengine/tools";
@@ -30,6 +39,7 @@ import type {
   FrameResolution,
   GameFrame,
   PendingTurn,
+  PendingTurnStakes,
   PendingTurnToolResult,
   SessionState,
   ToolContext,
@@ -38,7 +48,7 @@ import { createSqliteToolContext } from "../../lib/sqlite-tool-context";
 import { dispatchSharedTool, type DispatchableSharedTool } from "../../lib/guarded-tool-dispatch";
 import type { HostGMTurnToolExecutor } from "../gm-turn/host-turn";
 import { assertFrameDecision, FrameRequestError, type FrameDecisionChoice } from "./admission";
-import { resumePendingTurn, type ResumePendingTurnOptions } from "./executor";
+import { continuePendingTurn, resumePendingTurn, type ResumePendingTurnOptions } from "./executor";
 import type { FrameTurnResult } from "./turn-result";
 
 export interface FrameDecisionInput {
@@ -158,6 +168,85 @@ function answeredPendingTurn(
   return { ...pending, beats };
 }
 
+/** The held call's input, copied so dispatch's sessionId stamp leaves the pause untouched. */
+function heldInputOf(pending: PendingTurnStakes): unknown {
+  const { input } = pending.held;
+  return typeof input === "object" && input !== null ? structuredClone(input) : input;
+}
+
+/**
+ * Roll on a STAKES pause: run the held call (once — a recorded roll is
+ * reused), record the answer, then continue the turn.
+ */
+async function rollHeldCall(
+  sessionId: string,
+  pending: PendingTurnStakes,
+  decisionId: string,
+  ctx: ToolContext,
+  options: FrameDecisionOptions
+): Promise<FrameTurnResult> {
+  options.onExecutionStart?.();
+  // Rolled before, but the continuation never committed: continue over the
+  // recorded result rather than rolling (and spending the RNG) again.
+  let rollResult = pending.answer?.choice === "roll" ? pending.answer.toolResult : undefined;
+  if (!rollResult) {
+    const tool: DispatchableSharedTool =
+      pending.held.toolName === "attack" ? attackTool : rollTestTool;
+    const toolInput = heldInputOf(pending);
+    // One call per decision: a retried request reuses its recorded result.
+    const toolCallId = `stakes-${decisionId}`;
+    const execute = () => dispatchSharedTool(tool, toolInput, ctx);
+    const output = options.executeTool
+      ? await options.executeTool({ toolCallId, tool, input: toolInput, execute })
+      : await execute();
+    if (isDenied(output)) {
+      throw new FrameRequestError(
+        output.reason ?? `The ${tool.name} call was refused.`,
+        409,
+        "FRAME_DECISION_REFUSED"
+      );
+    }
+    rollResult = { toolCallId, toolName: pending.held.toolName, output };
+    const record: PendingTurnStakes = {
+      ...pending,
+      answer: { choice: "roll", toolResult: rollResult },
+    };
+    // Record the roll before the continuation runs, in a revision-checked
+    // write under the decision's fence, as a push records its answer.
+    await ctx.sessions.mutate(sessionId, (current) => {
+      const stored = current.worldState?.pendingTurn;
+      if (
+        stored?.phase !== "stakes" ||
+        stored.requestId !== pending.requestId ||
+        stored.awaiting.decisionId !== decisionId ||
+        stored.answer !== undefined
+      ) {
+        throw new FrameRequestError(
+          "That decision is no longer waiting on this session. Reload before acting.",
+          409,
+          "FRAME_DECISION_STALE"
+        );
+      }
+      current.worldState = { ...(current.worldState ?? {}), pendingTurn: record };
+    });
+  }
+
+  // Continue from the state the roll left.
+  const fresh = await ctx.sessions.get(sessionId);
+  if (!fresh) throw new Error(`Session disappeared during decision: ${sessionId}`);
+  const answered: PendingTurnStakes = {
+    ...pending,
+    answer: { choice: "roll", toolResult: rollResult },
+  };
+  return continuePendingTurn(fresh, answered, rollResult, {
+    turnPort: options.turnPort,
+    signal: options.signal,
+    writeFence: options.writeFence,
+    requestId: options.requestId,
+    executeTool: options.executeTool,
+  });
+}
+
 /**
  * Answer the session's paused turn and commit it. Throws FrameRequestError
  * (409) when the decision does not match the paused turn or its tool
@@ -176,6 +265,10 @@ export async function runFrameDecision(
   };
   const session = await ctx.sessions.get(sessionId);
   const pending = assertFrameDecision(session, input.decisionId, input.choice);
+  // admission lets only "roll" through on a STAKES pause.
+  if (pending.phase === "stakes") {
+    return rollHeldCall(sessionId, pending, input.decisionId, ctx, options);
+  }
   const resolution = pending.beats.at(-1)?.resolution;
   const actorId = pending.awaiting.actorId;
 

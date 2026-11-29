@@ -64,8 +64,12 @@ export function assertFrameTurn(session: SessionState | null, expectedTurn: numb
   }
 }
 
-/** A paused turn's answer: spend stress on the offer, or take the roll as it fell. */
-export type FrameDecisionChoice = "push" | "resist" | "accept";
+/**
+ * A paused turn's answer: spend stress on the offer, take the roll as it
+ * fell, or — on a stakes pause — roll as framed.
+ */
+export const FRAME_DECISION_CHOICES = ["push", "resist", "accept", "roll"] as const;
+export type FrameDecisionChoice = (typeof FRAME_DECISION_CHOICES)[number];
 
 /**
  * Check a decision against the paused turn it answers, before any tool runs
@@ -75,6 +79,10 @@ export type FrameDecisionChoice = "push" | "resist" | "accept";
  * offer, a resist only a resist offer; accept answers either. A turn whose
  * push or resist answer is recorded (its narration failed) takes only that
  * same answer; a recorded accept may be replaced, since it ran no tool.
+ *
+ * A STAKES pause (#577 S4) takes only "roll", and "roll" answers only a
+ * STAKES pause: push, resist and accept have no roll to answer yet, and a
+ * push or resist offer has nothing held to roll.
  */
 export function assertFrameDecision(
   session: SessionState | null,
@@ -93,8 +101,18 @@ export function assertFrameDecision(
     );
   }
   const kind = pending.awaiting.kind;
+  if (pending.phase === "stakes") {
+    if (kind !== "stakes_confirm" || choice !== "roll") {
+      throw new FrameRequestError(
+        `The turn is waiting on a ${kind} decision; "${choice}" does not answer it.`,
+        409,
+        "FRAME_DECISION_MISMATCH"
+      );
+    }
+    return pending;
+  }
   const answerable = kind === "push" || kind === "resist";
-  if (!answerable || (choice !== "accept" && choice !== kind)) {
+  if (!answerable || choice === "roll" || (choice !== "accept" && choice !== kind)) {
     throw new FrameRequestError(
       `The turn is waiting on a ${kind} decision; "${choice}" does not answer it.`,
       409,

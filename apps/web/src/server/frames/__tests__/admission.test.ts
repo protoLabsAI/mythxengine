@@ -567,6 +567,59 @@ describe("assertFrameDecision", () => {
     );
   });
 
+  describe("a STAKES pause (#577 S4)", () => {
+    const stakesConfirm = {
+      kind: "stakes_confirm" as const,
+      decisionId: "d1",
+      actorId: "hero",
+      attempt: "Leap the chasm",
+      stakes: { position: "desperate" as const, effect: "standard" as const },
+      traumaCertain: false,
+    };
+    function stakesPaused(answer?: PendingTurnAnswer) {
+      const pendingTurn: PendingTurn = {
+        turn: 4,
+        phase: "stakes",
+        requestId: "r1",
+        awaiting: stakesConfirm,
+        held: { toolCallId: "roll-1", toolName: "roll_test", input: { characterId: "hero" } },
+        beats: [gameFrame("b0", 4, { beatKind: "stakes", awaiting: stakesConfirm })],
+        toolResults: [],
+        ...(answer ? { answer } : {}),
+      };
+      const session = createEmptySession("s1", "Admission");
+      session.worldState = { ...session.worldState, pendingTurn };
+      return session;
+    }
+
+    it("takes roll, and a recorded roll again", () => {
+      expect(assertFrameDecision(stakesPaused(), "d1", "roll").phase).toBe("stakes");
+      const rolled = stakesPaused({
+        choice: "roll",
+        toolResult: { toolCallId: "stakes-d1", toolName: "roll_test", output: {} },
+      });
+      expect(assertFrameDecision(rolled, "d1", "roll").answer?.choice).toBe("roll");
+    });
+
+    it.each<FrameDecisionChoice>(["push", "resist", "accept"])("refuses %s", (choice) => {
+      expect(codeOf(() => assertFrameDecision(stakesPaused(), "d1", choice))).toBe(
+        "FRAME_DECISION_MISMATCH"
+      );
+    });
+
+    it("roll does not answer a push or resist offer, answered or not", () => {
+      expect(codeOf(() => assertFrameDecision(pausedOn(pushOffer), "d1", "roll"))).toBe(
+        "FRAME_DECISION_MISMATCH"
+      );
+      expect(codeOf(() => assertFrameDecision(pausedOn(resistOffer), "d1", "roll"))).toBe(
+        "FRAME_DECISION_MISMATCH"
+      );
+      expect(
+        codeOf(() => assertFrameDecision(pausedOn(pushOffer, { choice: "accept" }), "d1", "roll"))
+      ).toBe("FRAME_DECISION_MISMATCH");
+    });
+  });
+
   it("a recorded accept still refuses a choice that does not answer the offer", () => {
     const session = pausedOn(pushOffer, { choice: "accept" });
     expect(codeOf(() => assertFrameDecision(session, "d1", "resist"))).toBe(
