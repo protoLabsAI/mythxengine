@@ -67,6 +67,7 @@ import {
   isFrameTurnQueuedPayload,
   isFrameTurnFinishedPayload,
 } from "@/server/frames/stream-events";
+import { useRafText } from "./useRafText";
 
 export default function FramePlayPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -451,17 +452,22 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // Rethink hands the draft back to the input with focus; cleared on the next turn.
   const [focusDraft, setFocusDraft] = React.useState(false);
 
-  // Live narration streamed from the in-flight turn. `streamingText`
-  // mirrors `streamedRef` for rendering; the ref keeps the accumulator
-  // stable inside the event handler. `instantNarration` shows a frame's
+  // Live narration streamed from the in-flight turn. Deltas accumulate in
+  // `useRafText`'s ref and `streamingText` commits at most once per
+  // animation frame (#1291 S5); the stream's end flushes it so the final
+  // text is never lost. `instantNarration` shows a frame's
   // prose at once: used on load and refresh — never for a freshly played
   // turn, whose beat always types in.
-  const [streamingText, setStreamingText] = React.useState("");
+  const {
+    text: streamingText,
+    append: appendStreamingText,
+    flush: flushStreamingText,
+    reset: resetStreamingText,
+  } = useRafText();
   const [instantNarration, setInstantNarration] = React.useState(false);
   // Echo of the submitted action, shown dim in the terminal panel until
   // the next frame swaps in (or the turn errors).
   const [pendingPlayerLine, setPendingPlayerLine] = React.useState<string | null>(null);
-  const streamedRef = React.useRef("");
   const turnTokenRef = React.useRef<string | null>(null);
   const busyRef = React.useRef(false);
   const lifetimeRef = React.useRef<AbortController | null>(null);
@@ -571,10 +577,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
 
   const resetStream = React.useCallback(() => {
     turnTokenRef.current = null;
-    streamedRef.current = "";
-    setStreamingText("");
+    resetStreamingText();
     setQueuePosition(null);
-  }, []);
+  }, [resetStreamingText]);
 
   const refreshAuthoritative = React.useCallback(
     async (reason: "initial" | "recovery" | "history" = "recovery"): Promise<boolean> => {
@@ -1012,8 +1017,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         )
           return;
         turnTokenRef.current = event.payload.turnToken;
-        streamedRef.current = "";
-        setStreamingText("");
+        resetStreamingText();
         setQueuePosition(null);
         return;
       }
@@ -1025,8 +1029,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         )
           return;
         // Append-only — the executor never rewinds streamed prose.
-        streamedRef.current += event.payload.delta;
-        setStreamingText(streamedRef.current);
+        appendStreamingText(event.payload.delta);
       }
       const art = artOutcomeOf(event);
       if (art) {
@@ -1044,13 +1047,21 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       }
       if (event.type === FrameStreamEventTypes.TURN_FINISHED) {
         if (!isFrameTurnFinishedPayload(event.payload)) return;
+        // The stream has ended: commit any delta still waiting on a frame.
+        if (event.payload.requestId === requestIdRef.current) flushStreamingText();
         const pending = pendingTurnRef.current;
         if (pending?.requestId === event.payload.requestId) void inspectPending(pending);
         // This page's own decision in flight: its POST response carries the result.
         else if (event.payload.requestId !== requestIdRef.current) void refreshAuthoritative();
       }
     },
-    [inspectPending, refreshAuthoritative]
+    [
+      appendStreamingText,
+      flushStreamingText,
+      inspectPending,
+      refreshAuthoritative,
+      resetStreamingText,
+    ]
   );
   useEventListener(frameChatChannel(sessionId), onStreamEvent);
 
