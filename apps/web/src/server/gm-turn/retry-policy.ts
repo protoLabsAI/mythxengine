@@ -1,0 +1,248 @@
+/**
+ * One named retry policy for provider errors on the GM turn's model calls
+ * (#1291 E3). RESOLVE and NARRATE run with the AI SDK's own retries off
+ * (`maxRetries: 0`) and go through {@link withProviderRetry} instead, so a
+ * turn has exactly one retry layer with one set of rules:
+ *
+ * - retry only transient provider failures: HTTP 429, 500, 502, 503, 504,
+ *   529 / Anthropic `overloaded_error`, and a reset network connection;
+ * - never a 4xx validation or auth error, never an abort;
+ * - at most {@link ProviderRetryPolicy.maxRetries} retries, backing off
+ *   500ms then 1500ms with jitter, or the provider's retry-after (capped);
+ * - never once anything has streamed: a half-streamed response is not
+ *   replayed and a tool call is not re-run.
+ */
+
+export interface ProviderRetryPolicy {
+  /** Retries after the first attempt. */
+  readonly maxRetries: number;
+  /** Base backoff before retry n (0-based); the last entry repeats. */
+  readonly backoffMs: readonly number[];
+  /** Multiplicative jitter: each delay is scaled by [1 - j, 1 + j]. */
+  readonly jitterRatio: number;
+  /** Upper bound on a provider-supplied retry-after. */
+  readonly retryAfterCapMs: number;
+}
+
+/** The GM turn's provider retry policy (RESOLVE and NARRATE). */
+export const GM_PROVIDER_RETRY: ProviderRetryPolicy = Object.freeze({
+  maxRetries: 2,
+  backoffMs: Object.freeze([500, 1500]),
+  jitterRatio: 0.2,
+  retryAfterCapMs: 5000,
+});
+
+export type ProviderErrorClass =
+  | { retryable: true; reason: string; retryAfterMs?: number }
+  | { retryable: false; reason: string };
+
+const TRANSIENT_STATUS = new Set([429, 500, 502, 503, 504, 529]);
+
+/** Provider error `type`s (Anthropic's names) that map onto a transient status. */
+const TRANSIENT_ERROR_TYPES: Record<string, string> = {
+  overloaded_error: "overloaded",
+  rate_limit_error: "http_429",
+  api_error: "http_500",
+};
+
+/** Connection-level failures where the request never got a full answer. */
+const NETWORK_RESET_CODES = new Set([
+  "ECONNRESET",
+  "EPIPE",
+  "ETIMEDOUT",
+  "UND_ERR_SOCKET",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === "object"
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+/** The error, its `cause` chain, and a RetryError's last error. Bounded. */
+function errorChain(error: unknown): Record<string, unknown>[] {
+  const chain: Record<string, unknown>[] = [];
+  const queue: unknown[] = [error];
+  while (queue.length > 0 && chain.length < 8) {
+    const record = asRecord(queue.shift());
+    if (!record || chain.includes(record)) continue;
+    chain.push(record);
+    if ("cause" in record) queue.push(record.cause);
+    if ("lastError" in record) queue.push(record.lastError);
+    if ("error" in record) queue.push(record.error);
+    const data = asRecord(record.data);
+    if (data && "error" in data) queue.push(data.error);
+  }
+  return chain;
+}
+
+function isAbort(record: Record<string, unknown>): boolean {
+  return record.name === "AbortError" || record.name === "TimeoutError";
+}
+
+function headerValue(headers: unknown, name: string): string | undefined {
+  const record = asRecord(headers);
+  if (!record) return undefined;
+  for (const [key, value] of Object.entries(record)) {
+    if (key.toLowerCase() === name && typeof value === "string") return value;
+  }
+  return undefined;
+}
+
+/**
+ * A provider's retry-after in ms, from `retry-after-ms`, or `retry-after` as
+ * seconds or an HTTP date. Undefined when absent or unparseable.
+ */
+export function parseRetryAfterMs(headers: unknown, now: number = Date.now()): number | undefined {
+  const ms = headerValue(headers, "retry-after-ms");
+  if (ms !== undefined) {
+    const parsed = Number.parseFloat(ms);
+    if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+  }
+  const after = headerValue(headers, "retry-after");
+  if (after === undefined) return undefined;
+  const seconds = Number(after.trim());
+  if (after.trim() !== "" && Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const date = Date.parse(after);
+  if (Number.isNaN(date)) return undefined;
+  return Math.max(0, date - now);
+}
+
+/** Classify a model-call failure under {@link GM_PROVIDER_RETRY}'s rules. */
+export function classifyProviderError(error: unknown): ProviderErrorClass {
+  const chain = errorChain(error);
+  if (chain.some(isAbort)) return { retryable: false, reason: "aborted" };
+  for (const record of chain) {
+    const status =
+      typeof record.statusCode === "number"
+        ? record.statusCode
+        : typeof record.status === "number"
+          ? record.status
+          : undefined;
+    if (status !== undefined) {
+      if (!TRANSIENT_STATUS.has(status)) return { retryable: false, reason: `http_${status}` };
+      const retryAfterMs = parseRetryAfterMs(record.responseHeaders ?? record.headers);
+      return {
+        retryable: true,
+        reason: status === 529 ? "overloaded" : `http_${status}`,
+        ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+      };
+    }
+  }
+  for (const record of chain) {
+    if (typeof record.type === "string" && record.type in TRANSIENT_ERROR_TYPES) {
+      return { retryable: true, reason: TRANSIENT_ERROR_TYPES[record.type] };
+    }
+    if (typeof record.code === "string" && NETWORK_RESET_CODES.has(record.code)) {
+      return { retryable: true, reason: `network_${record.code}` };
+    }
+  }
+  return { retryable: false, reason: "not_transient" };
+}
+
+/** The wait before retry `retryIndex` (0-based). */
+export function retryDelayMs(
+  policy: ProviderRetryPolicy,
+  retryIndex: number,
+  retryAfterMs: number | undefined,
+  random: () => number = Math.random
+): number {
+  if (retryAfterMs !== undefined) return Math.min(retryAfterMs, policy.retryAfterCapMs);
+  const base =
+    policy.backoffMs[Math.min(retryIndex, policy.backoffMs.length - 1)] ??
+    policy.backoffMs[policy.backoffMs.length - 1] ??
+    0;
+  const scale = 1 + policy.jitterRatio * (random() * 2 - 1);
+  return Math.max(0, Math.round(base * scale));
+}
+
+/**
+ * True for a stream part that carries model output. Everything before the
+ * first such part (stream / step start, an error, an abort) leaves nothing
+ * to replay, so the call is still safe to retry.
+ */
+export function isOutputPart(type: string): boolean {
+  return type !== "start" && type !== "start-step" && type !== "error" && type !== "abort";
+}
+
+export interface ProviderRetryInfo {
+  /** 1-based: the retry about to run. */
+  retryCount: number;
+  reason: string;
+  delayMs: number;
+  error: unknown;
+}
+
+export interface ProviderRetryAttempt {
+  /** Call on the first streamed output: a later failure is not retried. */
+  markStreamed(): void;
+}
+
+export interface ProviderRetryOptions {
+  policy?: ProviderRetryPolicy;
+  signal?: AbortSignal;
+  /** Called before each retry's wait. */
+  onRetry?: (info: ProviderRetryInfo) => void;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  random?: () => number;
+}
+
+/** Resolves after `ms`; rejects with the signal's reason if it aborts first. */
+export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+/**
+ * Run `attempt`, retrying a transient provider failure under `policy`. An
+ * attempt that called `markStreamed()` is never retried, nor is any failure
+ * once `signal` has aborted. The final failure is rethrown unchanged.
+ */
+export async function withProviderRetry<T>(
+  attempt: (tracker: ProviderRetryAttempt) => Promise<T>,
+  options: ProviderRetryOptions = {}
+): Promise<T> {
+  const policy = options.policy ?? GM_PROVIDER_RETRY;
+  const sleep = options.sleep ?? abortableSleep;
+  for (let retries = 0; ; retries += 1) {
+    let streamed = false;
+    try {
+      return await attempt({
+        markStreamed: () => {
+          streamed = true;
+        },
+      });
+    } catch (error) {
+      if (streamed || options.signal?.aborted || retries >= policy.maxRetries) throw error;
+      const verdict = classifyProviderError(error);
+      if (!verdict.retryable) throw error;
+      const delayMs = retryDelayMs(
+        policy,
+        retries,
+        "retryAfterMs" in verdict ? verdict.retryAfterMs : undefined,
+        options.random
+      );
+      options.onRetry?.({ retryCount: retries + 1, reason: verdict.reason, delayMs, error });
+      try {
+        await sleep(delayMs, options.signal);
+      } catch {
+        // Aborted during the wait: the turn ends on the provider error.
+        throw error;
+      }
+    }
+  }
+}

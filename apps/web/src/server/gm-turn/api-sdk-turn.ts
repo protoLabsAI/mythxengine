@@ -37,6 +37,14 @@ import {
   type HostGMTurnToolResult,
 } from "./host-turn";
 import { BOOKKEEP_STEP_CAP } from "./bookkeep";
+import {
+  GM_PROVIDER_RETRY,
+  isOutputPart,
+  withProviderRetry,
+  type ProviderRetryAttempt,
+  type ProviderRetryInfo,
+  type ProviderRetryPolicy,
+} from "./retry-policy";
 
 /**
  * Preserve a non-Error stream failure (e.g. a {code, retryAfter} object) in
@@ -433,6 +441,23 @@ export interface ApiSdkGMTurnModels {
   narrate: LanguageModel;
 }
 
+export interface ApiSdkGMTurnPortOptions {
+  /** Provider retry policy for RESOLVE and NARRATE; {@link GM_PROVIDER_RETRY} by default. */
+  retryPolicy?: ProviderRetryPolicy;
+}
+
+/**
+ * Record a fired retry on a phase span (#1291 E3): `gm.retry_count` is the
+ * retries so far, `gm.retry_reason` the latest one's cause.
+ */
+function recordRetry(span: ReturnType<typeof startChildSpan>, info: ProviderRetryInfo): void {
+  span.setAttribute("gm.retry_count", info.retryCount);
+  span.setAttribute("gm.retry_reason", info.reason);
+  console.warn(
+    `[api-sdk-turn] provider error (${info.reason}); retry ${info.retryCount} in ${info.delayMs}ms`
+  );
+}
+
 /**
  * Bind the currently selected API models to the provider-neutral turn port.
  * Selection remains deliberately fixed to this adapter in frame/executor.ts;
@@ -451,7 +476,11 @@ export interface ApiSdkGMTurnModels {
  *   records the turn (next actions, pacing, notes, time); its text is
  *   discarded. Its failure never fails the turn.
  */
-export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPort {
+export function createApiSdkGMTurnPort(
+  models: ApiSdkGMTurnModels,
+  options: ApiSdkGMTurnPortOptions = {}
+): HostGMTurnPort {
+  const retryPolicy = options.retryPolicy ?? GM_PROVIDER_RETRY;
   return {
     transport: "api-sdk",
     async run(request: HostGMTurnRequest): Promise<HostGMTurnResult> {
@@ -528,39 +557,43 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
 
       // ── RESOLVE ──────────────────────────────────────────────────────
       const resolveSpan = startChildSpan("frame:resolve", { "frame.phase": "RESOLVE" });
-      const result = streamText({
-        model: models.resolve,
-        system,
-        messages,
-        tools,
-        // A held call ends RESOLVE after its step: nothing past it may run
-        // before the player confirms.
-        stopWhen: [stepCountIs(request.stepCap), () => held !== undefined],
-        prepareStep: async ({ messages: stepMessages, stepNumber }) => {
-          resolveStepNumber = stepNumber + 1;
-          return {
-            // The provider sees only the host-selected subset for this step.
-            // De-duplicate and intersect defensively so a faulty resolver cannot
-            // expand the fixed turn-level allowlist.
-            activeTools: [
-              ...new Set(
-                (await request.resolveActiveToolNames()).filter((name) =>
-                  allowedToolNames.has(name)
-                )
-              ),
-            ],
-            // Cache breakpoint on the step's last message. On step 1 it marks
-            // the current input; on later steps it walks forward over the
-            // accumulated tool transcript, so each step reads the previous
-            // ones from cache. Exactly one message breakpoint plus the stable
-            // system block = two per request, under Anthropic's max of four.
-            messages: withTrailingCacheBreakpoint(stepMessages),
-          };
-        },
-        experimental_transform: channelMarkerTransform(),
-        abortSignal: request.signal,
-        ...getTelemetryConfig("frame-turn", telemetryMetadata),
-      });
+      const startResolve = () =>
+        streamText({
+          model: models.resolve,
+          system,
+          messages,
+          tools,
+          // A held call ends RESOLVE after its step: nothing past it may run
+          // before the player confirms.
+          stopWhen: [stepCountIs(request.stepCap), () => held !== undefined],
+          prepareStep: async ({ messages: stepMessages, stepNumber }) => {
+            resolveStepNumber = stepNumber + 1;
+            return {
+              // The provider sees only the host-selected subset for this step.
+              // De-duplicate and intersect defensively so a faulty resolver cannot
+              // expand the fixed turn-level allowlist.
+              activeTools: [
+                ...new Set(
+                  (await request.resolveActiveToolNames()).filter((name) =>
+                    allowedToolNames.has(name)
+                  )
+                ),
+              ],
+              // Cache breakpoint on the step's last message. On step 1 it marks
+              // the current input; on later steps it walks forward over the
+              // accumulated tool transcript, so each step reads the previous
+              // ones from cache. Exactly one message breakpoint plus the stable
+              // system block = two per request, under Anthropic's max of four.
+              messages: withTrailingCacheBreakpoint(stepMessages),
+            };
+          },
+          experimental_transform: channelMarkerTransform(),
+          abortSignal: request.signal,
+          // The AI SDK's own retries are off: GM_PROVIDER_RETRY below is the
+          // only retry layer, and it never replays a step that has streamed.
+          maxRetries: 0,
+          ...getTelemetryConfig("frame-turn", telemetryMetadata),
+        });
 
       // Child telemetry around each model step (#863 phase 0). Instrumentation
       // only — behaviour is identical with a no-op tracer. Spans open lazily on
@@ -596,44 +629,60 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
 
       let steps: HostGMTurnStep[];
       let finishReason: string;
-      let response: Awaited<typeof result.response>;
+      let response: Awaited<ReturnType<typeof startResolve>["response"]>;
       try {
-        // RESOLVE text is consumed but never forwarded: whether a step ends
-        // in tool calls or not, its prose is working-out, not narration.
-        let streamError: unknown;
-        try {
-          for await (const part of result.fullStream) {
-            if (part.type === "text-delta" || part.type === "start-step") {
-              openStepSpan();
-            } else if (part.type === "tool-call") {
-              openStepSpan();
-              stepToolNames.push(part.toolName);
-            } else if (part.type === "finish-step") {
-              stepFinishReason = part.finishReason;
-              if (stepSpan) {
-                cacheTally.resolveStep(
-                  stepSpan,
-                  stepIndex,
-                  part.response.modelId,
-                  readCacheUsage(part.usage, part.providerMetadata),
-                  resolveCacheMarked
-                );
+        // Retried under GM_PROVIDER_RETRY (#1291 E3) only while nothing has
+        // streamed: once a step produced text or a tool call (whose tool may
+        // already have run), a failure fails the turn.
+        ({ steps, finishReason, response } = await withProviderRetry(
+          async (attempt) => {
+            const result = startResolve();
+            // RESOLVE text is consumed but never forwarded: whether a step ends
+            // in tool calls or not, its prose is working-out, not narration.
+            let streamError: unknown;
+            try {
+              for await (const part of result.fullStream) {
+                if (isOutputPart(part.type)) attempt.markStreamed();
+                if (part.type === "text-delta" || part.type === "start-step") {
+                  openStepSpan();
+                } else if (part.type === "tool-call") {
+                  openStepSpan();
+                  stepToolNames.push(part.toolName);
+                } else if (part.type === "finish-step") {
+                  stepFinishReason = part.finishReason;
+                  if (stepSpan) {
+                    cacheTally.resolveStep(
+                      stepSpan,
+                      stepIndex,
+                      part.response.modelId,
+                      readCacheUsage(part.usage, part.providerMetadata),
+                      resolveCacheMarked
+                    );
+                  }
+                  closeStepSpan("ok");
+                } else if (part.type === "error") {
+                  streamError = part.error;
+                }
               }
-              closeStepSpan("ok");
-            } else if (part.type === "error") {
-              streamError = part.error;
+            } catch (err) {
+              closeStepSpan(err);
+              throw err;
             }
-          }
-        } catch (err) {
-          closeStepSpan(err);
-          throw err;
-        }
-        closeStepSpan(streamError !== undefined ? streamError : "ok");
-        if (streamError !== undefined) throw toStreamError(streamError);
+            closeStepSpan(streamError !== undefined ? streamError : "ok");
+            if (streamError !== undefined) throw toStreamError(streamError);
 
-        steps = normalizeSteps(await result.steps);
-        finishReason = await result.finishReason;
-        response = await result.response;
+            return {
+              steps: normalizeSteps(await result.steps),
+              finishReason: await result.finishReason,
+              response: await result.response,
+            };
+          },
+          {
+            policy: retryPolicy,
+            signal: request.signal,
+            onRetry: (info) => recordRetry(resolveSpan, info),
+          }
+        ));
       } catch (err) {
         endChildSpan(resolveSpan, err);
         request.stream.flush();
@@ -671,6 +720,7 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
         stream: request.stream,
         telemetryMetadata,
         cacheTally,
+        retryPolicy,
       });
       const narration = narrated.narration;
       finishReason = narrated.finishReason;
@@ -707,6 +757,7 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
         stream: request.stream,
         telemetryMetadata: { sessionId: request.toolContext.sessionId, turn: request.turn },
         cacheTally: createCacheTally(),
+        retryPolicy,
       });
     },
 
@@ -863,6 +914,7 @@ async function narrateOver(
     telemetryMetadata: { sessionId?: string; turn?: number };
     /** Records the call's prompt-cache usage on frame:narrate (#1291 S1). */
     cacheTally: CacheTally;
+    retryPolicy: ProviderRetryPolicy;
   }
 ): Promise<HostGMNarrateResult> {
   let visibleStreamed = false;
@@ -887,35 +939,51 @@ async function narrateOver(
       ...input.messages,
       { role: "user", content: NARRATE_PROMPT },
     ];
-    const followup = streamText({
-      model,
-      experimental_transform: channelMarkerTransform(),
-      system: input.system,
-      // The breakpoint walks onto the NARRATE prompt, the same way it
-      // walks forward over RESOLVE's steps (still two markers total).
-      // Caveat: Anthropic caches tools → system → messages, and NARRATE
-      // advertises no tools, so its prefix cannot match RESOLVE's tool
-      // block; the marker caches NARRATE's own prefix for a retry.
-      messages: withTrailingCacheBreakpoint(followupMessages),
-      ...(input.tools ? { tools: input.tools, activeTools: [] } : {}),
-      toolChoice: "none",
-      abortSignal: input.signal,
-      ...getTelemetryConfig("frame-narrate", input.telemetryMetadata),
+    // Retried under GM_PROVIDER_RETRY (#1291 E3) only before any output
+    // has streamed: partial prose the player saw is never replayed.
+    const attemptNarrate = async (attempt: ProviderRetryAttempt) => {
+      const followup = streamText({
+        model,
+        experimental_transform: channelMarkerTransform(),
+        system: input.system,
+        // The breakpoint walks onto the NARRATE prompt, the same way it
+        // walks forward over RESOLVE's steps (still two markers total).
+        // Caveat: Anthropic caches tools → system → messages, and NARRATE
+        // advertises no tools, so its prefix cannot match RESOLVE's tool
+        // block; the marker caches NARRATE's own prefix for a retry.
+        messages: withTrailingCacheBreakpoint(followupMessages),
+        ...(input.tools ? { tools: input.tools, activeTools: [] } : {}),
+        toolChoice: "none",
+        abortSignal: input.signal,
+        // The AI SDK's own retries are off: GM_PROVIDER_RETRY is the only layer.
+        maxRetries: 0,
+        ...getTelemetryConfig("frame-narrate", input.telemetryMetadata),
+      });
+      let followupError: unknown;
+      for await (const part of followup.fullStream) {
+        if (isOutputPart(part.type)) attempt.markStreamed();
+        if (part.type === "text-delta") emitNarration(part.text);
+        else if (part.type === "finish-step") {
+          input.cacheTally.narrate(narrateSpan, readCacheUsage(part.usage, part.providerMetadata));
+        } else if (part.type === "error") followupError = part.error;
+      }
+      if (followupError !== undefined) throw toStreamError(followupError);
+      input.signal?.throwIfAborted();
+      return {
+        text: (await followup.text).trim(),
+        // The turn's finish reason is NARRATE's: a NARRATE cut off at the
+        // token limit reports "length". `outcome` still records a RESOLVE
+        // that hit the step cap.
+        finishReason: await followup.finishReason,
+      };
+    };
+    const narrated = await withProviderRetry(attemptNarrate, {
+      policy: input.retryPolicy,
+      signal: input.signal,
+      onRetry: (info) => recordRetry(narrateSpan, info),
     });
-    let followupError: unknown;
-    for await (const part of followup.fullStream) {
-      if (part.type === "text-delta") emitNarration(part.text);
-      else if (part.type === "finish-step") {
-        input.cacheTally.narrate(narrateSpan, readCacheUsage(part.usage, part.providerMetadata));
-      } else if (part.type === "error") followupError = part.error;
-    }
-    if (followupError !== undefined) throw toStreamError(followupError);
-    input.signal?.throwIfAborted();
-    narration = (await followup.text).trim();
-    // The turn's finish reason is NARRATE's: a NARRATE cut off at the
-    // token limit reports "length". `outcome` still records a RESOLVE
-    // that hit the step cap.
-    finishReason = await followup.finishReason;
+    narration = narrated.text;
+    finishReason = narrated.finishReason;
     narrateSpan.setAttribute("frame.finish_reason", finishReason);
     endChildSpan(narrateSpan, "ok");
   } catch (err) {
