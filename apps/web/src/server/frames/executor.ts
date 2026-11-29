@@ -20,7 +20,7 @@
 
 import { randomUUID } from "crypto";
 import { allSharedTools } from "@mythxengine/tools";
-import type { BrowseShopOutput, FrameSceneOutput } from "@mythxengine/tools";
+import type { BrowseShopOutput } from "@mythxengine/tools";
 import type { SessionWriteFence } from "@mythxengine/storage";
 import { buildSystemPromptParts } from "@mythxengine/agents/system-prompt";
 import {
@@ -39,12 +39,16 @@ import type {
   FrameShop,
   GameFrame,
   PendingTurn,
+  PendingTurnStakes,
+  PendingTurnToolResult,
   SessionState,
+  SessionWorldState,
 } from "@mythxengine/types";
 import {
   BASE_FITD,
   FrameTurnBeatsSchema,
   PendingTurnSchema,
+  PendingTurnToolResultSchema,
   GM_MOVE_DESCRIPTIONS,
   type FitdConfig,
   type GMMove,
@@ -139,6 +143,14 @@ export interface FrameTurnOptions {
    */
   staked?: boolean;
 }
+
+/**
+ * What continuing a STAKES pause needs: a resume's options, and whether the
+ * continued RESOLVE may pause again at DECIDE (default on — the decision
+ * route that continues the turn can answer that pause too).
+ */
+export type ContinuePendingTurnOptions = ResumePendingTurnOptions &
+  Pick<FrameTurnOptions, "pauseForDecisions">;
 
 /** What resuming a paused turn needs beyond the turn's own options. */
 export type ResumePendingTurnOptions = Pick<
@@ -971,6 +983,37 @@ export async function runFrameTurn(
   input: FrameTurnInput,
   options: FrameTurnOptions = {}
 ): Promise<FrameTurnResult> {
+  return executeFrameTurn(sessionId, input, options);
+}
+
+/**
+ * A STAKES-paused turn picking up after its held roll ran (#577 S4): the
+ * pause it continues, the roll's result, and the beat the player answered.
+ */
+interface FrameTurnContinuation {
+  pending: PendingTurnStakes;
+  rollResult: PendingTurnToolResult;
+  /** The pause's stakes beat, answered: its `awaiting` is dropped. */
+  stakesBeat: GameFrame;
+}
+
+/** The instruction a continuation's RESOLVE runs under, after the roll record. */
+export const CONTINUATION_PROMPT =
+  "The roll above has been made. Apply its consequences with tools; do not roll it again.";
+
+/**
+ * One GM turn: RESOLVE (with the STAKES hold and DECIDE pause the options
+ * ask for), then NARRATE, BOOKKEEP and the commit. With `continuation`, the
+ * turn is a STAKES pause resuming after its roll: RESOLVE reads the roll's
+ * record instead of rolling, nothing is held, and the commit (or a new
+ * DECIDE pause) replaces the stored pause.
+ */
+async function executeFrameTurn(
+  sessionId: string,
+  input: FrameTurnInput,
+  options: FrameTurnOptions,
+  continuation?: FrameTurnContinuation
+): Promise<FrameTurnResult> {
   // Player-facing timings (#873): both frame.ms_* turn-span attributes
   // anchor here, the moment the turn starts executing.
   const turnStartedAt = performance.now();
@@ -1007,19 +1050,21 @@ export async function runFrameTurn(
   // the lifecycle flag is committed — the hook itself is idempotent
   // (re-firing returns `{ ran: false }` without writing); the flag
   // check just avoids redundant per-turn work.
-  let framingContext: FramingContext | null = null;
-  let openingSceneCard: FrameSceneOutput | null = null;
+  // A continuation's turn already ran the hook before it paused; its
+  // framing and opening art ride on the pause.
+  let framingContext: FramingContext | null = continuation?.pending.opening?.framingContext ?? null;
+  let openingImageUrl: string | undefined = continuation?.pending.opening?.imageUrl;
   const lifecycleCompleted = Boolean(
     (session.worldState as { lifecycle?: { onSessionStart?: { completedAt?: string } } } | null)
       ?.lifecycle?.onSessionStart?.completedAt
   );
-  if (worldPackId && !lifecycleCompleted) {
+  if (worldPackId && !lifecycleCompleted && !continuation) {
     try {
       const hookResult = await runOnSessionStart(ctx, { worldPackId });
       if (hookResult.ran) {
         const ran = hookResult as OnSessionStartRanResult;
         framingContext = ran.framingContext;
-        openingSceneCard = ran.sceneCard;
+        openingImageUrl = ran.sceneCard.imageUrl;
         console.log(
           `[frame-executor:onSessionStart] session=${sessionId} ran=true location=${ran.currentLocationId} resolvedFrom=${ran.resolvedFrom} clocks=${ran.startedClocks.length}`
         );
@@ -1047,17 +1092,30 @@ export async function runFrameTurn(
   // GET /acts/active). The beat committed below is stamped with it, which
   // is what lets frame memory page beats without folding two acts into
   // one story page (./memory.ts). Best effort: see openActiveAct.
-  const actNumber = await openActiveAct(sessionId);
+  // A continuation keeps the act its paused turn was stamped with.
+  const actNumber = continuation
+    ? continuation.stakesBeat.actNumber
+    : await openActiveAct(sessionId);
 
-  // Monotonic frame counter, persisted in the session's worldState bag.
+  // Monotonic frame counter, persisted in the session's worldState bag. A
+  // continuation commits under its paused turn's number: the pause did not
+  // advance the counter, so the turn still advances it by exactly one.
   const worldState = (session.worldState ?? {}) as Record<string, unknown>;
-  const turn = (typeof worldState.frameTurn === "number" ? worldState.frameTurn : 0) + 1;
+  const turn =
+    continuation?.pending.turn ??
+    (typeof worldState.frameTurn === "number" ? worldState.frameTurn : 0) + 1;
+  // What RESOLVE already did before this run: the paused turn's results and
+  // the held roll, in call order. Empty on a fresh turn.
+  const priorResults: ToolResultLike[] = continuation
+    ? [...continuation.pending.toolResults, continuation.rollResult]
+    : [];
 
   const turnPort = options.turnPort ?? defaultTurnPort();
 
   // The clocks hidden before the GM acts: any of them on the projected
   // frame afterwards was revealed this turn (frame.revealedClockIds).
   const hiddenClocksBefore = hiddenClockIdsOf(session);
+  for (const id of continuation?.stakesBeat.revealedClockIds ?? []) hiddenClocksBefore.add(id);
 
   const { stableSystem, perTurnSystem, fullSystemPrompt, snapshot } = await frameSystemPrompt({
     sessionId,
@@ -1070,6 +1128,13 @@ export async function runFrameTurn(
 
   const messages = frameMemoryMessages(worldState);
   messages.push({ role: "user", content: input.text });
+  if (continuation) {
+    // The paused RESOLVE transcript is gone (host-turn.ts): restate what
+    // ran, the roll included, and have RESOLVE apply the roll's
+    // consequences without rolling it again.
+    messages.push({ role: "assistant", content: resolvedRecord(priorResults) });
+    messages.push({ role: "user", content: CONTINUATION_PROMPT });
+  }
 
   // The active tool list is keyed on the CURRENT phase and recomputed from
   // session state on every provider step: resolveActiveToolNames re-reads
@@ -1140,7 +1205,9 @@ export async function runFrameTurn(
   // unchanged.
   const liveParty = snapshot?.characters;
   const rollUnder = isRollUnder(rules);
-  const liveSlots: Array<ToolResultLike | null | undefined> = [];
+  // A continuation's roll already ran: its slot is settled from the start,
+  // so its outcome beat goes out live with the first publish.
+  const liveSlots: Array<ToolResultLike | null | undefined> = [...priorResults];
   let beatIndex = 0;
   const publishBeat = (resolution: FrameResolution): void => {
     publishStreamEvent<FrameBeatCommittedPayload>(FrameStreamEventTypes.BEAT_COMMITTED, {
@@ -1243,7 +1310,8 @@ export async function runFrameTurn(
     // runInContext activates the chat:turn span for the duration of the turn,
     // so the port's frame:resolve / frame:model_step / frame:tool / frame:narrate
     // child spans parent to it instead of starting new root traces.
-    const stakesPolicy = options.stakesConfirm;
+    // A continuation already answered its stakes: nothing is held again.
+    const stakesPolicy = continuation ? undefined : options.stakesConfirm;
     const turnResult = await turnSpan.runInContext(() =>
       turnPort.run({
         system: { stable: stableSystem, perTurn: perTurnSystem },
@@ -1288,7 +1356,12 @@ export async function runFrameTurn(
               // DECIDE: the turn's last roll offers a push or resist.
               pauseAfterResolve: (resolved: readonly HostGMTurnStep[]) =>
                 decisionKindOf(
-                  resolutionsOf(resultsOf([...resolved]), liveParty, fitd, rollUnder).at(-1)
+                  resolutionsOf(
+                    [...priorResults, ...resultsOf([...resolved])],
+                    liveParty,
+                    fitd,
+                    rollUnder
+                  ).at(-1)
                 ) !== undefined,
             }
           : {}),
@@ -1320,7 +1393,14 @@ export async function runFrameTurn(
     endChildSpan(projectionSpan, "ok");
     projectionSpan = null;
 
-    const results = resultsOf(steps);
+    // The turn's RESOLVE results: a continuation's prior results and roll
+    // first, then this run's.
+    const results = [...priorResults, ...resultsOf(steps)];
+    if (continuation) {
+      // Same frame id the stakes beat was cut from, so every beat of the
+      // turn keeps `${id}-…`.
+      frame.id = continuation.stakesBeat.id.replace(/-stakes$/, "");
+    }
     // RESOLVE's results, then BOOKKEEP's: the frame reads both, the outcome
     // beats only RESOLVE's (bookkeeping rolls nothing).
     const frameResults = [...results, ...resultsOf(bookkeeping)];
@@ -1349,9 +1429,38 @@ export async function runFrameTurn(
     // reads the world-media DB, which covers packs whose location art
     // isn't in the compiled JSON `images` field (the projection's only
     // source).
-    if (openingSceneCard?.imageUrl && frame.image.status !== "ready") {
-      frame.image = { url: openingSceneCard.imageUrl, status: "ready" };
+    if (openingImageUrl && frame.image.status !== "ready") {
+      frame.image = { url: openingImageUrl, status: "ready" };
     }
+    // The answered stakes beat leads a continuation's committed beats: it
+    // waits on nothing now, and shares the frame's scene slot.
+    const answeredBeats = (): GameFrame[] => {
+      if (!continuation) return [];
+      const { awaiting: _answered, ...beat } = continuation.stakesBeat;
+      return [{ ...beat, image: { ...frame.image } }];
+    };
+    const opening = framingContext
+      ? {
+          opening: {
+            framingContext,
+            ...(openingImageUrl ? { imageUrl: openingImageUrl } : {}),
+          },
+        }
+      : {};
+    /** Write the turn's state, refusing if a continued pause was replaced. */
+    const writeWorld = (apply: (currentWorld: SessionWorldState) => SessionWorldState) =>
+      ctx.sessions.mutate(sessionId, (current) => {
+        const currentWorld = current.worldState ?? {};
+        if (
+          continuation &&
+          currentWorld.pendingTurn?.requestId !== continuation.pending.requestId
+        ) {
+          throw new Error(
+            `Turn ${turn} is no longer paused on request ${continuation.pending.requestId}`
+          );
+        }
+        current.worldState = apply(currentWorld);
+      });
 
     if (turnResult.paused && turnResult.held) {
       // ── STAKES: pause before the roll (#577 S4) ─────────────────────
@@ -1388,14 +1497,7 @@ export async function runFrameTurn(
         toolResults: results
           .filter((r) => !isHeldStub(r.output ?? r.result))
           .map(pendingToolResultOf),
-        ...(framingContext
-          ? {
-              opening: {
-                framingContext,
-                ...(openingSceneCard?.imageUrl ? { imageUrl: openingSceneCard.imageUrl } : {}),
-              },
-            }
-          : {}),
+        ...opening,
       });
 
       commitSpan = turnSpan.runInContext(() =>
@@ -1457,7 +1559,10 @@ export async function runFrameTurn(
         ...outcomeBeats[outcomeBeats.length - 1],
         awaiting,
       };
-      const { beats } = FrameTurnBeatsSchema.parse({ turn, beats: outcomeBeats });
+      const { beats } = FrameTurnBeatsSchema.parse({
+        turn,
+        beats: [...answeredBeats(), ...outcomeBeats],
+      });
       const pendingTurn = PendingTurnSchema.parse({
         turn,
         phase: "decide",
@@ -1467,24 +1572,16 @@ export async function runFrameTurn(
         toolResults: results.map(pendingToolResultOf),
         // Turn 1 ran onSessionStart; the hook will not run again, so its
         // framing and opening art ride on the pause for the resume.
-        ...(framingContext
-          ? {
-              opening: {
-                framingContext,
-                ...(openingSceneCard?.imageUrl ? { imageUrl: openingSceneCard.imageUrl } : {}),
-              },
-            }
-          : {}),
+        ...opening,
       });
 
       commitSpan = turnSpan.runInContext(() =>
         startChildSpan("frame:commit", { "frame.phase": "DECIDE" })
       );
       // The same revision-checked write a committed turn makes, under the
-      // turn's fence. frameTurn does not move: the turn is not over.
-      await ctx.sessions.mutate(sessionId, (current) => {
-        current.worldState = { ...(current.worldState ?? {}), pendingTurn };
-      });
+      // turn's fence. frameTurn does not move: the turn is not over. A
+      // continuation's DECIDE pause replaces its STAKES pause.
+      await writeWorld((currentWorld) => ({ ...currentWorld, pendingTurn }));
       endChildSpan(commitSpan, "ok");
       commitSpan = null;
       publishRemainingBeats(resolutions);
@@ -1558,14 +1655,13 @@ export async function runFrameTurn(
     frame.beatKind = "narration";
     const { beats } = FrameTurnBeatsSchema.parse({
       turn,
-      beats: turnBeatsOf(frame, resolutions),
+      beats: [...answeredBeats(), ...turnBeatsOf(frame, resolutions)],
     });
 
     commitSpan = turnSpan.runInContext(() =>
       startChildSpan("frame:commit", { "frame.phase": "OFFER" })
     );
-    await ctx.sessions.mutate(sessionId, (current) => {
-      const currentWorld = (current.worldState ?? {}) as Record<string, unknown>;
+    await writeWorld((currentWorld) => {
       const priorHistory = Array.isArray(currentWorld.frameHistory)
         ? (currentWorld.frameHistory as GameFrame[])
         : [];
@@ -1573,8 +1669,10 @@ export async function runFrameTurn(
         -FRAME_HISTORY_CAP
       );
       const turnBeats = capTurnBeats(currentWorld.turnBeats, frameHistory, turn, beats);
-      current.worldState = {
-        ...currentWorld,
+      // A continued pause is over: the turn commits and clears it.
+      const { pendingTurn: _continued, ...rest } = currentWorld;
+      return {
+        ...(continuation ? rest : currentWorld),
         frameTurn: turn,
         lastFrame: frame,
         frameHistory,
@@ -1809,7 +1907,8 @@ export async function resumePendingTurn(
     const frame = await projectGameFrame(sessionId, { turn });
     if (!frame) throw new Error(`Session disappeared during turn: ${sessionId}`);
     // Same frame id the paused beats were cut from, so `${id}-b${n}` holds.
-    frame.id = firstBeat.id.replace(/-b\d+$/, "");
+    // A DECIDE pause a STAKES continuation wrote leads with its stakes beat.
+    frame.id = firstBeat.id.replace(/-(?:b\d+|stakes)$/, "");
     frame.revealedClockIds = revealedClockIdsOf(frame, hiddenClocksBefore, frameResults);
     frame.leadsRevealed = leadsRevealedOf(frameResults);
     applySceneBands(frame, frameResults);
@@ -1894,4 +1993,51 @@ export async function resumePendingTurn(
     if (turnSpan) endChatTurnSpan(turnSpan.span, err);
     throw err;
   }
+}
+
+/**
+ * Continue a turn paused at STAKES (#577 S4) once the player pressed Roll
+ * and the held roll ran (`rollResult`, what it returned).
+ *
+ * resumePendingTurn narrates only, which is right after a DECIDE answer but
+ * would skip the roll's consequences here: the roll ran outside RESOLVE, so
+ * the damage, clocks and conditions it calls for were never applied. This
+ * runs one more RESOLVE over the turn's frame history, the player's input
+ * and the record of what ran (the paused results, then the roll), told to
+ * apply the roll's consequences without rolling again. Nothing is held on
+ * this run; a DECIDE pause still applies, so a failed roll can offer a push
+ * or resist — saved as a phase "decide" pendingTurn under this request's
+ * id. Otherwise NARRATE, BOOKKEEP and the commit run as in runFrameTurn:
+ * the answered stakes beat, the outcome beats (the roll's first), then the
+ * narration, under the paused turn's number, with pendingTurn cleared in the
+ * same write. Either write refuses to land if the stored pendingTurn is no
+ * longer this one.
+ */
+export async function continuePendingTurn(
+  session: SessionState,
+  pendingTurn: PendingTurn,
+  rollResult: PendingTurnToolResult,
+  options: ContinuePendingTurnOptions = {}
+): Promise<FrameTurnResult> {
+  const paused = PendingTurnSchema.parse(pendingTurn);
+  if (paused.phase !== "stakes") {
+    throw new Error(
+      `Turn ${paused.turn} is paused at ${paused.phase}; only a STAKES pause continues`
+    );
+  }
+  const roll = PendingTurnToolResultSchema.parse(rollResult);
+  if (roll.toolName !== paused.held.toolName) {
+    throw new Error(`Turn ${paused.turn} held ${paused.held.toolName}, not ${roll.toolName}`);
+  }
+  const stakesBeat = paused.beats[0];
+  const playerInput = stakesBeat.playerInput ?? paused.awaiting.attempt;
+  return executeFrameTurn(
+    session.metadata.id,
+    { text: playerInput },
+    {
+      ...options,
+      pauseForDecisions: options.pauseForDecisions ?? true,
+    },
+    { pending: paused, rollResult: roll, stakesBeat }
+  );
 }
