@@ -242,7 +242,10 @@ try {
     // No turn paging (#1291): earlier turns stay readable in the chat log,
     // dimmed as past, with the live turn last.
     const log = page.getByRole("log", { name: "Story so far" });
-    await log.locator('section[data-turn="4"]').waitFor();
+    // Turn 4 is the live turn and is already logged after the second
+    // submit; turn 1 only arrives with the released /frame/history
+    // response, so wait on it before asserting the log (#1320).
+    await log.locator('section[data-turn="1"]').waitFor();
     assert.deepEqual(
       await log
         .locator("section[data-turn]")
