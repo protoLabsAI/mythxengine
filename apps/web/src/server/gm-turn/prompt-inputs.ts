@@ -297,9 +297,11 @@ export function buildSceneFacts(
 
 /**
  * Render the actor sheet and scene facts as the per-turn prompt block, with
- * the note that they are current — so RESOLVE stops spending whole model
+ * the note that they hold as of the start of the turn — so RESOLVE stops spending whole model
  * steps on `get_character` / `quick_research` for facts the host already
- * sent (#1291 S2). Empty when neither is known. Turn-varying: it must ride
+ * sent (#1291 S2). NARRATE and BOOKKEEP reuse the same block after RESOLVE's
+ * tool calls, so it says this turn's tool results supersede it (#1304).
+ * Empty when neither is known. Turn-varying: it must ride
  * in the per-turn system block, never the cached stable one.
  */
 export function formatTurnFacts(
@@ -309,8 +311,10 @@ export function formatTurnFacts(
   if (!a && !s) return "";
   const lines: string[] = [
     "## CURRENT TURN FACTS",
-    "These facts are current as of this turn — no `get_character` or",
-    "`quick_research` lookup is needed for them. Look up only what is not here.",
+    "These facts are as of the START of this turn, before this turn's tool calls —",
+    "no `get_character` or `quick_research` lookup is needed for them. Look up",
+    "only what is not here. The results of this turn's tool calls supersede them:",
+    "once a tool changes HP, stress, conditions or location, use the tool result.",
   ];
   if (a) {
     lines.push("", `### Acting character: ${a.name} (id: ${a.characterId}, ${a.archetypeId})`);

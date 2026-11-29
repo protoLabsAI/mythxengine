@@ -414,15 +414,75 @@ describe("the GM turn port under GM_PROVIDER_RETRY", () => {
     expect(spanAttributes("frame:resolve")?.["gm.retry_count"]).toBeUndefined();
   });
 
-  it("does not re-run a tool: a RESOLVE error after a tool call is not retried", async () => {
-    const failure = apiError(503);
+  it("retries per step: a 503 on RESOLVE step 2 is retried without re-running step 1's tool", async () => {
     const resolve = scriptedModel([
       { call: { id: "call-1", name: "host_echo", input: { sessionId: "x", value: 2 } } },
-      { throws: failure },
+      { throws: apiError(503) },
+      { text: "Worked out." },
+    ]);
+    const narrate = scriptedModel([{ text: "The ledger opens." }]);
+
+    const result = await runTurn(resolve, narrate, []);
+
+    expect(result.narration).toBe("The ledger opens.");
+    expect(result.steps).toHaveLength(2);
+    expect(resolve.doStreamCalls).toHaveLength(3);
+    expect(echoHandler).toHaveBeenCalledTimes(1);
+    // The retried step-2 call carries step 1's tool result, unchanged.
+    expect(resolve.doStreamCalls[2]?.prompt).toEqual(resolve.doStreamCalls[1]?.prompt);
+    expect(spanAttributes("frame:resolve")).toMatchObject({
+      "gm.retry_count": 1,
+      "gm.retry_reason": "http_503",
+    });
+    // Step spans number the steps, not the attempts: a retry opens none.
+    const stepIndexes = spanExporter
+      .getFinishedSpans()
+      .filter((span) => span.name === "frame:model_step")
+      .map((span) => span.attributes["step.index"]);
+    expect(stepIndexes).toEqual([0, 1]);
+  });
+
+  it("counts retries across RESOLVE steps on frame:resolve", async () => {
+    const resolve = scriptedModel([
+      { throws: apiError(529) },
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "x", value: 2 } } },
+      { error: { type: "overloaded_error", message: "Overloaded" } },
+      {},
+    ]);
+    const narrate = scriptedModel([{ text: "The ledger opens." }]);
+
+    await runTurn(resolve, narrate, []);
+
+    expect(resolve.doStreamCalls).toHaveLength(4);
+    expect(echoHandler).toHaveBeenCalledTimes(1);
+    expect(spanAttributes("frame:resolve")).toMatchObject({
+      "gm.retry_count": 2,
+      "gm.retry_reason": "overloaded",
+    });
+  });
+
+  it("does not retry a RESOLVE step whose error follows its first output", async () => {
+    const resolve = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "x", value: 2 } } },
+      { text: "Working it", error: { type: "overloaded_error", message: "Overloaded" } },
+      { text: "A replayed step." },
     ]);
     const narrate = scriptedModel([]);
 
-    await expect(runTurn(resolve, narrate, [])).rejects.toBe(failure);
+    await expect(runTurn(resolve, narrate, [])).rejects.toThrow("overloaded_error");
+    expect(resolve.doStreamCalls).toHaveLength(2);
+    expect(spanAttributes("frame:resolve")?.["gm.retry_count"]).toBeUndefined();
+  });
+
+  it("does not retry a RESOLVE step's 400 on step 2", async () => {
+    const failure = apiError(400);
+    const resolve = scriptedModel([
+      { call: { id: "call-1", name: "host_echo", input: { sessionId: "x", value: 2 } } },
+      { throws: failure },
+      {},
+    ]);
+
+    await expect(runTurn(resolve, scriptedModel([]), [])).rejects.toBe(failure);
     expect(resolve.doStreamCalls).toHaveLength(2);
     expect(echoHandler).toHaveBeenCalledTimes(1);
   });

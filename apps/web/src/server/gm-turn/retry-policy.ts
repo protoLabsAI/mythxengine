@@ -2,7 +2,11 @@
  * One named retry policy for provider errors on the GM turn's model calls
  * (#1291 E3). RESOLVE and NARRATE run with the AI SDK's own retries off
  * (`maxRetries: 0`) and go through {@link withProviderRetry} instead, so a
- * turn has exactly one retry layer with one set of rules:
+ * turn has exactly one retry layer with one set of rules. RESOLVE applies it
+ * per step, at each step's model call ({@link withStepProviderRetry}), so a
+ * transient failure on step 2 is retried like one on step 1; NARRATE is one
+ * call and wraps it whole.
+ *
  *
  * - retry only transient provider failures: HTTP 429, 500, 502, 503, 504,
  *   529 / Anthropic `overloaded_error`, and a reset network connection;
@@ -17,7 +21,12 @@
  * this policy must cover at least what the SDK used to retry.
  */
 
-import { APICallError } from "ai";
+import {
+  APICallError,
+  type LanguageModel,
+  type LanguageModelMiddleware,
+  wrapLanguageModel,
+} from "ai";
 
 export interface ProviderRetryPolicy {
   /** Retries after the first attempt. */
@@ -286,4 +295,104 @@ export async function withProviderRetry<T>(
       }
     }
   }
+}
+
+type V3LanguageModel = Parameters<typeof wrapLanguageModel>[0]["model"];
+type V3StreamResult = Awaited<ReturnType<V3LanguageModel["doStream"]>>;
+type V3StreamPart = V3StreamResult["stream"] extends ReadableStream<infer Part> ? Part : never;
+
+/** Provider stream parts that carry no model output (framing and metadata). */
+const NON_OUTPUT_MODEL_PARTS = new Set(["stream-start", "response-metadata", "raw", "finish"]);
+
+/** A stream that replays `head`, then pipes the rest of `reader`. */
+function replayThenPipe(
+  head: V3StreamPart[],
+  reader: ReadableStreamDefaultReader<V3StreamPart>,
+  done: boolean
+): ReadableStream<V3StreamPart> {
+  return new ReadableStream<V3StreamPart>({
+    start(controller) {
+      for (const part of head) controller.enqueue(part);
+      if (done) controller.close();
+    },
+    async pull(controller) {
+      try {
+        const next = await reader.read();
+        if (next.done) controller.close();
+        else controller.enqueue(next.value);
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+}
+
+/**
+ * One provider call under the retry policy: the call fails when `doStream`
+ * throws, or when its stream errors (an `error` part or a read failure)
+ * before the first output part. Parts are held until that first output
+ * part, so a failed attempt has handed the SDK nothing; from it on, the
+ * stream is passed through and a later error is the SDK's, never retried.
+ */
+async function streamUntilFirstOutput(
+  doStream: () => PromiseLike<V3StreamResult>
+): Promise<V3StreamResult> {
+  const result = await doStream();
+  const reader = result.stream.getReader();
+  const head: V3StreamPart[] = [];
+  let done = false;
+  try {
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) {
+        done = true;
+        break;
+      }
+      const part = next.value;
+      if (part.type === "error") throw part.error;
+      head.push(part);
+      if (!NON_OUTPUT_MODEL_PARTS.has(part.type)) break;
+    }
+  } catch (error) {
+    reader.cancel(error).catch(() => {});
+    throw error;
+  }
+  return { ...result, stream: replayThenPipe(head, reader, done) };
+}
+
+export interface StepProviderRetryOptions {
+  policy?: ProviderRetryPolicy;
+  onRetry?: (info: ProviderRetryInfo) => void;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  random?: () => number;
+}
+
+/** {@link GM_PROVIDER_RETRY} as model middleware: every streamed call is retried on its own. */
+export function providerRetryMiddleware(
+  options: StepProviderRetryOptions = {}
+): LanguageModelMiddleware {
+  return {
+    specificationVersion: "v3",
+    wrapStream: ({ doStream, params }) =>
+      withProviderRetry(() => streamUntilFirstOutput(doStream), {
+        ...options,
+        signal: params.abortSignal,
+      }),
+  };
+}
+
+/**
+ * `model` with each streamed call (each RESOLVE step) retried under the
+ * policy. A gateway id string or a v2 model is returned unchanged: neither
+ * can take v3 middleware, and the turn's models are v3 provider instances.
+ */
+export function withStepProviderRetry(
+  model: LanguageModel,
+  options: StepProviderRetryOptions = {}
+): LanguageModel {
+  if (typeof model === "string" || model.specificationVersion !== "v3") return model;
+  return wrapLanguageModel({ model, middleware: providerRetryMiddleware(options) });
 }

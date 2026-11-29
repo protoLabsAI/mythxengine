@@ -41,6 +41,7 @@ import {
   GM_PROVIDER_RETRY,
   isOutputPart,
   withProviderRetry,
+  withStepProviderRetry,
   type ProviderRetryAttempt,
   type ProviderRetryInfo,
   type ProviderRetryPolicy,
@@ -561,43 +562,55 @@ export function createApiSdkGMTurnPort(
 
       // ── RESOLVE ──────────────────────────────────────────────────────
       const resolveSpan = startChildSpan("frame:resolve", { "frame.phase": "RESOLVE" });
-      const startResolve = () =>
-        streamText({
-          model: models.resolve,
-          system,
-          messages,
-          tools,
-          // A held call ends RESOLVE after its step: nothing past it may run
-          // before the player confirms.
-          stopWhen: [stepCountIs(request.stepCap), () => held !== undefined],
-          prepareStep: async ({ messages: stepMessages, stepNumber }) => {
-            resolveStepNumber = stepNumber + 1;
-            return {
-              // The provider sees only the host-selected subset for this step.
-              // De-duplicate and intersect defensively so a faulty resolver cannot
-              // expand the fixed turn-level allowlist.
-              activeTools: [
-                ...new Set(
-                  (await request.resolveActiveToolNames()).filter((name) =>
-                    allowedToolNames.has(name)
-                  )
-                ),
-              ],
-              // Cache breakpoint on the step's last message. On step 1 it marks
-              // the current input; on later steps it walks forward over the
-              // accumulated tool transcript, so each step reads the previous
-              // ones from cache. Exactly one message breakpoint plus the stable
-              // system block = two per request, under Anthropic's max of four.
-              messages: withTrailingCacheBreakpoint(stepMessages),
-            };
-          },
-          experimental_transform: channelMarkerTransform(),
-          abortSignal: request.signal,
-          // The AI SDK's own retries are off: GM_PROVIDER_RETRY below is the
-          // only retry layer, and it never replays a step that has streamed.
-          maxRetries: 0,
-          ...getTelemetryConfig("frame-turn", telemetryMetadata),
-        });
+      // GM_PROVIDER_RETRY (#1291 E3) at each step's model call: a step that
+      // fails before its first output part is re-requested on its own. The
+      // earlier steps' tools already ran and are in its messages, so nothing
+      // is replayed; a step that has streamed output is never retried.
+      // `gm.retry_count` on frame:resolve counts retries across all steps.
+      let resolveRetries = 0;
+      const resolveModel = withStepProviderRetry(models.resolve, {
+        policy: retryPolicy,
+        onRetry: (info) => {
+          resolveRetries += 1;
+          recordRetry(resolveSpan, { ...info, retryCount: resolveRetries });
+        },
+      });
+      const result = streamText({
+        model: resolveModel,
+        system,
+        messages,
+        tools,
+        // A held call ends RESOLVE after its step: nothing past it may run
+        // before the player confirms.
+        stopWhen: [stepCountIs(request.stepCap), () => held !== undefined],
+        prepareStep: async ({ messages: stepMessages, stepNumber }) => {
+          resolveStepNumber = stepNumber + 1;
+          return {
+            // The provider sees only the host-selected subset for this step.
+            // De-duplicate and intersect defensively so a faulty resolver cannot
+            // expand the fixed turn-level allowlist.
+            activeTools: [
+              ...new Set(
+                (await request.resolveActiveToolNames()).filter((name) =>
+                  allowedToolNames.has(name)
+                )
+              ),
+            ],
+            // Cache breakpoint on the step's last message. On step 1 it marks
+            // the current input; on later steps it walks forward over the
+            // accumulated tool transcript, so each step reads the previous
+            // ones from cache. Exactly one message breakpoint plus the stable
+            // system block = two per request, under Anthropic's max of four.
+            messages: withTrailingCacheBreakpoint(stepMessages),
+          };
+        },
+        experimental_transform: channelMarkerTransform(),
+        abortSignal: request.signal,
+        // The AI SDK's own retries are off: GM_PROVIDER_RETRY, on each
+        // step's call via resolveModel, is the only retry layer.
+        maxRetries: 0,
+        ...getTelemetryConfig("frame-turn", telemetryMetadata),
+      });
 
       // Child telemetry around each model step (#863 phase 0). Instrumentation
       // only — behaviour is identical with a no-op tracer. Spans open lazily on
@@ -633,60 +646,44 @@ export function createApiSdkGMTurnPort(
 
       let steps: HostGMTurnStep[];
       let finishReason: string;
-      let response: Awaited<ReturnType<typeof startResolve>["response"]>;
+      let response: Awaited<typeof result.response>;
       try {
-        // Retried under GM_PROVIDER_RETRY (#1291 E3) only while nothing has
-        // streamed: once a step produced text or a tool call (whose tool may
-        // already have run), a failure fails the turn.
-        ({ steps, finishReason, response } = await withProviderRetry(
-          async (attempt) => {
-            const result = startResolve();
-            // RESOLVE text is consumed but never forwarded: whether a step ends
-            // in tool calls or not, its prose is working-out, not narration.
-            let streamError: unknown;
-            try {
-              for await (const part of result.fullStream) {
-                if (isOutputPart(part.type)) attempt.markStreamed();
-                if (part.type === "text-delta" || part.type === "start-step") {
-                  openStepSpan();
-                } else if (part.type === "tool-call") {
-                  openStepSpan();
-                  stepToolNames.push(part.toolName);
-                } else if (part.type === "finish-step") {
-                  stepFinishReason = part.finishReason;
-                  if (stepSpan) {
-                    cacheTally.resolveStep(
-                      stepSpan,
-                      stepIndex,
-                      part.response.modelId,
-                      readCacheUsage(part.usage, part.providerMetadata),
-                      resolveCacheMarked
-                    );
-                  }
-                  closeStepSpan("ok");
-                } else if (part.type === "error") {
-                  streamError = part.error;
-                }
+        // RESOLVE text is consumed but never forwarded: whether a step ends
+        // in tool calls or not, its prose is working-out, not narration.
+        let streamError: unknown;
+        try {
+          for await (const part of result.fullStream) {
+            if (part.type === "text-delta" || part.type === "start-step") {
+              openStepSpan();
+            } else if (part.type === "tool-call") {
+              openStepSpan();
+              stepToolNames.push(part.toolName);
+            } else if (part.type === "finish-step") {
+              stepFinishReason = part.finishReason;
+              if (stepSpan) {
+                cacheTally.resolveStep(
+                  stepSpan,
+                  stepIndex,
+                  part.response.modelId,
+                  readCacheUsage(part.usage, part.providerMetadata),
+                  resolveCacheMarked
+                );
               }
-            } catch (err) {
-              closeStepSpan(err);
-              throw err;
+              closeStepSpan("ok");
+            } else if (part.type === "error") {
+              streamError = part.error;
             }
-            closeStepSpan(streamError !== undefined ? streamError : "ok");
-            if (streamError !== undefined) throw toStreamError(streamError);
-
-            return {
-              steps: normalizeSteps(await result.steps),
-              finishReason: await result.finishReason,
-              response: await result.response,
-            };
-          },
-          {
-            policy: retryPolicy,
-            signal: request.signal,
-            onRetry: (info) => recordRetry(resolveSpan, info),
           }
-        ));
+        } catch (err) {
+          closeStepSpan(err);
+          throw err;
+        }
+        closeStepSpan(streamError !== undefined ? streamError : "ok");
+        if (streamError !== undefined) throw toStreamError(streamError);
+
+        steps = normalizeSteps(await result.steps);
+        finishReason = await result.finishReason;
+        response = await result.response;
       } catch (err) {
         endChildSpan(resolveSpan, err);
         request.stream.flush();
