@@ -9,8 +9,8 @@
  * tap-to-page.
  *
  * - **Stakes** beats are one attempt line plus GlyphKit's StakesChips.
- * - **Outcome** beats draw no roll here: the roll docks in FrameSurface's
- *   RollStrip above the action bar (KJ playtest 2026-11-28). What the roll
+ * - **Outcome** beats draw no roll here: FrameSurface's RollStrip card
+ *   closes the turn's narration (KJ playtest 2026-11-29). What the roll
  *   cost stays in the reel as consequence lines (#1259): the push line (with
  *   any trauma), then one line per clock it ticked. They keep their
  *   live-region announcement and any collapsed decision line.
@@ -274,8 +274,8 @@ function BeatBody({ beat, pushBonusDice }: { beat: GameFrame; pushBonusDice?: nu
       );
     }
     case "outcome":
-      // The roll docks in FrameSurface's RollStrip above the action bar,
-      // not in the reel (KJ playtest 2026-11-28); what it cost — push,
+      // The roll is FrameSurface's RollStrip card at the bottom of the
+      // turn, not in the reel (KJ playtest 2026-11-29); what it cost — push,
       // trauma, clock ticks — stays here (#1259). The beat still announces
       // through the live region below.
       return beat.resolution ? (

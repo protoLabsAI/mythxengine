@@ -67,20 +67,22 @@ const PUSH_DICE = 1;
 // ------------------------------------------------------------- harness
 
 /**
- * The narration frame holding the outcome beat's reel entry, over the
- * docked RollStrip — the two places the outcome beat shows since #1252.
+ * The narration frame holding the outcome beat's reel entry, closed by the
+ * inline RollStrip card — the two places the outcome beat shows.
  */
 function Harness({ resolution }: { resolution: FrameResolution }) {
   return (
     <div style={{ width: 640 }} className="flex flex-col gap-2 bg-[var(--background)] p-2">
       <Frame variant="default" fillContent className="min-h-[160px]">
-        <ol className="flex flex-col gap-3 font-mono">
-          <li data-beat-kind="outcome" className="flex flex-col gap-2">
-            <ConsequenceLines resolution={resolution} pushBonusDice={PUSH_DICE} />
-          </li>
-        </ol>
+        <div className="flex flex-col gap-3 font-mono">
+          <ol className="flex flex-col gap-3">
+            <li data-beat-kind="outcome" className="flex flex-col gap-2">
+              <ConsequenceLines resolution={resolution} pushBonusDice={PUSH_DICE} />
+            </li>
+          </ol>
+          <RollStrip resolution={resolution} />
+        </div>
       </Frame>
-      <RollStrip resolution={resolution} />
     </div>
   );
 }
