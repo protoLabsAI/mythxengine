@@ -5,7 +5,12 @@
  * scene art standing in for imagegen output.
  */
 
-import type { CharacterSnapshot, FrameAwaiting, GameFrame } from "@mythxengine/types";
+import type {
+  CharacterSnapshot,
+  FrameAwaiting,
+  FrameClockTick,
+  GameFrame,
+} from "@mythxengine/types";
 
 // Mulberry32 — same family as the engine's RNG, keeps art stable.
 function mulberry32(seed: number) {
@@ -574,3 +579,81 @@ export const STREAMING_TEXT =
 
 /** Paused on the push: the panel docks in the action bar, the reel holds still. */
 export const AWAITING_TURN_BEATS: GameFrame[] = STACKED_TURN_BEATS.slice(0, 3);
+
+// ------------------------------------------------ reel consequences (#1259)
+// The outcome-beat consequences RollStrip has no room for: clock ticks
+// (visible, DOOM, hidden) and a push that cost trauma. Each resolution
+// below is the outcome beat its reel line sits under.
+
+/** A visible clock moving 1 → 2 of 6, with its stage narrative. */
+export const CLOCK_TICK_LEAK: FrameClockTick = {
+  clockId: "clock-leak",
+  name: "The Leak Spreads",
+  hidden: false,
+  previousStage: 1,
+  currentStage: 2,
+  totalStages: 6,
+  reachedDoom: false,
+  narrative:
+    "Black water finds the second step. The silt at the bottom of the stair begins to lift and turn.",
+};
+
+/** The same clock filling its last segment. */
+export const CLOCK_TICK_LEAK_DOOM: FrameClockTick = {
+  ...CLOCK_TICK_LEAK,
+  previousStage: 5,
+  currentStage: 6,
+  reachedDoom: true,
+  narrative: "The undercroft floods to the ceiling. The way back up the stair is under water.",
+};
+
+/**
+ * A hidden clock ticking. The stages and narrative are real data the GM
+ * holds; the reel line shows neither.
+ */
+export const CLOCK_TICK_HIDDEN: FrameClockTick = {
+  clockId: "clock-choir",
+  name: "The Drowned Choir Wakes",
+  hidden: true,
+  previousStage: 2,
+  currentStage: 3,
+  totalStages: 8,
+  reachedDoom: false,
+  narrative: "A third voice joins the bell.",
+};
+
+/** Bram's pry lands partial and the leak clock ticks. */
+export const RESOLUTION_LEAK_TICK: NonNullable<GameFrame["resolution"]> = {
+  ...GRATE_RESOLUTION,
+  pushAvailable: false,
+  clocksTicked: [CLOCK_TICK_LEAK],
+};
+
+/** A failure that fills the leak clock. */
+export const RESOLUTION_LEAK_DOOM: NonNullable<GameFrame["resolution"]> = {
+  ...GRATE_RESOLUTION,
+  tier: "failure",
+  summary: "The grate holds; behind it the wall gives way instead.",
+  roll: { natural: 4, total: 7, margin: -7 },
+  pushAvailable: false,
+  clocksTicked: [CLOCK_TICK_LEAK_DOOM],
+};
+
+/** A partial that advances a clock the players can't see. */
+export const RESOLUTION_HIDDEN_TICK: NonNullable<GameFrame["resolution"]> = {
+  ...GRATE_RESOLUTION,
+  pushAvailable: false,
+  clocksTicked: [CLOCK_TICK_HIDDEN],
+};
+
+/** Wren pushes a partial up to success, and the stress tips her into trauma. */
+export const RESOLUTION_PUSHED_TRAUMA: NonNullable<GameFrame["resolution"]> = {
+  ...GRATE_RESOLUTION,
+  tier: "success",
+  summary: "The lock snaps under the second heave, and something in Wren snaps with it.",
+  roll: { natural: 9, total: 15, margin: 1 },
+  gmMoves: [],
+  pushAvailable: false,
+  actorId: "pc-2",
+  pushed: { bonus: 1, stressCost: 2, traumaGained: "Pushed Too Far" },
+};
