@@ -114,7 +114,7 @@ Pipeline:
    stored frame and on the session chat channel, **by frame id**:
    `FRAME_IMAGE_READY` swaps the art in; `FRAME_IMAGE_UNAVAILABLE`
    (unreachable or disabled provider, failed or timed-out generation, no
-   image) settles the slot to `none` and the viewport collapses. After two consecutive
+   image) settles the slot to `none` and the scene band shows its still placeholder. After two consecutive
    failures in a session, its frames ship `none` outright for five minutes instead of
    pulsing for art that won't come. A reload never serves `pending`,
    because a restart can cut a generation off: `/frame` and
@@ -124,10 +124,11 @@ Pipeline:
    Narration never waits on art, and a failed
    generation is never an error.
 5. **Page** — `/frame/[sessionId]` renders `FrameSurface`
-   (`apps/web/src/components/frame/`, layout A "Crawler" — scene art as
-   the hero viewport, party/world column, narration beneath, action bar
-   across the bottom) with ◀▶
-   navigation through `GET .../frame/history` (last 100 frames).
+   (`apps/web/src/components/frame/`, #1291 "scene over chat" — a scene
+   band at 40% height with the minimal SceneHud on the art, or a ~40px
+   plate row when no art is configured; the TurnLog chat log of every held
+   turn beneath, from `GET .../frame/history` (last 100 frames); the action
+   bar across the bottom). There is no turn paging.
 
 The forward plan for the turn itself (a phased, beat-based turn) is
 #863; see [docs/frame-loop-design.md](./docs/frame-loop-design.md) for the

@@ -20,7 +20,7 @@
  * --foreground-primary/--foreground-secondary text, never --foreground-muted
  * (it fails contrast on deadband-grim).
  *
- * Existing components are composed where they exist (RollStrip, DecisionPanel,
+ * Existing components are composed where they exist (OutcomeCard, DecisionPanel,
  * ParserInput, InitialsAvatar, GlyphKit SegmentClock / ScrollArea /
  * PixelHealthBar / PixelSegmentBar); the band, HUD plates and chat log are
  * static comp markup until the new components land.
@@ -36,7 +36,7 @@ import {
   DecisionPanel,
   InitialsAvatar,
   ParserInput,
-  RollStrip,
+  OutcomeCard,
 } from "../../apps/web/src/components/frame";
 import {
   PLAY_CHAT_FIVE_PARTY,
@@ -268,7 +268,7 @@ function TurnGroup({
       <p className="text-[length:var(--typo-body)] leading-relaxed">{turn.prose}</p>
       {turn.resolution && (
         <div className={past ? "opacity-70" : undefined}>
-          <RollStrip resolution={turn.resolution} />
+          <OutcomeCard resolution={turn.resolution} />
         </div>
       )}
       {turn.lead && (

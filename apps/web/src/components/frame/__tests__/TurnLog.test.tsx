@@ -399,3 +399,71 @@ describe("TurnLog decision blocks", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 });
+
+describe("TurnLog image blocks (#1291 M3.3)", () => {
+  const image = (picture: Extract<TurnLogBlock, { kind: "image" }>["picture"]): TurnLogBlock => ({
+    kind: "image",
+    turn: 1,
+    key: "1:image:0",
+    beatId: "f1-b1",
+    picture,
+  });
+  const SUBJECT = "The drowned bell-ringer";
+
+  it("a pending image holds a fixed 4:3 box, at most 280px wide, with no img or text", () => {
+    const { container } = render(
+      <TurnLog blocks={[image({ image: { url: null, status: "pending" }, subject: SUBJECT })]} />
+    );
+    const box = container.querySelector<HTMLElement>('[data-log-image="pending"]');
+    expect(box).not.toBeNull();
+    expect(box?.className).toContain("aspect-[4/3]");
+    expect(box?.className).toContain("max-w-[280px]");
+    expect(box?.className).toContain("border-pixel");
+    expect(box?.querySelector("img")).toBeNull();
+    expect(box?.textContent).toBe("");
+    // The placeholder's pulse runs only when motion is allowed.
+    expect(box?.querySelector(".animate-pulse")).toBeNull();
+    expect(box?.querySelector('[class*="motion-safe:animate-pulse"]')).not.toBeNull();
+  });
+
+  it("a ready image renders an img with alt = subject, in the same box, no caption", () => {
+    const { container } = render(
+      <TurnLog
+        blocks={[
+          image({
+            image: { url: "/media/bell.png", status: "ready", caption: "A caption" },
+            subject: SUBJECT,
+          }),
+        ]}
+      />
+    );
+    const img = screen.getByRole("img", { name: SUBJECT });
+    expect(img).toHaveAttribute("src", "/media/bell.png");
+    expect(img.className).toContain("object-cover");
+    const box = container.querySelector<HTMLElement>('[data-log-image="ready"]');
+    expect(box?.className).toContain("aspect-[4/3]");
+    expect(box?.className).toContain("max-w-[280px]");
+    expect(container.textContent).not.toContain("A caption");
+    expect(container.textContent).not.toContain(SUBJECT);
+  });
+
+  it("a failed image renders nothing", () => {
+    const { container } = render(
+      <TurnLog blocks={[image({ image: { url: null, status: "none" }, subject: SUBJECT })]} />
+    );
+    expect(container.querySelector("[data-log-image]")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector('[data-log-kind="image"]')?.childElementCount ?? 0).toBe(0);
+  });
+
+  it("art that fails to load renders nothing", () => {
+    const { container } = render(
+      <TurnLog
+        blocks={[image({ image: { url: "/media/gone.png", status: "ready" }, subject: SUBJECT })]}
+      />
+    );
+    fireEvent.error(screen.getByRole("img", { name: SUBJECT }));
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("[data-log-image]")).toBeNull();
+  });
+});

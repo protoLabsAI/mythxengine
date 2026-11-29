@@ -157,13 +157,24 @@ export function retryDelayMs(
   return Math.max(0, Math.round(base * scale));
 }
 
+/** Stream parts that frame a call but carry no model output. */
+const NON_OUTPUT_PARTS = new Set([
+  "start",
+  "start-step",
+  "finish-step",
+  "finish",
+  "error",
+  "abort",
+]);
+
 /**
- * True for a stream part that carries model output. Everything before the
- * first such part (stream / step start, an error, an abort) leaves nothing
- * to replay, so the call is still safe to retry.
+ * True for a stream part that carries model output. Framing parts (stream /
+ * step start and finish, an error, an abort) leave nothing to replay, so a
+ * call that saw only those is still safe to retry. The finish parts matter:
+ * the SDK emits them after a mid-stream `error` part, before the loop ends.
  */
 export function isOutputPart(type: string): boolean {
-  return type !== "start" && type !== "start-step" && type !== "error" && type !== "abort";
+  return !NON_OUTPUT_PARTS.has(type);
 }
 
 export interface ProviderRetryInfo {

@@ -1,6 +1,6 @@
 /**
  * Stories for StakesChips — position/effect/test readout ported from
- * the frame surface (BeatReel stakes beats + RollStrip stakes).
+ * the frame surface (BeatReel stakes beats + OutcomeCard stakes).
  */
 
 import type { Meta, StoryObj } from "@storybook/react";

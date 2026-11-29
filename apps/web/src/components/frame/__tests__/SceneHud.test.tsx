@@ -321,3 +321,28 @@ describe("stripMembers", () => {
     expect(hidden).toBe(1);
   });
 });
+
+describe("SceneHud plate row (no art configured)", () => {
+  it("lays the same plates out as one ~40px row, in flow rather than over art", () => {
+    render(
+      <SceneHud variant="row" location="Docks" time={TIME} clocks={[RITUAL]} party={partyOf(2)} />
+    );
+    const row = hud();
+    expect(row.dataset.band).toBe("plates");
+    expect(row.className).toContain("h-10");
+    expect(row.className).not.toContain("absolute");
+    expect(
+      Array.from(row.querySelectorAll("[data-hud]")).map((e) => e.getAttribute("data-hud"))
+    ).toEqual(["location", "party", "clocks"]);
+    // Location and time share one line.
+    expect(plate("location")?.className).not.toContain("flex-col");
+    expect(within(plate("location") as HTMLElement).getByText("Day 3, 22:30")).toBeInTheDocument();
+    expect(members()).toEqual(["m1", "m2"]);
+  });
+
+  it("is the overlay by default", () => {
+    render(<SceneHud location="Docks" time={TIME} clocks={[]} party={partyOf(1)} />);
+    expect(hud().className).toContain("absolute");
+    expect(hud().dataset.band).toBeUndefined();
+  });
+});

@@ -48,16 +48,20 @@ import {
 
 /**
  * Preserve a non-Error stream failure (e.g. a {code, retryAfter} object) in
- * the thrown message instead of collapsing it to "[object Object]".
+ * the thrown message instead of collapsing it to "[object Object]", and keep
+ * the original value as `cause` so GM_PROVIDER_RETRY can still classify it
+ * (Anthropic's mid-stream `{type: "overloaded_error"}` carries only a type).
  */
 function toStreamError(value: unknown): Error {
   if (value instanceof Error) return value;
   if (typeof value === "string") return new Error(value);
+  let message: string;
   try {
-    return new Error(JSON.stringify(value) ?? String(value));
+    message = JSON.stringify(value) ?? String(value);
   } catch {
-    return new Error(String(value));
+    message = String(value);
   }
+  return new Error(message, { cause: value });
 }
 
 function normalizeToolResults(results: readonly unknown[]): HostGMTurnToolResult[] {

@@ -12,6 +12,7 @@ import { createApiSdkGMTurnPort } from "../api-sdk-turn";
 import {
   GM_PROVIDER_RETRY,
   classifyProviderError,
+  isOutputPart,
   parseRetryAfterMs,
   retryDelayMs,
   withProviderRetry,
@@ -93,6 +94,21 @@ describe("GM_PROVIDER_RETRY", () => {
     expect(classifyProviderError(new DOMException("aborted", "AbortError")).retryable).toBe(false);
     expect(classifyProviderError(new Error("Synthetic failure")).retryable).toBe(false);
     expect(classifyProviderError({ code: "rate_limit", retryAfter: 5 }).retryable).toBe(false);
+  });
+
+  it("counts only output parts as streamed, not the framing parts around an error", () => {
+    for (const type of ["start", "start-step", "finish-step", "finish", "error", "abort"]) {
+      expect(isOutputPart(type)).toBe(false);
+    }
+    for (const type of [
+      "text-start",
+      "text-delta",
+      "reasoning-delta",
+      "tool-call",
+      "tool-result",
+    ]) {
+      expect(isOutputPart(type)).toBe(true);
+    }
   });
 
   it("backs off 500ms then 1500ms within the jitter band", () => {
@@ -368,6 +384,42 @@ describe("the GM turn port under GM_PROVIDER_RETRY", () => {
   it("retries a NARRATE 529 before any prose, and records it on frame:narrate", async () => {
     const resolve = scriptedModel([{}]);
     const narrate = scriptedModel([{ throws: apiError(529) }, { text: "The ledger opens." }]);
+    const streamed: string[] = [];
+
+    const result = await runTurn(resolve, narrate, streamed);
+
+    expect(result.narration).toBe("The ledger opens.");
+    expect(streamed.join("")).toBe("The ledger opens.");
+    expect(narrate.doStreamCalls).toHaveLength(2);
+    expect(spanAttributes("frame:narrate")).toMatchObject({
+      "gm.retry_count": 1,
+      "gm.retry_reason": "overloaded",
+    });
+  });
+
+  it("retries a plain-object overloaded stream error part on RESOLVE before any output", async () => {
+    const resolve = scriptedModel([
+      { error: { type: "overloaded_error", message: "Overloaded" } },
+      {},
+    ]);
+    const narrate = scriptedModel([{ text: "The ledger opens." }]);
+
+    const result = await runTurn(resolve, narrate, []);
+
+    expect(result.narration).toBe("The ledger opens.");
+    expect(resolve.doStreamCalls).toHaveLength(2);
+    expect(spanAttributes("frame:resolve")).toMatchObject({
+      "gm.retry_count": 1,
+      "gm.retry_reason": "overloaded",
+    });
+  });
+
+  it("retries a plain-object overloaded stream error part on NARRATE before any prose", async () => {
+    const resolve = scriptedModel([{}]);
+    const narrate = scriptedModel([
+      { error: { type: "overloaded_error", message: "Overloaded" } },
+      { text: "The ledger opens." },
+    ]);
     const streamed: string[] = [];
 
     const result = await runTurn(resolve, narrate, streamed);
