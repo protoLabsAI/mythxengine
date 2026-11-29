@@ -12,6 +12,7 @@ export { BeatReel, type BeatReelProps, type BeatDecisionChoice } from "./BeatRee
 export { ParserInput, type ParserSubmission } from "./ParserInput";
 export { PartyPanel } from "./PartyPanel";
 export { WorldPanel } from "./WorldPanel";
+export { SceneHud, type SceneHudProps } from "./SceneHud";
 export { CombatBand } from "./bands/CombatBand";
 export { DialogueBand } from "./bands/DialogueBand";
 export { ShopBand } from "./bands/ShopBand";

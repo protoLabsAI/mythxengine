@@ -61,10 +61,10 @@ export function revealDuration(filled: number): number {
   );
 }
 
-type RevealPhase = "slide" | "name" | "doom" | "fill" | "settled";
+export type RevealPhase = "slide" | "name" | "doom" | "fill" | "settled";
 
 const PHASE_ORDER: RevealPhase[] = ["slide", "name", "doom", "fill", "settled"];
-const reached = (phase: RevealPhase, step: RevealPhase) =>
+export const reached = (phase: RevealPhase, step: RevealPhase) =>
   PHASE_ORDER.indexOf(phase) >= PHASE_ORDER.indexOf(step);
 
 /** The critical row's marker: the clock has landed, or one stage remains. */
@@ -84,7 +84,7 @@ export function tickDuration(): number {
   return REVEAL_TIMING.segment + REVEAL_TIMING.settle;
 }
 
-type RevealMode = "reveal" | "tick";
+export type RevealMode = "reveal" | "tick";
 
 /**
  * Drive one row through its reveal. `live` is decided once, at mount: a row
@@ -94,8 +94,11 @@ type RevealMode = "reveal" | "tick";
  * `mode: "tick"` is the short variant for a clock that advanced this beat:
  * it opens on the fill phase showing the previous count (`filled - 1`), adds
  * the new segment after one segment step, then holds and settles.
+ *
+ * Shared with SceneHud's clocks plate (#1291), so the panel and the HUD stage
+ * the same set piece on the same timings.
  */
-function useRevealPhase(filled: number, live: boolean, mode: RevealMode = "reveal") {
+export function useRevealPhase(filled: number, live: boolean, mode: RevealMode = "reveal") {
   const startShown = mode === "tick" ? Math.max(0, filled - 1) : 0;
   const startPhase: RevealPhase = mode === "tick" ? "fill" : "slide";
   const [running, setRunning] = React.useState(live);
