@@ -278,11 +278,6 @@ function createCacheTally() {
 type CacheTally = ReturnType<typeof createCacheTally>;
 
 /**
- * NARRATE's closing instruction, appended after the RESOLVE transcript. The
- * prose rules live here, not in the RESOLVE system prompt: RESOLVE is asked
- * for tool calls only, and this call is the only player-facing text.
- */
-/**
  * Tools that only read state, so an identical repeat within one RESOLVE is
  * answered from the earlier result instead of running again (#1291 E2).
  * Explicit allowlist: a tool absent here always runs. State-changing tools
@@ -338,8 +333,14 @@ function isUnreusableResult(output: unknown): boolean {
   );
 }
 
-/** JSON with object keys sorted, so key order never defeats deep equality. */
-function canonicalJson(value: unknown): string {
+/**
+ * JSON with object keys sorted, so key order never defeats deep equality.
+ * NaN, Infinity and -0 serialize as `JSON.stringify` does (null, null and 0);
+ * that is acceptable because tool inputs are parsed JSON.
+ *
+ * @internal Exported for tests.
+ */
+export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
   if (value !== null && typeof value === "object") {
     const entries = Object.entries(value)
@@ -429,6 +430,11 @@ function withRepeatCallGuard(
   };
 }
 
+/**
+ * NARRATE's closing instruction, appended after the RESOLVE transcript. The
+ * prose rules live here, not in the RESOLVE system prompt: RESOLVE is asked
+ * for tool calls only, and this call is the only player-facing text.
+ */
 export const NARRATE_PROMPT =
   "Write the narration beat for what just happened: 2–5 sentences of pure " +
   "prose, second person, present tense. Narrate the results above as they " +
