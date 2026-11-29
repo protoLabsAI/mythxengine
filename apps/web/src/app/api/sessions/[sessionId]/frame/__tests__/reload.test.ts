@@ -111,7 +111,7 @@ async function storeFrame(frame: GameFrame): Promise<void> {
 
 /** One executor turn: decide the slot, store the frame, then start. */
 async function playTurn(frame: GameFrame): Promise<void> {
-  const request = requestArt(frame);
+  const request = await requestArt(frame);
   expect(frame.image.status).toBe("pending");
   await storeFrame(frame);
   request?.start();
@@ -206,7 +206,7 @@ describe("reloading before scene art settled", () => {
     // gone: the app quit while art was generating. Nothing will ever
     // resolve this slot.
     const stranded = frameAt(1);
-    requestArt(stranded);
+    await requestArt(stranded);
     expect(stranded.image.status).toBe("pending");
     await storeFrame(stranded);
     // A later turn moves it into the past, where the player pages back to it.
