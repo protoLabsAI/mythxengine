@@ -74,7 +74,7 @@ export interface TurnLogProps {
   /**
    * Answers the live decision block. Without it the live block is not
    * answerable and renders as its settled line (the page withholds it while
-   * paging history or recovering a turn).
+   * recovering a turn).
    */
   onDecide?: (decisionId: string, choice: BeatDecisionChoice) => void;
   /** What the live decision panel needs besides its block. */

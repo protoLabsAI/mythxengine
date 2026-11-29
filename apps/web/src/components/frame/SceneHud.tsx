@@ -295,7 +295,7 @@ export interface SceneHudProps {
   tickedClockIds?: string[];
   /**
    * Stage the reveal / tick set pieces — true only on the live beat.
-   * History paging and read-only past turns pass false and clocks show settled.
+   * Pass false to show the clocks settled at once.
    */
   animateReveal?: boolean;
   /**
@@ -322,7 +322,7 @@ export function SceneHud({
   const revealed = new Set(revealedClockIds);
   const ticked = new Set(tickedClockIds);
   const shownClocks = hudClocks(clocks, new Set([...revealed, ...ticked]));
-  // Survives frame changes within this HUD, so paging back to the live
+  // Survives frame changes within this HUD, so a re-render of the live
   // frame does not replay a set piece the player already watched.
   const played = React.useRef(new Set<string>()).current;
   const clocksPlate = (

@@ -95,7 +95,7 @@ export async function POST(
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Invalid request body", details: parsed.error.format() },
-      { status: 400 }
+      { status: 400, headers: NO_STORE }
     );
   }
 
@@ -107,7 +107,7 @@ export async function POST(
   try {
     const initialSession = await getSessionManager().get(sessionId);
     if (!initialSession) {
-      return NextResponse.json({ error: "Session not found" }, { status: 404 });
+      return NextResponse.json({ error: "Session not found" }, { status: 404, headers: NO_STORE });
     }
 
     // A retry of a known request goes straight to the ledger, which replays

@@ -9,8 +9,8 @@
  * in-panel set piece on the live beat: the row slides in, shows its name,
  * then its doom line, fills its segments one at a time inside a `--warning`
  * pixel border, and settles. No modal, no "revealed" chip. With reduced
- * motion, or when the frame is shown without its live beat (history paging,
- * a read-only past turn), the row renders settled at once. Narration never
+ * motion, or when the frame is shown without its live beat
+ * (`animateReveal` false), the row renders settled at once. Narration never
  * waits on it — the reveal runs on its own timers inside this panel.
  *
  * A visible clock that ticked this beat (`tickedClockIds`, from the focused
@@ -412,8 +412,8 @@ export function WorldPanel({
    */
   tickedClockIds?: string[];
   /**
-   * Stage the reveal set piece — true only on the live beat. History paging
-   * and read-only past turns pass false and the revealed rows show settled.
+   * Stage the reveal set piece — true only on the live beat. Pass false to
+   * show the revealed rows settled at once.
    */
   animateReveal?: boolean;
   className?: string;
@@ -422,7 +422,7 @@ export function WorldPanel({
   const animate = animateReveal && !reduceMotion;
   const revealed = new Set(revealedClockIds);
   const ticked = new Set(tickedClockIds);
-  // Survives frame changes within this panel, so paging back to the live
+  // Survives frame changes within this panel, so a re-render of the live
   // frame does not replay a reveal the player already watched.
   const played = React.useRef(new Set<string>()).current;
 
