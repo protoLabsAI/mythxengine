@@ -16,7 +16,12 @@
 import React from "react";
 import { render, screen, cleanup, act, fireEvent, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { FrameResolution, FrameStressCosts, GameFrame } from "@mythxengine/types";
+import type {
+  FrameAwaiting,
+  FrameResolution,
+  FrameStressCosts,
+  GameFrame,
+} from "@mythxengine/types";
 import { FrameSurface, STREAM_IDLE_MS } from "../FrameSurface";
 
 /** The default rules' stress costs, as projection stamps them. */
@@ -531,6 +536,30 @@ describe("FrameSurface — decisions and locks", () => {
     expect(log().closest("[inert]")).toBeNull();
     expect(log().tabIndex).toBe(0);
     expect(container.querySelectorAll("[inert]")).toHaveLength(0);
+  });
+
+  it("draws no settled line for the open decision it docks; an answered one keeps its line", () => {
+    const push: FrameAwaiting = {
+      kind: "push",
+      decisionId: "d-push",
+      actorId: "char-1",
+      bonusDice: 1,
+      stressCost: 2,
+      bestReachableTier: "success",
+      bestReachOdds: 0.5,
+      traumaCertain: false,
+    };
+    const open: GameFrame = { ...baseFrame, awaiting: push };
+    const { container, rerender } = render(
+      <FrameSurface frame={open} decision={<div data-testid="decision">Push yourself?</div>} />
+    );
+    expect(screen.getByTestId("decision")).toBeDefined();
+    expect(container.querySelector("[data-decision-line]")).toBeNull();
+    expect(screen.queryByText("Accepted the roll")).toBeNull();
+
+    // Undocked (answered, or not offered here): the log draws the line.
+    rerender(<FrameSurface frame={open} />);
+    expect(container.querySelector("[data-decision-line]")).not.toBeNull();
   });
 
   it("pins combat targeting above the input, outside the log, and locks it during a decision", () => {

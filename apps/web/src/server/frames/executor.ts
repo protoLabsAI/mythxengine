@@ -68,8 +68,9 @@ import {
   type OnSessionStartRanResult,
 } from "../../lib/lifecycle/on-session-start";
 import { buildGameSnapshot } from "../game-loop/sync";
+import type { WorldContentPack } from "@mythxengine/worlds";
 import { getWorldSummary } from "../world-summary";
-import { buildGMTurnPromptInputs } from "../gm-turn/prompt-inputs";
+import { buildGMTurnPromptInputs, formatTurnFacts } from "../gm-turn/prompt-inputs";
 import { startTrainingTurn, type TrainingTurnHandle } from "../gm-turn/training-events";
 import { createApiSdkGMTurnPort, logBookkeepFailure } from "../gm-turn/api-sdk-turn";
 import { BOOKKEEPING_TOOLS, buildBookkeepPrompt, isBookkeepingTool } from "../gm-turn/bookkeep";
@@ -848,10 +849,24 @@ async function frameSystemPrompt({
   // did not know the party's own names; docs/frame-loop-audit.md §1 rows
   // 5-8. Sharing the call is what keeps the two transports from drifting
   // apart again.
-  const promptInputs = await buildGMTurnPromptInputs(
+  // The pack feeds the current location's facts (#1291 S2). The manager
+  // caches parsed packs by revision, so this is not a re-parse per turn.
+  let worldPack: WorldContentPack | null = null;
+  if (worldPackId) {
+    try {
+      worldPack = (await ctx.worldPacks.get(worldPackId)) as WorldContentPack | null;
+    } catch {
+      // No location facts — the GM can still look the location up.
+    }
+  }
+  const { actorSheet, sceneFacts, ...promptInputs } = await buildGMTurnPromptInputs(
     sessionId,
-    session as unknown as Record<string, unknown>
+    session as unknown as Record<string, unknown>,
+    { worldPack }
   );
+  // Actor sheet + location facts, so RESOLVE needn't spend steps on
+  // get_character / quick_research. Turn-varying: per-turn block only.
+  const turnFactsBlock = formatTurnFacts({ actorSheet, sceneFacts });
 
   const { staticPart, dynamicPart } = await buildSystemPromptParts({
     sessionId,
@@ -924,11 +939,11 @@ async function frameSystemPrompt({
   // pinned slab plus the frame-turn instructions — both fixed for the
   // session, so the transport puts the Anthropic cache breakpoint there and
   // every later turn reuses that prefix. `perTurn` is the state/history
-  // snapshot plus the "now" block, which changes each turn and is never
-  // cached. They must NOT be concatenated into one block, or the whole
+  // snapshot plus the "now" block and the turn facts (actor sheet, current
+  // location), which change each turn and are never cached. They must NOT be concatenated into one block, or the whole
   // thing would change every turn and cache nothing.
   const stableSystem = `${staticPart}\n\n${frameInstruction}`;
-  const perTurnSystem = [dynamicPart, nowBlock].filter(Boolean).join("\n\n");
+  const perTurnSystem = [dynamicPart, nowBlock, turnFactsBlock].filter(Boolean).join("\n\n");
   // The whole prompt the model actually sees, for the training corpus.
   const fullSystemPrompt = perTurnSystem ? `${stableSystem}\n\n${perTurnSystem}` : stableSystem;
 

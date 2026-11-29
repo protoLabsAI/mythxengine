@@ -59,7 +59,10 @@ vi.mock("../../../lib/ai-provider", async () => {
 vi.mock("@mythxengine/agents/system-prompt", () => ({
   buildSystemPromptParts: async () => ({ staticPart: "Fixture GM", dynamicPart: "" }),
 }));
-vi.mock("../../gm-turn/prompt-inputs", () => ({ buildGMTurnPromptInputs: async () => ({}) }));
+vi.mock("../../gm-turn/prompt-inputs", () => ({
+  buildGMTurnPromptInputs: async () => ({}),
+  formatTurnFacts: () => "",
+}));
 vi.mock("../scene-art", () => ({ requestSceneArt: vi.fn(), prefetchSceneArt: vi.fn() }));
 vi.mock("../../eventBus", async (original) => ({
   ...(await original<typeof import("../../eventBus")>()),

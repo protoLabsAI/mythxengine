@@ -3,14 +3,22 @@
  * TurnLog (#1291 M1.2): blocks render in order, one group per turn, past
  * groups dimmed; a streaming delta re-renders no settled row; the outcome
  * row is the roll card (trait, roll, needed, success/fail — no
- * position/effect); bumping submitSignal jumps to the bottom.
+ * position/effect); bumping submitSignal jumps to the bottom. Decision
+ * blocks (#1291 M2.1a): only the live one is answerable — the DecisionPanel
+ * inline, Tab trapped, safe initial focus, scrolled into view on mount —
+ * and every other is one settled line with no button.
  */
 import React from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { GameFrameSchema, type GameFrame } from "@mythxengine/types";
-import { TURN_LOG_PAST, TURN_LOG_RENDERERS, TurnLog } from "../TurnLog";
+import {
+  GameFrameSchema,
+  type CharacterSnapshot,
+  type FrameAwaiting,
+  type GameFrame,
+} from "@mythxengine/types";
+import { TURN_LOG_PAST, TURN_LOG_RENDERERS, TurnLog, type TurnLogDecisionState } from "../TurnLog";
 import { toLogBlocks, type TurnLogBlock } from "../turn-log";
 
 afterEach(() => {
@@ -157,5 +165,237 @@ describe("TurnLog", () => {
     expect(el.scrollTop).toBe(0);
     rerender(<TurnLog blocks={BLOCKS} submitSignal={1} />);
     expect(el.scrollTop).toBe(height - viewport);
+  });
+});
+
+const ACTOR: CharacterSnapshot = {
+  id: "char-1",
+  name: "Marlowe",
+  hp: 7,
+  maxHp: 7,
+  conditions: [],
+  isPlayer: true,
+  stress: { current: 3, max: 9 },
+};
+const DECISION_STATE: TurnLogDecisionState = { party: [ACTOR] };
+
+const STAKES: FrameAwaiting = {
+  kind: "stakes_confirm",
+  decisionId: "d-stakes",
+  actorId: "char-1",
+  attempt: "Climb the bell tower",
+  stakes: { position: "risky", effect: "standard", ability: "GRIT" },
+  traumaCertain: false,
+};
+const PUSH: FrameAwaiting = {
+  kind: "push",
+  decisionId: "d-push",
+  actorId: "char-1",
+  bonusDice: 1,
+  stressCost: 2,
+  bestReachableTier: "success",
+  bestReachOdds: 0.5,
+  traumaCertain: false,
+};
+const RESIST: FrameAwaiting = {
+  kind: "resist",
+  decisionId: "d-resist",
+  actorId: "char-1",
+  severity: "severe",
+  stressMin: 1,
+  stressMax: 3,
+  traumaCertain: false,
+};
+const BARGAIN: FrameAwaiting = {
+  kind: "bargain",
+  decisionId: "d-bargain",
+  actorId: "char-1",
+  offer: "The door opens, but the guards hear it.",
+  cost: { stress: 1 },
+};
+
+function decision(awaiting: FrameAwaiting, live: boolean, turn = 1, index = 0): TurnLogBlock {
+  return { kind: "decision", turn, key: `${turn}:decision:${index}`, awaiting, live };
+}
+
+function renderLog(
+  blocks: TurnLogBlock[],
+  extra: Partial<React.ComponentProps<typeof TurnLog>> = {}
+) {
+  const onDecide = vi.fn();
+  const utils = render(
+    <>
+      <button>Behind the log</button>
+      <TurnLog blocks={blocks} onDecide={onDecide} decision={DECISION_STATE} {...extra} />
+    </>
+  );
+  return { ...utils, onDecide };
+}
+
+describe("TurnLog decision blocks", () => {
+  const scrollIntoView = vi.fn();
+  beforeEach(() => {
+    scrollIntoView.mockReset();
+    // jsdom has no layout, so no scrollIntoView.
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      writable: true,
+      value: scrollIntoView,
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it("a live decision renders its buttons and traps Tab inside it", () => {
+    renderLog([decision(PUSH, true)]);
+    const commit = screen.getByRole("button", { name: "Push · 2 stress" });
+    const decline = screen.getByRole("button", { name: "Accept" });
+    // The safe choice takes initial focus.
+    expect(decline).toHaveFocus();
+
+    decline.focus();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Tab" });
+    expect(commit).toHaveFocus();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Tab", shiftKey: true });
+    expect(decline).toHaveFocus();
+
+    // Neither the page behind nor the log's own scroll container gets Tab.
+    screen.getByRole("button", { name: "Behind the log" }).focus();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Tab" });
+    expect(commit).toHaveFocus();
+  });
+
+  it.each([
+    [STAKES, "Climb the bell tower", "Roll", "Rethink", "Roll"],
+    [PUSH, "Push yourself?", "Push · 2 stress", "Accept", "Accept"],
+    [RESIST, "Resist the hook?", "Resist", "Take the hit", "Take the hit"],
+    [BARGAIN, "Take the bargain?", "Take it", "Refuse", "Refuse"],
+  ] as const)(
+    "a live %#th decision keeps the panel's heading, labels and initial focus",
+    (awaiting, heading, commit, decline, focused) => {
+      renderLog([decision(awaiting, true)]);
+      expect(screen.getByRole("region", { name: heading })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: commit })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: decline })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: focused })).toHaveFocus();
+    }
+  );
+
+  it("focuses Rethink when the roll is certain to break the actor", () => {
+    renderLog([decision({ ...STAKES, traumaCertain: true }, true)]);
+    expect(screen.getByRole("button", { name: "Rethink" })).toHaveFocus();
+  });
+
+  it("answers by decision id; Escape does nothing", () => {
+    const { onDecide } = renderLog([decision(STAKES, true)]);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Roll" }), { key: "Escape" });
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Roll" }));
+    expect(onDecide).toHaveBeenLastCalledWith("d-stakes", "commit");
+    fireEvent.click(screen.getByRole("button", { name: "Rethink" }));
+    expect(onDecide).toHaveBeenLastCalledWith("d-stakes", "decline");
+  });
+
+  it("passes submitting and error through to the panel", () => {
+    const { rerender } = renderLog([decision(PUSH, true)], {
+      decision: { ...DECISION_STATE, submitting: true },
+    });
+    expect(screen.getByRole("button", { name: "Accept" })).toBeDisabled();
+    rerender(
+      <TurnLog
+        blocks={[decision(PUSH, true)]}
+        onDecide={vi.fn()}
+        decision={{ ...DECISION_STATE, error: "The GM didn't answer." }}
+      />
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("The GM didn't answer.");
+  });
+
+  it("scrolls the live block into view on mount, nearest edge", () => {
+    renderLog([decision(PUSH, true)]);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.calls[0]?.[0]).toMatchObject({ block: "nearest" });
+    const target = scrollIntoView.mock.contexts[0] as HTMLElement;
+    expect(target.querySelector('[data-decision="push"]')).not.toBeNull();
+  });
+
+  it("does not smooth-scroll under reduced motion", () => {
+    // jsdom has no matchMedia; stub one that prefers reduced motion.
+    vi.stubGlobal(
+      "matchMedia",
+      (query: string) =>
+        ({
+          matches: query.includes("prefers-reduced-motion"),
+          media: query,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+        }) as MediaQueryList
+    );
+    renderLog([decision(PUSH, true)]);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", behavior: "auto" });
+  });
+
+  it("a non-live decision is one line with no button, and nothing focusable", () => {
+    const { container } = renderLog([decision(RESIST, false)], {
+      choices: { "d-resist": "commit" },
+    });
+    const row = container.querySelector<HTMLElement>('[data-log-kind="decision"]');
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).queryAllByRole("button")).toHaveLength(0);
+    expect(row?.querySelectorAll("[data-decision-line]")).toHaveLength(1);
+    expect(row).toHaveTextContent("Resisted · severe · 1–3 stress");
+    expect(row?.querySelector("[tabindex], button, a, input")).toBeNull();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("only the live block is answerable when an earlier decision sits above it", () => {
+    renderLog([decision(BARGAIN, false, 1), decision(PUSH, true, 2)], {
+      choices: { "d-bargain": "decline" },
+    });
+    expect(screen.getByText("Refused the bargain")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /push|accept/i })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /take it|refuse/i })).toBeNull();
+  });
+
+  it("a settled stakes confirm reads as its attempt line", () => {
+    const { container } = renderLog([decision(STAKES, false)]);
+    const row = container.querySelector<HTMLElement>('[data-log-kind="decision"]');
+    expect(row).toHaveTextContent("Climb the bell tower");
+    expect(within(row as HTMLElement).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("a taken push draws no decision line — the consequence row says it", () => {
+    const blocks: TurnLogBlock[] = [
+      decision(PUSH, false),
+      {
+        kind: "consequence",
+        turn: 1,
+        key: "1:consequence:0",
+        beatId: "b1",
+        pushed: { bonus: 4, stressCost: 2 },
+        pushBonusDice: 1,
+        clocksTicked: [],
+      },
+    ];
+    const { container } = renderLog(blocks);
+    expect(container.querySelector("[data-decision-line]")).toBeNull();
+  });
+
+  it("without onDecide (or without its actor) the live block falls back to its line", () => {
+    const { container, rerender } = render(
+      <TurnLog blocks={[decision(RESIST, true)]} decision={DECISION_STATE} />
+    );
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(container.querySelector("[data-decision-line]")).toHaveTextContent("Resist · severe");
+    rerender(
+      <TurnLog blocks={[decision(RESIST, true)]} onDecide={vi.fn()} decision={{ party: [] }} />
+    );
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 });

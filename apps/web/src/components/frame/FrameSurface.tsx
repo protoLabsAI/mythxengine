@@ -348,6 +348,13 @@ export function FrameSurface({
     [logFrames, pendingPlayerLine]
   );
   const liveKeys = useLiveKeys(blocks, !readOnly, instantNarration, streamingText ?? "");
+  // The docked decision IS the turn's open decision: the log must not also
+  // draw it as a settled line (an unanswered push would read "Accepted the
+  // roll"). Earlier, answered decisions keep their lines.
+  const logBlocks = React.useMemo(
+    () => (showDecision ? blocks.filter((b) => !(b.kind === "decision" && b.live)) : blocks),
+    [blocks, showDecision]
+  );
 
   // Art is configured once anything the surface has held carried it. Sticky:
   // a pending slot that settles to `none` is patched in place, and must not
@@ -459,7 +466,7 @@ export function FrameSurface({
       )}
 
       <TurnLog
-        blocks={blocks}
+        blocks={logBlocks}
         streamingText={streaming ? streamingText : undefined}
         liveKeys={liveKeys}
         submitSignal={submitSignal}

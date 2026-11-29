@@ -3,17 +3,18 @@
  * shell for every in-turn choice of the phased turn (#863 Phase 1):
  * confirm the stakes, push, resist, take a bargain.
  *
- * The panel is docked in the action-bar slot, not a modal (KJ decision 1,
- * #863, 2026-11-26), so each story renders it at the action bar's width
- * inside the 1024×768 play box: the bar spans the full surface minus the
- * frame padding.
+ * The panel is answered inline in the chat log (#1291 M2.1a): TurnLog's
+ * `decision` renderer draws it for the one live decision block, with its
+ * focus trap and safe initial focus, and scrolls it into view. Each story
+ * renders it inside TurnLog under a settled turn — an earlier decision
+ * collapsed to its line — at the log column's width in the 1024×768 box.
  */
 
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { expect, within } from "storybook/test";
 import type { CharacterSnapshot, FrameAwaiting, OutcomeTier } from "@mythxengine/types";
-import { DecisionPanel } from "../../apps/web/src/components/frame";
+import { TurnLog, type TurnLogBlock } from "../../apps/web/src/components/frame";
 import {
   AWAITING_BARGAIN,
   AWAITING_PUSH,
@@ -26,6 +27,25 @@ import {
   DECISION_ACTOR,
   DECISION_ACTOR_FRAYED,
 } from "./fixtures";
+
+/** The settled turn above the live decision: a line, prose, a refused bargain. */
+const HISTORY: TurnLogBlock[] = [
+  { kind: "player", turn: 1, key: "1:player:0", text: "Bribe the gate warden" },
+  {
+    kind: "prose",
+    turn: 1,
+    key: "1:prose:0",
+    beatId: "story-b1",
+    text: "The warden weighs the coin, then your face, and names a steeper price.",
+  },
+  {
+    kind: "decision",
+    turn: 1,
+    key: "1:decision:0",
+    awaiting: { ...AWAITING_BARGAIN, decisionId: "story-settled-bargain" },
+    live: false,
+  },
+];
 
 function Harness({
   awaiting,
@@ -40,20 +60,28 @@ function Harness({
   submitting?: boolean;
   error?: string;
 }) {
+  const blocks: TurnLogBlock[] = [
+    ...HISTORY,
+    {
+      kind: "decision",
+      turn: 2,
+      key: "2:decision:0",
+      awaiting: { ...awaiting, actorId: actor.id },
+      live: true,
+    },
+  ];
   return (
-    // 1024×768 play box; the action bar sits at the bottom, full width.
+    // 1024×768 play box; the log column sits under the scene, beside the party.
     <div
       style={{ width: 1024, height: 768 }}
       className="flex flex-col justify-end border border-[var(--foreground-muted)]/30 bg-[var(--background)] p-2"
     >
-      <DecisionPanel
-        awaiting={awaiting}
-        actor={actor}
-        currentTier={currentTier}
-        submitting={submitting}
-        error={error}
-        onCommit={() => console.log("[story] commit", awaiting.decisionId)}
-        onDecline={() => console.log("[story] decline", awaiting.decisionId)}
+      <TurnLog
+        blocks={blocks}
+        choices={{ "story-settled-bargain": "decline" }}
+        decision={{ party: [actor], currentTier, submitting, error }}
+        onDecide={(decisionId, choice) => console.log("[story]", choice, decisionId)}
+        className="max-h-[420px] w-[680px]"
       />
     </div>
   );
@@ -73,6 +101,9 @@ export const Stakes: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("button", { name: "Roll" })).toHaveFocus();
     await expect(canvas.getByRole("button", { name: "Rethink" })).toBeInTheDocument();
+    // The earlier decision is one settled line, with no buttons of its own.
+    await expect(canvas.getByText("Refused the bargain")).toBeInTheDocument();
+    await expect(canvas.getAllByRole("button")).toHaveLength(2);
   },
 };
 
