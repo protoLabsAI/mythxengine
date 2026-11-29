@@ -70,12 +70,15 @@ import { startTrainingTurn, type TrainingTurnHandle } from "../gm-turn/training-
 import { createApiSdkGMTurnPort, logBookkeepFailure } from "../gm-turn/api-sdk-turn";
 import { BOOKKEEPING_TOOLS, buildBookkeepPrompt, isBookkeepingTool } from "../gm-turn/bookkeep";
 import type {
+  HostGMHoldCandidate,
   HostGMTurnMessage,
   HostGMTurnPort,
   HostGMTurnStep,
   HostGMTurnToolExecutor,
 } from "../gm-turn/host-turn";
+import { HELD_TOOL_RESULT } from "../gm-turn/host-turn";
 import { awaitingFor, decisionKindOf } from "./decide";
+import { buildStakesAwaiting, rollActorOf, stakesGateOf, type StakesConfirmPolicy } from "./stakes";
 import { FRAME_REPLAY_WINDOW } from "./memory";
 import { projectGameFrame } from "./project";
 import { requestSceneArt } from "./scene-art";
@@ -85,6 +88,7 @@ import {
   frameChatChannel,
   type FrameBeatCommittedPayload,
   type FrameNarrationDeltaPayload,
+  type FrameStakesBeatPayload,
   type FrameTurnFinishedPayload,
   type FrameTurnStartedPayload,
 } from "./stream-events";
@@ -120,6 +124,20 @@ export interface FrameTurnOptions {
    * turn route turns it on together with the decision route that resumes it.
    */
   pauseForDecisions?: boolean;
+  /**
+   * Stakes confirm (#577 S4): when the player's input was unstaked and
+   * RESOLVE's first roll matches this policy, hold that roll unexecuted and
+   * save the turn as a STAKES `worldState.pendingTurn` ("Roll or Rethink?").
+   * Absent: nothing is held. The route sets it per request (default
+   * "desperate", player-adjustable) once the decision route can answer a
+   * stakes pause.
+   */
+  stakesConfirm?: StakesConfirmPolicy;
+  /**
+   * The input came with stakes — a suggested action whose chip showed them,
+   * so its click was the confirm. A staked input never pauses at STAKES.
+   */
+  staked?: boolean;
 }
 
 /** What resuming a paused turn needs beyond the turn's own options. */
@@ -192,6 +210,16 @@ function resistableOf(
 /** A tool result as worldState.pendingTurn keeps it: the output, verbatim. */
 function pendingToolResultOf(result: ToolResultLike): PendingTurn["toolResults"][number] {
   return { toolName: result.toolName, output: result.output ?? result.result };
+}
+
+/** The stub a held (or post-hold) call returned to the model: it never ran. */
+function isHeldStub(output: unknown): boolean {
+  return (
+    typeof output === "object" &&
+    output !== null &&
+    Object.keys(output).length === 1 &&
+    (output as { held?: unknown }).held === HELD_TOOL_RESULT.held
+  );
 }
 
 function resultsOf(steps: HostGMTurnStep[]): ToolResultLike[] {
@@ -1215,6 +1243,7 @@ export async function runFrameTurn(
     // runInContext activates the chat:turn span for the duration of the turn,
     // so the port's frame:resolve / frame:model_step / frame:tool / frame:narrate
     // child spans parent to it instead of starting new root traces.
+    const stakesPolicy = options.stakesConfirm;
     const turnResult = await turnSpan.runInContext(() =>
       turnPort.run({
         system: { stable: stableSystem, perTurn: perTurnSystem },
@@ -1231,6 +1260,29 @@ export async function runFrameTurn(
           toolNames: BOOKKEEPING_TOOLS,
           prompt: buildBookkeepPrompt({ positionEffect: fitd.positionEffect }),
         },
+        ...(stakesPolicy
+          ? {
+              // STAKES: hold the first unstaked roll the policy matches.
+              holdToolCall: (call: HostGMHoldCandidate) => {
+                const gate = stakesGateOf({
+                  toolName: call.toolName,
+                  input: call.input,
+                  priorToolNames: call.priorToolNames,
+                  policy: stakesPolicy,
+                  staked: options.staked === true,
+                  positionEffect: fitd.positionEffect,
+                });
+                if (gate === "pass") return false;
+                // Only a party member's roll is the player's to confirm.
+                if (!rollActorOf(call.toolName, call.input, liveParty ?? [])) return false;
+                if (gate === "skipped") {
+                  turnSpan?.span.setAttributes({ "frame.stakes_skipped": true });
+                  return false;
+                }
+                return true;
+              },
+            }
+          : {}),
         ...(options.pauseForDecisions
           ? {
               // DECIDE: the turn's last roll offers a push or resist.
@@ -1299,6 +1351,94 @@ export async function runFrameTurn(
     // source).
     if (openingSceneCard?.imageUrl && frame.image.status !== "ready") {
       frame.image = { url: openingSceneCard.imageUrl, status: "ready" };
+    }
+
+    if (turnResult.paused && turnResult.held) {
+      // ── STAKES: pause before the roll (#577 S4) ─────────────────────
+      // RESOLVE held its first roll unexecuted and stopped; NARRATE and
+      // BOOKKEEP did not run. The turn is saved as worldState.pendingTurn
+      // with the call verbatim, and its one beat is the stakes card the
+      // player answers: Roll runs `held`, Rethink drops the pause. Nothing
+      // before the roll changed state (the gate only holds after read-only
+      // tools), so frameTurn does not move.
+      const held = turnResult.held;
+      const awaiting = buildStakesAwaiting(
+        held,
+        rollActorOf(held.toolName, held.input, frame.party),
+        input.text
+      );
+      frame.narration = "";
+      const stakesBeat: GameFrame = {
+        ...frame,
+        id: `${frame.id}-stakes`,
+        image: { ...frame.image },
+        narration: "",
+        beatKind: "stakes",
+        awaiting,
+      };
+      const { beats } = FrameTurnBeatsSchema.parse({ turn, beats: [stakesBeat] });
+      const pendingTurn = PendingTurnSchema.parse({
+        turn,
+        phase: "stakes",
+        requestId,
+        awaiting,
+        held: { toolCallId: held.toolCallId, toolName: held.toolName, input: held.input },
+        beats,
+        // What actually ran: the held call and any after it only got the stub.
+        toolResults: results
+          .filter((r) => !isHeldStub(r.output ?? r.result))
+          .map(pendingToolResultOf),
+        ...(framingContext
+          ? {
+              opening: {
+                framingContext,
+                ...(openingSceneCard?.imageUrl ? { imageUrl: openingSceneCard.imageUrl } : {}),
+              },
+            }
+          : {}),
+      });
+
+      commitSpan = turnSpan.runInContext(() =>
+        startChildSpan("frame:commit", { "frame.phase": "STAKES" })
+      );
+      await ctx.sessions.mutate(sessionId, (current) => {
+        current.worldState = { ...(current.worldState ?? {}), pendingTurn };
+      });
+      endChildSpan(commitSpan, "ok");
+      commitSpan = null;
+      // Any outcome beat (none: the held call is the turn's first roll),
+      // then the stakes beat itself.
+      publishRemainingBeats(resolutions);
+      publishStreamEvent<FrameStakesBeatPayload>(FrameStreamEventTypes.STAKES_BEAT, {
+        requestId,
+        turnToken,
+        turn,
+        beat: beats[0],
+      });
+
+      publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
+        requestId,
+        turnToken,
+        turn,
+        status: "ok",
+      });
+      trainingTurn?.finish({
+        outcome,
+        finishReason,
+        stepCount: steps.length,
+        stepCap: FRAME_GM_STEP_CAP,
+        toolsUsed,
+      });
+      turnSpan.span.setAttributes({
+        "chat.steps": steps.length,
+        "chat.finish_reason": finishReason,
+        "chat.tools_used": toolsUsed.join(",") || "(none)",
+        "chat.turn_outcome": outcome,
+        "frame.paused": awaiting.kind,
+        "frame.ms_to_frame": Math.round(performance.now() - turnStartedAt),
+      });
+      endChatTurnSpan(turnSpan.span, "ok");
+      return { frame: beats[0], beats };
     }
 
     if (turnResult.paused) {
@@ -1553,7 +1693,9 @@ export async function resumePendingTurn(
   // A STAKES pause holds its roll unexecuted (#577 S4): there is no outcome
   // to narrate until the held call runs, so only a DECIDE pause resumes here.
   if (paused.phase !== "decide") {
-    throw new Error(`Turn ${paused.turn} is paused at ${paused.phase}; only a DECIDE pause narrates`);
+    throw new Error(
+      `Turn ${paused.turn} is paused at ${paused.phase}; only a DECIDE pause narrates`
+    );
   }
   const { turn } = paused;
 

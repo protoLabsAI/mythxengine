@@ -18,13 +18,14 @@
  * erased at build time.
  */
 
-import type { FrameResolution } from "@mythxengine/types";
+import type { FrameResolution, GameFrame } from "@mythxengine/types";
 
 export const FrameStreamEventTypes = {
   TURN_QUEUED: "FRAME_TURN_QUEUED",
   TURN_STARTED: "FRAME_TURN_STARTED",
   NARRATION_DELTA: "FRAME_NARRATION_DELTA",
   BEAT_COMMITTED: "FRAME_BEAT_COMMITTED",
+  STAKES_BEAT: "FRAME_STAKES_BEAT",
   TURN_FINISHED: "FRAME_TURN_FINISHED",
   IMAGE_READY: "FRAME_IMAGE_READY",
   IMAGE_UNAVAILABLE: "FRAME_IMAGE_UNAVAILABLE",
@@ -74,6 +75,19 @@ export interface FrameBeatCommittedPayload {
    */
   index: number;
   resolution: FrameResolution;
+}
+
+/**
+ * The turn paused at STAKES (#577 S4): its first roll is held for a
+ * "Roll or Rethink?" confirm. `beat` is the stakes beat (beatKind
+ * "stakes", carrying the stakes_confirm `awaiting`), the same one the POST
+ * returns and `worldState.pendingTurn` keeps.
+ */
+export interface FrameStakesBeatPayload {
+  requestId: string;
+  turnToken: string;
+  turn: number;
+  beat: GameFrame;
 }
 
 export interface FrameTurnFinishedPayload {
@@ -161,6 +175,19 @@ export function isFrameBeatCommittedPayload(p: unknown): p is FrameBeatCommitted
     typeof (p as FrameBeatCommittedPayload).index === "number" &&
     typeof (p as FrameBeatCommittedPayload).resolution === "object" &&
     (p as FrameBeatCommittedPayload).resolution !== null
+  );
+}
+
+export function isFrameStakesBeatPayload(p: unknown): p is FrameStakesBeatPayload {
+  return (
+    typeof p === "object" &&
+    p !== null &&
+    typeof (p as FrameStakesBeatPayload).requestId === "string" &&
+    typeof (p as FrameStakesBeatPayload).turnToken === "string" &&
+    typeof (p as FrameStakesBeatPayload).turn === "number" &&
+    typeof (p as FrameStakesBeatPayload).beat === "object" &&
+    (p as FrameStakesBeatPayload).beat !== null &&
+    (p as FrameStakesBeatPayload).beat.beatKind === "stakes"
   );
 }
 

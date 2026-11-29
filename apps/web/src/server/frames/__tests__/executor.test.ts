@@ -93,7 +93,7 @@ const { requestSceneArt } = await import("../scene-art");
 const { projectGameFrame } = await import("../project");
 const { endCombatTool, startSituationClockTool, revealClockTool } =
   await import("@mythxengine/tools");
-const { isFrameBeatCommittedPayload } = await import("../stream-events");
+const { isFrameBeatCommittedPayload, isFrameStakesBeatPayload } = await import("../stream-events");
 const { silentModel } = await import("./helpers/bookkeep-model");
 
 type StreamPart =
@@ -1951,5 +1951,215 @@ describe("runFrameTurn stamps the leads this turn revealed (#580)", () => {
 
     const reloaded = await projectGameFrame(sessionId);
     expect(reloaded?.leadsRevealed).toEqual([]);
+  });
+});
+
+describe("STAKES: an unstaked roll pauses before the dice (#577 S4)", () => {
+  function events(type: string) {
+    return fixture.publish.mock.calls.map(([, event]) => event).filter((e) => e.type === type);
+  }
+  const desperateRoll = () => ({
+    sessionId,
+    characterId: "hero",
+    ability: "WIT",
+    difficulty: "hard",
+    position: "desperate",
+  });
+
+  it("a port that holds: pendingTurn phase stakes with `held`, one stakes beat, frameTurn unchanged, no NARRATE", async () => {
+    const narrate = vi.fn();
+    const bookkeep = vi.fn();
+    const input = desperateRoll();
+    const turnPort: HostGMTurnPort = {
+      transport: "native",
+      async run(request: HostGMTurnRequest) {
+        // A lookup passes; the first desperate roll after it is held.
+        expect(
+          request.holdToolCall?.({ toolName: "quick_research", input: {}, priorToolNames: [] })
+        ).toBe(false);
+        expect(
+          request.holdToolCall?.({
+            toolName: "roll_test",
+            input,
+            priorToolNames: ["quick_research"],
+          })
+        ).toBe(true);
+        const steps: HostGMTurnStep[] = [
+          {
+            text: "",
+            toolCalls: [
+              { toolCallId: "look-1", toolName: "quick_research" },
+              { toolCallId: "roll-1", toolName: "roll_test", input },
+            ],
+            toolResults: [
+              { toolCallId: "look-1", toolName: "quick_research", output: { found: true } },
+              { toolCallId: "roll-1", toolName: "roll_test", output: { held: true } },
+            ],
+          },
+        ];
+        return {
+          steps,
+          narration: "",
+          finishReason: "tool-calls",
+          outcome: "ok",
+          toolsUsed: ["quick_research", "roll_test"],
+          paused: true,
+          held: { toolCallId: "roll-1", toolName: "roll_test", input },
+        };
+      },
+      narrate,
+      bookkeep,
+    };
+
+    const { frame, beats } = await runFrameTurn(
+      sessionId,
+      { text: "Leap the chasm" },
+      { turnPort, stakesConfirm: "desperate", staked: false, pauseForDecisions: true }
+    );
+
+    expect(beats).toHaveLength(1);
+    expect(frame).toEqual(beats[0]);
+    expect(frame.beatKind).toBe("stakes");
+    expect(frame.narration).toBe("");
+    expect(frame.awaiting).toMatchObject({
+      kind: "stakes_confirm",
+      actorId: "hero",
+      attempt: "Leap the chasm",
+      stakes: { position: "desperate", effect: "standard", ability: "WIT", difficulty: "DC 16" },
+      testLabel: "WIT · DC 16",
+      traumaCertain: false,
+    });
+
+    const world = stored().worldState;
+    const pending = PendingTurnSchema.parse(world.pendingTurn);
+    expect(pending.phase).toBe("stakes");
+    if (pending.phase !== "stakes") throw new Error("unreachable");
+    expect(pending.held).toEqual({ toolCallId: "roll-1", toolName: "roll_test", input });
+    expect(pending.awaiting).toEqual(frame.awaiting);
+    expect(pending.beats).toEqual(beats);
+    // Only what ran: the held call's stub is not a result.
+    expect(pending.toolResults).toEqual([{ toolName: "quick_research", output: { found: true } }]);
+    // The turn is not over: no counter move, no history entry.
+    expect(world.frameTurn).toBeUndefined();
+    expect(world.lastFrame).toBeUndefined();
+    expect(world.frameHistory).toBeUndefined();
+
+    const stakesEvents = events("FRAME_STAKES_BEAT");
+    expect(stakesEvents).toHaveLength(1);
+    expect(isFrameStakesBeatPayload(stakesEvents[0].payload)).toBe(true);
+    expect(stakesEvents[0].payload.beat).toEqual(frame);
+    expect(events("FRAME_BEAT_COMMITTED")).toHaveLength(0);
+    expect(events("FRAME_NARRATION_DELTA")).toHaveLength(0);
+    expect(events("FRAME_TURN_FINISHED").at(-1)?.payload).toMatchObject({ status: "ok" });
+    expect(narrate).not.toHaveBeenCalled();
+    expect(bookkeep).not.toHaveBeenCalled();
+    expect(fixture.attributes).toHaveBeenCalledWith(
+      expect.objectContaining({ "frame.paused": "stakes_confirm" })
+    );
+  });
+
+  it("offers no hold to the port without a stakes policy", async () => {
+    let offered: unknown = "unset";
+    const turnPort: HostGMTurnPort = {
+      transport: "native",
+      async run(request) {
+        offered = request.holdToolCall;
+        return {
+          steps: [],
+          narration: "Quiet.",
+          finishReason: "stop",
+          outcome: "ok",
+          toolsUsed: [],
+        };
+      },
+    };
+    await runFrameTurn(sessionId, { text: "Wait" }, { turnPort });
+    expect(offered).toBeUndefined();
+  });
+
+  it("never holds an enemy's attack: only a party member's roll is the player's", async () => {
+    let hold: boolean | undefined;
+    const turnPort: HostGMTurnPort = {
+      transport: "native",
+      async run(request) {
+        hold = request.holdToolCall?.({
+          toolName: "attack",
+          input: { sessionId, attackerId: "ghoul", defenderId: "hero", position: "desperate" },
+          priorToolNames: [],
+        });
+        return {
+          steps: [],
+          narration: "Quiet.",
+          finishReason: "stop",
+          outcome: "ok",
+          toolsUsed: [],
+        };
+      },
+    };
+    await runFrameTurn(sessionId, { text: "Brace" }, { turnPort, stakesConfirm: "always" });
+    expect(hold).toBe(false);
+  });
+
+  it("with the real SDK: the desperate roll never runs and RESOLVE stops on it", async () => {
+    const model = scriptedModel([{ call: { name: "roll_test", input: desperateRoll() } }]);
+    const { frame } = await runFrameTurn(
+      sessionId,
+      { text: "Leap the chasm" },
+      { stakesConfirm: "desperate" }
+    );
+
+    expect(model.doStreamCalls).toHaveLength(1);
+    expect(frame.beatKind).toBe("stakes");
+    const pending = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+    expect(pending.phase).toBe("stakes");
+    expect(pending.toolResults).toEqual([]);
+    // The dice never rolled: the session's RNG did not move.
+    expect(stored().rng).toEqual({ seed: 1, cursor: 0 });
+    expect(stored().worldState.frameTurn).toBeUndefined();
+  });
+
+  it("with the real SDK: a staked input rolls straight through", async () => {
+    scriptedModel([{ call: { name: "roll_test", input: desperateRoll() } }, {}]);
+    scriptedNarrateModel([{ text: "You leap." }]);
+    const { frame } = await runFrameTurn(
+      sessionId,
+      { text: "Leap the chasm" },
+      { stakesConfirm: "always", staked: true }
+    );
+    expect(frame.beatKind).toBe("narration");
+    expect(frame.resolution).toBeDefined();
+    expect(stored().worldState.pendingTurn).toBeUndefined();
+  });
+
+  it("with the real SDK: a state-changing tool before the roll means no hold, and the span says so", async () => {
+    scriptedModel([
+      {
+        call: {
+          name: "apply_condition",
+          input: {
+            sessionId,
+            characterId: "hero",
+            condition: {
+              id: "winded",
+              name: "Winded",
+              description: "Short of breath",
+              duration: 1,
+            },
+          },
+        },
+      },
+      { call: { name: "roll_test", input: desperateRoll() } },
+      {},
+    ]);
+    scriptedNarrateModel([{ text: "Too late to turn back; you leap." }]);
+    const { frame } = await runFrameTurn(
+      sessionId,
+      { text: "Catch my breath, then leap the chasm" },
+      { stakesConfirm: "desperate" }
+    );
+    expect(frame.beatKind).toBe("narration");
+    expect(frame.resolution).toBeDefined();
+    expect(stored().worldState.pendingTurn).toBeUndefined();
+    expect(fixture.attributes).toHaveBeenCalledWith({ "frame.stakes_skipped": true });
   });
 });

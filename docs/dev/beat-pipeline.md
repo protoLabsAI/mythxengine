@@ -57,8 +57,23 @@ card br-197).
    for tool calls and no prose. NARRATE is a call with no tools that streams prose against the
    final results. This removes the prose/tool interleave that #726 patched. Each phase gets a
    span (`frame.phase`), extending the existing `frame:commit` span attribute.
-6. **Stakes confirm comes last.** It needs an INTENT call before any roll. It's the only slice
-   that adds a model call, so it ships after the latency of the others is measured.
+6. **Stakes confirm intercepts RESOLVE's first roll, with no INTENT call.** The port offers every
+   RESOLVE tool call to the host before it runs (`holdToolCall`). The executor holds the first
+   `roll_test` or `attack` when all of these are true: the world has position and effect
+   (`fitd.positionEffect`), the player's input was unstaked (free text, or a chip without
+   stakes), the roller is a party member, the per-request policy matches the call's `position`
+   (default `risky`), and every tool before it was a read-only lookup (`READ_ONLY_TOOLS` in
+   `apps/web/src/server/frames/stakes.ts`). The policy `stakesConfirm` is one of three values:
+   `"desperate"` holds desperate rolls, `"always"` holds any unstaked roll, and `"off"` never
+   holds. A staked suggestion never pauses: clicking the button is the confirm. If a
+   state-changing tool ran first, the roll goes ahead and the turn span records
+   `frame.stakes_skipped=true`, because Rethink cannot undo that change. A held call never
+   executes: there's no ledger row and the RNG doesn't move. RESOLVE stops after the step that
+   held it. The turn saves `worldState.pendingTurn` with phase `"stakes"`, the call verbatim
+   (`held`), and one stakes beat (`beatKind: "stakes"`, carrying the `stakes_confirm`
+   `awaiting`), which goes out as `FRAME_STAKES_BEAT`. `frameTurn` doesn't advance. Roll runs
+   `held` and the turn continues; Rethink clears the pause and commits nothing. No model call is
+   added.
 
 ## Slices
 
@@ -67,7 +82,7 @@ card br-197).
 | S1 | Every roll becomes an outcome beat, published live and committed as `beats[]`; `turnBeats` storage; history route returns beats | Each roll's card as it happens, every roll in a multi-roll turn |
 | S2 | RESOLVE and NARRATE as separate port calls with phase prompts and spans | Prose streams after the dice, never interleaved |
 | S3 | `pendingTurn`, the decision route, push and resist as DECIDE; delete the push route | Push and resist inside the turn, surviving reload |
-| S4 | INTENT and stakes confirm, behind the client policy prop | Roll or Rethink before the dice |
+| S4 | Stakes confirm: RESOLVE's first unstaked roll held, behind the per-request `stakesConfirm` policy | Roll or Rethink before the dice |
 
 Each slice is measured with `pnpm frame:drive` against the #873 baseline before the next one
 starts. The client wiring (`BeatReel`, `DecisionPanel`) lands after KJ reviews the comps.
