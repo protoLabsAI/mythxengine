@@ -327,3 +327,43 @@ describe("toLogBlocks scene cards (#1291 M2.2)", () => {
     expect(blocks.map((b) => b.kind)).toEqual(["player", "prose", "decision"]);
   });
 });
+
+describe("toLogBlocks combat cards (#1291 M2.3)", () => {
+  const enemy = (id: string, hp: number) => ({ id, name: id, hp, maxHp: 8 });
+  const combatFrame = (turn: number, enemies: ReturnType<typeof enemy>[]) =>
+    frame({
+      id: `c${turn}`,
+      turn,
+      playerInput: "Fight",
+      narration: "Steel rings.",
+      sceneType: "combat",
+      combat: { round: turn, enemies, initiative: [] },
+      awaiting: RESIST,
+    });
+
+  it("orders prose → combat card → decision", () => {
+    const blocks = toLogBlocks([combatFrame(1, [enemy("a", 8)])]);
+    expect(blocks.map((b) => b.kind)).toEqual(["player", "prose", "combat", "decision"]);
+    for (const block of blocks) expect(TurnLogBlockSchema.safeParse(block).success).toBe(true);
+  });
+
+  it("carries each enemy's HP change since the previous combat card", () => {
+    const blocks = toLogBlocks([
+      combatFrame(1, [enemy("a", 8), enemy("b", 8)]),
+      combatFrame(2, [enemy("a", 3), enemy("b", 8), enemy("c", 5)]),
+      combatFrame(3, [enemy("a", 5), enemy("b", 0), enemy("c", 5)]),
+    ]);
+    const combats = blocks.filter((b) => b.kind === "combat");
+    expect(combats.map((b) => b.hpChanges)).toEqual([{}, { a: -5 }, { a: 2, b: -8 }]);
+  });
+
+  it("starts a fresh fight with no HP changes after a turn out of combat", () => {
+    const blocks = toLogBlocks([
+      combatFrame(1, [enemy("a", 8)]),
+      frame({ id: "q", turn: 2, playerInput: "Breathe", narration: "Quiet." }),
+      combatFrame(3, [enemy("a", 4)]),
+    ]);
+    const combats = blocks.filter((b) => b.kind === "combat");
+    expect(combats.map((b) => b.hpChanges)).toEqual([{}, {}]);
+  });
+});

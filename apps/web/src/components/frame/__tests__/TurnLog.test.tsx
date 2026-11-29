@@ -614,3 +614,73 @@ describe("TurnLog scene cards (#1291 M2.2)", () => {
     expect(kinds(container, 3)).toEqual(["player", "prose", "rest", "decision"]);
   });
 });
+
+describe("TurnLog combat cards (#1291 M2.3)", () => {
+  const enemy = (hp: number) => ({
+    id: "enf",
+    name: "Enforcer",
+    hp,
+    maxHp: 6,
+    tier: "standard",
+    conditions: hp < 6 ? ["bleeding"] : [],
+    portraitUrl: null,
+  });
+  const combatTurn = (turn: number, hp: number, activeId: string) =>
+    frame({
+      id: `c${turn}`,
+      turn,
+      playerInput: turn === 1 ? "Draw steel" : "Strike again",
+      narration: `Round ${turn} rings out.`,
+      sceneType: "combat",
+      combat: {
+        round: turn,
+        enemies: [enemy(hp)],
+        initiative: [
+          { id: "pc-1", name: "Kez", isEnemy: false, active: activeId === "pc-1" },
+          { id: "enf", name: "Enforcer", isEnemy: true, active: activeId === "enf" },
+        ],
+      },
+      awaiting: {
+        kind: "resist",
+        decisionId: `dec-${turn}`,
+        actorId: "pc-1",
+        severity: "2 harm",
+        stressMin: 1,
+        stressMax: 2,
+        traumaCertain: false,
+      },
+    });
+
+  it("renders a combat frame as a read-only card after the prose, before the decision", () => {
+    const { container } = render(<TurnLog blocks={toLogBlocks([combatTurn(1, 6, "pc-1")])} />);
+    const kinds = Array.from(
+      container.querySelectorAll<HTMLElement>("section[data-turn='1'] [data-log-kind]")
+    ).map((li) => li.dataset.logKind);
+    expect(kinds).toEqual(["player", "prose", "combat", "decision"]);
+
+    const card = container.querySelector<HTMLElement>("[data-log-card='combat']")!;
+    expect(card).not.toBeNull();
+    expect(within(card).getByText("Round 1")).toBeInTheDocument();
+    // Who is acting: the active initiative slot.
+    expect(within(card).getByText("Kez")).toHaveAttribute("aria-current", "true");
+    expect(within(card).getByText("6/6 HP")).toBeInTheDocument();
+    // Read-only: no targeting, nothing to click.
+    expect(card.querySelector("button")).toBeNull();
+  });
+
+  it("shows each enemy's HP change since the previous combat card", () => {
+    const { container } = render(
+      <TurnLog blocks={toLogBlocks([combatTurn(1, 6, "pc-1"), combatTurn(2, 2, "enf")])} />
+    );
+    const cards = container.querySelectorAll<HTMLElement>("[data-log-card='combat']");
+    expect(cards).toHaveLength(2);
+    expect(cards[0]!.querySelector("[data-hp-delta]")).toBeNull();
+    const second = cards[1]!;
+    expect(within(second).getByText("2/6 HP")).toBeInTheDocument();
+    expect(within(second).getByText("-4")).toHaveAttribute("data-hp-delta", "-4");
+    expect(within(second).getByText("bleeding")).toBeInTheDocument();
+    expect(within(second).getByText("Enforcer", { selector: "[aria-current]" })).toBeDefined();
+    // The newest card is as read-only as the old one.
+    expect(second.querySelector("button")).toBeNull();
+  });
+});

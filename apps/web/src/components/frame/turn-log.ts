@@ -5,7 +5,7 @@
  * typed log blocks the chat log renders one row each: the player's line, the
  * turn's beats (prose, outcome, consequence, image — in BeatReel's order), the leads
  * it revealed, its scene cards (dialogue, shop, rest — after the prose), its
- * combat band, and the decision it ended on.
+ * combat card, and the decision it ended on.
  *
  * View code, not a wire contract: it lives in apps/web, never in
  * packages/types. The input frames were already validated at the boundary,
@@ -14,7 +14,7 @@
  *
  * Each `GameFrame` is one beat (as BeatReel takes them); consecutive frames
  * sharing a `turn` are one turn. A turn's beats are spreads of its frame, so
- * the end-of-turn data — bands — is read from the turn's last beat, and
+ * the end-of-turn data — scene and combat cards — is read from the turn's last beat, and
  * leads are collected across its beats once per lead id.
  */
 
@@ -29,6 +29,7 @@ import {
   FrameResolutionSchema,
   FrameRestSchema,
   FrameShopSchema,
+  type FrameCombat,
   type GameFrame,
 } from "@mythxengine/types";
 
@@ -75,7 +76,19 @@ export const TurnLogBlockSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("dialogue"), ...base, dialogue: FrameDialogueSchema }).strict(),
   z.object({ kind: z.literal("shop"), ...base, shop: FrameShopSchema }).strict(),
   z.object({ kind: z.literal("rest"), ...base, rest: FrameRestSchema }).strict(),
-  z.object({ kind: z.literal("combat"), ...base, combat: FrameCombatSchema }).strict(),
+  /**
+   * The turn's combat state (#1291 M2.3). `hpChanges` is each enemy's HP
+   * change since the previous combat card, keyed by enemy id; an enemy with
+   * no earlier card, or whose HP held, has no entry.
+   */
+  z
+    .object({
+      kind: z.literal("combat"),
+      ...base,
+      combat: FrameCombatSchema,
+      hpChanges: z.record(z.string(), z.number().int()),
+    })
+    .strict(),
 ]);
 export type TurnLogBlock = z.infer<typeof TurnLogBlockSchema>;
 export type TurnLogBlockKind = TurnLogBlock["kind"];
@@ -146,8 +159,24 @@ function beatBlocks(
   }
 }
 
-/** The blocks one turn draws: player, beats, leads, bands, decision. */
-function turnBlocks(beats: readonly GameFrame[], isLastTurn: boolean): Unkeyed<TurnLogBlock>[] {
+/** Each enemy's HP change from `prev` to `next`, by id; unchanged and new enemies are left out. */
+function hpChangesSince(prev: FrameCombat | undefined, next: FrameCombat): Record<string, number> {
+  const changes: Record<string, number> = {};
+  if (!prev) return changes;
+  const before = new Map(prev.enemies.map((e) => [e.id, e.hp]));
+  for (const enemy of next.enemies) {
+    const hp = before.get(enemy.id);
+    if (hp !== undefined && hp !== enemy.hp) changes[enemy.id] = enemy.hp - hp;
+  }
+  return changes;
+}
+
+/** The blocks one turn draws: player, beats, leads, cards, decision. */
+function turnBlocks(
+  beats: readonly GameFrame[],
+  isLastTurn: boolean,
+  prevCombat: FrameCombat | undefined
+): Unkeyed<TurnLogBlock>[] {
   const blocks: Unkeyed<TurnLogBlock>[] = [];
   const last = beats.at(-1);
   if (!last) return blocks;
@@ -179,7 +208,13 @@ function turnBlocks(beats: readonly GameFrame[], isLastTurn: boolean): Unkeyed<T
   }
   if (last.sceneType === "shop" && last.shop) blocks.push({ kind: "shop", shop: last.shop });
   if (last.sceneType === "rest" && last.rest) blocks.push({ kind: "rest", rest: last.rest });
-  if (last.combat) blocks.push({ kind: "combat", combat: last.combat });
+  if (last.combat) {
+    blocks.push({
+      kind: "combat",
+      combat: last.combat,
+      hpChanges: hpChangesSince(prevCombat, last.combat),
+    });
+  }
 
   if (last.awaiting) blocks.push({ kind: "decision", awaiting: last.awaiting, live: isLastTurn });
   return blocks;
@@ -203,9 +238,13 @@ export function toLogBlocks(
   };
 
   const turns = groupTurns(frames);
+  // The previous combat card's state, for each card's HP changes. A turn
+  // without combat ends the fight: the next fight's first card has no deltas.
+  let prevCombat: FrameCombat | undefined;
   turns.forEach((beats, t) => {
     const turn = beats[0]?.turn ?? 0;
-    for (const block of turnBlocks(beats, t === turns.length - 1)) stamp(turn, block);
+    for (const block of turnBlocks(beats, t === turns.length - 1, prevCombat)) stamp(turn, block);
+    prevCombat = beats.at(-1)?.combat;
   });
 
   const pending = opts.pendingPlayerLine?.trim();

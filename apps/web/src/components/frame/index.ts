@@ -6,14 +6,13 @@
 
 export { FrameSurface, type FrameSurfaceProps } from "./FrameSurface";
 export { OutcomeCard } from "./OutcomeCard";
-export { PushOverlay, type PushOverlayProps } from "./PushOverlay";
 export { DecisionPanel, type DecisionPanelProps } from "./DecisionPanel";
 export { BeatReel, type BeatReelProps, type BeatDecisionChoice } from "./BeatReel";
 export { ParserInput, type ParserSubmission } from "./ParserInput";
 export { PartyPanel } from "./PartyPanel";
 export { WorldPanel } from "./WorldPanel";
 export { SceneHud, type SceneHudProps } from "./SceneHud";
-export { CombatBand } from "./bands/CombatBand";
+export { CombatBand, CombatRoundCard } from "./bands/CombatBand";
 export { DialogueBand } from "./bands/DialogueBand";
 export { ShopBand } from "./bands/ShopBand";
 export { RestBand } from "./bands/RestBand";

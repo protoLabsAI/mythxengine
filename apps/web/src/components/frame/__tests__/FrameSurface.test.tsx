@@ -581,20 +581,37 @@ describe("FrameSurface — decisions and locks", () => {
     expect(container.querySelector("[data-decision-line]")).not.toBeNull();
   });
 
-  it("pins combat targeting above the input, outside the log, and locks it during a decision", () => {
+  const targetButton = () => screen.getByRole("button", { name: /Enforcer/ });
+
+  it("pins combat targeting directly above the input, outside the log, and locks it during a decision", () => {
     const onTargetEnemy = vi.fn();
-    const { rerender } = render(<FrameSurface frame={combat} onTargetEnemy={onTargetEnemy} />);
-    const target = screen.getByText("Enforcer").closest("button")!;
+    const { container, rerender } = render(
+      <FrameSurface
+        frame={{ ...combat, hints: ["Watch the door"] }}
+        onTargetEnemy={onTargetEnemy}
+      />
+    );
+    const target = targetButton();
     expect(target.closest('[role="log"]')).toBeNull();
+    const targeting = container.querySelector("[data-combat-targeting]")!;
+    expect(targeting.parentElement?.hasAttribute("data-action-bar")).toBe(true);
+    // Directly above the input: the next thing after the targeting row holds it.
     expect(
-      target.compareDocumentPosition(screen.getByPlaceholderText(/pick a target/)) &
+      targeting.nextElementSibling?.contains(screen.getByPlaceholderText(/pick a target/))
+    ).toBe(true);
+    // The hints dock above the action bar, never between targeting and input.
+    expect(
+      screen.getByText(/Watch the door/).compareDocumentPosition(targeting) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+    fireEvent.click(target);
+    expect(onTargetEnemy).toHaveBeenCalledWith("enf");
+    onTargetEnemy.mockClear();
 
     rerender(
       <FrameSurface frame={combat} onTargetEnemy={onTargetEnemy} decision={<div>Push?</div>} />
     );
-    const locked = screen.getByText("Enforcer").closest("button")!;
+    const locked = targetButton();
     expect(locked).toHaveProperty("disabled", true);
     fireEvent.click(locked);
     expect(onTargetEnemy).not.toHaveBeenCalled();
@@ -622,9 +639,42 @@ describe("FrameSurface — decisions and locks", () => {
     expect(onSelectRestOption).not.toHaveBeenCalled();
   });
 
-  it("hides scene bands while prose streams in", () => {
-    render(<FrameSurface frame={combat} busy streamingText="The enforcer lunges" />);
-    expect(screen.queryByText("Enforcer")).toBeNull();
+  it("hides combat targeting while prose streams in", () => {
+    const { container } = render(
+      <FrameSurface frame={combat} busy streamingText="The enforcer lunges" />
+    );
+    expect(container.querySelector("[data-combat-targeting]")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Enforcer/ })).toBeNull();
+  });
+
+  it("draws the turn's combat state as a read-only card in the log, not under the scene", () => {
+    const combatWithArt: GameFrame = { ...combat, image: withArt.image };
+    const { container } = render(<FrameSurface frame={combatWithArt} />);
+    expect(sceneBand(container)).not.toBeNull();
+    const card = within(log()).getByText("Enforcer").closest("[data-log-card='combat']")!;
+    expect(card).not.toBeNull();
+    expect(card.querySelector("button")).toBeNull();
+    expect(
+      sceneBand(container)?.querySelector("[data-combat-targets], [data-combat-initiative]")
+    ).toBeNull();
+  });
+
+  it("offers targeting only while the live turn is in combat", () => {
+    // Combat in an earlier turn of the log, the live frame out of it: the
+    // card stays in history, the targeting row is gone.
+    const earlier: GameFrame = { ...combat, id: "f-combat", turn: 1 };
+    const live: GameFrame = { ...baseFrame, id: "f-after", turn: 2, narration: "Quiet again." };
+    const { container, rerender } = render(<FrameSurface frame={live} frames={[earlier, live]} />);
+    expect(container.querySelector("[data-combat-targeting]")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Enforcer/ })).toBeNull();
+    expect(within(log()).getByText("Enforcer")).toBeDefined();
+
+    // A combat payload on a frame whose scene is not combat: no targeting.
+    rerender(<FrameSurface frame={{ ...combat, sceneType: "exploration" }} />);
+    expect(container.querySelector("[data-combat-targeting]")).toBeNull();
+
+    rerender(<FrameSurface frame={combat} />);
+    expect(container.querySelector("[data-combat-targeting]")).not.toBeNull();
   });
 
   it("never draws a viewing strip: the input or the decision always holds the action bar", () => {
