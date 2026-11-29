@@ -17,6 +17,9 @@ export type ShowPictureKind = z.infer<typeof ShowPictureKindSchema>;
 
 export const ShowPictureInputSchema = z
   .object({
+    // Every frame-turn dispatch stamps the turn's session id onto the input
+    // (guarded-tool-dispatch.ts), so a strict schema has to name it.
+    sessionId: z.string().optional().describe("Session ID"),
     subject: z
       .string()
       .min(1)

@@ -93,6 +93,20 @@ function mergeFrames(older: GameFrame[], newer: GameFrame[]): GameFrame[] {
 function settleArt(frame: GameFrame, outcomes: ReadonlyMap<string, GameFrame["image"]>): GameFrame {
   const image = outcomes.get(frame.id);
   if (!image) return frame;
+  // An image beat's own id addresses its picture (#1291); the scene slot it
+  // shares with the turn settles under the narration beat's id.
+  // A `none` (also the page's own timeout) settles whichever slot still waits.
+  if (frame.picture) {
+    if (image.status === "ready") return { ...frame, picture: { ...frame.picture, image } };
+    const pictureWaits = frame.picture.image.status === "pending";
+    const sceneWaits = frame.image.status === "pending";
+    if (!pictureWaits && !sceneWaits) return frame;
+    return {
+      ...frame,
+      ...(sceneWaits ? { image } : {}),
+      picture: pictureWaits ? { ...frame.picture, image } : frame.picture,
+    };
+  }
   if (image.status === "none" && frame.image.status !== "pending") return frame;
   return { ...frame, image };
 }
@@ -437,7 +451,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     // `settleBeatsArt` looks up in `artOutcomesRef`).
     const pending = new Set<string>();
     const collect = (f: GameFrame) => {
-      if (f.image.status === "pending") pending.add(f.id);
+      if (f.image.status === "pending" || f.picture?.image.status === "pending") pending.add(f.id);
     };
     history.forEach(collect);
     if (frame) collect(frame);
