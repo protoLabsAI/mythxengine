@@ -31,6 +31,17 @@ export type HoldableRollTool = "roll_test" | "attack";
 const ROLL_TOOLS: ReadonlySet<string> = new Set<HoldableRollTool>(["roll_test", "attack"]);
 
 /**
+ * The skills each holdable tool's gate requires. The turn only holds a call
+ * its gate allows (api-sdk-turn), so these were loaded when it was held;
+ * loaded skills live in the turn's memory, not the pause, and Roll admits
+ * them again to run the held call.
+ */
+export const HELD_TOOL_SKILLS: Readonly<Record<HoldableRollTool, readonly string[]>> = {
+  roll_test: [],
+  attack: ["combat-runner"],
+};
+
+/**
  * Tools that only read state. A roll preceded by anything else may follow a
  * change the player already saw happen (time passed, a clock ticked, an
  * item moved), and Rethink cannot take that back — so such a roll is not

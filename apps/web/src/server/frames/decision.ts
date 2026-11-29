@@ -49,6 +49,7 @@ import { dispatchSharedTool, type DispatchableSharedTool } from "../../lib/guard
 import type { HostGMTurnToolExecutor } from "../gm-turn/host-turn";
 import { assertFrameDecision, FrameRequestError, type FrameDecisionChoice } from "./admission";
 import { continuePendingTurn, resumePendingTurn, type ResumePendingTurnOptions } from "./executor";
+import { HELD_TOOL_SKILLS } from "./stakes";
 import type { FrameTurnResult } from "./turn-result";
 
 export interface FrameDecisionInput {
@@ -195,7 +196,16 @@ async function rollHeldCall(
     const toolInput = heldInputOf(pending);
     // One call per decision: a retried request reuses its recorded result.
     const toolCallId = `stakes-${decisionId}`;
-    const execute = () => dispatchSharedTool(tool, toolInput, ctx);
+    // The turn held this call only once its gate passed, skill included;
+    // admit that skill here, for this one dispatch.
+    const rollCtx: ToolContext = {
+      ...ctx,
+      loadedSkills: new Set([
+        ...(ctx.loadedSkills ?? []),
+        ...HELD_TOOL_SKILLS[pending.held.toolName],
+      ]),
+    };
+    const execute = () => dispatchSharedTool(tool, toolInput, rollCtx);
     const output = options.executeTool
       ? await options.executeTool({ toolCallId, tool, input: toolInput, execute })
       : await execute();

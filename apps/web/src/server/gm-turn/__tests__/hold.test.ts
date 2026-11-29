@@ -246,6 +246,69 @@ describe("holdToolCall", () => {
     expect(result.held?.toolName).toBe("roll_test");
   });
 
+  it("does not hold a call its gate refuses: it runs, and the corrected retry is held", async () => {
+    // The skill gate attack has: refused until the context admits a skill.
+    const loadedSkills = new Set<string>();
+    const gatedHandler = vi.fn(async () => ({ hit: true }));
+    const gatedTool: DispatchableSharedTool = {
+      name: "attack",
+      description: "Fixture gated roll",
+      inputSchema: z.object({ attackerId: z.string() }),
+      handler: gatedHandler,
+      gate: (_input, ctx) =>
+        ctx.loadedSkills?.has("combat-runner")
+          ? { allow: true }
+          : { allow: false, reason: "Load the combat-runner skill first." },
+    };
+    const loadTool: DispatchableSharedTool = {
+      name: "load_skill",
+      description: "Fixture skill load",
+      inputSchema: z.object({ name: z.string() }),
+      handler: async (input) => {
+        loadedSkills.add((input as { name: string }).name);
+        return { loaded: true };
+      },
+    };
+    const resolve = scriptedModel([
+      { calls: [{ id: "call-a1", name: "attack", input: { attackerId: "rook" } }] },
+      { calls: [{ id: "call-load", name: "load_skill", input: { name: "combat-runner" } }] },
+      { calls: [{ id: "call-a2", name: "attack", input: { attackerId: "rook" } }] },
+    ]);
+    const executeTool = vi.fn<NonNullable<HostGMTurnRequest["executeTool"]>>((call) =>
+      call.execute()
+    );
+    const candidates: HostGMHoldCandidate[] = [];
+    const holdToolCall = (call: HostGMHoldCandidate): boolean => {
+      candidates.push(call);
+      return call.toolName === "attack";
+    };
+
+    const result = await createApiSdkGMTurnPort({ resolve, narrate: scriptedModel([]) }).run(
+      baseRequest({
+        tools: [gatedTool, loadTool],
+        resolveActiveToolNames: () => ["attack", "load_skill"],
+        toolContext: { sessionId: "session-owned", loadedSkills } as ToolContext,
+        executeTool,
+        holdToolCall,
+      })
+    );
+
+    // The refused attack ran (and was denied); the retry was held unexecuted.
+    expect(executeTool.mock.calls.map(([call]) => call.toolCallId)).toEqual([
+      "call-a1",
+      "call-load",
+    ]);
+    expect(gatedHandler).not.toHaveBeenCalled();
+    expect(result.steps[0].toolResults[0].output).toEqual({
+      status: "denied",
+      reason: "Load the combat-runner skill first.",
+    });
+    // The denied attack changed nothing, so it is no prior tool.
+    expect(candidates.at(-1)?.priorToolNames).toEqual(["load_skill"]);
+    expect(result.paused).toBe(true);
+    expect(result.held?.toolCallId).toBe("call-a2");
+  });
+
   it("runs the turn unchanged when holdToolCall returns false", async () => {
     const resolve = scriptedModel([
       { calls: [{ id: "call-roll", name: "roll_test", input: ROLL_INPUT }] },

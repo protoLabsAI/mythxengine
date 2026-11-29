@@ -20,7 +20,14 @@ import {
   type SessionState,
 } from "@mythxengine/types";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
-import { pushRollTool, resistConsequenceTool, rollTestTool } from "@mythxengine/tools";
+import {
+  attackTool,
+  pushRollTool,
+  resistConsequenceTool,
+  rollInitiativeTool,
+  rollTestTool,
+  startCombatTool,
+} from "@mythxengine/tools";
 import { issueSessionToken, SESSION_COOKIE_NAME } from "@/lib/session-token";
 
 const fixture = await vi.hoisted(async () => {
@@ -65,7 +72,9 @@ vi.mock("@/server/eventBus", async (original) => ({
   getEventBus: () => ({ publish: fixture.publish }),
 }));
 
-const { getSessionManager, getFrameTurnRequestManager } = await import("@/lib/sqlite-tool-context");
+const { createSqliteToolContext, getSessionManager, getFrameTurnRequestManager } =
+  await import("@/lib/sqlite-tool-context");
+const { dispatchSharedTool } = await import("@/lib/guarded-tool-dispatch");
 const { runFrameTurn } = await import("@/server/frames/executor");
 const { createLedgerToolExecutor } = await import("@/server/frames/request-ledger");
 const { POST } = await import("../decision/route");
@@ -669,6 +678,49 @@ describe("POST /frame/turn/decision", () => {
         "outcome",
         "narration",
       ]);
+    });
+
+    it("rolls a held attack: Roll admits the combat-runner skill the turn loaded", async () => {
+      // Combat is already running, so the turn's only tools before the
+      // attack are read-only and the desperate attack is held.
+      const setup = { ...createSqliteToolContext(), sessionId };
+      await setup.sessions.mutate(sessionId, (session) => {
+        session.characters.hero.equipment.weapons = ["Sword (1d6)"];
+      });
+      await dispatchSharedTool(
+        startCombatTool,
+        {
+          sessionId,
+          characterIds: ["hero"],
+          enemies: [{ id: "bandit", name: "Bandit", attacks: ["Hook (1d6)"] }],
+        },
+        setup
+      );
+      await dispatchSharedTool(rollInitiativeTool, { sessionId }, setup);
+      const pending = await pauseAtStakes([
+        loadCombat,
+        {
+          call: {
+            name: "attack",
+            input: { sessionId, attackerId: "hero", defenderId: "bandit", position: "desperate" },
+          },
+        },
+      ]);
+      expect(pending.held.toolName).toBe("attack");
+      const attacked = vi.spyOn(attackTool, "handler");
+      onTestFinished(() => attacked.mockRestore());
+
+      scriptedModel([{}, { text: "Marlowe swings." }]);
+      const response = await decide({
+        requestId: randomUUID(),
+        decisionId: pending.awaiting.decisionId,
+        choice: "roll",
+      });
+      expect(response.status).toBe(200);
+      const { beats } = (await response.json()) as { beats: GameFrame[] };
+      expect(attacked).toHaveBeenCalledTimes(1);
+      expect(beats.map((b) => b.beatKind)).toEqual(["stakes", "outcome", "narration"]);
+      expect(stored().worldState).not.toHaveProperty("pendingTurn");
     });
 
     it("a retry after a failed continuation reuses the recorded roll and never rolls again", async () => {
