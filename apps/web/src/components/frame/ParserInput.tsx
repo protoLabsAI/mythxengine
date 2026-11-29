@@ -16,7 +16,7 @@ export interface ParserSubmission {
   text: string;
 }
 
-/** False means the action was rejected or failed; keep the player's draft. */
+/** False means keep the player's draft: the action was rejected or failed, or its turn is held for the stakes confirm. */
 export type ParserSubmit = (
   submission: ParserSubmission
 ) => void | boolean | Promise<void | boolean>;
