@@ -61,8 +61,8 @@ import {
 type LineTone = ConsequenceTone;
 const TONE_VAR = CONSEQUENCE_TONE_VAR;
 
-/** The push offer's dice in these fixtures: the world default, +1d6. */
-const PUSH_DICE = 1;
+/** The push bonus in these fixtures: the world default expression, +1d6. */
+const PUSH_DICE = "1d6";
 
 // ------------------------------------------------------------- harness
 
@@ -218,7 +218,7 @@ function PresetPanel({ id, displayName }: { id: ThemePresetId; displayName: stri
     {
       tone: "error",
       line: RESOLUTION_PUSHED_TRAUMA.pushed ? (
-        <PushTraumaLine pushed={RESOLUTION_PUSHED_TRAUMA.pushed} bonusDice={PUSH_DICE} />
+        <PushTraumaLine pushed={RESOLUTION_PUSHED_TRAUMA.pushed} bonusLabel={PUSH_DICE} />
       ) : null,
     },
   ];

@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { GameFrameSchema, type GameFrame } from "@mythxengine/types";
-import { TurnLogBlockSchema, toLogBlocks } from "../turn-log";
+import { pushTraumaText } from "../ConsequenceLines";
+import { TurnLogBlockSchema, pushBonusLabel, toLogBlocks } from "../turn-log";
 
 function frame(input: Record<string, unknown>): GameFrame {
   return GameFrameSchema.parse({
@@ -164,12 +165,61 @@ describe("toLogBlocks", () => {
       pushed: undefined,
       clocksTicked: [{ clockId: "c1", name: "Alarm" }],
     });
-    // The pushed outcome takes its +Nd6 from the push offer before it.
+    // History without stress costs carries no expression: the line shows the roll.
     expect(consequences[1]).toMatchObject({
       beatId: "f2-b1",
       pushed: { bonus: 4, stressCost: 2, traumaGained: "Paranoid" },
-      pushBonusDice: 2,
+      pushBonusDice: undefined,
       clocksTicked: [],
+    });
+  });
+
+  describe("the push line's bonus", () => {
+    const costs = (expression: string) => ({
+      push: 2,
+      pushBonus: { expression },
+      flashback: 2,
+      resist: { min: 1, max: 3 },
+      newTracker: { current: 0, max: 9 },
+    });
+    const pushedBeats = (offerCosts?: string, outcomeCosts?: string) => [
+      frame({
+        id: "p-b0",
+        turn: 1,
+        beatKind: "outcome",
+        resolution: resolution(),
+        awaiting: PUSH,
+        ...(offerCosts ? { stressCosts: costs(offerCosts) } : {}),
+      }),
+      frame({
+        id: "p-b1",
+        turn: 1,
+        beatKind: "outcome",
+        resolution: resolution({ tier: "success", pushed: { bonus: 3, stressCost: 2 } }),
+        ...(outcomeCosts ? { stressCosts: costs(outcomeCosts) } : {}),
+      }),
+    ];
+    const pushLine = (beats: GameFrame[]) => {
+      const block = toLogBlocks(beats, {}).find((b) => b.kind === "consequence");
+      if (block?.kind !== "consequence" || !block.pushed) throw new Error("no push consequence");
+      return pushTraumaText(block.pushed, block.pushBonusDice);
+    };
+
+    it('reads "+1d4" in a world whose push bonus is 1d4', () => {
+      const beats = pushedBeats("1d4", "1d4");
+      expect(pushBonusLabel(beats, 1)).toBe("1d4");
+      expect(pushLine(beats)).toBe("Pushed · +1d4 · 2 stress");
+    });
+
+    it("takes the expression from the push offer, else from the outcome beat's own costs", () => {
+      expect(pushBonusLabel(pushedBeats("2d4+1", "1d6"), 1)).toBe("2d4+1");
+      expect(pushBonusLabel(pushedBeats(undefined, "1d4"), 1)).toBe("1d4");
+    });
+
+    it("shows the rolled bonus when no expression is available", () => {
+      const beats = pushedBeats();
+      expect(pushBonusLabel(beats, 1)).toBeUndefined();
+      expect(pushLine(beats)).toBe("Pushed · +3 · 2 stress");
     });
   });
 

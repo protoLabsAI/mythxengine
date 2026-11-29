@@ -54,8 +54,8 @@ export const TurnLogBlockSchema = z.discriminatedUnion("kind", [
       ...base,
       beatId: z.string(),
       pushed: FrameResolutionSchema.shape.pushed,
-      /** The push offer's dice count, for the push line's `+Nd6`. */
-      pushBonusDice: z.number().int().nonnegative().optional(),
+      /** The world's push-bonus expression, for the push line's `+<expression>`. */
+      pushBonusDice: z.string().min(1).optional(),
       clocksTicked: z.array(FrameClockTickSchema),
     })
     .strict(),
@@ -112,13 +112,20 @@ function groupTurns(frames: readonly GameFrame[]): GameFrame[][] {
   return turns;
 }
 
-/** The dice count of the push offer at or before `index` — the one a push answered. */
-function pushOfferDice(beats: readonly GameFrame[], index: number): number | undefined {
+/**
+ * The world's push-bonus expression for the push the beat at `index`
+ * answered: read from the push offer at or before it, else from the beat's
+ * own stress costs. `undefined` when neither carries stress costs — the push
+ * line then shows the bonus rolled.
+ */
+export function pushBonusLabel(beats: readonly GameFrame[], index: number): string | undefined {
   for (let i = index; i >= 0; i--) {
-    const awaiting = beats[i]?.awaiting;
-    if (awaiting?.kind === "push") return awaiting.bonusDice;
+    const beat = beats[i];
+    if (beat?.awaiting?.kind === "push" && beat.stressCosts) {
+      return beat.stressCosts.pushBonus.expression;
+    }
   }
-  return undefined;
+  return beats[index]?.stressCosts?.pushBonus.expression;
 }
 
 /** The blocks one beat draws, in BeatReel's order. */
@@ -140,7 +147,7 @@ function beatBlocks(
           kind: "consequence",
           beatId: beat.id,
           pushed: resolution.pushed,
-          pushBonusDice: resolution.pushed ? pushOfferDice(beats, index) : undefined,
+          pushBonusDice: resolution.pushed ? pushBonusLabel(beats, index) : undefined,
           clocksTicked: resolution.clocksTicked,
         });
       }

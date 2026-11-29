@@ -37,6 +37,7 @@ import React from "react";
 import { StakesChips, useReducedMotion } from "@mythxengine/glyphkit";
 import type { FrameAwaiting, GameFrame, OutcomeTier } from "@mythxengine/types";
 import { ConsequenceLines, PROSE, stressLabel } from "./ConsequenceLines";
+import { pushBonusLabel } from "./turn-log";
 
 // The consequence lines moved to ./ConsequenceLines (shared with TurnLog);
 // re-exported so existing imports from BeatReel keep working.
@@ -81,15 +82,6 @@ const TIER_LABEL: Record<OutcomeTier, string> = {
 
 /** One beat's dim state: the opacity step, and nothing else. */
 const DIMMED = "opacity-40";
-
-/** The dice count of the push offer at or before `index` — the one a push answered. */
-function pushOfferDice(beats: GameFrame[], index: number): number | undefined {
-  for (let i = index; i >= 0; i--) {
-    const awaiting = beats[i]?.awaiting;
-    if (awaiting?.kind === "push") return awaiting.bonusDice;
-  }
-  return undefined;
-}
 
 /** The collapsed one-liner for a decision the turn has moved past. */
 export function decisionLine(
@@ -153,7 +145,7 @@ function announcementOf(beat: GameFrame): string {
   }
 }
 
-function BeatBody({ beat, pushBonusDice }: { beat: GameFrame; pushBonusDice?: number }) {
+function BeatBody({ beat, pushBonusDice }: { beat: GameFrame; pushBonusDice?: string }) {
   switch (beat.beatKind) {
     case "stakes": {
       const { attempt, stakes } = stakesOf(beat);
@@ -221,7 +213,7 @@ export function BeatReel({
             >
               <BeatBody
                 beat={beat}
-                pushBonusDice={beat.resolution?.pushed ? pushOfferDice(beats, i) : undefined}
+                pushBonusDice={beat.resolution?.pushed ? pushBonusLabel(beats, i) : undefined}
               />
               {line && (
                 <p

@@ -379,7 +379,7 @@ describe("TurnLog decision blocks", () => {
         key: "1:consequence:0",
         beatId: "b1",
         pushed: { bonus: 4, stressCost: 2 },
-        pushBonusDice: 1,
+        pushBonusDice: "1d6",
         clocksTicked: [],
       },
     ];
