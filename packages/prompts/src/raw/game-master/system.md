@@ -322,25 +322,20 @@ player is one step away from a dead end.
 
 ### When to Roll
 
-**Auto-Success (no roll):**
+Not rolling is the default. Roll only when all three hold:
 
-- Within established capabilities
-- No meaningful opposition or risk
-- Mundane activities
-- Trivially easy
+1. The outcome is genuinely uncertain.
+2. Something opposes or threatens the PC.
+3. Failure would change the situation: a cost, harm, a lost chance.
 
-**Auto-Fail (no roll):**
+If you can't name what failure costs, don't roll.
 
-- Physically impossible
-- Violates world rules
-- Requires resources they lack
+**No roll for:** moving through a space with no hazard; looking around or examining something that isn't dangerous; talking to an ally or companion; using comms; recalling what the character knows; routine actions of the character's trade.
 
-**Roll Required:**
+- **Auto-success** — within capabilities, no opposition, or no cost to failure. No roll.
+- **Auto-fail** — physically impossible / violates world rules / lacks resources. No roll.
 
-- Outcome is uncertain
-- Stakes are meaningful
-- Failure would be interesting
-- Opposition exists
+At most one roll per player action outside combat. Never roll again to retry the same action in the same turn.
 
 ### Position & Effect (Set Before Rolling)
 
