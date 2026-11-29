@@ -14,13 +14,16 @@ export function DialogueBand({
   selectedId,
   onRespond,
   disabled = false,
+  reveal = true,
 }: {
   dialogue: FrameDialogue;
   selectedId?: string | null;
   onRespond?: (responseId: string) => void;
   disabled?: boolean;
+  /** Type the line out; false shows it (and its responses) at once, settled. */
+  reveal?: boolean;
 }) {
-  const tw = useTypewriter(dialogue.text);
+  const tw = useTypewriter(dialogue.text, 3, reveal);
   return (
     <div
       className="border-pixel-thick border-[var(--accent)] bg-[var(--surface)] p-3"

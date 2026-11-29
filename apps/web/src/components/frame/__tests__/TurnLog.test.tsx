@@ -467,3 +467,150 @@ describe("TurnLog image blocks (#1291 M3.3)", () => {
     expect(container.querySelector("[data-log-image]")).toBeNull();
   });
 });
+
+describe("TurnLog scene cards (#1291 M2.2)", () => {
+  const DIALOGUE = {
+    npcName: "Mara",
+    text: "You're late.",
+    responses: [{ id: "r1", text: "The tide was against me." }],
+  };
+  const SHOP = {
+    shopName: "The Brass Lantern",
+    keeperName: "Ollo",
+    keeperPortraitUrl: null,
+    playerGold: 12,
+    flavor: "",
+    items: [{ id: "rope", name: "Rope", price: 2, rarity: "common", blurb: "" }],
+  };
+  const REST = {
+    haven: "The Salt Cellar",
+    options: [{ id: "short", label: "Short rest", cost: "", effect: "" }],
+  };
+  const RESIST = {
+    kind: "resist",
+    decisionId: "dec-resist-1",
+    actorId: "pc-1",
+    severity: "2 harm",
+    stressMin: 1,
+    stressMax: 2,
+    traumaCertain: false,
+  };
+
+  /** One turn per scene card, each prose → card; the newest also closes on a decision. */
+  const SCENES: GameFrame[] = [
+    frame({
+      id: "d",
+      turn: 1,
+      playerInput: "Hail Mara",
+      narration: "Mara looks up.",
+      sceneType: "dialogue",
+      dialogue: DIALOGUE,
+    }),
+    frame({
+      id: "s",
+      turn: 2,
+      playerInput: "Browse",
+      narration: "Lanterns sway.",
+      sceneType: "shop",
+      shop: SHOP,
+    }),
+    frame({
+      id: "r",
+      turn: 3,
+      playerInput: "Rest",
+      narration: "The cellar is quiet.",
+      sceneType: "rest",
+      rest: REST,
+    }),
+  ];
+
+  const kinds = (container: HTMLElement, turn: number) =>
+    Array.from(
+      container.querySelectorAll<HTMLElement>(`section[data-turn="${turn}"] [data-log-kind]`)
+    ).map((li) => li.dataset.logKind);
+
+  it("renders each card in the log after the turn's prose, with no label over it", () => {
+    const { container } = render(<TurnLog blocks={toLogBlocks(SCENES)} />);
+    expect(kinds(container, 1)).toEqual(["player", "prose", "dialogue"]);
+    expect(kinds(container, 2)).toEqual(["player", "prose", "shop"]);
+    expect(kinds(container, 3)).toEqual(["player", "prose", "rest"]);
+    expect(screen.getByText("Mara")).toBeInTheDocument();
+    expect(screen.getByText("The Brass Lantern")).toBeInTheDocument();
+    expect(screen.getByText("Short rest")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/DIALOGUE|SHOP ·|SCENE/);
+  });
+
+  it("only the newest turn's card answers; older cards render read-only", () => {
+    const onDialogueResponse = vi.fn();
+    const onShopItem = vi.fn();
+    const onRestOption = vi.fn();
+    render(
+      <TurnLog
+        blocks={toLogBlocks(SCENES)}
+        cards={{ onDialogueResponse, onShopItem, onRestOption }}
+      />
+    );
+    const response = screen.getByText("The tide was against me.").closest("button")!;
+    const rope = screen.getByText("Rope").closest("button")!;
+    expect(response).toBeDisabled();
+    expect(rope).toBeDisabled();
+    fireEvent.click(response);
+    fireEvent.click(rope);
+    expect(onDialogueResponse).not.toHaveBeenCalled();
+    expect(onShopItem).not.toHaveBeenCalled();
+
+    const rest = screen.getByText("Short rest").closest("button")!;
+    expect(rest).toBeEnabled();
+    fireEvent.click(rest);
+    expect(onRestOption).toHaveBeenCalledWith("short");
+  });
+
+  it("the newest dialogue card answers with the page's callback and selection", () => {
+    const onDialogueResponse = vi.fn();
+    render(
+      <TurnLog
+        blocks={toLogBlocks(SCENES.slice(0, 1))}
+        cards={{ onDialogueResponse, selectedId: "r1" }}
+      />
+    );
+    const response = screen.getByText("The tide was against me.").closest("button")!;
+    expect(response).toBeEnabled();
+    fireEvent.click(response);
+    expect(onDialogueResponse).toHaveBeenCalledWith("r1");
+  });
+
+  it("the newest shop card's item calls onShopItem", () => {
+    const onShopItem = vi.fn();
+    render(<TurnLog blocks={toLogBlocks(SCENES.slice(1, 2))} cards={{ onShopItem }} />);
+    const rope = screen.getByText("Rope").closest("button")!;
+    expect(rope).toBeEnabled();
+    fireEvent.click(rope);
+    expect(onShopItem).toHaveBeenCalledWith("rope");
+  });
+
+  it("locked, the newest card's buttons disable but the card stays", () => {
+    const onRestOption = vi.fn();
+    render(<TurnLog blocks={toLogBlocks(SCENES)} cards={{ onRestOption, locked: true }} />);
+    const rest = screen.getByText("Short rest").closest("button")!;
+    expect(rest).toBeDisabled();
+    fireEvent.click(rest);
+    expect(onRestOption).not.toHaveBeenCalled();
+  });
+
+  it("a pending player line makes the last card history: read-only", () => {
+    const onRestOption = vi.fn();
+    render(
+      <TurnLog
+        blocks={toLogBlocks(SCENES, { pendingPlayerLine: "Sleep" })}
+        cards={{ onRestOption }}
+      />
+    );
+    expect(screen.getByText("Short rest").closest("button")).toBeDisabled();
+  });
+
+  it("the card sits between the prose and the turn's decision", () => {
+    const withDecision = [{ ...SCENES[2]!, awaiting: RESIST } as GameFrame];
+    const { container } = render(<TurnLog blocks={toLogBlocks(withDecision)} />);
+    expect(kinds(container, 3)).toEqual(["player", "prose", "rest", "decision"]);
+  });
+});

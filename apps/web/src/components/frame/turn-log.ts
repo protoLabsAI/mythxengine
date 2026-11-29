@@ -4,7 +4,8 @@
  * `toLogBlocks` flattens the committed beats of the session's turns into
  * typed log blocks the chat log renders one row each: the player's line, the
  * turn's beats (prose, outcome, consequence, image — in BeatReel's order), the leads
- * it revealed, its scene bands, and the decision it ended on.
+ * it revealed, its scene cards (dialogue, shop, rest — after the prose), its
+ * combat band, and the decision it ended on.
  *
  * View code, not a wire contract: it lives in apps/web, never in
  * packages/types. The input frames were already validated at the boundary,
@@ -172,9 +173,12 @@ function turnBlocks(beats: readonly GameFrame[], isLastTurn: boolean): Unkeyed<T
     }
   }
 
-  if (last.dialogue) blocks.push({ kind: "dialogue", dialogue: last.dialogue });
-  if (last.shop) blocks.push({ kind: "shop", shop: last.shop });
-  if (last.rest) blocks.push({ kind: "rest", rest: last.rest });
+  // The scene cards, as the frame's bands drew them: the scene's own payload.
+  if (last.sceneType === "dialogue" && last.dialogue) {
+    blocks.push({ kind: "dialogue", dialogue: last.dialogue });
+  }
+  if (last.sceneType === "shop" && last.shop) blocks.push({ kind: "shop", shop: last.shop });
+  if (last.sceneType === "rest" && last.rest) blocks.push({ kind: "rest", rest: last.rest });
   if (last.combat) blocks.push({ kind: "combat", combat: last.combat });
 
   if (last.awaiting) blocks.push({ kind: "decision", awaiting: last.awaiting, live: isLastTurn });

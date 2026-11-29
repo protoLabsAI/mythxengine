@@ -3,7 +3,8 @@
  * from `toLogBlocks`, one group per turn, past turns dimmed to
  * --foreground-secondary, the roll as the inline card with its consequence
  * lines under it, leads as one line, an image beat as a picture card that
- * holds its 4:3 box while it generates (#1291 M3.3). Shown at the 960×720 floor's log size
+ * holds its 4:3 box while it generates (#1291 M3.3), and dialogue, shop and
+ * rest as scene cards after the turn's prose (#1291 M2.2). Shown at the 960×720 floor's log size
  * in both presets.
  */
 
@@ -11,13 +12,21 @@ import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { expect, within } from "storybook/test";
 import type { GameFrame } from "@mythxengine/types";
-import { TurnLog, toLogBlocks, type TurnLogBlock } from "../../apps/web/src/components/frame";
+import {
+  TurnLog,
+  toLogBlocks,
+  type TurnLogBlock,
+  type TurnLogCardState,
+} from "../../apps/web/src/components/frame";
 import {
   BEAT_NARRATION,
   BEAT_OUTCOME_GRATE,
   BEAT_OUTCOME_LANTERN,
   BEAT_STAKES,
+  DIALOGUE_FRAME,
   RESOLUTION_LEAK_TICK,
+  REST_FRAME,
+  SHOP_FRAME,
   STREAMING_TEXT,
   pixelScene,
 } from "./fixtures";
@@ -109,14 +118,25 @@ const IMAGE_FRAMES: GameFrame[] = [
 ];
 const IMAGE_BLOCKS = toLogBlocks(IMAGE_FRAMES);
 
+/** Turns 18, 21, 24: a dialogue, a shop, a rest — each its scene card after the prose. */
+const SCENE_CARD_BLOCKS = toLogBlocks([DIALOGUE_FRAME, SHOP_FRAME, REST_FRAME]);
+const noop = () => {};
+const SCENE_CARDS: TurnLogCardState = {
+  onDialogueResponse: noop,
+  onShopItem: noop,
+  onRestOption: noop,
+};
+
 function TurnLogComp({
   blocks,
   streamingText,
   liveKeys,
+  cards,
 }: {
   blocks: TurnLogBlock[];
   streamingText?: string;
   liveKeys?: ReadonlySet<string>;
+  cards?: TurnLogCardState;
 }) {
   return (
     <div
@@ -128,6 +148,7 @@ function TurnLogComp({
         blocks={blocks}
         streamingText={streamingText}
         liveKeys={liveKeys}
+        cards={cards}
         className="flex-1 border-pixel border-[var(--foreground-secondary)] bg-[var(--surface)] p-3"
       />
     </div>
@@ -283,4 +304,39 @@ export const ImageBlocksDeadbandGrim = story(
   imageArgs,
   IMAGE_DOC,
   imagePlay
+);
+
+// SceneCards — dialogue, shop and rest as cards in the log; only the newest answers.
+const SCENE_CARDS_DOC =
+  "Dialogue, shop and rest render as the frame's bands in the log, after the turn's prose and " +
+  "before its decision. No label over them. Only the newest turn's card (the rest, turn 24) " +
+  "answers; the dialogue and shop above it are read-only, their buttons disabled.";
+const sceneCardsArgs = { blocks: SCENE_CARD_BLOCKS, cards: SCENE_CARDS };
+const sceneCardsPlay: Story["play"] = async ({ canvasElement }) => {
+  const card = (kind: string) =>
+    canvasElement.querySelector<HTMLElement>(`[data-log-card="${kind}"]`);
+  await expect(card("dialogue")?.dataset.interactive).toBe("false");
+  await expect(card("shop")?.dataset.interactive).toBe("false");
+  await expect(card("rest")?.dataset.interactive).toBe("true");
+  for (const button of card("shop")?.querySelectorAll("button") ?? []) {
+    await expect(button).toBeDisabled();
+  }
+  for (const button of card("rest")?.querySelectorAll("button") ?? []) {
+    await expect(button).toBeEnabled();
+  }
+};
+
+export const SceneCardsKingdomQuest = story(
+  "SceneCards",
+  "kingdom-quest",
+  sceneCardsArgs,
+  SCENE_CARDS_DOC,
+  sceneCardsPlay
+);
+export const SceneCardsDeadbandGrim = story(
+  "SceneCards",
+  "deadband-grim",
+  sceneCardsArgs,
+  SCENE_CARDS_DOC,
+  sceneCardsPlay
 );
