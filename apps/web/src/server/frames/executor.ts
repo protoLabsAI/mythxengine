@@ -20,7 +20,7 @@
 
 import { randomUUID } from "crypto";
 import { allSharedTools } from "@mythxengine/tools";
-import type { BrowseShopOutput } from "@mythxengine/tools";
+import type { BrowseShopOutput, SetPartyLocationOutput } from "@mythxengine/tools";
 import type { SessionWriteFence } from "@mythxengine/storage";
 import { buildSystemPromptParts } from "@mythxengine/agents/system-prompt";
 import {
@@ -85,7 +85,7 @@ import { awaitingFor, decisionKindOf } from "./decide";
 import { buildStakesAwaiting, rollActorOf, stakesGateOf, type StakesConfirmPolicy } from "./stakes";
 import { FRAME_REPLAY_WINDOW } from "./memory";
 import { projectGameFrame } from "./project";
-import { requestSceneArt } from "./scene-art";
+import { prefetchSceneArt, requestSceneArt } from "./scene-art";
 import type { FrameTurnResult, StoredTurnBeats } from "./turn-result";
 import {
   FrameStreamEventTypes,
@@ -1242,6 +1242,15 @@ async function executeFrameTurn(
   const publishRemainingBeats = (committed: FrameResolution[]): void => {
     while (beatIndex < committed.length) publishBeat(committed[beatIndex]);
   };
+  // Scene art starts at the turn's start and as soon as the party moves,
+  // not at commit: the frame then often ships with its art `ready`. Detached
+  // and fire-and-forget — RESOLVE and narration never wait on it. Like the
+  // commit's request, it settles outside this turn's write fence.
+  const prefetchArt = (locationId: string | null | undefined): void =>
+    prefetchSceneArt(
+      { ...unfencedCtx, sessionId },
+      { sessionId, worldPackId: worldPackId ?? null, locationId: locationId ?? null }
+    );
   const executeTool: HostGMTurnToolExecutor = async (call) => {
     const run = options.executeTool ? options.executeTool(call) : call.execute();
     const toolName = call.tool.name;
@@ -1249,6 +1258,10 @@ async function executeFrameTurn(
     try {
       const result = await run;
       liveSlots[slot] = { toolName, output: result };
+      if (toolName === "set_party_location") {
+        const moved = (result as Partial<SetPartyLocationOutput> | null)?.currentLocationId;
+        prefetchArt(typeof moved === "string" ? moved : null);
+      }
       return result;
     } catch (err) {
       liveSlots[slot] = null;
@@ -1312,6 +1325,7 @@ async function executeFrameTurn(
     // child spans parent to it instead of starting new root traces.
     // A continuation already answered its stakes: nothing is held again.
     const stakesPolicy = continuation ? undefined : options.stakesConfirm;
+    prefetchArt((session as { currentLocationId?: string }).currentLocationId);
     const turnResult = await turnSpan.runInContext(() =>
       turnPort.run({
         system: { stable: stableSystem, perTurn: perTurnSystem },

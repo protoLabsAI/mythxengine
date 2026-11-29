@@ -80,7 +80,7 @@ vi.mock("@mythxengine/agents", () => ({
   setTraceIO: vi.fn(),
 }));
 vi.mock("../../gm-turn/prompt-inputs", () => ({ buildGMTurnPromptInputs: async () => ({}) }));
-vi.mock("../scene-art", () => ({ requestSceneArt: vi.fn() }));
+vi.mock("../scene-art", () => ({ requestSceneArt: vi.fn(), prefetchSceneArt: vi.fn() }));
 vi.mock("../../eventBus", async (original) => ({
   ...(await original<typeof import("../../eventBus")>()),
   getEventBus: () => ({ publish: fixture.publish }),
@@ -89,9 +89,9 @@ vi.mock("../../eventBus", async (original) => ({
 const { getSessionManager, getWorldPackManager, createSqliteToolContext } =
   await import("../../../lib/sqlite-tool-context");
 const { runFrameTurn, resumePendingTurn } = await import("../executor");
-const { requestSceneArt } = await import("../scene-art");
+const { requestSceneArt, prefetchSceneArt } = await import("../scene-art");
 const { projectGameFrame } = await import("../project");
-const { endCombatTool, startSituationClockTool, revealClockTool } =
+const { endCombatTool, startSituationClockTool, revealClockTool, generateSceneImageTool } =
   await import("@mythxengine/tools");
 const { isFrameBeatCommittedPayload, isFrameStakesBeatPayload } = await import("../stream-events");
 const { silentModel } = await import("./helpers/bookkeep-model");
@@ -2161,5 +2161,153 @@ describe("STAKES: an unstaked roll pauses before the dice (#577 S4)", () => {
     expect(frame.resolution).toBeDefined();
     expect(stored().worldState.pendingTurn).toBeUndefined();
     expect(fixture.attributes).toHaveBeenCalledWith({ "frame.stakes_skipped": true });
+  });
+});
+
+describe("scene art starts before the turn commits (KJ playtest 2026-11-29)", () => {
+  async function placeParty(locationId: string): Promise<void> {
+    const session = (await getSessionManager().get(sessionId))!;
+    session.worldPackId = `art-${sessionId}`;
+    session.currentLocationId = locationId;
+    // The lifecycle hook already ran: the session has its location.
+    session.worldState = {
+      ...session.worldState,
+      lifecycle: { onSessionStart: { completedAt: "2026-11-29T00:00:00.000Z" } },
+    };
+    await getSessionManager().save(session);
+  }
+
+  const prefetchedLocations = () =>
+    vi.mocked(prefetchSceneArt).mock.calls.map(([, opts]) => opts.locationId);
+
+  it("prefetches the current location before RESOLVE returns, and the new one after set_party_location", async () => {
+    await placeParty("loc-wharf");
+    let beforeResolve: Array<string | null> = [];
+    let afterMove: Array<string | null> = [];
+    const turnPort: HostGMTurnPort = {
+      transport: "native",
+      async run(request) {
+        beforeResolve = prefetchedLocations();
+        const tool = request.tools.find((candidate) => candidate.name === "set_party_location");
+        if (!tool) throw new Error("set_party_location is not registered");
+        await request.executeTool?.({
+          toolCallId: "move-1",
+          tool,
+          input: { sessionId, locationId: "loc-market" },
+          execute: async () => ({
+            previousLocationId: "loc-wharf",
+            currentLocationId: "loc-market",
+            locationName: "Market",
+          }),
+        });
+        afterMove = prefetchedLocations();
+        return {
+          steps: [],
+          narration: "The market crowds in.",
+          finishReason: "stop",
+          outcome: "ok",
+          toolsUsed: ["set_party_location"],
+        };
+      },
+    };
+
+    await runFrameTurn(sessionId, { text: "Head to the market" }, { turnPort });
+
+    expect(beforeResolve).toEqual(["loc-wharf"]);
+    expect(afterMove).toEqual(["loc-wharf", "loc-market"]);
+    expect(vi.mocked(prefetchSceneArt).mock.calls[0][1]).toEqual({
+      sessionId,
+      worldPackId: `art-${sessionId}`,
+      locationId: "loc-wharf",
+    });
+  });
+
+  it("calls the real image generator before RESOLVE returns, and again for the new location after set_party_location", async () => {
+    // The module mock above stubs prefetchSceneArt; this test runs the real
+    // one so the assertion lands on the generator itself.
+    const actual = await vi.importActual<typeof import("../scene-art")>("../scene-art");
+    vi.mocked(prefetchSceneArt).mockImplementation(actual.prefetchSceneArt);
+    const generator = vi
+      .spyOn(generateSceneImageTool, "handler")
+      .mockImplementation(async ({ locationId }) => ({
+        requestId: `art-${locationId}`,
+        prompt: "(fixture)",
+        message: "Scene image generated.",
+        imageUrl: `/media/${locationId}.png`,
+      }));
+    const generatedLocations = () =>
+      generator.mock.calls.map(([input]) => (input as { locationId: string }).locationId);
+    try {
+      await placeParty("loc-wharf");
+      let beforeResolve: string[] = [];
+      let afterMove: string[] = [];
+      const turnPort: HostGMTurnPort = {
+        transport: "native",
+        async run(request) {
+          beforeResolve = generatedLocations();
+          const tool = request.tools.find((candidate) => candidate.name === "set_party_location");
+          if (!tool) throw new Error("set_party_location is not registered");
+          await request.executeTool?.({
+            toolCallId: "move-1",
+            tool,
+            input: { sessionId, locationId: "loc-market" },
+            execute: async () => ({
+              previousLocationId: "loc-wharf",
+              currentLocationId: "loc-market",
+              locationName: "Market",
+            }),
+          });
+          afterMove = generatedLocations();
+          return {
+            steps: [],
+            narration: "The market crowds in.",
+            finishReason: "stop",
+            outcome: "ok",
+            toolsUsed: ["set_party_location"],
+          };
+        },
+      };
+
+      await runFrameTurn(sessionId, { text: "Head to the market" }, { turnPort });
+
+      expect(beforeResolve).toEqual(["loc-wharf"]);
+      expect(afterMove).toEqual(["loc-wharf", "loc-market"]);
+      expect(generator.mock.calls[0][0]).toEqual({ sessionId, locationId: "loc-wharf" });
+    } finally {
+      generator.mockRestore();
+      vi.mocked(prefetchSceneArt).mockReset();
+    }
+  });
+
+  it("does not prefetch after a set_party_location that failed", async () => {
+    await placeParty("loc-wharf");
+    const turnPort: HostGMTurnPort = {
+      transport: "native",
+      async run(request) {
+        const tool = request.tools.find((candidate) => candidate.name === "set_party_location");
+        if (!tool) throw new Error("set_party_location is not registered");
+        await request
+          .executeTool?.({
+            toolCallId: "move-1",
+            tool,
+            input: { sessionId, locationId: "nowhere" },
+            execute: async () => {
+              throw new Error("Location 'nowhere' not found");
+            },
+          })
+          .catch(() => undefined);
+        return {
+          steps: [],
+          narration: "The road goes nowhere.",
+          finishReason: "stop",
+          outcome: "ok",
+          toolsUsed: [],
+        };
+      },
+    };
+
+    await runFrameTurn(sessionId, { text: "Go nowhere" }, { turnPort });
+
+    expect(prefetchedLocations()).toEqual(["loc-wharf"]);
   });
 });
