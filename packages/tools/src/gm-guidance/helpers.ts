@@ -159,6 +159,20 @@ export async function generateStuckGuidance(
 }
 
 /**
+ * The roll test, in the frame GM prompt's words
+ * (packages/prompts/src/raw/frame/gm.md, "When to roll"): not rolling is the
+ * default, and a roll needs a failure that costs something.
+ */
+const ROLL_TEST =
+  "Not rolling is the default. Roll only when all three hold: (1) the outcome is genuinely uncertain, (2) something opposes or threatens the PC, (3) failure would change the situation: a cost, harm, a lost chance. If you can't name what failure costs, don't roll";
+
+const NO_ROLL_FOR =
+  "No roll for: moving through a space with no hazard; looking around or examining something that isn't dangerous; talking to an ally or companion; using comms; recalling what the character knows; routine actions of the character's trade";
+
+const ONE_ROLL_PER_ACTION =
+  "At most one roll per player action outside combat. Never roll again to retry the same action in the same turn";
+
+/**
  * Generate "resolution" guidance
  */
 export function generateResolutionGuidance(action?: string): GuidanceResult {
@@ -197,13 +211,14 @@ export function generateResolutionGuidance(action?: string): GuidanceResult {
       suggestions.push("AGI test against observer's passive perception");
       suggestions.push("Failure: Spotted but can still act, or makes noise that changes situation");
     } else {
-      suggestions.push("Consider: Is outcome uncertain? Are stakes meaningful?");
+      suggestions.push("Name what failure would cost here. If you can't, don't roll");
       suggestions.push("Auto-succeed if trivial; auto-fail if impossible (but fail forward)");
     }
   } else {
-    suggestions.push("Auto-succeed: Within capabilities, no opposition, trivially easy");
-    suggestions.push("Roll required: Uncertain outcome, meaningful stakes, opposition exists");
+    suggestions.push("Auto-succeed: Within capabilities, no opposition, or no cost to failure");
     suggestions.push("Auto-fail: Impossible, but still provide useful information");
+    suggestions.push(NO_ROLL_FOR);
+    suggestions.push(ONE_ROLL_PER_ACTION);
   }
 
   return {
@@ -216,6 +231,7 @@ export function generateResolutionGuidance(action?: string): GuidanceResult {
       "Method Matters: How they do it can bypass or modify checks",
     ],
     suggestions: [
+      ROLL_TEST,
       ...suggestions,
       "On failure: Something still happens, new info emerges, situation changes",
       "Partial success (close roll): Success with complication or partial information",
