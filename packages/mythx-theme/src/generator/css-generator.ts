@@ -5,7 +5,7 @@ import type {
   ColorSchemeColors,
   OutcomeColors,
 } from "../config/theme-config.js";
-import { hexToRgb, formatRgbSpaced } from "./color-converter.js";
+import { hexToRgb, rgbToHex, formatRgbSpaced } from "./color-converter.js";
 import {
   spacing,
   borderWidth,
@@ -138,6 +138,84 @@ function deriveOnTierForeground(tierColor: string, colors: ColorSchemeColors): s
   return best;
 }
 
+/** WCAG AA for normal text. */
+const TEXT_CONTRAST_AA = 4.5;
+/** Target for derived text tokens — a little over AA so rounding can't drop below it. */
+const TEXT_CONTRAST_TARGET = 4.6;
+
+/**
+ * CSS custom-property names for the text-grade status tokens: the
+ * source color made readable as text on `--surface`. Keys name the
+ * source token they derive from.
+ */
+export const TEXT_GRADE_CSS_VARS = {
+  error: "--error-text",
+  warning: "--warning-text",
+  foregroundMuted: "--foreground-muted-text",
+} as const;
+
+export type TextGradeTokens = Partial<Record<keyof typeof TEXT_GRADE_CSS_VARS, string>>;
+
+/**
+ * Make `source` readable as text on `surface`.
+ *
+ * - A source already at ≥4.5:1 against the surface is returned unchanged.
+ * - Otherwise it is mixed toward white or black — whichever reaches
+ *   4.6:1 with the smaller mix (searched in 1% steps). If neither
+ *   direction reaches 4.6:1, the endpoint with the higher contrast wins
+ *   (max(contrast vs black, contrast vs white) ≥ 4.58:1 for any color,
+ *   so the result always clears AA).
+ * - Non-hex inputs can't be measured; the source is returned unchanged.
+ */
+function deriveTextGrade(source: string, surface: string): string {
+  const src = parseHexColor(source);
+  const bg = parseHexColor(surface);
+  if (!src || !bg) return source;
+  if (contrastRatio(src, bg) >= TEXT_CONTRAST_AA) return source;
+
+  const toward = (target: RgbTuple): { amount: number; color: RgbTuple } | null => {
+    for (let step = 1; step <= 100; step++) {
+      const t = step / 100;
+      const mixed: RgbTuple = [
+        Math.round(src[0] + (target[0] - src[0]) * t),
+        Math.round(src[1] + (target[1] - src[1]) * t),
+        Math.round(src[2] + (target[2] - src[2]) * t),
+      ];
+      if (contrastRatio(mixed, bg) >= TEXT_CONTRAST_TARGET) return { amount: t, color: mixed };
+    }
+    return null;
+  };
+
+  const white: RgbTuple = [255, 255, 255];
+  const black: RgbTuple = [0, 0, 0];
+  const lighter = toward(white);
+  const darker = toward(black);
+  let picked: RgbTuple;
+  if (lighter && darker) picked = lighter.amount <= darker.amount ? lighter.color : darker.color;
+  else if (lighter) picked = lighter.color;
+  else if (darker) picked = darker.color;
+  else picked = contrastRatio(white, bg) >= contrastRatio(black, bg) ? white : black;
+  return rgbToHex({ r: picked[0], g: picked[1], b: picked[2] });
+}
+
+/**
+ * Resolve the text-grade status tokens (`--error-text`, `--warning-text`,
+ * `--foreground-muted-text`) against the scheme surface
+ * (`surface.primary`, else `background.primary`). A token whose source
+ * (`error[500]`, `warning[500]`, `foreground.muted`) is absent is omitted.
+ */
+export function resolveTextGradeColors(colors: ColorSchemeColors): TextGradeTokens {
+  const surface = colors.surface?.primary ?? colors.background.primary;
+  const out: TextGradeTokens = {};
+  const error = colors.error?.["500"];
+  const warning = colors.warning?.["500"];
+  const muted = colors.foreground?.muted;
+  if (error) out.error = deriveTextGrade(error, surface);
+  if (warning) out.warning = deriveTextGrade(warning, surface);
+  if (muted) out.foregroundMuted = deriveTextGrade(muted, surface);
+  return out;
+}
+
 /**
  * Resolve the text color for content on each filled outcome-tier color.
  * An explicit `colors.<scheme>.outcome.foreground.<tier>` wins; otherwise
@@ -255,6 +333,14 @@ export function generateThemeCSS(
   if (colors.success) lines.push(`  --success: ${colors.success["500"]};`);
   if (colors.warning) lines.push(`  --warning: ${colors.warning["500"]};`);
   if (colors.info) lines.push(`  --info: ${colors.info["500"]};`);
+
+  // Text-grade status tokens — the status color made readable as text on
+  // --surface (≥4.5:1). The base tokens above stay as fill/border colors.
+  const textGrade = resolveTextGradeColors(colors);
+  (Object.keys(TEXT_GRADE_CSS_VARS) as Array<keyof typeof TEXT_GRADE_CSS_VARS>).forEach((key) => {
+    const value = textGrade[key];
+    if (value) lines.push(`  ${TEXT_GRADE_CSS_VARS[key]}: ${value};`);
+  });
 
   // Outcome-tier tokens (five-tier resolution vocabulary). Always emitted:
   // explicit per-preset values when configured, otherwise derived from the
@@ -720,6 +806,13 @@ export function generateCSSVariables(
   if (colors.success) vars["--success"] = colors.success["500"];
   if (colors.warning) vars["--warning"] = colors.warning["500"];
   if (colors.info) vars["--info"] = colors.info["500"];
+
+  // Text-grade status tokens — kept in sync with the line-based path above.
+  const textGrade = resolveTextGradeColors(colors);
+  (Object.keys(TEXT_GRADE_CSS_VARS) as Array<keyof typeof TEXT_GRADE_CSS_VARS>).forEach((key) => {
+    const value = textGrade[key];
+    if (value) vars[TEXT_GRADE_CSS_VARS[key]] = value;
+  });
 
   // Outcome-tier tokens — kept in sync with the line-based path above.
   const outcome = resolveOutcomeColors(colors);
