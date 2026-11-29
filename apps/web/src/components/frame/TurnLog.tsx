@@ -10,13 +10,17 @@
  * - **Registry.** `TURN_LOG_RENDERERS` maps every block kind to its renderer.
  *   It is a `Record<TurnLogBlockKind, …>`, so a kind added to the union
  *   without a renderer is a compile error. It draws player, prose, outcome,
- *   consequence, lead, decision, image, dialogue, shop and rest; combat
- *   renders nothing yet (a later #1291 card fills it).
+ *   consequence, lead, decision, image, dialogue, shop, rest and combat.
  * - **Scene cards** (#1291 M2.2) — dialogue, shop and rest — are the frame
  *   bands (./bands) drawn in the log, after the turn's prose and before its
  *   decision. No label over them. Only the newest turn's card answers: its
  *   buttons call the `cards` callbacks, and lock while `cards.locked`. Every
  *   older card is read-only — its buttons disabled, its line already typed.
+ * - **Combat** (#1291 M2.3) is a read-only card of the turn's combat state —
+ *   the round, who is acting, each enemy's HP and what it lost or regained
+ *   since the previous combat card — after the prose, before the decision.
+ *   It has no buttons in any turn: targeting is pinned above the input
+ *   (FrameSurface), not in the log.
  * - **Images** (#1291 M3.3) are a picture card: a fixed 4:3 box, at most
  *   280px wide, in a GlyphKit Card's pixel border. Pending holds the box
  *   with a quiet placeholder (its pulse is motion-safe only); ready fills it
@@ -59,6 +63,7 @@ import { decisionLine, type BeatDecisionChoice } from "./BeatReel";
 import { ConsequenceLines } from "./ConsequenceLines";
 import { DecisionPanel } from "./DecisionPanel";
 import { OutcomeCard } from "./OutcomeCard";
+import { CombatRoundCard } from "./bands/CombatBand";
 import { DialogueBand } from "./bands/DialogueBand";
 import { RestBand } from "./bands/RestBand";
 import { ShopBand } from "./bands/ShopBand";
@@ -421,7 +426,14 @@ function RestRow({ block }: TurnLogRowProps<"rest">) {
   );
 }
 
-const renderNothing = (): React.ReactNode => null;
+/** The turn's combat state, read-only in every turn: targeting lives above the input. */
+function CombatRow({ block }: TurnLogRowProps<"combat">) {
+  return (
+    <div data-log-card="combat">
+      <CombatRoundCard combat={block.combat} hpChanges={block.hpChanges} />
+    </div>
+  );
+}
 
 /**
  * The kind → renderer registry. Looked up at render time, per row, so a
@@ -438,8 +450,7 @@ export const TURN_LOG_RENDERERS: TurnLogRegistry = {
   dialogue: DialogueRow,
   shop: ShopRow,
   rest: RestRow,
-  // A later #1291 card fills this in.
-  combat: renderNothing,
+  combat: CombatRow,
 };
 
 /** One settled row. Memoised: a streaming delta never re-renders it. */
@@ -453,7 +464,6 @@ const TurnLogRow = React.memo(function TurnLogRow({
   // The union is correlated by `kind`; TS cannot narrow a computed lookup,
   // so the registry entry is widened to the row props it is keyed by.
   const Render = TURN_LOG_RENDERERS[block.kind] as (props: TurnLogRowProps) => React.ReactNode;
-  if (Render === renderNothing) return null;
   return (
     // `empty:hidden`: a renderer may draw nothing (a taken push's decision line).
     <li

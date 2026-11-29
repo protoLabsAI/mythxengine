@@ -123,9 +123,9 @@ export function SettingsHotkeyProvider({
     router.push("/");
   }, [router]);
   // Yields to any open modal: that Escape belongs to the dialog (to close
-  // it, or to be ignored by a forced choice like PushOverlay). Opening
-  // Settings on the same press would stack the overlay over the page and
-  // eat the next click (#694).
+  // it, or to be ignored by a forced choice with closeOnEscape={false}).
+  // Opening Settings on the same press would stack the overlay over the
+  // page and eat the next click (#694).
   useHotkey(
     {
       key: "Escape",

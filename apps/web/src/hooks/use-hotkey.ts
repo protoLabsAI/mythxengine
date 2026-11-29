@@ -34,7 +34,7 @@ export interface HotkeyOptions {
  * `Drawer` / `PixelDialog` (with its overlay) and the app's own modals
  * (e.g. `CreateWorldDialog`) all carry it while open, so it covers every
  * dialog however it treats Escape: closing on it, ignoring it (a forced
- * choice like `PushOverlay`), or never listening at all.
+ * choice with `closeOnEscape={false}`), or never listening at all.
  */
 const OPEN_MODAL_SELECTOR = '[aria-modal="true"]';
 

@@ -7,8 +7,8 @@
  * differently:
  *   - CreateWorldDialog — GlyphKit `Dialog` (the reported /worlds → New
  *     Empty → Escape bug)
- *   - PushOverlay — GlyphKit `Dialog` with `closeOnEscape={false}`, a
- *     forced choice that must swallow Escape entirely
+ *   - a forced choice — GlyphKit `Dialog` with `closeOnEscape={false}`,
+ *     which must swallow Escape entirely
  *   - EntityImageEditModal — GlyphKit `PixelDialog`, closed by its own
  *     window keydown listener
  *
@@ -19,10 +19,9 @@ import * as React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import type { CharacterSnapshot, FrameResolution, FrameStressCosts } from "@mythxengine/types";
+import { Dialog } from "@mythxengine/glyphkit";
 import { SettingsHotkeyProvider } from "../SettingsHotkeyProvider";
 import { CreateWorldDialog } from "@/components/world-library/CreateWorldDialog";
-import { PushOverlay } from "@/components/frame/PushOverlay";
 import { EntityImageEditModal } from "@/components/world-browser/EntityImageEditModal";
 
 const nav = vi.hoisted(() => ({ pathname: "/worlds" }));
@@ -85,35 +84,24 @@ async function openCreateWorldDialog(): Promise<HTMLElement> {
   return dialog;
 }
 
-const resolution: FrameResolution = {
-  tier: "failure",
-  summary: "Marlowe failed at WIT (hard, controlled)",
-  roll: { natural: 4, total: 8, margin: -2 },
-  position: "controlled",
-  effect: "great",
-  gmMoves: [],
-  clocksTicked: [],
-  pushAvailable: true,
-  actorId: "char-1",
-};
-
-const costs: FrameStressCosts = {
-  push: 2,
-  pushBonus: { expression: "1d6", dice: { count: 1, sides: 6, modifier: 0 } },
-  flashback: 2,
-  resist: { min: 1, max: 3 },
-  newTracker: { current: 0, max: 9 },
-};
-
-const actor: CharacterSnapshot = {
-  id: "char-1",
-  name: "Marlowe",
-  hp: 7,
-  maxHp: 7,
-  conditions: [],
-  isPlayer: true,
-  stress: { current: 0, max: 9 },
-};
+/** A forced choice: a GlyphKit Dialog that ignores Escape and overlay clicks. */
+function ForcedChoice({ onDecline }: { onDecline: () => void }) {
+  return (
+    <Dialog
+      open
+      motion="none"
+      closeOnEscape={false}
+      closeOnOverlayClick={false}
+      onClose={onDecline}
+      aria-label="Push yourself?"
+    >
+      <button type="button">Push</button>
+      <button type="button" onClick={onDecline}>
+        Accept the roll
+      </button>
+    </Dialog>
+  );
+}
 
 beforeEach(() => {
   nav.pathname = "/worlds";
@@ -211,18 +199,12 @@ describe("SettingsHotkeyProvider — Escape opens Settings", () => {
     expect(settingsOverlay()).toBeNull();
   });
 
-  it("yields to a forced-choice GlyphKit Dialog that ignores Escape (PushOverlay)", () => {
+  it("yields to a forced-choice GlyphKit Dialog that ignores Escape", () => {
     nav.pathname = "/frame/session-1";
     const onAccept = vi.fn();
     render(
       <SettingsHotkeyProvider>
-        <PushOverlay
-          resolution={resolution}
-          actor={actor}
-          costs={costs}
-          onPush={vi.fn()}
-          onAccept={onAccept}
-        />
+        <ForcedChoice onDecline={onAccept} />
       </SettingsHotkeyProvider>
     );
     const dialog = screen.getByRole("dialog", { name: "Push yourself?" });

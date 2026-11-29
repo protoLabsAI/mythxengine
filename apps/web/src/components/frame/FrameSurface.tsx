@@ -10,8 +10,9 @@
  *   ├─ turn log ───────────────────────────────────┤
  *   │  > player line, prose, outcome card, leads … │
  *   │  (pinned to the bottom while you read along) │
- *   ├─ docked: combat targets, hints ──────────────┤
- *   ├─ action bar: suggestions + parser input ─────┤
+ *   ├─ docked: hints ──────────────────────────────┤
+ *   ├─ action bar: combat targets (live combat), ──┤
+ *   │  suggestions + parser input                  │
  *
  * The layout the PlayScreenChat comp proves
  * (stories/4-GameFrame/PlayScreenChat.stories.tsx). Decisions worth keeping,
@@ -34,9 +35,11 @@
  *   { pendingPlayerLine })`: every turn the page holds, then the player's
  *   pending line with the streamed prose under it. Blocks that land while
  *   the surface is mounted play their effects; history renders settled.
- * - **Combat targeting is pinned above the input**, outside the log, so it
- *   stays reachable while you read. Dialogue, shop and rest are cards in the
- *   log (#1291 M2.2): only the newest turn's card answers.
+ * - **Combat targeting is pinned directly above the input**, outside the
+ *   log, only while the live turn is in combat, so it stays reachable while
+ *   you read. Each turn's combat state (round, who acts, enemy HP) is a
+ *   read-only card in the log (#1291 M2.3). Dialogue, shop and rest are
+ *   cards in the log (#1291 M2.2): only the newest turn's card answers.
  *
  * The component is presentational: the page owns frame fetching, turn
  * submission, and selection state.
@@ -450,6 +453,8 @@ export function FrameSurface({
   );
 
   const docked = showBands && frame.hints.length > 0;
+  // The live frame is in combat and no new turn is streaming in over it.
+  const targeting = showBands && frame.sceneType === "combat" && !!frame.combat;
 
   return (
     <div
@@ -479,18 +484,6 @@ export function FrameSurface({
 
       {busy && !proseArriving && <ThinkingIndicator label={busyLabel} />}
 
-      {/* Combat targeting stays pinned above the input — it must not scroll away. */}
-      {showBands && frame.sceneType === "combat" && frame.combat && (
-        <div className="flex-shrink-0">
-          <CombatBand
-            combat={frame.combat}
-            targetId={targetEnemyId}
-            onTarget={onTargetEnemy}
-            disabled={bandsLocked}
-          />
-        </div>
-      )}
-
       {docked && (
         <div className="flex max-h-[40%] flex-shrink-0 flex-col gap-2 overflow-y-auto">
           <ul className="text-[12px] text-[var(--info)]">
@@ -501,7 +494,19 @@ export function FrameSurface({
         </div>
       )}
 
-      <div className="flex min-w-0 flex-shrink-0 flex-col gap-2">
+      <div className="flex min-w-0 flex-shrink-0 flex-col gap-2" data-action-bar>
+        {/* Combat targeting is pinned directly above the input, only while the
+            live turn is in combat — it must not scroll away with the log. */}
+        {targeting && frame.combat && (
+          <div className="flex-shrink-0" data-combat-targeting>
+            <CombatBand
+              combat={frame.combat}
+              targetId={targetEnemyId}
+              onTarget={onTargetEnemy}
+              disabled={bandsLocked}
+            />
+          </div>
+        )}
         {showDecision ? (
           decision
         ) : (
