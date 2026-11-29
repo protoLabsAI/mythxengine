@@ -170,7 +170,7 @@ export function classifyProviderError(error: unknown): ProviderErrorClass {
     }
   }
   for (const record of chain) {
-    if (typeof record.type === "string" && record.type in TRANSIENT_ERROR_TYPES) {
+    if (typeof record.type === "string" && Object.hasOwn(TRANSIENT_ERROR_TYPES, record.type)) {
       return { retryable: true, reason: TRANSIENT_ERROR_TYPES[record.type] };
     }
     if (typeof record.code === "string" && NETWORK_RESET_CODES.has(record.code)) {

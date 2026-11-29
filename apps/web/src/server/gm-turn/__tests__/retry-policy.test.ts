@@ -87,6 +87,15 @@ describe("GM_PROVIDER_RETRY", () => {
     });
   });
 
+  it("ignores error types that are only inherited Object.prototype keys", () => {
+    for (const type of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+      expect(classifyProviderError({ type, message: "x" })).toEqual({
+        retryable: false,
+        reason: "not_transient",
+      });
+    }
+  });
+
   it("never retries validation or auth errors, aborts, or unknown failures", () => {
     for (const status of [400, 401, 403, 404, 422]) {
       expect(classifyProviderError(apiError(status)).retryable).toBe(false);
