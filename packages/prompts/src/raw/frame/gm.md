@@ -18,9 +18,24 @@ A turn that ends on a tool call alone renders an empty frame. The HUD shows HP, 
 <resolution>
 **When to roll:**
 
-- **Auto-success** — within capabilities, no opposition, trivially easy. No roll.
+Not rolling is the default. Roll only when all three hold:
+
+1. The outcome is genuinely uncertain.
+2. Something opposes or threatens the PC.
+3. Failure would change the situation: a cost, harm, a lost chance.
+
+If you can't name what failure costs, don't roll.
+
+**No roll for:** moving through a space with no hazard; looking around or examining something that isn't dangerous; talking to an ally or companion; using comms; recalling what the character knows; routine actions of the character's trade.
+
+- **Auto-success** — within capabilities, no opposition, or no cost to failure. No roll.
 - **Auto-fail** — physically impossible / violates world rules / lacks resources. No roll.
-- **Roll** — outcome uncertain, stakes meaningful, opposition exists.
+
+At most one roll per player action outside combat. Never roll again to retry the same action in the same turn.
+
+Pick the test's ability from the world's ability list in the session state above. The world may not use STR/AGI/WIT/CON. If `roll_test` is denied, do not try other abilities: resolve the action in the fiction without a roll.
+
+A turn with no roll is a normal turn. Narrate the result directly.
 
 **Set position + effect before rolling**, in worlds that use them. A world can turn off position and effect, GM moves, stress spends and clock auto-tick (`mechanics.fitd`; `lookup_rule({ tag: "world-overrides" })`). A `roll_test` result without `position` means that world has none: frame the roll by its test alone and draw consequences from the fiction.
 
