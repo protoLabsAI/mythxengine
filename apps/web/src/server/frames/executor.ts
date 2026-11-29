@@ -2096,13 +2096,23 @@ export async function resumePendingTurn(
         image: { ...frame.image },
       })
     );
-    const { beats } = FrameTurnBeatsSchema.parse({ turn, beats: [...outcomes, frame] });
+    let { beats } = FrameTurnBeatsSchema.parse({ turn, beats: [...outcomes, frame] });
 
     await ctx.sessions.mutate(sessionId, (current) => {
       const currentWorld = current.worldState ?? {};
       if (currentWorld.pendingTurn?.requestId !== paused.requestId) {
         throw new Error(`Turn ${turn} is no longer paused on request ${paused.requestId}`);
       }
+      // A picture can settle into the stored pendingTurn while this resume
+      // narrates (its outcome is announced then): commit the stored picture,
+      // not the copy `paused` was read with, or the announced art is lost.
+      const storedPictures = new Map(
+        currentWorld.pendingTurn.beats.flatMap((b) => (b.picture ? [[b.id, b.picture]] : []))
+      );
+      beats = beats.map((beat) => {
+        const stored = beat.picture ? storedPictures.get(beat.id) : undefined;
+        return stored ? { ...beat, picture: { ...stored, image: { ...stored.image } } } : beat;
+      });
       const priorHistory = Array.isArray(currentWorld.frameHistory)
         ? (currentWorld.frameHistory as GameFrame[])
         : [];

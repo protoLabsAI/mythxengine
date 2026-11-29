@@ -2,7 +2,8 @@
  * TurnLog (#1291 M1.2) — the chat log that replaces BeatReel: typed blocks
  * from `toLogBlocks`, one group per turn, past turns dimmed to
  * --foreground-secondary, the roll as the inline card with its consequence
- * lines under it, leads as one line. Shown at the 960×720 floor's log size
+ * lines under it, leads as one line, an image beat as a picture card that
+ * holds its 4:3 box while it generates (#1291 M3.3). Shown at the 960×720 floor's log size
  * in both presets.
  */
 
@@ -18,6 +19,7 @@ import {
   BEAT_STAKES,
   RESOLUTION_LEAK_TICK,
   STREAMING_TEXT,
+  pixelScene,
 } from "./fixtures";
 
 /** The log's box inside the 960×720 play screen (below the scene band). */
@@ -73,6 +75,39 @@ const LONG_FRAMES: GameFrame[] = Array.from({ length: 20 }, (_, i) =>
   })
 );
 const LONG_BLOCKS = toLogBlocks(LONG_FRAMES);
+
+/** Turn 15: a picture that landed. Turn 16: a picture still generating. */
+const BELL_RINGER_ART = pixelScene(89, ["#2a3a4e", "#1e2a3a", "#121c28", "#0a1018"], "#9fc3d8");
+const IMAGE_FRAMES: GameFrame[] = [
+  beat(BEAT_NARRATION, 15, "f15-b0", {
+    playerInput: "Wade toward the bell",
+    narration: "Something stands in the water beneath the bell rope.",
+  }),
+  beat(BEAT_NARRATION, 15, "f15-b1", {
+    playerInput: "Wade toward the bell",
+    beatKind: "image",
+    narration: "",
+    picture: {
+      image: { url: BELL_RINGER_ART, status: "ready" },
+      subject: "The drowned bell-ringer",
+    },
+  }),
+  beat(BEAT_NARRATION, 15, "f15", {
+    playerInput: "Wade toward the bell",
+    narration: "It turns its head, slowly, and the rope sways with it.",
+  }),
+  beat(BEAT_NARRATION, 16, "f16-b0", {
+    playerInput: "Look up at the belfry",
+    narration: "Above, a shape unfolds from the rafters.",
+  }),
+  beat(BEAT_NARRATION, 16, "f16-b1", {
+    playerInput: "Look up at the belfry",
+    beatKind: "image",
+    narration: "",
+    picture: { image: { url: null, status: "pending" }, subject: "The rafter-thing" },
+  }),
+];
+const IMAGE_BLOCKS = toLogBlocks(IMAGE_FRAMES);
 
 function TurnLogComp({
   blocks,
@@ -214,3 +249,38 @@ const longPlay: Story["play"] = async ({ canvasElement }) => {
 
 export const LongLogKingdomQuest = story("LongLog", "kingdom-quest", longArgs, LONG_DOC, longPlay);
 export const LongLogDeadbandGrim = story("LongLog", "deadband-grim", longArgs, LONG_DOC, longPlay);
+
+// ImageBlocks — a landed picture, and one still generating.
+const IMAGE_DOC =
+  "Image beats: a picture card in the beat's place — a fixed 4:3 box at most 280px wide in a " +
+  "pixel border. Turn 15's art has landed (cover-cropped, alt = the subject); turn 16's is " +
+  "still generating and holds its box with a quiet placeholder. No caption, no label.";
+const imageArgs = { blocks: IMAGE_BLOCKS };
+const imagePlay: Story["play"] = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  const img = canvas.getByRole("img", { name: "The drowned bell-ringer" });
+  await expect(img).toBeVisible();
+  const pending = canvasElement.querySelector<HTMLElement>('[data-log-image="pending"]');
+  await expect(pending).not.toBeNull();
+  for (const box of canvasElement.querySelectorAll<HTMLElement>("[data-log-image]")) {
+    const { width, height } = box.getBoundingClientRect();
+    await expect(width).toBeLessThanOrEqual(280);
+    await expect(Math.abs(width / height - 4 / 3)).toBeLessThan(0.05);
+  }
+  await expect(canvasElement.textContent ?? "").not.toMatch(/rafter-thing|bell-ringer/);
+};
+
+export const ImageBlocksKingdomQuest = story(
+  "ImageBlocks",
+  "kingdom-quest",
+  imageArgs,
+  IMAGE_DOC,
+  imagePlay
+);
+export const ImageBlocksDeadbandGrim = story(
+  "ImageBlocks",
+  "deadband-grim",
+  imageArgs,
+  IMAGE_DOC,
+  imagePlay
+);

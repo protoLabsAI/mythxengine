@@ -379,6 +379,81 @@ describe("show_picture in a turn paused at DECIDE", () => {
   });
 });
 
+describe("show_picture settling while a paused turn resumes", () => {
+  it("commits the picture stored on the pause, not the stale copy the resume was handed", async () => {
+    const art = deferred<PortraitOutput>();
+    vi.spyOn(generatePortraitTool, "handler").mockReturnValue(art.promise);
+    scriptedModel([
+      showPicture("a rusted lock"),
+      {
+        call: {
+          name: "roll_test",
+          input: { sessionId, characterId: "hero", ability: "WIT", difficulty: "extreme" },
+        },
+      },
+      {},
+    ]);
+    await runFrameTurn(sessionId, { text: "Pick the lock" }, { pauseForDecisions: true });
+
+    // The resume reads the pause while the picture is still pending…
+    const session = stored();
+    const stale = PendingTurnSchema.parse(session.worldState?.pendingTurn);
+    expect(stale.beats[0].picture?.image.status).toBe("pending");
+    // …and the art lands before the resume commits.
+    art.resolve(portrait("/api/media/fixture/lock.png"));
+    await vi.waitFor(() => expect(events().map((e) => e.type)).toContain("FRAME_IMAGE_READY"));
+
+    scriptedModel([{ text: "The pick slips." }]);
+    const { frame, beats } = await resumePendingTurn(session, stale, [
+      { toolName: "push_roll", output: { declined: true } },
+    ]);
+
+    const ready = { url: "/api/media/fixture/lock.png", status: "ready" };
+    expect(beats[0].picture?.image).toEqual(ready);
+    expect(storedBeats(frame.turn)[0].picture?.image).toEqual(ready);
+  });
+});
+
+describe("show_picture before a held roll (#577 S4)", () => {
+  it("still holds the desperate roll for Roll or Rethink, and drops the picture", async () => {
+    const art = deferred<PortraitOutput>();
+    vi.spyOn(generatePortraitTool, "handler").mockReturnValue(art.promise);
+    scriptedModel([
+      showPicture("a crumbling ledge"),
+      {
+        call: {
+          name: "roll_test",
+          input: {
+            sessionId,
+            characterId: "hero",
+            ability: "WIT",
+            difficulty: "hard",
+            position: "desperate",
+          },
+        },
+      },
+    ]);
+
+    const { frame, beats } = await runFrameTurn(
+      sessionId,
+      { text: "Leap the chasm" },
+      { stakesConfirm: "desperate" }
+    );
+
+    expect(frame.beatKind).toBe("stakes");
+    expect(beats.map((b) => b.beatKind)).toEqual(["stakes"]);
+    const pending = PendingTurnSchema.parse(stored().worldState?.pendingTurn);
+    expect(pending.phase).toBe("stakes");
+    // The dice never rolled.
+    expect(stored().rng).toEqual({ seed: 1, cursor: 0 });
+
+    // The abandoned picture announces nothing when its art lands.
+    art.resolve(portrait("/api/media/fixture/ledge.png"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(events().map((e) => e.type)).not.toContain("FRAME_IMAGE_READY");
+  });
+});
+
 describe("withoutPendingArt", () => {
   it("reads a stored pending picture back as none", () => {
     const beat = {
