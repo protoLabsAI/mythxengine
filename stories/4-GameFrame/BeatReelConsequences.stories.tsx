@@ -1,7 +1,7 @@
 /**
  * Reel-line comp for the outcome beat's consequences (#1259, step 1 of the
- * design plan in issue comment 7249334178). Storybook only: BeatReel.tsx and
- * every other app component are unchanged.
+ * design plan in issue comment 7249334178). Step 2 moved the lines into
+ * BeatReel.tsx; this story renders those real components.
  *
  * When #1252 docked the roll in RollStrip (one `h-8` line above the action
  * bar), clock ticks, DOOM and TRAUMA dropped off the visible play surface.
@@ -10,13 +10,15 @@
  * same `font-pixel` / `--typo-label` voice as BeatReel's collapsed decision
  * line:
  *
- * - **Visible clock tick** — `⏵ THE LEAK SPREADS 2/6` in `--warning`, then
+ * - **Visible clock tick** — `⏵ THE LEAK SPREADS 2/6` in `--warning-text`, then
  *   the clock's stage narrative as one line of body prose.
- * - **DOOM** — the same line in `--error` when the tick fills the clock.
- * - **Hidden clock tick** — `⏵ ▓▓▓▓▓ ADVANCES…` in `--foreground-muted`: no
+ * - **DOOM** — the same line in `--error-text` when the tick fills the clock.
+ * - **Hidden clock tick** — `⏵ ▓▓▓▓▓ ADVANCES…` in `--foreground-muted-text`: no
  *   name, no stages, no narrative.
  * - **Push with TRAUMA** — the push line with the trauma appended,
- *   `Pushed · +1d6 · 2 stress · Trauma — Pushed Too Far`, in `--error`.
+ *   `Pushed · +1d6 · 2 stress · Trauma — Pushed Too Far`, in `--error-text`.
+ *   Text-grade tokens (#1274): the bare `--warning` / `--error` /
+ *   `--foreground-muted` fail AA on `--surface`.
  *
  * Out of scope here: GM-move chips (pending KJ), the WorldPanel pulse.
  *
@@ -37,8 +39,15 @@ import {
   themeRegistry,
   type ThemePresetId,
 } from "@mythxengine/glyphkit";
-import type { FrameClockTick, FrameResolution } from "@mythxengine/types";
+import type { FrameResolution } from "@mythxengine/types";
 import { RollStrip } from "../../apps/web/src/components/frame";
+import {
+  CONSEQUENCE_TONE_VAR,
+  ClockTickLine,
+  ConsequenceLines,
+  PushTraumaLine,
+  type ConsequenceTone,
+} from "../../apps/web/src/components/frame/BeatReel";
 import {
   RESOLUTION_HIDDEN_TICK,
   RESOLUTION_LEAK_DOOM,
@@ -47,95 +56,13 @@ import {
 } from "./fixtures";
 
 // ------------------------------------------------------------ the lines
+// The real reel lines, from BeatReel (#1259 step 2).
 
-/** BeatReel's decision-line voice: pixel face at the type floor, tracked caps. */
-const REEL_LINE =
-  "font-pixel text-[length:var(--typo-label)] uppercase tracking-widest leading-relaxed";
+type LineTone = ConsequenceTone;
+const TONE_VAR = CONSEQUENCE_TONE_VAR;
 
-/** BeatReel's prose style (BeatReel.tsx `PROSE`), for the stage narrative. */
-const PROSE =
-  "break-words whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)] [overflow-wrap:anywhere]";
-
-type LineTone = "warning" | "error" | "muted";
-
-const TONE_TEXT: Record<LineTone, string> = {
-  warning: "text-[var(--warning)]",
-  error: "text-[var(--error)]",
-  muted: "text-[var(--foreground-muted)]",
-};
-
-/** The CSS variable each tone reads — what AllPresets measures. */
-const TONE_VAR: Record<LineTone, string> = {
-  warning: "--warning",
-  error: "--error",
-  muted: "--foreground-muted",
-};
-
-/** The tick marker. Decorative: the line's words carry the meaning. */
-function TickMark() {
-  return <span aria-hidden="true">⏵ </span>;
-}
-
-/** A clock tick under the outcome beat: visible (warning / DOOM) or hidden. */
-function ClockTickLine({
-  tick,
-  showNarrative = true,
-}: {
-  tick: FrameClockTick;
-  showNarrative?: boolean;
-}) {
-  if (tick.hidden) {
-    return (
-      <p data-reel-line="clock-hidden" className={`${REEL_LINE} ${TONE_TEXT.muted}`}>
-        <span className="sr-only">A hidden clock advances</span>
-        <span aria-hidden="true">⏵ ▓▓▓▓▓ ADVANCES…</span>
-      </p>
-    );
-  }
-  const tone: LineTone = tick.reachedDoom ? "error" : "warning";
-  const stages =
-    tick.currentStage !== undefined && tick.totalStages !== undefined
-      ? ` ${tick.currentStage}/${tick.totalStages}`
-      : "";
-  return (
-    <>
-      <p
-        data-reel-line={tick.reachedDoom ? "clock-doom" : "clock-tick"}
-        className={`${REEL_LINE} ${TONE_TEXT[tone]}`}
-      >
-        <TickMark />
-        {`${tick.name}${stages}`}
-      </p>
-      {showNarrative && tick.narrative && <p className={PROSE}>{tick.narrative}</p>}
-    </>
-  );
-}
-
-/** The push decision line, with the trauma the push cost appended. */
-function pushTraumaText(pushed: NonNullable<FrameResolution["pushed"]>): string {
-  const base = `Pushed · +${pushed.bonus}d6 · ${pushed.stressCost} stress`;
-  return pushed.traumaGained ? `${base} · Trauma — ${pushed.traumaGained}` : base;
-}
-
-function PushTraumaLine({ pushed }: { pushed: NonNullable<FrameResolution["pushed"]> }) {
-  return (
-    <p data-reel-line="push-trauma" className={`${REEL_LINE} ${TONE_TEXT.error}`}>
-      {pushTraumaText(pushed)}
-    </p>
-  );
-}
-
-/** Every reel line an outcome beat's resolution produces, in reel order. */
-function ConsequenceLines({ resolution }: { resolution: FrameResolution }) {
-  return (
-    <>
-      {resolution.pushed && <PushTraumaLine pushed={resolution.pushed} />}
-      {resolution.clocksTicked.map((tick) => (
-        <ClockTickLine key={tick.clockId} tick={tick} />
-      ))}
-    </>
-  );
-}
+/** The push offer's dice in these fixtures: the world default, +1d6. */
+const PUSH_DICE = 1;
 
 // ------------------------------------------------------------- harness
 
@@ -149,7 +76,7 @@ function Harness({ resolution }: { resolution: FrameResolution }) {
       <Frame variant="default" fillContent className="min-h-[160px]">
         <ol className="flex flex-col gap-3 font-mono">
           <li data-beat-kind="outcome" className="flex flex-col gap-2">
-            <ConsequenceLines resolution={resolution} />
+            <ConsequenceLines resolution={resolution} pushBonusDice={PUSH_DICE} />
           </li>
         </ol>
       </Frame>
@@ -168,7 +95,7 @@ const meta: Meta<typeof Harness> = {
         component:
           "Where clock ticks, DOOM and TRAUMA come back after #1252 docked the roll in " +
           "RollStrip: one reel line each, under the outcome beat, in the decision line's " +
-          "`font-pixel` / `--typo-label` voice. Static comp for #1259; no app code changes.",
+          "`font-pixel` / `--typo-label` voice. Renders BeatReel's own consequence lines (#1259).",
       },
     },
   },
@@ -177,35 +104,35 @@ export default meta;
 type Story = StoryObj<typeof Harness>;
 
 export const ClockTick: Story = {
-  name: "Clock tick (visible, --warning, stage narrative)",
+  name: "Clock tick (visible, --warning-text, stage narrative)",
   args: { resolution: RESOLUTION_LEAK_TICK },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const line = canvasElement.querySelector('[data-reel-line="clock-tick"]');
     await expect(line).toHaveTextContent("⏵ The Leak Spreads 2/6");
-    await expect(line).toHaveClass("text-[var(--warning)]");
+    await expect(line).toHaveClass("text-[var(--warning-text)]");
     await expect(canvas.getByText(/Black water finds the second step/)).toBeInTheDocument();
   },
 };
 
 export const Doom: Story = {
-  name: "DOOM (clock fills, --error)",
+  name: "DOOM (clock fills, --error-text)",
   args: { resolution: RESOLUTION_LEAK_DOOM },
   play: async ({ canvasElement }) => {
     const line = canvasElement.querySelector('[data-reel-line="clock-doom"]');
     await expect(line).toHaveTextContent("⏵ The Leak Spreads 6/6");
-    await expect(line).toHaveClass("text-[var(--error)]");
+    await expect(line).toHaveClass("text-[var(--error-text)]");
   },
 };
 
 export const HiddenTick: Story = {
-  name: "Hidden clock tick (--foreground-muted, no stages, no narrative)",
+  name: "Hidden clock tick (--foreground-muted-text, no stages, no narrative)",
   args: { resolution: RESOLUTION_HIDDEN_TICK },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const line = canvasElement.querySelector('[data-reel-line="clock-hidden"]');
     await expect(line).toHaveTextContent("⏵ ▓▓▓▓▓ ADVANCES…");
-    await expect(line).toHaveClass("text-[var(--foreground-muted)]");
+    await expect(line).toHaveClass("text-[var(--foreground-muted-text)]");
     await expect(line).not.toHaveTextContent(/\d/);
     await expect(canvas.queryByText(/Drowned Choir/)).not.toBeInTheDocument();
     await expect(canvas.queryByText(/A third voice/)).not.toBeInTheDocument();
@@ -213,12 +140,12 @@ export const HiddenTick: Story = {
 };
 
 export const PushTrauma: Story = {
-  name: "Push with TRAUMA (--error)",
+  name: "Push with TRAUMA (--error-text)",
   args: { resolution: RESOLUTION_PUSHED_TRAUMA },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const line = canvas.getByText("Pushed · +1d6 · 2 stress · Trauma — Pushed Too Far");
-    await expect(line).toHaveClass("text-[var(--error)]");
+    await expect(line).toHaveClass("text-[var(--error-text)]");
   },
 };
 
@@ -289,7 +216,7 @@ function PresetPanel({ id, displayName }: { id: ThemePresetId; displayName: stri
     {
       tone: "error",
       line: RESOLUTION_PUSHED_TRAUMA.pushed ? (
-        <PushTraumaLine pushed={RESOLUTION_PUSHED_TRAUMA.pushed} />
+        <PushTraumaLine pushed={RESOLUTION_PUSHED_TRAUMA.pushed} bonusDice={PUSH_DICE} />
       ) : null,
     },
   ];

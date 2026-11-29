@@ -281,3 +281,128 @@ describe("BeatReel decision line: bargain", () => {
     expect(decisionLineOf(awaiting, choice)).toBe(expected);
   });
 });
+
+// ------------------------------------------------ consequence lines (#1259)
+
+const LEAK: NonNullable<GameFrame["resolution"]>["clocksTicked"][number] = {
+  clockId: "clock-leak",
+  name: "The Leak Spreads",
+  hidden: false,
+  previousStage: 1,
+  currentStage: 2,
+  totalStages: 6,
+  reachedDoom: false,
+  narrative: "Black water finds the second step.",
+};
+
+const CHOIR: NonNullable<GameFrame["resolution"]>["clocksTicked"][number] = {
+  clockId: "clock-choir",
+  name: "The Drowned Choir Wakes",
+  hidden: true,
+  previousStage: 2,
+  currentStage: 3,
+  totalStages: 8,
+  reachedDoom: false,
+  narrative: "A third voice joins the bell.",
+};
+
+function outcomeWith(resolution: Partial<NonNullable<GameFrame["resolution"]>>): GameFrame {
+  return {
+    ...outcomeA,
+    id: "b-cons",
+    resolution: { ...RES_B, pushAvailable: false, ...resolution },
+  };
+}
+
+describe("BeatReel consequence lines (#1259)", () => {
+  it("a visible tick names the clock and stage in --warning-text, its narrative below", () => {
+    const { container } = render(<BeatReel beats={[outcomeWith({ clocksTicked: [LEAK] })]} />);
+    const outcomeItem = beatItems(container)[0];
+    const line = outcomeItem.querySelector<HTMLElement>('[data-reel-line="clock-tick"]');
+    expect(line).toHaveTextContent("⏵ The Leak Spreads 2/6");
+    expect(line).toHaveClass("text-[var(--warning-text)]", "text-[length:var(--typo-label)]");
+    const narrative = screen.getByText("Black water finds the second step.");
+    expect(outcomeItem).toContainElement(narrative);
+    expect(narrative.tagName).toBe("P");
+    expect(
+      line!.compareDocumentPosition(narrative) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it("a tick that fills its clock reads in --error-text", () => {
+    const { container } = render(
+      <BeatReel
+        beats={[
+          outcomeWith({
+            clocksTicked: [{ ...LEAK, previousStage: 5, currentStage: 6, reachedDoom: true }],
+          }),
+        ]}
+      />
+    );
+    const line = container.querySelector('[data-reel-line="clock-doom"]');
+    expect(line).toHaveTextContent("⏵ The Leak Spreads 6/6");
+    expect(line).toHaveClass("text-[var(--error-text)]");
+    expect(line).not.toHaveClass("text-[var(--warning-text)]");
+  });
+
+  it("a hidden tick says only that something advances — no name, no narrative", () => {
+    const { container } = render(<BeatReel beats={[outcomeWith({ clocksTicked: [CHOIR] })]} />);
+    const line = container.querySelector<HTMLElement>('[data-reel-line="clock-hidden"]');
+    expect(line).toHaveClass("text-[var(--foreground-muted-text)]");
+    const glyphs = line!.querySelector('[aria-hidden="true"]');
+    expect(glyphs).toHaveTextContent("⏵ ▓▓▓▓▓ ADVANCES…");
+    expect(line!.querySelector(".sr-only")).toHaveTextContent("A hidden clock advances");
+    expect(container).not.toHaveTextContent(/Drowned Choir/);
+    expect(container).not.toHaveTextContent(/third voice/);
+    expect(container.innerHTML).not.toMatch(/Drowned Choir|third voice/);
+  });
+
+  it("lists the push line first, then every tick in order", () => {
+    const { container } = render(
+      <BeatReel
+        beats={[
+          outcomeWith({
+            pushed: { bonus: 3, stressCost: 2 },
+            clocksTicked: [LEAK, CHOIR],
+          }),
+        ]}
+      />
+    );
+    const lines = Array.from(container.querySelectorAll<HTMLElement>("[data-reel-line]"));
+    expect(lines.map((l) => l.dataset.reelLine)).toEqual([
+      "push-trauma",
+      "clock-tick",
+      "clock-hidden",
+    ]);
+  });
+
+  it("a push that cost trauma shows one Pushed line, with the trauma, in --error-text", () => {
+    const pushed: GameFrame = {
+      ...outcomeB,
+      resolution: {
+        ...RES_B,
+        tier: "success",
+        pushAvailable: false,
+        pushed: { bonus: 4, stressCost: 2, traumaGained: "Pushed Too Far" },
+      },
+    };
+    const { container } = render(
+      <BeatReel beats={[stakes, pushed, prose]} choices={{ [PUSH.decisionId]: "commit" }} />
+    );
+    const all = Array.from(container.querySelectorAll("li p")).filter((p) =>
+      /Pushed ·/.test(p.textContent ?? "")
+    );
+    expect(all).toHaveLength(1);
+    expect(all[0]).toHaveTextContent("Pushed · +1d6 · 2 stress · Trauma — Pushed Too Far");
+    expect(all[0]).toHaveClass("text-[var(--error-text)]");
+    expect(container.querySelector("[data-decision-line]")).not.toBeInTheDocument();
+  });
+
+  it("a declined push keeps its decision line", () => {
+    const { container } = render(
+      <BeatReel beats={[outcomeB, prose]} choices={{ [PUSH.decisionId]: "decline" }} />
+    );
+    expect(container.querySelector("[data-decision-line]")).toHaveTextContent("Accepted the roll");
+    expect(container.querySelector('[data-reel-line="push-trauma"]')).not.toBeInTheDocument();
+  });
+});
