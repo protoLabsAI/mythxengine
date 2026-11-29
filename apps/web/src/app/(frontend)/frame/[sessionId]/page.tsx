@@ -18,15 +18,14 @@
  * immediately — choosing IS the action. Combat targets ride along with
  * the parser text.
  *
- * Turn history: GET /frame/history on load hydrates prior turns; the
- * page keeps `viewIndex` (null = live). Viewing a past frame renders
- * it read-only with instant narration — bands are inert and the input
- * is replaced by a "VIEWING TURN N" banner. ◀/▶ (and arrow keys when
- * the input isn't focused) page through; ▶ at the end returns to live.
+ * Turn history: GET /frame/history on load hydrates prior turns, and
+ * FrameSurface's turn log shows every held turn under the scene band
+ * (#1291) — there is no turn paging. The page still keeps `viewIndex`
+ * (null = live) for a read-only past frame, but nothing sets it now.
  *
  * Beats (#863 Phase 1): a turn answers with every beat it committed —
  * outcome cards, then narration — and the page stacks them in the
- * narration frame (FrameSurface → BeatReel). A turn that ends on a push or
+ * turn log (FrameSurface → TurnLog). A turn that ends on a push or
  * resist offer pauses there: its last beat carries `awaiting`, and the
  * DecisionPanel takes the parser's slot until the player answers. The
  * answer POSTs /frame/turn/decision, whose narration streams in under the
@@ -52,7 +51,7 @@ import {
   type GameFrame,
 } from "@mythxengine/types";
 import { DecisionPanel, FrameSurface } from "@/components/frame";
-import type { BeatDecisionChoice, FrameTurnNav, ParserSubmission } from "@/components/frame";
+import type { BeatDecisionChoice, ParserSubmission } from "@/components/frame";
 import { EventBusProvider, useEventBusContext, useEventListener } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
 import {
@@ -91,24 +90,41 @@ function mergeFrames(older: GameFrame[], newer: GameFrame[]): GameFrame[] {
  * only settles a slot that is waiting — it must never blank art.
  */
 function settleArt(frame: GameFrame, outcomes: ReadonlyMap<string, GameFrame["image"]>): GameFrame {
+  if (frame.picture) return settlePictureBeat(frame, frame.picture, outcomes);
   const image = outcomes.get(frame.id);
   if (!image) return frame;
-  // An image beat's own id addresses its picture (#1291); the scene slot it
-  // shares with the turn settles under the narration beat's id.
-  // A `none` (also the page's own timeout) settles whichever slot still waits.
-  if (frame.picture) {
-    if (image.status === "ready") return { ...frame, picture: { ...frame.picture, image } };
-    const pictureWaits = frame.picture.image.status === "pending";
-    const sceneWaits = frame.image.status === "pending";
-    if (!pictureWaits && !sceneWaits) return frame;
-    return {
-      ...frame,
-      ...(sceneWaits ? { image } : {}),
-      picture: pictureWaits ? { ...frame.picture, image } : frame.picture,
-    };
-  }
   if (image.status === "none" && frame.image.status !== "pending") return frame;
   return { ...frame, image };
+}
+
+/**
+ * The id an image beat's scene slot settles under (#1291): the beat's own id
+ * addresses its picture, and the scene it shares with the turn settles with
+ * the narration beat it was cut from.
+ */
+function pictureSceneIdOf(beatId: string): string {
+  return beatId.replace(/-picture$/, "");
+}
+
+/** One slot with its outcome, if any: `none` only settles a waiting slot. */
+function settleSlot(
+  slot: GameFrame["image"],
+  outcome: GameFrame["image"] | undefined
+): GameFrame["image"] {
+  if (!outcome || (outcome.status === "none" && slot.status !== "pending")) return slot;
+  return outcome;
+}
+
+/** An image beat: its picture under its own id, its scene under the turn's. */
+function settlePictureBeat(
+  frame: GameFrame,
+  picture: NonNullable<GameFrame["picture"]>,
+  outcomes: ReadonlyMap<string, GameFrame["image"]>
+): GameFrame {
+  const image = settleSlot(frame.image, outcomes.get(pictureSceneIdOf(frame.id)));
+  const pictureImage = settleSlot(picture.image, outcomes.get(frame.id));
+  if (image === frame.image && pictureImage === picture.image) return frame;
+  return { ...frame, image, picture: { ...picture, image: pictureImage } };
 }
 
 /** Settle art across every turn's beats (only `frameId`'s, when given). */
@@ -121,7 +137,12 @@ function settleBeatsArt(
   const next: Record<number, GameFrame[]> = {};
   for (const [turn, beats] of Object.entries(all)) {
     next[Number(turn)] = beats.map((b) => {
-      if (frameId !== undefined && b.id !== frameId) return b;
+      if (
+        frameId !== undefined &&
+        b.id !== frameId &&
+        !(b.picture && pictureSceneIdOf(b.id) === frameId)
+      )
+        return b;
       const settled = settleArt(b, outcomes);
       if (settled !== b) changed = true;
       return settled;
@@ -208,6 +229,29 @@ function reelBeatsFor(
     return undefined;
   }
   return [...beats];
+}
+
+/**
+ * The turn log's frames, oldest first, up to and including `live`'s turn:
+ * one entry per turn — the turn's beats when they end on its frame, else
+ * the frame alone. The live frame stands for its turn, so a paused turn
+ * (not in history yet) shows its beats and a rethink's projection replaces
+ * the turn it reloaded.
+ */
+function logFramesFor(
+  history: readonly GameFrame[],
+  live: GameFrame,
+  beatsByTurn: Readonly<Record<number, GameFrame[]>>
+): GameFrame[] {
+  const byTurn = new Map<number, GameFrame>();
+  for (const f of history) if (f.turn < live.turn) byTurn.set(f.turn, f);
+  byTurn.set(live.turn, live);
+  return [...byTurn.entries()]
+    .sort(([a], [b]) => a - b)
+    .flatMap(([turn, f]) => {
+      const beats = beatsByTurn[turn];
+      return beats && beats.length > 0 && beats[beats.length - 1].id === f.id ? beats : [f];
+    });
 }
 
 /** Keep the beats of the newest 101 turns (history's 100 plus the live one). */
@@ -392,10 +436,10 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // Each turn's beats by turn number: the live turn's from its POST (or the
   // paused turn's from GET /frame), past turns' from GET /frame/history.
   const [beatsByTurn, setBeatsByTurn] = React.useState<Record<number, GameFrame[]>>({});
-  // The player's answer per decisionId, so the reel collapses it truthfully.
-  const [decisionChoices, setDecisionChoices] = React.useState<Record<string, BeatDecisionChoice>>(
-    {}
-  );
+  // The player's answer per decisionId, so a settled decision collapses
+  // truthfully. Kept current for the turn log's decision card (#1291 M2);
+  // nothing renders it until that card lands.
+  const [, setDecisionChoices] = React.useState<Record<string, BeatDecisionChoice>>({});
   const [decisionBusy, setDecisionBusy] = React.useState(false);
   const [decisionError, setDecisionError] = React.useState<string | null>(null);
   // Roll on a stakes pause closes the panel at once: the stakes line stays in
@@ -451,7 +495,13 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     // `settleBeatsArt` looks up in `artOutcomesRef`).
     const pending = new Set<string>();
     const collect = (f: GameFrame) => {
-      if (f.image.status === "pending" || f.picture?.image.status === "pending") pending.add(f.id);
+      if (!f.picture) {
+        if (f.image.status === "pending") pending.add(f.id);
+        return;
+      }
+      // An image beat waits under two ids: its picture's and its scene's.
+      if (f.picture.image.status === "pending") pending.add(f.id);
+      if (f.image.status === "pending") pending.add(pictureSceneIdOf(f.id));
     };
     history.forEach(collect);
     if (frame) collect(frame);
@@ -1406,36 +1456,6 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const viewingPast = viewIndex !== null && viewIndex >= 0 && viewIndex < pastFrames.length;
   const viewedFrame = viewingPast ? pastFrames[viewIndex] : frame;
 
-  const goPrev = React.useCallback(() => {
-    if (pastFrames.length === 0) return;
-    if (viewIndex === null) setViewIndex(pastFrames.length - 1);
-    else setViewIndex(Math.max(0, viewIndex - 1));
-  }, [pastFrames.length, viewIndex]);
-
-  const goNext = React.useCallback(() => {
-    if (viewIndex === null) return;
-    if (viewIndex + 1 >= pastFrames.length) {
-      // Stepping past the newest past frame returns to live. The live
-      // prose was already read — don't retype it on return.
-      setViewIndex(null);
-      setInstantNarration(true);
-    } else {
-      setViewIndex(viewIndex + 1);
-    }
-  }, [pastFrames.length, viewIndex]);
-
-  const turnNav: FrameTurnNav | undefined =
-    viewedFrame && pastFrames.length > 0
-      ? {
-          current: viewedFrame.turn,
-          total: liveTurn,
-          canPrev: viewingPast ? viewIndex > 0 : true,
-          canNext: viewingPast,
-          onPrev: goPrev,
-          onNext: goNext,
-        }
-      : undefined;
-
   const resolveRecoveryHold = React.useCallback(async () => {
     const lifetime = lifetimeRef.current;
     const hold = recoveryHoldRef.current;
@@ -1532,6 +1552,10 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     viewedFrame && !(turnInFlight && !viewingPast)
       ? reelBeatsFor(viewedFrame, beatsByTurn[viewedFrame.turn])
       : undefined;
+  const logFrames = React.useMemo(
+    () => (viewedFrame ? logFramesFor(history, viewedFrame, beatsByTurn) : undefined),
+    [history, viewedFrame, beatsByTurn]
+  );
   const decisionPanel =
     liveDecision && decisionActor && !viewingPast && !recoveryBlocksInput && !rollingStakes ? (
       <DecisionPanel
@@ -1674,9 +1698,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
                 pendingPlayerLine={!viewingPast && busy ? pendingPlayerLine : null}
                 instantNarration={viewingPast ? true : instantNarration}
                 readOnly={viewingPast}
-                turnNav={turnNav}
+                frames={logFrames}
                 beats={viewedBeats}
-                beatChoices={decisionChoices}
                 decision={decisionPanel}
                 targetEnemyId={viewingPast ? null : targetEnemyId}
                 selectedChoiceId={viewingPast ? null : choiceId}

@@ -53,7 +53,7 @@ import type {
 import { decisionLine, type BeatDecisionChoice } from "./BeatReel";
 import { ConsequenceLines } from "./ConsequenceLines";
 import { DecisionPanel } from "./DecisionPanel";
-import { RollStrip } from "./RollStrip";
+import { OutcomeCard } from "./OutcomeCard";
 import type { TurnLogBlock, TurnLogBlockKind } from "./turn-log";
 import { useProgressiveReveal } from "./useProgressiveReveal";
 import { useStickToBottom } from "./useStickToBottom";
@@ -154,7 +154,7 @@ function ProseRow({ block, live }: TurnLogRowProps<"prose">) {
 }
 
 function OutcomeRow({ block, live }: TurnLogRowProps<"outcome">) {
-  return <RollStrip resolution={block.resolution} animateRoll={live} />;
+  return <OutcomeCard resolution={block.resolution} animateRoll={live} />;
 }
 
 function ConsequenceRow({ block }: TurnLogRowProps<"consequence">) {

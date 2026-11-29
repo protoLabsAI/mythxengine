@@ -222,4 +222,16 @@ describe("FrameTurnBeatsSchema", () => {
   it("rejects an empty beats array", () => {
     expect(FrameTurnBeatsSchema.safeParse({ turn: 3, beats: [] }).success).toBe(false);
   });
+
+  it("takes the same turn as GameFrameSchema: a nonnegative integer", () => {
+    const at = (turn: number) =>
+      FrameTurnBeatsSchema.safeParse({
+        turn,
+        beats: [{ ...baseFrame, turn: 3, beatKind: "narration" }],
+      }).success;
+    expect(at(3)).toBe(true);
+    expect(at(0)).toBe(true);
+    expect(at(-1)).toBe(false);
+    expect(at(1.5)).toBe(false);
+  });
 });

@@ -69,6 +69,7 @@ vi.mock("../../eventBus", async (original) => ({
 
 const { getSessionManager } = await import("../../../lib/sqlite-tool-context");
 const { runFrameTurn, resumePendingTurn } = await import("../executor");
+const { runFrameDecision } = await import("../decision");
 const { generatePortraitTool, generateItemArtTool } = await import("@mythxengine/tools");
 const { withoutPendingArt } = await import("../../../lib/frame-art");
 
@@ -409,6 +410,58 @@ describe("show_picture settling while a paused turn resumes", () => {
     ]);
 
     const ready = { url: "/api/media/fixture/lock.png", status: "ready" };
+    expect(beats[0].picture?.image).toEqual(ready);
+    expect(storedBeats(frame.turn)[0].picture?.image).toEqual(ready);
+  });
+});
+
+describe("show_picture settling while a decision's tool runs", () => {
+  it("keeps the picture that settled before the answer was recorded", async () => {
+    const art = deferred<PortraitOutput>();
+    vi.spyOn(generatePortraitTool, "handler").mockReturnValue(art.promise);
+    scriptedModel([
+      showPicture("a rusted lock"),
+      {
+        call: {
+          name: "roll_test",
+          input: { sessionId, characterId: "hero", ability: "WIT", difficulty: "extreme" },
+        },
+      },
+      {},
+    ]);
+    const paused = await runFrameTurn(
+      sessionId,
+      { text: "Pick the lock" },
+      { pauseForDecisions: true }
+    );
+    const decisionId = paused.frame.awaiting?.decisionId;
+    expect(decisionId).toBeDefined();
+    expect(
+      PendingTurnSchema.parse(stored().worldState?.pendingTurn).beats[0].picture?.image.status
+    ).toBe("pending");
+
+    const ready = { url: "/api/media/fixture/lock.png", status: "ready" };
+    scriptedModel([{ text: "The pick slips." }]);
+    // The decision reads the pause (picture pending), then the art lands
+    // while its push runs — between that read and the answer's write.
+    const result = await runFrameDecision(
+      sessionId,
+      { decisionId: decisionId!, choice: "push" },
+      {
+        executeTool: async ({ execute }) => {
+          art.resolve(portrait(ready.url));
+          await vi.waitFor(() =>
+            expect(
+              PendingTurnSchema.parse(stored().worldState?.pendingTurn).beats[0].picture?.image
+            ).toEqual(ready)
+          );
+          return execute();
+        },
+      }
+    );
+
+    expect("rethink" in result).toBe(false);
+    const { frame, beats } = result as Awaited<ReturnType<typeof resumePendingTurn>>;
     expect(beats[0].picture?.image).toEqual(ready);
     expect(storedBeats(frame.turn)[0].picture?.image).toEqual(ready);
   });

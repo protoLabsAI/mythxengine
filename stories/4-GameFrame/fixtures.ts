@@ -581,7 +581,7 @@ export const STREAMING_TEXT =
 export const AWAITING_TURN_BEATS: GameFrame[] = STACKED_TURN_BEATS.slice(0, 3);
 
 // ------------------------------------------------ reel consequences (#1259)
-// The outcome-beat consequences RollStrip has no room for: clock ticks
+// The outcome-beat consequences OutcomeCard has no room for: clock ticks
 // (visible, DOOM, hidden) and a push that cost trauma. Each resolution
 // below is the outcome beat its reel line sits under.
 

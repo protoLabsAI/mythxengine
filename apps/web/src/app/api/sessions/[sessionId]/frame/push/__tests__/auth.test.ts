@@ -75,12 +75,15 @@ async function cookieFor(sessionId: string): Promise<string> {
   return `${SESSION_COOKIE_NAME}=${token}`;
 }
 
-const push = (headers: Record<string, string>) =>
+const push = (
+  headers: Record<string, string>,
+  body: string = JSON.stringify({ frameId: "frame-1" })
+) =>
   POST(
     new Request(`http://localhost/api/sessions/${SESSION_ID}/frame/push`, {
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
-      body: JSON.stringify({ frameId: "frame-1" }),
+      body,
     }),
     { params: Promise.resolve({ sessionId: SESSION_ID }) }
   );
@@ -124,5 +127,34 @@ describe("POST /frame/push requires the session identity cookie", () => {
       expect.any(Object)
     );
     expect(mocks.release).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("POST /frame/push early rejections are no-store", () => {
+  it.each([
+    ["a malformed JSON body", "{not json"],
+    ["a body without frameId", JSON.stringify({})],
+    ["a body with an unknown key", JSON.stringify({ frameId: "frame-1", extra: true })],
+  ])("answers %s with a no-store 400 before the session is looked up", async (_case, body) => {
+    const response = await push({ cookie: await cookieFor(SESSION_ID) }, body);
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get("cache-control")).toBe(NO_STORE);
+    expect(await response.json()).toEqual({ error: "Invalid request body" });
+    expect(mocks.getSession).not.toHaveBeenCalled();
+    expect(mocks.acquire).not.toHaveBeenCalled();
+    expect(mocks.runFramePush).not.toHaveBeenCalled();
+  });
+
+  it("answers a missing session with a no-store 404 and takes no lease", async () => {
+    mocks.getSession.mockResolvedValue(null);
+
+    const response = await push({ cookie: await cookieFor(SESSION_ID) });
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe(NO_STORE);
+    expect(await response.json()).toEqual({ error: "Session not found" });
+    expect(mocks.acquire).not.toHaveBeenCalled();
+    expect(mocks.runFramePush).not.toHaveBeenCalled();
   });
 });
