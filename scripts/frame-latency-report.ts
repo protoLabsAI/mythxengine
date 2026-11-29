@@ -12,6 +12,11 @@
  *   - mean and p90 of `chat.steps`
  *   - turn count
  *
+ * When the turn spans carry prompt-cache totals (#1291 S1: `gm.cache_read_tokens`,
+ * `gm.cache_write_tokens`, `gm.input_tokens`, summed over the turn's RESOLVE
+ * steps and NARRATE call), a second table lists cache read vs input tokens
+ * per turn. Providers that report no cache fields leave it out.
+ *
  * A turn missing a timing attribute (an errored turn never sets
  * `frame.ms_to_frame`; a turn that streamed no prose has no
  * `frame.ms_to_first_narration`) is left out of that percentile but
@@ -330,6 +335,17 @@ export interface FrameTurnSpan {
   msToFirstNarration: number | null;
   msToFrame: number | null;
   steps: number | null;
+  /** Prompt-cache totals; absent when the turn's provider reported none. */
+  cache?: FrameTurnCache;
+}
+
+/** A turn's prompt-cache totals, from its `gm.*` span attributes (#1291 S1). */
+export interface FrameTurnCache {
+  /** `frame.turn`; null when the span lacks it. */
+  turn: number | null;
+  readTokens: number;
+  writeTokens: number | null;
+  inputTokens: number | null;
 }
 
 /**
@@ -352,6 +368,20 @@ export function extractFrameTurn(observation: LangfuseObservation): FrameTurnSpa
     msToFirstNarration: asFiniteNumber(attrs["frame.ms_to_first_narration"]),
     msToFrame: asFiniteNumber(attrs["frame.ms_to_frame"]),
     steps: asFiniteNumber(attrs["chat.steps"]),
+    ...extractCache(attrs),
+  };
+}
+
+function extractCache(attrs: Record<string, unknown>): { cache?: FrameTurnCache } {
+  const readTokens = asFiniteNumber(attrs["gm.cache_read_tokens"]);
+  if (readTokens === null) return {};
+  return {
+    cache: {
+      turn: asFiniteNumber(attrs["frame.turn"]),
+      readTokens,
+      writeTokens: asFiniteNumber(attrs["gm.cache_write_tokens"]),
+      inputTokens: asFiniteNumber(attrs["gm.input_tokens"]),
+    },
   };
 }
 
@@ -475,7 +505,48 @@ export function renderMarkdownReport(
       )} | ${formatSteps(row.stepsP90)} |`
     );
   }
+  lines.push(...renderCacheTable(allTurns));
   return lines.join("\n");
+}
+
+function formatTokens(value: number | null): string {
+  return value === null ? "—" : String(Math.round(value));
+}
+
+/**
+ * Per-turn prompt-cache totals (#1291 S1): cache read vs input tokens, so a
+ * cache that never hits reads as a column of zeros. Empty when no turn
+ * carried cache attributes.
+ */
+function renderCacheTable(turns: FrameTurnSpan[]): string[] {
+  const cached = turns
+    .filter((t): t is FrameTurnSpan & { cache: FrameTurnCache } => t.cache !== undefined)
+    .sort(
+      (a, b) =>
+        (a.sessionId ?? "").localeCompare(b.sessionId ?? "") ||
+        (a.cache.turn ?? Infinity) - (b.cache.turn ?? Infinity)
+    );
+  if (cached.length === 0) return [];
+  const lines = [
+    "",
+    "### Prompt cache per turn",
+    "",
+    "| Session | Turn | Cache read | Cache write | Input | Read / input |",
+    "| :-- | --: | --: | --: | --: | --: |",
+  ];
+  for (const t of cached) {
+    const { readTokens, writeTokens, inputTokens, turn } = t.cache;
+    const share =
+      inputTokens !== null && inputTokens > 0
+        ? `${Math.round((readTokens / inputTokens) * 100)}%`
+        : "—";
+    lines.push(
+      `| ${t.sessionId ?? "—"} | ${turn ?? "—"} | ${formatTokens(readTokens)} | ${formatTokens(
+        writeTokens
+      )} | ${formatTokens(inputTokens)} | ${share} |`
+    );
+  }
+  return lines;
 }
 
 // ─── Entry ──────────────────────────────────────────────────────────

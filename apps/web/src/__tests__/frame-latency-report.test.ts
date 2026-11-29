@@ -589,3 +589,46 @@ describe("frame latency report end to end", () => {
     expect(loggedOutput()).toContain("Usage:");
   });
 });
+
+describe("prompt-cache totals per turn (#1291 S1)", () => {
+  it("reads the gm.* cache totals off the turn span", () => {
+    expect(
+      extractFrameTurn(
+        observation(
+          frameAttrs({
+            "frame.turn": "7",
+            "gm.cache_read_tokens": "1800",
+            "gm.cache_write_tokens": 200,
+            "gm.input_tokens": 2400,
+          })
+        )
+      )?.cache
+    ).toEqual({ turn: 7, readTokens: 1800, writeTokens: 200, inputTokens: 2400 });
+  });
+
+  it("leaves cache out for a turn whose provider reported no cache fields", () => {
+    expect(extractFrameTurn(observation(frameAttrs()))).not.toHaveProperty("cache");
+  });
+
+  it("prints cache read vs input tokens per turn, only when a turn carries them", () => {
+    const context = {
+      from: new Date("2026-11-11T00:00:00.000Z"),
+      to: new Date("2026-11-12T00:00:00.000Z"),
+    };
+    const turns = [
+      turn({ cache: { turn: 2, readTokens: 0, writeTokens: 900, inputTokens: 1000 } }),
+      turn({ cache: { turn: 1, readTokens: 1500, writeTokens: null, inputTokens: 2000 } }),
+      turn(),
+    ];
+    const report = renderMarkdownReport(aggregateByWorld(turns), turns, context);
+    expect(report).toContain("### Prompt cache per turn");
+    expect(report).toContain(
+      "| session-1 | 1 | 1500 | — | 2000 | 75% |\n| session-1 | 2 | 0 | 900 | 1000 | 0% |"
+    );
+
+    const plain = [turn()];
+    expect(renderMarkdownReport(aggregateByWorld(plain), plain, context)).not.toContain(
+      "Prompt cache"
+    );
+  });
+});

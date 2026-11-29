@@ -4,11 +4,18 @@ import {
   stepCountIs,
   streamText,
   type LanguageModel,
+  type LanguageModelUsage,
   type ModelMessage,
+  type ProviderMetadata,
   type SystemModelMessage,
   type ToolCallPart,
 } from "ai";
-import { endChildSpan, setSpanIO, startChildSpan } from "@mythxengine/agents";
+import {
+  endChildSpan,
+  setActiveSpanAttributes,
+  setSpanIO,
+  startChildSpan,
+} from "@mythxengine/agents";
 import { channelMarkerTransform } from "../../lib/chat/channel-marker-filter";
 import { getTelemetryConfig } from "../../lib/langfuse";
 import { checkSharedToolGate } from "../../lib/guarded-tool-dispatch";
@@ -135,6 +142,128 @@ function withTrailingCacheBreakpoint(messages: readonly ModelMessage[]): ModelMe
   return cleaned;
 }
 
+/** One model call's prompt-cache token counts, when its provider reports them. */
+export interface CacheUsage {
+  cacheReadTokens: number;
+  /** Undefined when the provider reports reads but not writes. */
+  cacheWriteTokens: number | undefined;
+  inputTokens: number | undefined;
+}
+
+function finiteCount(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * Read a step's prompt-cache usage (#1291 S1). The read count comes from the
+ * AI SDK usage (`inputTokenDetails.cacheReadTokens`, else the deprecated
+ * `cachedInputTokens`), the write count from the usage details, else
+ * Anthropic's `cacheCreationInputTokens` provider metadata. A provider that
+ * reports no cache-read count yields undefined: nothing is recorded for it.
+ */
+export function readCacheUsage(
+  usage: LanguageModelUsage | undefined,
+  providerMetadata: ProviderMetadata | undefined
+): CacheUsage | undefined {
+  if (!usage) return undefined;
+  const cacheReadTokens =
+    finiteCount(usage.inputTokenDetails?.cacheReadTokens) ?? finiteCount(usage.cachedInputTokens);
+  if (cacheReadTokens === undefined) return undefined;
+  return {
+    cacheReadTokens,
+    cacheWriteTokens:
+      finiteCount(usage.inputTokenDetails?.cacheWriteTokens) ??
+      finiteCount(providerMetadata?.anthropic?.cacheCreationInputTokens),
+    inputTokens: finiteCount(usage.inputTokens),
+  };
+}
+
+/** Span attributes for one call's cache usage. */
+function cacheUsageAttributes(cache: CacheUsage): Record<string, number> {
+  return {
+    "gm.cache_read_tokens": cache.cacheReadTokens,
+    ...(cache.cacheWriteTokens !== undefined
+      ? { "gm.cache_write_tokens": cache.cacheWriteTokens }
+      : {}),
+    ...(cache.inputTokens !== undefined ? { "gm.input_tokens": cache.inputTokens } : {}),
+  };
+}
+
+/**
+ * Prompt-cache bookkeeping for one port call (#1291 S1). Each recorded model
+ * call sets `gm.cache_read_tokens` / `gm.cache_write_tokens` /
+ * `gm.input_tokens` on its own span, and the running totals on the ambient
+ * `chat:turn` span (what scripts/frame-latency-report.ts reads per turn).
+ *
+ * A RESOLVE request always carries a cache marker; when two consecutive
+ * RESOLVE steps both report zero cache reads, the cache is not hitting, so
+ * it warns once per call with the model id and the two step indexes. A step
+ * whose provider reports no cache fields records nothing and breaks the run.
+ */
+function createCacheTally() {
+  const totals = { read: 0, write: 0, input: 0, writeSeen: false, inputSeen: false };
+  let previousZeroReadStep: number | undefined;
+  let warned = false;
+
+  const record = (span: ReturnType<typeof startChildSpan>, cache: CacheUsage): void => {
+    for (const [key, value] of Object.entries(cacheUsageAttributes(cache))) {
+      span.setAttribute(key, value);
+    }
+    totals.read += cache.cacheReadTokens;
+    if (cache.cacheWriteTokens !== undefined) {
+      totals.write += cache.cacheWriteTokens;
+      totals.writeSeen = true;
+    }
+    if (cache.inputTokens !== undefined) {
+      totals.input += cache.inputTokens;
+      totals.inputSeen = true;
+    }
+    setActiveSpanAttributes(
+      cacheUsageAttributes({
+        cacheReadTokens: totals.read,
+        cacheWriteTokens: totals.writeSeen ? totals.write : undefined,
+        inputTokens: totals.inputSeen ? totals.input : undefined,
+      })
+    );
+  };
+
+  return {
+    /** A RESOLVE step: record it, and watch for a cache that never hits. */
+    resolveStep(
+      span: ReturnType<typeof startChildSpan>,
+      stepIndex: number,
+      modelId: string | undefined,
+      cache: CacheUsage | undefined,
+      cacheMarked: boolean
+    ): void {
+      if (!cache) {
+        previousZeroReadStep = undefined;
+        return;
+      }
+      record(span, cache);
+      if (!cacheMarked || cache.cacheReadTokens > 0) {
+        previousZeroReadStep = undefined;
+        return;
+      }
+      if (!warned && previousZeroReadStep === stepIndex - 1) {
+        warned = true;
+        console.warn(
+          `[gm-turn] prompt cache never hit: model ${modelId ?? "(unknown)"} reported 0 ` +
+            `cache-read tokens on RESOLVE steps ${previousZeroReadStep} and ${stepIndex} ` +
+            "despite a cache marker on each request"
+        );
+      }
+      previousZeroReadStep = stepIndex;
+    },
+    /** A NARRATE call: recorded only, never warned on. */
+    narrate(span: ReturnType<typeof startChildSpan>, cache: CacheUsage | undefined): void {
+      if (cache) record(span, cache);
+    },
+  };
+}
+
+type CacheTally = ReturnType<typeof createCacheTally>;
+
 /**
  * NARRATE's closing instruction, appended after the RESOLVE transcript. The
  * prose rules live here, not in the RESOLVE system prompt: RESOLVE is asked
@@ -238,6 +367,14 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
         turn: request.turn,
       };
 
+      // Prompt-cache usage for this turn's RESOLVE steps and NARRATE call
+      // (#1291 S1). Every RESOLVE request carries the stable system block's
+      // breakpoint, so a step that reads nothing from cache is a miss.
+      const cacheTally = createCacheTally();
+      const resolveCacheMarked = system.some(
+        (block) => block.providerOptions?.anthropic?.cacheControl !== undefined
+      );
+
       // ── RESOLVE ──────────────────────────────────────────────────────
       const resolveSpan = startChildSpan("frame:resolve", { "frame.phase": "RESOLVE" });
       const result = streamText({
@@ -317,6 +454,15 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
               stepToolNames.push(part.toolName);
             } else if (part.type === "finish-step") {
               stepFinishReason = part.finishReason;
+              if (stepSpan) {
+                cacheTally.resolveStep(
+                  stepSpan,
+                  stepIndex,
+                  part.response.modelId,
+                  readCacheUsage(part.usage, part.providerMetadata),
+                  resolveCacheMarked
+                );
+              }
               closeStepSpan("ok");
             } else if (part.type === "error") {
               streamError = part.error;
@@ -368,6 +514,7 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
         signal: request.signal,
         stream: request.stream,
         telemetryMetadata,
+        cacheTally,
       });
       const narration = narrated.narration;
       finishReason = narrated.finishReason;
@@ -403,6 +550,7 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
         signal: request.signal,
         stream: request.stream,
         telemetryMetadata: { sessionId: request.toolContext.sessionId, turn: request.turn },
+        cacheTally: createCacheTally(),
       });
     },
 
@@ -557,6 +705,8 @@ async function narrateOver(
     signal?: AbortSignal;
     stream: HostGMTurnStreamSink;
     telemetryMetadata: { sessionId?: string; turn?: number };
+    /** Records the call's prompt-cache usage on frame:narrate (#1291 S1). */
+    cacheTally: CacheTally;
   }
 ): Promise<HostGMNarrateResult> {
   let visibleStreamed = false;
@@ -599,7 +749,9 @@ async function narrateOver(
     let followupError: unknown;
     for await (const part of followup.fullStream) {
       if (part.type === "text-delta") emitNarration(part.text);
-      else if (part.type === "error") followupError = part.error;
+      else if (part.type === "finish-step") {
+        input.cacheTally.narrate(narrateSpan, readCacheUsage(part.usage, part.providerMetadata));
+      } else if (part.type === "error") followupError = part.error;
     }
     if (followupError !== undefined) throw toStreamError(followupError);
     input.signal?.throwIfAborted();

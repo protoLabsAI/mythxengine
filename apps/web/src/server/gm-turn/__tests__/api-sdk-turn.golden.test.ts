@@ -1,6 +1,6 @@
 /** Characterization golden for the active API implementation of HostGMTurnPort. */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { MockLanguageModelV3 } from "ai/test";
 import { SpanStatusCode } from "@opentelemetry/api";
 import { InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace";
@@ -47,7 +47,12 @@ interface ScriptStep {
   call?: { id: string; name: string; input: Record<string, unknown> };
   error?: unknown;
   finishReason?: "stop" | "length";
+  /** Overrides the default usage (5 in, 0 cache read/write). */
+  inputTokens?: Partial<FinishPart["usage"]["inputTokens"]>;
+  providerMetadata?: Record<string, Record<string, number>>;
 }
+
+type FinishPart = Extract<StreamPart, { type: "finish" }>;
 
 function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
   let index = 0;
@@ -82,9 +87,19 @@ function scriptedModel(script: ScriptStep[]): MockLanguageModelV3 {
           raw: next.call ? "tool_calls" : (next.finishReason ?? "stop"),
         },
         usage: {
-          inputTokens: { total: 5, noCache: 5, cacheRead: 0, cacheWrite: 0 },
+          inputTokens: next.inputTokens
+            ? {
+                total: next.inputTokens.total,
+                noCache: next.inputTokens.noCache,
+                cacheRead: next.inputTokens.cacheRead,
+                cacheWrite: next.inputTokens.cacheWrite,
+              }
+            : { total: 5, noCache: 5, cacheRead: 0, cacheWrite: 0 },
           outputTokens: { total: 5, text: 5, reasoning: 0 },
         },
+        ...(next.providerMetadata
+          ? { providerMetadata: next.providerMetadata as FinishPart["providerMetadata"] }
+          : {}),
       });
       return {
         stream: new ReadableStream<StreamPart>({
@@ -1091,5 +1106,141 @@ describe("the standalone narrate port method (resume after DECIDE, #1187)", () =
     ).rejects.toThrow("Synthetic NARRATE failure");
     expect(streamed.join("")).toBe("The pick");
     expect(flushes).toBeGreaterThan(0);
+  });
+});
+
+describe("GM-turn prompt-cache usage (#1291 S1)", () => {
+  const runTurn = (model: MockLanguageModelV3, wrapInTurn = true) => {
+    const run = () =>
+      createApiSdkGMTurnPort({ resolve: model, narrate: model }).run({
+        system: { stable: "STABLE pinned rules", perTurn: "PER-TURN snapshot" },
+        messages: [{ role: "user", content: "Count them" }],
+        tools: [echoTool],
+        resolveActiveToolNames: () => ["host_echo"],
+        toolContext: { sessionId: "session-owned" } as ToolContext,
+        stepCap: 4,
+        stream: { delta: () => {}, flush: () => {} },
+      });
+    if (!wrapInTurn) return run();
+    const turn = startChatTurnSpan("session-owned", {});
+    return turn.runInContext(run).finally(() => endChatTurnSpan(turn.span, "ok"));
+  };
+  const call = (id: string) => ({
+    id,
+    name: "host_echo",
+    input: { sessionId: "wrong", value: 1 },
+  });
+  const cacheAttrs = (span: { attributes: Record<string, unknown> }) => ({
+    read: span.attributes["gm.cache_read_tokens"],
+    write: span.attributes["gm.cache_write_tokens"],
+    input: span.attributes["gm.input_tokens"],
+  });
+
+  let warn: MockInstance<typeof console.warn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    warn.mockRestore();
+  });
+
+  const cacheWarnings = () =>
+    warn.mock.calls.filter((args) => String(args[0]).includes("prompt cache never hit"));
+
+  it("records cache read/write/input tokens on each step span, NARRATE, and the turn", async () => {
+    const model = scriptedModel([
+      {
+        call: call("call-1"),
+        inputTokens: { total: 200, noCache: 50, cacheRead: 0, cacheWrite: 150 },
+      },
+      // Write count only in Anthropic's provider metadata: read from there.
+      {
+        inputTokens: { total: 220, noCache: 20, cacheRead: 160 },
+        providerMetadata: { anthropic: { cacheCreationInputTokens: 40 } },
+      },
+      {
+        text: "The counters settle.",
+        inputTokens: { total: 230, noCache: 10, cacheRead: 220, cacheWrite: 0 },
+      },
+    ]);
+
+    await runTurn(model);
+
+    const spans = spanExporter.getFinishedSpans();
+    const steps = spans.filter((span) => span.name === "frame:model_step");
+    expect(steps.map(cacheAttrs)).toEqual([
+      { read: 0, write: 150, input: 200 },
+      { read: 160, write: 40, input: 220 },
+    ]);
+    const narrate = spans.find((span) => span.name === "frame:narrate");
+    expect(cacheAttrs(narrate!)).toEqual({ read: 220, write: 0, input: 230 });
+    // The chat:turn span carries the turn totals the latency report reads.
+    const turn = spans.find((span) => span.name === "chat:turn");
+    expect(cacheAttrs(turn!)).toEqual({ read: 380, write: 190, input: 650 });
+    expect(cacheWarnings()).toHaveLength(0);
+  });
+
+  it("warns exactly once when consecutive RESOLVE steps read nothing from cache", async () => {
+    const zero = { total: 300, noCache: 300, cacheRead: 0, cacheWrite: 0 };
+    const model = scriptedModel([
+      { call: call("call-1"), inputTokens: zero },
+      { call: call("call-2"), inputTokens: zero },
+      { inputTokens: zero },
+      { text: "The counters settle.", inputTokens: zero },
+    ]);
+
+    await runTurn(model);
+
+    const warnings = cacheWarnings();
+    expect(warnings).toHaveLength(1);
+    expect(String(warnings[0][0])).toMatch(/^\[gm-turn\] prompt cache never hit/);
+    expect(String(warnings[0][0])).toContain(model.modelId);
+    expect(String(warnings[0][0])).toContain("steps 0 and 1");
+  });
+
+  it("does not warn when a zero-read step is followed by a cache hit", async () => {
+    const model = scriptedModel([
+      { call: call("call-1"), inputTokens: { total: 200, cacheRead: 0, cacheWrite: 200 } },
+      { call: call("call-2"), inputTokens: { total: 220, cacheRead: 200, cacheWrite: 20 } },
+      { inputTokens: { total: 240, cacheRead: 0, cacheWrite: 0 } },
+      { text: "The counters settle." },
+    ]);
+
+    await runTurn(model);
+
+    expect(cacheWarnings()).toHaveLength(0);
+  });
+
+  it("records nothing and warns zero times for a provider with no cache fields", async () => {
+    const noCache = { total: 300, noCache: 300 };
+    const model = scriptedModel([
+      { call: call("call-1"), inputTokens: noCache },
+      { call: call("call-2"), inputTokens: noCache },
+      { inputTokens: noCache },
+      { text: "The counters settle.", inputTokens: noCache },
+    ]);
+
+    await runTurn(model);
+
+    expect(cacheWarnings()).toHaveLength(0);
+    for (const span of spanExporter.getFinishedSpans()) {
+      expect(cacheAttrs(span)).toEqual({ read: undefined, write: undefined, input: undefined });
+    }
+  });
+
+  it("records NARRATE cache usage on the standalone narrate call", async () => {
+    const model = scriptedModel([
+      { text: "The door swings inward.", inputTokens: { total: 90, cacheRead: 80, cacheWrite: 0 } },
+    ]);
+
+    await createApiSdkGMTurnPort({ resolve: model, narrate: model }).narrate?.({
+      system: { stable: "STABLE pinned rules", perTurn: "" },
+      messages: [{ role: "user", content: "Open the door" }],
+      toolContext: { sessionId: "session-owned" } as ToolContext,
+      stream: { delta: () => {}, flush: () => {} },
+    });
+
+    const narrate = spanExporter.getFinishedSpans().find((span) => span.name === "frame:narrate");
+    expect(cacheAttrs(narrate!)).toEqual({ read: 80, write: 0, input: 90 });
   });
 });
