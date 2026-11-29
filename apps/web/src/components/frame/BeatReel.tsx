@@ -225,7 +225,9 @@ export function decisionLine(
     case "bargain": {
       const cost = [
         awaiting.cost.stress ? stressLabel(awaiting.cost.stress) : null,
-        awaiting.cost.clockTicks ? `${awaiting.cost.clockTicks} tick` : null,
+        awaiting.cost.clockTicks
+          ? `${awaiting.cost.clockTicks} ${awaiting.cost.clockTicks === 1 ? "tick" : "ticks"}`
+          : null,
       ]
         .filter(Boolean)
         .join(" · ");

@@ -273,6 +273,12 @@ describe("BeatReel decision line: bargain", () => {
       "commit",
       "Took the bargain · 2 stress · 1 tick",
     ],
+    [
+      "commit, two clock ticks",
+      bargain({ stress: 1, clockId: "clk-tide", clockTicks: 2 }),
+      "commit",
+      "Took the bargain · 1 stress · 2 ticks",
+    ],
     ["commit, stress cost only", bargain({ stress: 1 }), "commit", "Took the bargain · 1 stress"],
     ["commit, no stated cost", bargain({}), "commit", "Took the bargain"],
     ["decline", bargain({ stress: 2 }), "decline", "Refused the bargain"],
