@@ -252,20 +252,25 @@ function SceneViewport({
  */
 export const STREAM_IDLE_MS = 600;
 
-/** The resolution the action-bar dock shows, with the resist cost priced beside it. */
+/**
+ * The resolution the action-bar dock shows, with the resist cost priced
+ * beside it. The price rides only when the roll carries a `resistable`
+ * consequence (#578) — the server always sets `stressCosts`, so without the
+ * gate a clean success would price a harm that never landed.
+ */
 function rollOf(
   frame: GameFrame,
   beats: GameFrame[] | undefined
 ): { resolution: FrameResolution; resistCost: FrameStressCosts["resist"] | undefined } | null {
-  if (beats) {
-    const outcome = [...beats].reverse().find((b) => b.beatKind === "outcome" && b.resolution);
-    return outcome?.resolution
-      ? { resolution: outcome.resolution, resistCost: outcome.stressCosts?.resist }
-      : null;
-  }
-  return frame.resolution
-    ? { resolution: frame.resolution, resistCost: frame.stressCosts?.resist }
-    : null;
+  const source = beats
+    ? [...beats].reverse().find((b) => b.beatKind === "outcome" && b.resolution)
+    : frame;
+  const resolution = source?.resolution;
+  if (!resolution) return null;
+  return {
+    resolution,
+    resistCost: resolution.resistable ? source.stressCosts?.resist : undefined,
+  };
 }
 
 /**

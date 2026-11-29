@@ -544,13 +544,60 @@ describe("FrameSurface — the roll docks above the action bar (KJ playtest 2026
     expect(container.querySelector("[data-tier]")).toBeNull();
   });
 
-  it("prices the world's resist cost on the strip (#804)", () => {
+  it("prices the world's resist cost on the strip when the harm is resistable (#804, #578)", () => {
     const frame: GameFrame = {
       ...resolvedFrame,
+      resolution: { ...resolvedFrame.resolution!, resistable: { severity: "2 harm — hook" } },
       stressCosts: { ...defaultCosts, resist: { min: 2, max: 2 } },
     };
     render(<FrameSurface frame={frame} instantNarration />);
     expect(screen.getByTestId("roll-strip-resist").textContent).toContain("RESIST · 2 stress");
+  });
+
+  it("prices no resist when nothing is resistable — a clean success or an unharmed failure", () => {
+    const success: GameFrame = {
+      ...resolvedFrame,
+      resolution: {
+        ...resolvedFrame.resolution!,
+        tier: "success",
+        summary: "Marlowe succeeded at WIT",
+        roll: { natural: 17, total: 19, margin: 5 },
+        gmMoves: [],
+        clocksTicked: [],
+        pushAvailable: false,
+      },
+      stressCosts: defaultCosts,
+    };
+    const { unmount } = render(<FrameSurface frame={success} instantNarration />);
+    expect(screen.getByRole("status", { name: /^SUCCESS/ })).toBeTruthy();
+    expect(screen.queryByTestId("roll-strip-resist")).toBeNull();
+    unmount();
+
+    render(
+      <FrameSurface frame={{ ...resolvedFrame, stressCosts: defaultCosts }} instantNarration />
+    );
+    expect(strip()).toBeTruthy();
+    expect(screen.queryByTestId("roll-strip-resist")).toBeNull();
+  });
+
+  it("gates the resist price on the latest outcome beat's resistable", () => {
+    const outcome = (resistable: boolean): GameFrame => ({
+      ...resolvedFrame,
+      beatKind: "outcome",
+      stressCosts: defaultCosts,
+      resolution: {
+        ...resolvedFrame.resolution!,
+        ...(resistable ? { resistable: { severity: "2 harm — hook" } } : {}),
+      },
+    });
+    const { unmount } = render(
+      <FrameSurface frame={baseFrame} beats={[outcome(false)]} instantNarration />
+    );
+    expect(screen.queryByTestId("roll-strip-resist")).toBeNull();
+    unmount();
+
+    render(<FrameSurface frame={baseFrame} beats={[outcome(true)]} instantNarration />);
+    expect(screen.getByTestId("roll-strip-resist")).toBeTruthy();
   });
 
   it("leaks nothing of a hidden clock tick", () => {
