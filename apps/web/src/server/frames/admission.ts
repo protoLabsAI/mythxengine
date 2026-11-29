@@ -68,7 +68,7 @@ export function assertFrameTurn(session: SessionState | null, expectedTurn: numb
  * A paused turn's answer: spend stress on the offer, take the roll as it
  * fell, or — on a stakes pause — roll as framed.
  */
-export const FRAME_DECISION_CHOICES = ["push", "resist", "accept", "roll"] as const;
+export const FRAME_DECISION_CHOICES = ["push", "resist", "accept", "roll", "rethink"] as const;
 export type FrameDecisionChoice = (typeof FRAME_DECISION_CHOICES)[number];
 
 /**
@@ -80,9 +80,11 @@ export type FrameDecisionChoice = (typeof FRAME_DECISION_CHOICES)[number];
  * push or resist answer is recorded (its narration failed) takes only that
  * same answer; a recorded accept may be replaced, since it ran no tool.
  *
- * A STAKES pause (#577 S4) takes only "roll", and "roll" answers only a
- * STAKES pause: push, resist and accept have no roll to answer yet, and a
- * push or resist offer has nothing held to roll.
+ * A STAKES pause (#577 S4) takes only "roll" or "rethink", and both answer
+ * only a STAKES pause: push, resist and accept have no roll to answer yet,
+ * and a push or resist offer has nothing held to roll or drop. Once the held
+ * roll has run (a recorded "roll" whose continuation never committed), the
+ * dice are spent: "rethink" can no longer drop the turn.
  */
 export function assertFrameDecision(
   session: SessionState | null,
@@ -102,9 +104,16 @@ export function assertFrameDecision(
   }
   const kind = pending.awaiting.kind;
   if (pending.phase === "stakes") {
-    if (kind !== "stakes_confirm" || choice !== "roll") {
+    if (kind !== "stakes_confirm" || (choice !== "roll" && choice !== "rethink")) {
       throw new FrameRequestError(
         `The turn is waiting on a ${kind} decision; "${choice}" does not answer it.`,
+        409,
+        "FRAME_DECISION_MISMATCH"
+      );
+    }
+    if (choice === "rethink" && pending.answer) {
+      throw new FrameRequestError(
+        `This decision was already answered with "${pending.answer.choice}"; "${choice}" cannot replace it.`,
         409,
         "FRAME_DECISION_MISMATCH"
       );
@@ -112,7 +121,12 @@ export function assertFrameDecision(
     return pending;
   }
   const answerable = kind === "push" || kind === "resist";
-  if (!answerable || choice === "roll" || (choice !== "accept" && choice !== kind)) {
+  if (
+    !answerable ||
+    choice === "roll" ||
+    choice === "rethink" ||
+    (choice !== "accept" && choice !== kind)
+  ) {
     throw new FrameRequestError(
       `The turn is waiting on a ${kind} decision; "${choice}" does not answer it.`,
       409,

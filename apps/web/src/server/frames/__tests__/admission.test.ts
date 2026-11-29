@@ -618,6 +618,34 @@ describe("assertFrameDecision", () => {
         codeOf(() => assertFrameDecision(pausedOn(pushOffer, { choice: "accept" }), "d1", "roll"))
       ).toBe("FRAME_DECISION_MISMATCH");
     });
+
+    it("takes rethink while the held roll has not run", () => {
+      expect(assertFrameDecision(stakesPaused(), "d1", "rethink").phase).toBe("stakes");
+    });
+
+    it("refuses rethink once the held roll ran: the dice are spent", () => {
+      const rolled = stakesPaused({
+        choice: "roll",
+        toolResult: { toolCallId: "stakes-d1", toolName: "roll_test", output: {} },
+      });
+      expect(codeOf(() => assertFrameDecision(rolled, "d1", "rethink"))).toBe(
+        "FRAME_DECISION_MISMATCH"
+      );
+    });
+
+    it("rethink does not answer a push or resist offer, answered or not", () => {
+      expect(codeOf(() => assertFrameDecision(pausedOn(pushOffer), "d1", "rethink"))).toBe(
+        "FRAME_DECISION_MISMATCH"
+      );
+      expect(codeOf(() => assertFrameDecision(pausedOn(resistOffer), "d1", "rethink"))).toBe(
+        "FRAME_DECISION_MISMATCH"
+      );
+      expect(
+        codeOf(() =>
+          assertFrameDecision(pausedOn(pushOffer, { choice: "accept" }), "d1", "rethink")
+        )
+      ).toBe("FRAME_DECISION_MISMATCH");
+    });
   });
 
   it("a recorded accept still refuses a choice that does not answer the offer", () => {

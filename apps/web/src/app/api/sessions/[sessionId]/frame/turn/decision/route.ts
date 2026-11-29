@@ -3,13 +3,16 @@
  *
  * Answers a turn paused at DECIDE (#863 Phase 1, S3b) and commits it.
  * Body: { requestId, decisionId, choice } with choice "push" | "resist" |
- * "accept" | "roll". A push runs push_roll and a resist runs
+ * "accept" | "roll" | "rethink". A push runs push_roll and a resist runs
  * resist_consequence as host tool calls (seeded dice); accept runs no tool.
  * Then the paused turn narrates and commits as one turn, clearing
  * worldState.pendingTurn (server/frames/decision.ts → resumePendingTurn).
  * "roll" answers a STAKES pause (#577 S4): the held roll_test/attack runs,
  * then the turn continues — RESOLVE applies the roll, NARRATE, commit — via
- * continuePendingTurn, which may pause again at DECIDE.
+ * continuePendingTurn, which may pause again at DECIDE. "rethink" also
+ * answers a STAKES pause: no tool runs, the held roll never runs, nothing is
+ * spent and no turn commits — pendingTurn is dropped and the response is
+ * `{ rethink: true, frame, requestId }`, frame being the pre-turn projection.
  *
  * Admission is the turn route's: the durable request ledger (idempotent on
  * requestId — a completed request replays its result) and its session lock,
@@ -30,7 +33,12 @@ import { FrameTurnLedgerError } from "@mythxengine/storage";
 import { classifyProviderFailure } from "@mythxengine/agents/provider-failures";
 import { isCredentialResolutionError } from "@/server/llm/credential-error";
 import { runFrameDecision } from "@/server/frames/decision";
-import { FrameTurnResultSchema, type FrameTurnResult } from "@/server/frames/turn-result";
+import {
+  FrameDecisionResultSchema,
+  type FrameDecisionResult,
+  type FrameRethinkResult,
+  type FrameTurnResult,
+} from "@/server/frames/turn-result";
 import { scheduleFrameMemory } from "@/server/frames/schedule-memory";
 import { getFrameTurnRequestManager, getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireSession } from "@/lib/session-auth";
@@ -119,9 +127,19 @@ export async function POST(
     if (registration.kind === "duplicate") {
       const previous = registration.request;
       const replay =
-        previous.status === "completed" ? FrameTurnResultSchema.safeParse(previous.frame) : null;
+        previous.status === "completed"
+          ? FrameDecisionResultSchema.safeParse(previous.frame)
+          : null;
       if (replay?.success) {
-        const { frame, beats } = replay.data;
+        const result = replay.data;
+        // A rethink committed no turn: it replays as the pre-turn frame.
+        if ("rethink" in result) {
+          return NextResponse.json(
+            { rethink: true, frame: result.frame, requestId, replayed: true },
+            { headers: { "x-frame-request-replayed": "true" } }
+          );
+        }
+        const { frame, beats } = result;
         return NextResponse.json(
           { frame, beats, requestId, replayed: true },
           { headers: { "x-frame-request-replayed": "true" } }
@@ -206,7 +224,7 @@ export async function POST(
         }, 15_000);
         heartbeat.unref?.();
         try {
-          let result: FrameTurnResult;
+          let result: FrameDecisionResult;
           try {
             result = await withFrameMutation(sessionId, () =>
               runFrameDecision(
@@ -243,6 +261,14 @@ export async function POST(
             throw error;
           }
 
+          if ("rethink" in result) {
+            // No turn committed: nothing new for frame memory to read.
+            await ledger.complete(requestId, ownerToken, {
+              rethink: true,
+              frame: result.frame,
+            } satisfies FrameRethinkResult);
+            return NextResponse.json({ rethink: true, frame: result.frame, requestId });
+          }
           const { frame, beats } = result;
           await ledger.complete(requestId, ownerToken, { frame, beats } satisfies FrameTurnResult);
           scheduleFrameMemory(sessionId);
