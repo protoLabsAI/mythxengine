@@ -409,12 +409,21 @@ describe("buildGMTurnPromptInputs — actor sheet and scene facts (#1291 S2)", (
 });
 
 describe("formatTurnFacts", () => {
+  it("dates the facts to the start of the turn and lets this turn's tool results supersede them (#1304)", async () => {
+    const out = await buildGMTurnPromptInputs("s1", sessionWithActor, { worldPack: pack });
+    const text = formatTurnFacts(out);
+
+    expect(text).toContain("as of the START of this turn, before this turn's tool calls");
+    expect(text).toContain("The results of this turn's tool calls supersede them");
+  });
+
   it("renders the sheet and location, and tells the GM no lookup is needed", async () => {
     const out = await buildGMTurnPromptInputs("s1", sessionWithActor, { worldPack: pack });
     const text = formatTurnFacts(out);
 
-    expect(text).toContain("no `get_character` or");
-    expect(text).toContain("`quick_research` lookup is needed");
+    expect(text).toContain("## CURRENT TURN FACTS");
+    expect(text).toContain("no `get_character` or `quick_research` lookup is needed for them");
+    expect(text).not.toContain("current as of this turn");
     expect(text).toContain("### Acting character: Jack Rourke (id: char:rook, arch:dockhand)");
     expect(text).toContain("- HP 5/7 | Stress 3/9");
     expect(text).toContain("- Skills: Brawl (STR) +2");
