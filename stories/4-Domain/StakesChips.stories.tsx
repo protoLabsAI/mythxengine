@@ -1,6 +1,6 @@
 /**
  * Stories for StakesChips — position/effect/test readout ported from
- * the frame surface (ParserInput inline chips + OutcomeCard chip row).
+ * the frame surface (ParserInput inline chips + RollStrip stakes).
  */
 
 import type { Meta, StoryObj } from "@storybook/react";

@@ -4,12 +4,14 @@
  * BeatReel — one turn's beats stacked in the narration frame (#863 Phase 1).
  *
  * KJ's call (2026-11-12, #863 comment 7206544838): every beat of a turn stays
- * on screen, one under another, in commit order: the stakes line, the outcome
- * card(s), the collapsed line of a resolved decision, then the prose. No
- * auto-advance, no tap-to-page.
+ * on screen, one under another, in commit order: the stakes line, the
+ * collapsed line of a resolved decision, then the prose. No auto-advance, no
+ * tap-to-page.
  *
  * - **Stakes** beats are one attempt line plus GlyphKit's StakesChips.
- * - **Outcome** beats are the existing OutcomeCard, unchanged.
+ * - **Outcome** beats draw nothing here: the roll docks in FrameSurface's
+ *   RollStrip above the action bar (KJ playtest 2026-11-28). They keep
+ *   their live-region announcement and any collapsed decision line.
  * - **Narration** beats (and the other prose-shaped kinds: consequence,
  *   activity, reveal) are prose. `streamingText` is the narration beat still
  *   arriving; it renders last with the ▌ cursor, as FrameSurface's streaming
@@ -32,7 +34,6 @@
 import React from "react";
 import { StakesChips, useReducedMotion } from "@mythxengine/glyphkit";
 import type { FrameAwaiting, GameFrame, OutcomeTier } from "@mythxengine/types";
-import { OutcomeCard } from "./OutcomeCard";
 
 /** How the player answered a decision: the panel's commit or decline button. */
 export type BeatDecisionChoice = "commit" | "decline";
@@ -147,9 +148,10 @@ function BeatBody({ beat }: { beat: GameFrame }) {
       );
     }
     case "outcome":
-      return beat.resolution ? (
-        <OutcomeCard resolution={beat.resolution} resistCost={beat.stressCosts?.resist} />
-      ) : null;
+      // The roll docks in FrameSurface's RollStrip above the action bar,
+      // not in the reel (KJ playtest 2026-11-28). The beat still
+      // announces through the live region below.
+      return null;
     default:
       return beat.narration ? <p className={PROSE}>{beat.narration}</p> : null;
   }

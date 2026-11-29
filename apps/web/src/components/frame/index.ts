@@ -5,7 +5,6 @@
  */
 
 export { FrameSurface, type FrameSurfaceProps, type FrameTurnNav } from "./FrameSurface";
-export { OutcomeCard } from "./OutcomeCard";
 export { RollStrip } from "./RollStrip";
 export { PushOverlay, type PushOverlayProps } from "./PushOverlay";
 export { DecisionPanel, type DecisionPanelProps } from "./DecisionPanel";

@@ -111,14 +111,13 @@ describe("BeatReel", () => {
       "outcome",
       "narration",
     ]);
-    const text = container.textContent ?? "";
-    const order = [
-      "Pry the grate",
-      "The lantern holds.",
-      "The lock holds.",
-      "Pushed · +1d6 · 2 stress",
-      "Iron screams, then gives.",
-    ].map((s) => text.indexOf(s));
+    // The live region is not part of the reel's visible order.
+    const text = beatItems(container)
+      .map((li) => li.textContent ?? "")
+      .join("\n");
+    const order = ["Pry the grate", "Pushed · +1d6 · 2 stress", "Iron screams, then gives."].map(
+      (s) => text.indexOf(s)
+    );
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
@@ -173,6 +172,31 @@ describe("BeatReel", () => {
     };
     rerender(<BeatReel beats={[stakes, outcomeA, outcomeB, pushedResult]} />);
     expect(screen.getByText("Pushed · +1d6 · 2 stress")).toBeInTheDocument();
+  });
+
+  it("an outcome beat draws no OutcomeCard — the roll docks above the action bar — but is still announced", () => {
+    const { container } = render(<BeatReel beats={[stakes, outcomeA]} />);
+    const [stakesItem, outcomeItem] = beatItems(container);
+    expect(outcomeItem.dataset.beatKind).toBe("outcome");
+    // Nothing visible: no die face, no tier banner, no summary.
+    expect(outcomeItem).toBeEmptyDOMElement();
+    expect(screen.queryByRole("img", { name: /^d20 rolled/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("SUCCESS", { exact: true })).not.toBeInTheDocument();
+    // The stakes line stays in the reel.
+    expect(stakesItem).toHaveTextContent("Pry the grate");
+    // The announcement is unchanged.
+    expect(screen.getByRole("status")).toHaveTextContent("Success. The lantern holds.");
+  });
+
+  it("keeps a resolved decision's line on an outcome beat", () => {
+    const { container } = render(
+      <BeatReel beats={[outcomeB, prose]} choices={{ [PUSH.decisionId]: "decline" }} />
+    );
+    const outcomeItem = beatItems(container)[0];
+    expect(outcomeItem.querySelector("[data-decision-line]")).toHaveTextContent(
+      "Accepted the roll"
+    );
+    expect(outcomeItem).not.toHaveTextContent("The lock holds.");
   });
 
   it("streams prose with the cursor and keeps it out of the live region", () => {
