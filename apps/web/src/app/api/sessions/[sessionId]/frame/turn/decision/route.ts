@@ -136,13 +136,13 @@ export async function POST(
         if ("rethink" in result) {
           return NextResponse.json(
             { rethink: true, frame: result.frame, requestId, replayed: true },
-            { headers: { "x-frame-request-replayed": "true" } }
+            { headers: { ...NO_STORE, "x-frame-request-replayed": "true" } }
           );
         }
         const { frame, beats } = result;
         return NextResponse.json(
           { frame, beats, requestId, replayed: true },
-          { headers: { "x-frame-request-replayed": "true" } }
+          { headers: { ...NO_STORE, "x-frame-request-replayed": "true" } }
         );
       }
       const recoveryRequired =
@@ -267,12 +267,15 @@ export async function POST(
               rethink: true,
               frame: result.frame,
             } satisfies FrameRethinkResult);
-            return NextResponse.json({ rethink: true, frame: result.frame, requestId });
+            return NextResponse.json(
+              { rethink: true, frame: result.frame, requestId },
+              { headers: NO_STORE }
+            );
           }
           const { frame, beats } = result;
           await ledger.complete(requestId, ownerToken, { frame, beats } satisfies FrameTurnResult);
           scheduleFrameMemory(sessionId);
-          return NextResponse.json({ frame, beats, requestId });
+          return NextResponse.json({ frame, beats, requestId }, { headers: NO_STORE });
         } finally {
           clearInterval(heartbeat);
         }

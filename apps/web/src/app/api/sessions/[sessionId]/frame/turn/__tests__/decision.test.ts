@@ -286,6 +286,7 @@ describe("POST /frame/turn/decision", () => {
       choice: "push",
     });
     expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
     const { frame, beats } = (await response.json()) as { frame: GameFrame; beats: GameFrame[] };
     expect(narratePrompt(model)).toContain("push_roll");
 
@@ -412,6 +413,7 @@ describe("POST /frame/turn/decision", () => {
     const again = await decide(body);
     expect(again.status).toBe(200);
     expect(again.headers.get("x-frame-request-replayed")).toBe("true");
+    expect(again.headers.get("Cache-Control")).toContain("no-store");
     expect(stored()).toEqual(after);
   });
 

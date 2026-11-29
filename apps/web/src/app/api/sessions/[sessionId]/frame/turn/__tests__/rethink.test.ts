@@ -253,6 +253,7 @@ describe("POST /frame/turn/decision — rethink on a STAKES pause (#577 S4)", ()
       choice: "rethink",
     });
     expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
     const body = (await response.json()) as {
       rethink: true;
       frame: GameFrame;
@@ -294,6 +295,7 @@ describe("POST /frame/turn/decision — rethink on a STAKES pause (#577 S4)", ()
     const again = await decide(body);
     expect(again.status).toBe(200);
     expect(again.headers.get("x-frame-request-replayed")).toBe("true");
+    expect(again.headers.get("Cache-Control")).toContain("no-store");
     expect(await again.json()).toEqual({
       rethink: true,
       frame: original.frame,
