@@ -424,7 +424,7 @@ describe("FrameSurface — scene viewport", () => {
   });
 });
 
-describe("FrameSurface — outcome card", () => {
+describe("FrameSurface — the roll docks above the action bar (KJ playtest 2026-11-28)", () => {
   const resolvedFrame: GameFrame = {
     ...baseFrame,
     resolution: {
@@ -450,18 +450,62 @@ describe("FrameSurface — outcome card", () => {
       pushAvailable: true,
     },
   };
+  const strip = () => screen.getByRole("status", { name: /^FAIL/ });
+  const narration = () => screen.getByRole("region", { name: "Narration" });
+  /** The action-bar container: the parser input's dock. */
+  const actionBar = () =>
+    screen.getByPlaceholderText("what do you do?").closest(".md\\:row-start-2") as HTMLElement;
+  const withArt: GameFrame = {
+    ...resolvedFrame,
+    image: { url: "https://example.test/scene.png", status: "ready" },
+  };
 
-  it("stages the resolution beat: tier banner, stakes chips, GM move, clock tick", () => {
+  for (const [label, frame] of [
+    ["without scene art", resolvedFrame],
+    ["with scene art", withArt],
+  ] as const) {
+    it(`renders the RollStrip in the action bar, not the narration frame — ${label}`, () => {
+      render(<FrameSurface frame={frame} instantNarration />);
+      const roll = strip();
+      expect(roll.getAttribute("data-tier")).toBe("failure");
+      expect(actionBar()).not.toBeNull();
+      expect(actionBar().contains(roll)).toBe(true);
+      expect(narration().contains(roll)).toBe(false);
+      expect(screen.getByText("WIT · DC 14")).toBeDefined();
+      expect(screen.getByText("controlled")).toBeDefined();
+      // The prose's first line is the narration frame's — no card above it.
+      expect(narration().querySelector("[data-tier]")).toBeNull();
+      expect(narration().textContent).toContain("The fog rolls in off the harbor");
+    });
+  }
+
+  it("with no art the narration frame's first child is the header, not the roll", () => {
     render(<FrameSurface frame={resolvedFrame} instantNarration />);
+    const first = narration().firstElementChild as HTMLElement;
+    expect(first.contains(strip())).toBe(false);
+    expect(first.textContent).toContain("Port Miriam");
+  });
 
-    expect(screen.getByText("FAILURE", { exact: true })).toBeDefined();
-    expect(screen.getByText("WIT · DC 14")).toBeDefined();
-    expect(screen.getByText("controlled")).toBeDefined();
-    expect(screen.getByText("OFFER HARD BARGAIN")).toBeDefined();
-    expect(screen.getByText(/The Leak Spreads 2\/3/)).toBeDefined();
-    expect(screen.getByText(/Trust is gone/)).toBeDefined();
-    // Narration still renders beneath the card.
-    expect(screen.getByText(/The fog rolls in off the harbor/, { exact: false })).toBeDefined();
+  it("the multi-line OutcomeCard is gone from the surface", () => {
+    render(<FrameSurface frame={resolvedFrame} instantNarration />);
+    expect(screen.queryByText("OFFER HARD BARGAIN")).toBeNull();
+    expect(screen.queryByText(/Trust is gone/)).toBeNull();
+    expect(screen.queryByText(resolvedFrame.resolution!.summary, { selector: "p" })).toBeNull();
+  });
+
+  it("the ParserInput renders below the strip", () => {
+    render(<FrameSurface frame={resolvedFrame} instantNarration />);
+    const input = screen.getByPlaceholderText("what do you do?");
+    expect(strip().compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("the read-only strip renders below the roll on a past turn", () => {
+    render(<FrameSurface frame={resolvedFrame} readOnly instantNarration />);
+    const viewing = screen.getByText(/VIEWING TURN 2/);
+    expect(viewing.parentElement?.contains(strip())).toBe(true);
+    expect(
+      strip().compareDocumentPosition(viewing) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it("tumbles the die only on the latest turn (#998)", () => {
@@ -473,7 +517,7 @@ describe("FrameSurface — outcome card", () => {
       onPrev: () => {},
       onNext: () => {},
     });
-    const die = () => screen.getByRole("img", { name: "d20 rolled 4" });
+    const die = () => screen.getByRole("img", { hidden: true, name: "d20 rolled 4" });
 
     const { unmount } = render(<FrameSurface frame={resolvedFrame} instantNarration />);
     expect(die().getAttribute("data-tumbling")).toBe("true");
@@ -489,101 +533,38 @@ describe("FrameSurface — outcome card", () => {
     expect(die().getAttribute("data-tumbling")).toBe("false");
   });
 
-  it("hides the card while streaming and omits it for dice-less frames", () => {
+  it("hides the strip while streaming and omits it for dice-less frames", () => {
     const { unmount } = render(
       <FrameSurface frame={resolvedFrame} busy streamingText="The GM is typing" />
     );
-    expect(screen.queryByText("FAILURE", { exact: true })).toBeNull();
+    expect(screen.queryByRole("status", { name: /^FAIL/ })).toBeNull();
     unmount();
 
-    render(<FrameSurface frame={baseFrame} instantNarration />);
-    expect(screen.queryByText("FAILURE", { exact: true })).toBeNull();
+    const { container } = render(<FrameSurface frame={baseFrame} instantNarration />);
+    expect(container.querySelector("[data-tier]")).toBeNull();
   });
-});
 
-describe("FrameSurface — hidden clock redaction", () => {
-  it("renders a redacted advance line for hidden-clock ticks", () => {
+  it("prices the world's resist cost on the strip (#804)", () => {
     const frame: GameFrame = {
-      ...baseFrame,
+      ...resolvedFrame,
+      stressCosts: { ...defaultCosts, resist: { min: 2, max: 2 } },
+    };
+    render(<FrameSurface frame={frame} instantNarration />);
+    expect(screen.getByTestId("roll-strip-resist").textContent).toContain("RESIST · 2 stress");
+  });
+
+  it("leaks nothing of a hidden clock tick", () => {
+    const frame: GameFrame = {
+      ...resolvedFrame,
       resolution: {
-        tier: "failure",
-        summary: "Marlowe failed at WIT",
-        roll: { natural: 4, total: 8, margin: -6 },
-        position: "risky",
-        effect: "standard",
-        gmMoves: [],
+        ...resolvedFrame.resolution!,
         clocksTicked: [
           { clockId: "clock:secret", name: "▓▓▓▓▓", hidden: true, reachedDoom: false },
         ],
-        pushAvailable: false,
       },
     };
     render(<FrameSurface frame={frame} instantNarration />);
-
-    expect(screen.getByText(/▓▓▓▓▓ ADVANCES…/)).toBeDefined();
-    expect(screen.queryByText(/⏵ DOOM/)).toBeNull();
-  });
-});
-
-describe("FrameSurface — the RESIST window (#578)", () => {
-  it("names the harm on offer, not just that there is one", () => {
-    const frame: GameFrame = {
-      ...baseFrame,
-      resolution: {
-        tier: "failure",
-        summary: "The hook finds a gap",
-        roll: { natural: 6, total: 9, margin: -5 },
-        position: "risky",
-        effect: "standard",
-        gmMoves: [],
-        clocksTicked: [],
-        pushAvailable: false,
-        resistable: { severity: "2 harm — Dock Ganger", damage: 2 },
-      },
-    };
-    render(<FrameSurface frame={frame} instantNarration />);
-
-    expect(screen.getByText("RESIST?")).toBeDefined();
-    // The figure and its source are what make this a decision.
-    expect(screen.getByText("2 harm — Dock Ganger")).toBeDefined();
-    expect(screen.getByText(/spend 1–3 stress/)).toBeDefined();
-  });
-
-  it("names the world's resist cost, not the default 1–3 (#804)", () => {
-    const frame: GameFrame = {
-      ...baseFrame,
-      stressCosts: { ...defaultCosts, resist: { min: 2, max: 2 } },
-      resolution: {
-        tier: "failure",
-        summary: "The hook finds a gap",
-        roll: { natural: 6, total: 9, margin: -5 },
-        gmMoves: [],
-        clocksTicked: [],
-        pushAvailable: false,
-        resistable: { severity: "2 harm — Dock Ganger", damage: 2 },
-      },
-    };
-    render(<FrameSurface frame={frame} instantNarration />);
-    expect(screen.getByText(/spend 2 stress to reduce it/)).toBeDefined();
-    expect(screen.queryByText(/1–3/)).toBeNull();
-  });
-
-  it("shows no resist affordance when the beat landed nothing to resist", () => {
-    const frame: GameFrame = {
-      ...baseFrame,
-      resolution: {
-        tier: "success",
-        summary: "Clean",
-        roll: { natural: 18, total: 22, margin: 7 },
-        position: "risky",
-        effect: "standard",
-        gmMoves: [],
-        clocksTicked: [],
-        pushAvailable: false,
-      },
-    };
-    render(<FrameSurface frame={frame} instantNarration />);
-    expect(screen.queryByText("RESIST?")).toBeNull();
+    expect(screen.queryByText(/▓▓▓▓▓/)).toBeNull();
   });
 });
 
@@ -776,8 +757,8 @@ describe("FrameSurface — beats and decisions (#863 Phase 1)", () => {
       narration: "Iron screams, then gives way to black water.",
     },
   ];
-  // The settled frame carries its own resolution: with beats it must not
-  // add a third card.
+  // The settled frame carries its own resolution: with beats the strip
+  // docks the latest outcome beat's roll instead.
   const settled: GameFrame = {
     ...baseFrame,
     narration: beats[2].narration,
@@ -787,22 +768,24 @@ describe("FrameSurface — beats and decisions (#863 Phase 1)", () => {
       tier: "failure",
     },
   };
-  const dice = () => screen.queryAllByRole("img", { name: /^d20 rolled/ });
+  const dice = () => screen.queryAllByRole("img", { hidden: true, name: /^d20 rolled/ });
 
-  it("stacks the beats in order: two outcome cards, then the prose, and no card from frame.resolution", () => {
+  it("stacks the beats in order and docks only the latest outcome beat's roll, not frame.resolution", () => {
     const { container } = render(<FrameSurface frame={settled} beats={beats} />);
-    expect(dice().map((d) => d.getAttribute("aria-label"))).toEqual([
-      "d20 rolled 14",
-      "d20 rolled 17",
-    ]);
+    expect(dice().map((d) => d.getAttribute("aria-label"))).toEqual(["d20 rolled 17"]);
+    const narration = screen.getByRole("region", { name: "Narration" });
+    expect(narration.contains(dice()[0])).toBe(false);
+    const roll = screen.getByRole("status", { name: "SUCCESS. The grate gives." });
+    expect(roll.closest(".md\\:row-start-2")).not.toBeNull();
     const items = Array.from(container.querySelectorAll("li[data-beat-kind]"));
     expect(items.map((li) => li.getAttribute("data-beat-kind"))).toEqual([
       "outcome",
       "outcome",
       "narration",
     ]);
-    expect(items[0].textContent).toContain("The lantern holds.");
-    expect(items[1].textContent).toContain("The grate gives.");
+    // Outcome beats draw nothing in the reel.
+    expect(items[0].textContent).toBe("");
+    expect(items[1].textContent).toBe("");
     expect(items[2].textContent).toContain("Iron screams, then gives way to black water.");
     // The prose renders once — the reel's, not the old paragraph's too (the
     // reel's sr-only live region is a div, so `p` scopes it out).
@@ -821,7 +804,8 @@ describe("FrameSurface — beats and decisions (#863 Phase 1)", () => {
         pendingPlayerLine="Pry the grate"
       />
     );
-    expect(dice()).toHaveLength(2);
+    // The strip waits out the stream.
+    expect(dice()).toHaveLength(0);
     expect(container.querySelector("[data-streaming]")?.textContent).toContain("Iron screams");
     expect(screen.getByText(/> Pry the grate/)).toBeDefined();
   });
@@ -842,6 +826,13 @@ describe("FrameSurface — beats and decisions (#863 Phase 1)", () => {
       />
     );
     expect(screen.getByTestId("decision")).toBeDefined();
+    // The roll docks above the decision, in the same action-bar container.
+    const roll = screen.getByRole("status", { name: "SUCCESS. The grate gives." });
+    expect(roll.parentElement?.contains(screen.getByTestId("decision"))).toBe(true);
+    expect(
+      roll.compareDocumentPosition(screen.getByTestId("decision")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     expect(screen.queryByPlaceholderText("what do you do?")).toBeNull();
     expect(screen.queryByText("Flashback")).toBeNull();
     expect(

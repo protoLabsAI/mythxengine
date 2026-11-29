@@ -1269,8 +1269,16 @@ it("settles a beat's pending art to none at the deadline when no art event arriv
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.queryByText(/ERROR|FAILED/i)).not.toBeInTheDocument();
   expect(screen.getByRole("textbox")).toBeEnabled();
-  expect(screen.getByText("The rope frays.")).toBeInTheDocument();
+  expect(rollStrip("The rope frays.")).toBeInTheDocument();
 });
+
+/**
+ * The roll docked above the action bar (an outcome beat draws nothing in
+ * the reel). `outcomeBeat` rolls a partial.
+ */
+function rollStrip(summary: string) {
+  return screen.getByRole("status", { name: `PARTIAL. ${summary}` });
+}
 
 /** A beat's text, in the stacked reel (not its screen-reader announcement). */
 async function expectBeat(text: string) {
@@ -1305,8 +1313,11 @@ it("stacks every outcome beat a turn returns", async () => {
   render(<FramePlayPage />);
   await playTurn();
 
-  expect(await screen.findByText("The lock gives.")).toBeInTheDocument();
-  expect(screen.getByText("The hinge snaps.")).toBeInTheDocument();
+  // Both outcome beats are in the reel; the strip docks the latest roll.
+  expect(
+    await screen.findByRole("status", { name: "PARTIAL. The hinge snaps." })
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("status", { name: "PARTIAL. The lock gives." })).toBeNull();
   await expectBeat("Both doors give at once.");
   expect(document.querySelectorAll('[data-beat-kind="outcome"]')).toHaveLength(2);
 });
@@ -1324,7 +1335,9 @@ it("shows a past turn's beats from history while paging", async () => {
   render(<FramePlayPage />);
   fireEvent.click(await screen.findByRole("button", { name: /previous turn/i }));
 
-  expect(await screen.findByText("The guard looked away.")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("status", { name: "PARTIAL. The guard looked away." })
+  ).toBeInTheDocument();
   await expectBeat("The gate was open.");
 });
 
@@ -1337,7 +1350,7 @@ it("docks the push decision in place of the input and commits a push", async () 
 
   const panel = await screen.findByRole("region", { name: "Push yourself?" });
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-  expect(screen.getByText("The rope frays.")).toBeInTheDocument();
+  expect(rollStrip("The rope frays.")).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Push · 2 stress" }));
   fireEvent.click(screen.getByRole("button", { name: "Push · 2 stress" }));
@@ -1363,7 +1376,7 @@ it("docks the push decision in place of the input and commits a push", async () 
   await act(async () => decision.resolve(resumedTurn()));
 
   await expectBeat("You haul yourself over the ledge.");
-  expect(screen.getByText("The rope frays.")).toBeInTheDocument();
+  expect(rollStrip("The rope frays.")).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Push yourself?" })).not.toBeInTheDocument();
   expect(screen.getByRole("textbox")).toBeEnabled();
 });
@@ -1536,7 +1549,7 @@ it("lands a reload back on the paused turn's decision", async () => {
   render(<FramePlayPage />);
 
   expect(await screen.findByRole("region", { name: "Push yourself?" })).toBeInTheDocument();
-  expect(screen.getByText("The rope frays.")).toBeInTheDocument();
+  expect(rollStrip("The rope frays.")).toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   expect(submit).not.toHaveBeenCalled();
 });
@@ -1631,7 +1644,7 @@ it("re-reads GET /frame and shows the panel when a turn answers FRAME_DECISION_P
   expect(await screen.findByRole("region", { name: "Push yourself?" })).toBeInTheDocument();
   expect(submit).toHaveBeenCalledTimes(1);
   expect(frameReads).toBe(2);
-  expect(screen.getByText("The rope frays.")).toBeInTheDocument();
+  expect(rollStrip("The rope frays.")).toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   // Nothing ran: no status inspection for the refused request.

@@ -7,8 +7,9 @@
  *   ┌─ scene viewport (the hero) ──────────────┐ ┌ party ┐
  *   │  location · time · turn nav overlaid     │ │       │
  *   ├─ combat tableau (pinned, combat only) ───┤ ├───────┤
- *   ├─ narration + resolution + scene band ────┤ │ world │
+ *   ├─ narration + scene band ─────────────────┤ │ world │
  *   ├──────────────────────────────────────────┴─┴───────┤
+ *   │ roll strip (one line, when the turn rolled)        │
  *   │ action bar — full width                            │
  *
  * This is layout **A (Crawler)** from docs/frame-loop-design.md. The June
@@ -45,13 +46,13 @@
 
 import React from "react";
 import { Frame } from "@mythxengine/glyphkit";
-import type { GameFrame } from "@mythxengine/types";
+import type { FrameResolution, FrameStressCosts, GameFrame } from "@mythxengine/types";
 import { BeatReel, type BeatDecisionChoice } from "./BeatReel";
 import { CombatBand } from "./bands/CombatBand";
 import { DialogueBand } from "./bands/DialogueBand";
 import { RestBand } from "./bands/RestBand";
 import { ShopBand } from "./bands/ShopBand";
-import { OutcomeCard } from "./OutcomeCard";
+import { RollStrip } from "./RollStrip";
 import { ParserInput, type ParserSubmit } from "./ParserInput";
 import { PartyPanel } from "./PartyPanel";
 import { WorldPanel } from "./WorldPanel";
@@ -119,8 +120,8 @@ export interface FrameSurfaceProps {
   /**
    * The turn's beats in commit order (#863 Phase 1). When non-empty they
    * render stacked in the narration frame (BeatReel) in place of the single
-   * outcome card and prose paragraph; `streamingText` becomes the beat still
-   * arriving.
+   * prose paragraph, and the roll strip docks the latest outcome beat's
+   * resolution; `streamingText` becomes the beat still arriving.
    */
   beats?: GameFrame[];
   /** The player's answer per `decisionId`, passed to BeatReel. */
@@ -251,6 +252,22 @@ function SceneViewport({
  */
 export const STREAM_IDLE_MS = 600;
 
+/** The resolution the action-bar dock shows, with the resist cost priced beside it. */
+function rollOf(
+  frame: GameFrame,
+  beats: GameFrame[] | undefined
+): { resolution: FrameResolution; resistCost: FrameStressCosts["resist"] | undefined } | null {
+  if (beats) {
+    const outcome = [...beats].reverse().find((b) => b.beatKind === "outcome" && b.resolution);
+    return outcome?.resolution
+      ? { resolution: outcome.resolution, resistCost: outcome.stressCosts?.resist }
+      : null;
+  }
+  return frame.resolution
+    ? { resolution: frame.resolution, resistCost: frame.stressCosts?.resist }
+    : null;
+}
+
 /**
  * True once `text` has not changed for {@link STREAM_IDLE_MS}. A change
  * reads as active in the same render that delivers it — no extra pass.
@@ -317,6 +334,9 @@ export function FrameSurface({
   const streamIdle = useStreamIdle(streamingText ?? "", streaming);
   const proseArriving = streaming && (!streamIdle || !tw.done);
   const disabled = busy || controlsDisabled;
+  // The roll to dock: the latest outcome beat's when the turn has beats,
+  // else the frame's own. Hidden while the turn streams.
+  const roll = streaming ? null : rollOf(frame, hasBeats ? beats : undefined);
   // While a decision is open the narration must stay readable (scrollable,
   // focusable), so the play column is not inert — only its state-changing
   // controls lock.
@@ -496,16 +516,7 @@ export function FrameSurface({
                 />
                 {!streaming && playerEcho}
               </>
-            ) : (
-              !streaming &&
-              frame.resolution && (
-                <OutcomeCard
-                  resolution={frame.resolution}
-                  resistCost={frame.stressCosts?.resist}
-                  animateRoll={!turnNav || !turnNav.canNext}
-                />
-              )
-            )}
+            ) : null}
 
             {hasBeats ? null : streaming ? (
               <>
@@ -565,7 +576,17 @@ export function FrameSurface({
 
       {/* Action bar is the second mobile row, ahead of the reflowed status
           panels. At desktop width it spans the play and status columns. */}
-      <div className="min-w-0 md:col-span-2 md:row-start-2">
+      <div className="flex min-w-0 flex-col gap-2 md:col-span-2 md:row-start-2">
+        {/* The roll docks here, one fixed-height line above the controls —
+            never where the art goes, and never pushing the prose down
+            (KJ playtest 2026-11-28). */}
+        {roll && (
+          <RollStrip
+            resolution={roll.resolution}
+            resistCost={roll.resistCost}
+            animateRoll={!turnNav || !turnNav.canNext}
+          />
+        )}
         {readOnly ? (
           <div className="flex flex-shrink-0 items-center justify-center border-pixel border-[var(--accent)] bg-[var(--surface)] p-3 font-pixel text-[10px] tracking-widest text-[var(--accent)]">
             VIEWING TURN {frame.turn} — ▶ TO RETURN
