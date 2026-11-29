@@ -152,6 +152,52 @@ describe("withProviderRetry", () => {
     );
   });
 
+  it("treats an APICallError the provider flags isRetryable as transient (408, connect failure)", () => {
+    expect(apiError(408).isRetryable).toBe(true);
+    expect(classifyProviderError(apiError(408))).toMatchObject({
+      retryable: true,
+      reason: "http_408",
+    });
+    const connect = new APICallError({
+      message: "Cannot connect to API: other side closed",
+      url: "https://provider.test/v1/messages",
+      requestBodyValues: {},
+      isRetryable: true,
+      cause: new TypeError("fetch failed"),
+    });
+    expect(classifyProviderError(connect)).toMatchObject({ retryable: true, reason: "network" });
+    const connectReset = new APICallError({
+      message: "Cannot connect to API: socket hang up",
+      url: "https://provider.test/v1/messages",
+      requestBodyValues: {},
+      isRetryable: true,
+      cause: Object.assign(new Error("socket hang up"), { code: "ECONNRESET" }),
+    });
+    expect(classifyProviderError(connectReset)).toMatchObject({
+      retryable: true,
+      reason: "network_ECONNRESET",
+    });
+  });
+
+  it("retries a 408 and a 'Cannot connect to API' error once each, then succeeds", async () => {
+    const { waits, sleep } = recordingSleep();
+    const connect = new APICallError({
+      message: "Cannot connect to API: other side closed",
+      url: "https://provider.test/v1/messages",
+      requestBodyValues: {},
+      isRetryable: true,
+    });
+    const attempt = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(apiError(408))
+      .mockRejectedValueOnce(connect)
+      .mockResolvedValueOnce("ok");
+
+    await expect(withProviderRetry(attempt, { sleep, random: () => 0.5 })).resolves.toBe("ok");
+    expect(attempt).toHaveBeenCalledTimes(3);
+    expect(waits).toEqual([500, 1500]);
+  });
+
   it("does not retry a 400", async () => {
     const { waits, sleep } = recordingSleep();
     const failure = apiError(400);

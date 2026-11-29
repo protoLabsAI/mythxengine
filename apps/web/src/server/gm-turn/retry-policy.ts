@@ -11,7 +11,13 @@
  *   500ms then 1500ms with jitter, or the provider's retry-after (capped);
  * - never once anything has streamed: a half-streamed response is not
  *   replayed and a tool call is not re-run.
+ *
+ * An `APICallError` the provider flags `isRetryable` (408, 409, any 5xx, a
+ * wrapped connection failure) is transient too: with the SDK's retries off,
+ * this policy must cover at least what the SDK used to retry.
  */
+
+import { APICallError } from "ai";
 
 export interface ProviderRetryPolicy {
   /** Retries after the first attempt. */
@@ -109,10 +115,34 @@ export function parseRetryAfterMs(headers: unknown, now: number = Date.now()): n
   return Math.max(0, date - now);
 }
 
+/** `network_<code>` from the first reset code in the chain, else `network`. */
+function networkReason(chain: Record<string, unknown>[]): string {
+  const code = chain.find(
+    (record) => typeof record.code === "string" && NETWORK_RESET_CODES.has(record.code)
+  )?.code;
+  return typeof code === "string" ? `network_${code}` : "network";
+}
+
 /** Classify a model-call failure under {@link GM_PROVIDER_RETRY}'s rules. */
 export function classifyProviderError(error: unknown): ProviderErrorClass {
   const chain = errorChain(error);
   if (chain.some(isAbort)) return { retryable: false, reason: "aborted" };
+  for (const record of chain) {
+    if (APICallError.isInstance(record) && record.isRetryable) {
+      const status = record.statusCode;
+      const retryAfterMs = parseRetryAfterMs(record.responseHeaders);
+      return {
+        retryable: true,
+        reason:
+          status === undefined
+            ? networkReason(chain)
+            : status === 529
+              ? "overloaded"
+              : `http_${status}`,
+        ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+      };
+    }
+  }
   for (const record of chain) {
     const status =
       typeof record.statusCode === "number"
