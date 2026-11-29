@@ -174,7 +174,7 @@ describe("BeatReel", () => {
     expect(screen.getByText("Pushed · +1d6 · 2 stress")).toBeInTheDocument();
   });
 
-  it("an outcome beat draws no OutcomeCard — the roll docks above the action bar — but is still announced", () => {
+  it("an outcome beat draws no OutcomeCard — FrameSurface closes the turn with the roll card — but is still announced", () => {
     const { container } = render(<BeatReel beats={[stakes, outcomeA]} />);
     const [stakesItem, outcomeItem] = beatItems(container);
     expect(outcomeItem.dataset.beatKind).toBe("outcome");

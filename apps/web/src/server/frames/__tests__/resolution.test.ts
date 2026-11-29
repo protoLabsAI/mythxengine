@@ -66,6 +66,25 @@ describe("resolutionsOf in a roll-under world", () => {
     expect(resolutionOf(results, undefined, undefined, true)?.testLabel).toBe("STR · under 45");
     expect(resolutionOf(results, undefined, undefined, false)?.testLabel).toBe("STR · DC 45");
   });
+
+  it("flags the roll as roll-under so the card reads the margin as target − total", () => {
+    const results: ToolResultLike[] = [
+      {
+        toolName: "roll_test",
+        output: rollTestEnvelope({
+          result: { ability: "STR", difficulty: 45, margin: 33, roll: { natural: 12, total: 12 } },
+        }),
+      },
+    ];
+
+    expect(resolutionOf(results, undefined, undefined, true)?.roll).toEqual({
+      natural: 12,
+      total: 12,
+      margin: 33,
+      rollUnder: true,
+    });
+    expect(resolutionOf(results, undefined, undefined, false)?.roll.rollUnder).toBeUndefined();
+  });
 });
 
 describe("resolutionsOf", () => {

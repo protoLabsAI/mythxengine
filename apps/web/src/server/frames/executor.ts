@@ -426,6 +426,8 @@ export function resolutionsOf(
         natural: roll.natural,
         total: frameRollTotal(roll.total),
         margin: typeof env.result?.margin === "number" ? env.result.margin : undefined,
+        // Margin reads target − total there, so the card needs the mode (#781)
+        ...(rollUnder && toolName === "roll_test" ? { rollUnder: true } : {}),
       },
       // Only worlds with position and effect put them on the envelope
       ...(env.result?.position ? { position: env.result.position } : {}),

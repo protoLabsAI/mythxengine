@@ -150,8 +150,13 @@ export const FrameResolutionSchema = z.object({
      * margin keeps the real distance, and the tier comes from the engine.
      */
     total: z.number().int().nonnegative(),
-    /** Roll total minus difficulty; absent for attacks (not exposed). */
+    /**
+     * Roll total minus difficulty; absent for attacks (not exposed). In a
+     * roll-under world it is target minus total (≥ 0 still a success).
+     */
     margin: z.number().int().optional(),
+    /** Set in roll-under worlds: the roll has to come in at or under total + margin. */
+    rollUnder: z.boolean().optional(),
   }),
   /** Absent in worlds without position and effect (mechanics.fitd.positionEffect). */
   position: z.enum(["controlled", "risky", "desperate"]).optional(),

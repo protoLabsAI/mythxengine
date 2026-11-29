@@ -19,7 +19,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { expect, within } from "storybook/test";
-import type { FrameResolution, FrameStressCosts, GameFrame } from "@mythxengine/types";
+import type { FrameResolution, GameFrame } from "@mythxengine/types";
 import {
   DecisionPanel,
   FrameSurface,
@@ -244,15 +244,14 @@ export const AwaitingPush: Story = {
   },
 };
 
-// ---------------------------------------------- RollStrip (action-bar dock)
+// ---------------------------------------------- RollStrip (inline roll card)
 
 /**
- * RollStrip comps (KJ playtest 2026-11-28: "show the roll somewhere else so
- * its not where images should render and doesnt shift the prose down").
- * One fixed 32px line meant to dock directly above the action bar; the
- * FrameSurface wiring is the next card. Each story stacks the strip on a
- * stand-in action bar at the 960px floor width, in deep-dungeon and
- * kingdom-quest.
+ * RollStrip comps (KJ playtest 2026-11-29: the roll is a small card at the
+ * BOTTOM of the turn's narration — die, trait, "needs N" and the tier, no
+ * position/effect, no summary, no resist cost). Each story closes a stand-in
+ * narration panel with the card at the 960px floor width, in deep-dungeon
+ * and kingdom-quest.
  */
 const STRIP_SUCCESS: FrameResolution = {
   ...(BEAT_OUTCOME_LANTERN.resolution as FrameResolution),
@@ -287,36 +286,23 @@ const STRIP_NO_STAKES: FrameResolution = {
   effect: undefined,
 };
 
-const STRIP_RESIST: FrameStressCosts["resist"] = { min: 1, max: 3 };
-
-function RollStripDock({
-  resolution,
-  resistCost,
-}: {
-  resolution: FrameResolution;
-  resistCost?: FrameStressCosts["resist"];
-}) {
+function RollStripInline({ resolution }: { resolution: FrameResolution }) {
   return (
-    <div style={{ width: 960 }} className="flex flex-col bg-[var(--background)]">
-      <RollStrip resolution={resolution} resistCost={resistCost} animateRoll />
-      <div className="flex h-10 items-center border-pixel border-t-0 border-[var(--foreground-muted)] px-2 font-pixel text-[length:var(--typo-label)] text-[var(--foreground-muted)]">
-        what do you do?
-      </div>
+    <div
+      style={{ width: 960 }}
+      className="flex flex-col gap-3 border-pixel border-[var(--foreground-muted)] bg-[var(--background)] p-3 font-mono"
+    >
+      <p className="text-[13px] leading-relaxed text-[var(--foreground)]">
+        Silt gives under your boots as you lean on the grate.
+      </p>
+      <RollStrip resolution={resolution} animateRoll />
     </div>
   );
 }
 
-const STRIP_CASES: Array<{
-  name: string;
-  resolution: FrameResolution;
-  resistCost?: FrameStressCosts["resist"];
-}> = [
+const STRIP_CASES: Array<{ name: string; resolution: FrameResolution }> = [
   { name: "success", resolution: STRIP_SUCCESS },
-  {
-    name: "partial, resist cost",
-    resolution: STRIP_PARTIAL,
-    resistCost: STRIP_RESIST,
-  },
+  { name: "partial", resolution: STRIP_PARTIAL },
   { name: "critical failure", resolution: STRIP_CRIT_FAIL },
   { name: "long test label truncates", resolution: STRIP_LONG_LABEL },
   { name: "no position/effect", resolution: STRIP_NO_STAKES },
@@ -330,23 +316,29 @@ function stripStory(
     name: `RollStrip — ${c.name} (${theme})`,
     args: { frame: EXPLORATION_FRAME },
     globals: { theme },
-    render: () => <RollStripDock resolution={c.resolution} resistCost={c.resistCost} />,
+    render: () => <RollStripInline resolution={c.resolution} />,
     play: async ({ canvasElement }) => {
       const canvas = within(canvasElement);
-      const strip = canvas.getByRole("status");
-      await expect(strip.getBoundingClientRect().height).toBe(32);
+      const card = canvas.getByRole("status");
+      // The card closes the turn, under the prose.
+      await expect(card.parentElement?.lastElementChild).toBe(card);
+      // No mechanic chrome: no position/effect, no resist cost.
+      const visible = card.querySelector(":scope > [aria-hidden='true']");
+      await expect(visible?.textContent ?? "").not.toMatch(
+        /controlled|risky|desperate|limited|standard|great|resist/i
+      );
     },
   };
 }
 
 export const RollStripSuccessDeepDungeon = stripStory(STRIP_CASES[0], "deep-dungeon");
-export const RollStripPartialResistDeepDungeon = stripStory(STRIP_CASES[1], "deep-dungeon");
+export const RollStripPartialDeepDungeon = stripStory(STRIP_CASES[1], "deep-dungeon");
 export const RollStripCritFailDeepDungeon = stripStory(STRIP_CASES[2], "deep-dungeon");
 export const RollStripLongLabelDeepDungeon = stripStory(STRIP_CASES[3], "deep-dungeon");
 export const RollStripNoStakesDeepDungeon = stripStory(STRIP_CASES[4], "deep-dungeon");
 
 export const RollStripSuccessKingdomQuest = stripStory(STRIP_CASES[0], "kingdom-quest");
-export const RollStripPartialResistKingdomQuest = stripStory(STRIP_CASES[1], "kingdom-quest");
+export const RollStripPartialKingdomQuest = stripStory(STRIP_CASES[1], "kingdom-quest");
 export const RollStripCritFailKingdomQuest = stripStory(STRIP_CASES[2], "kingdom-quest");
 export const RollStripLongLabelKingdomQuest = stripStory(STRIP_CASES[3], "kingdom-quest");
 export const RollStripNoStakesKingdomQuest = stripStory(STRIP_CASES[4], "kingdom-quest");
