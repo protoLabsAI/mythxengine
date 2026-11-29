@@ -1,20 +1,23 @@
 // @vitest-environment jsdom
 /**
- * Regression tests for the frame-loop blank-turn bug (post-#555):
+ * FrameSurface — the scene band over the turn log (#1291 M1.3).
  *
- * 1. Zero-delta fallback — even when NO narration deltas arrive over the
- *    WS preview channel, the frame returned by POST /frame/turn must
- *    render via the typewriter (the live stream is best-effort only).
- * 2. Whitespace-only streamed text must NOT swap the panel into the
- *    streaming branch (which rendered as a bare blinking cursor).
- * 3. The player's submitted action echoes as a dim "> {text}" line
- *    while the turn resolves.
+ * - Layout: SceneHud on the scene band (or the plate row with no art
+ *   configured), TurnLog below, the action bar at the bottom; no
+ *   Party/World column, no docked roll strip, no turn paging.
+ * - The band always holds its space: pending and failed art show the quiet
+ *   placeholder, never an error.
+ * - The log is `toLogBlocks(frames, { pendingPlayerLine })`, with effects
+ *   only on blocks that land while the surface is mounted.
+ * - Kept from the old surface: whitespace-only streams stay out, the
+ *   thinking pips, the standing Flashback chip, decisions docking in the
+ *   action bar, read-only frames.
  */
 import React from "react";
-import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, act, fireEvent, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { FrameStressCosts, GameFrame } from "@mythxengine/types";
-import { FrameSurface, STREAM_IDLE_MS, type FrameTurnNav } from "../FrameSurface";
+import type { FrameResolution, FrameStressCosts, GameFrame } from "@mythxengine/types";
+import { FrameSurface, STREAM_IDLE_MS } from "../FrameSurface";
 
 /** The default rules' stress costs, as projection stamps them. */
 const defaultCosts: FrameStressCosts = {
@@ -59,331 +62,197 @@ const withStress = (frame: GameFrame): GameFrame => ({
   ],
 });
 
+const resolution: FrameResolution = {
+  tier: "failure",
+  summary: "Marlowe failed at WIT (hard, controlled)",
+  testLabel: "WIT · DC 14",
+  roll: { natural: 4, total: 8, margin: -6 },
+  position: "controlled",
+  effect: "great",
+  gmMoves: [{ id: "offer_hard_bargain", label: "OFFER HARD BARGAIN" }],
+  clocksTicked: [],
+  pushAvailable: true,
+};
+
+/** A turn's outcome beat — the log draws its roll as the outcome card. */
+const outcomeBeat = (turn = 2, id = `outcome-${turn}`): GameFrame => ({
+  ...baseFrame,
+  id,
+  turn,
+  beatKind: "outcome",
+  narration: "",
+  resolution,
+});
+
+const withArt: GameFrame = {
+  ...baseFrame,
+  image: { url: "/api/media/world/pack/stair.png", status: "ready", caption: "A flooded stair" },
+  time: { day: 3, hour: 22, minute: 30, formatted: "Day 3, 22:30" },
+};
+
+function stubReducedMotion(matches: boolean) {
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn((query: string) => ({
+      matches: query.includes("prefers-reduced-motion") ? matches : false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }))
+  );
+}
+
+const log = () => screen.getByRole("log", { name: "Story so far" });
+const sceneBand = (c: HTMLElement) => c.querySelector('[data-band="scene"]') as HTMLElement | null;
+const plateRow = (c: HTMLElement) => c.querySelector('[data-band="plates"]') as HTMLElement | null;
+const pips = () => screen.queryByText("THE GM CONSIDERS YOUR MOVE");
+/** Long enough for a progressive reveal to finish `text`. */
+const revealMs = (text: string) => 24 * Math.ceil(text.length / 4) + 100;
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
-describe("FrameSurface's standing Flashback chip", () => {
-  it("is offered in a world that spends stress", () => {
-    render(<FrameSurface frame={withStress(baseFrame)} instantNarration />);
-    expect(screen.getByText("Flashback")).toBeTruthy();
+describe("FrameSurface — scene over chat (#1291 M1.3)", () => {
+  it("renders SceneHud on the scene band and the TurnLog below it, with no side column or roll strip", () => {
+    const { container } = render(<FrameSurface frame={withStress(withArt)} />);
+    const band = sceneBand(container)!;
+    const hud = within(band).getByTestId("scene-hud");
+    expect(within(hud).getByText("Port Miriam")).toBeDefined();
+    expect(within(hud).getByText("Day 3, 22:30")).toBeDefined();
+    expect(within(hud).getByText("Marlowe")).toBeDefined();
+    // The log follows the band; the prose is in it.
+    expect(band.compareDocumentPosition(log()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(log()).getByText(/The fog rolls in off the harbor/)).toBeDefined();
+    // The Party/World column and the old narration frame are gone.
+    expect(screen.queryByRole("complementary", { name: "Party and world status" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Narration" })).toBeNull();
+    expect(screen.queryByText("PARTY")).toBeNull();
   });
 
-  it("is not offered where stress can't be spent", () => {
-    // A penalty-stress world gives every character a tracker, and the GM
-    // isn't offered `flashback` there, so the chip would promise a beat
-    // that can't happen (#815)
-    render(
-      <FrameSurface frame={{ ...withStress(baseFrame), stressSpends: false }} instantNarration />
-    );
-    expect(screen.queryByText("Flashback")).toBeNull();
-  });
-
-  it("is priced at the world's flashback cost, not a fixed 2 stress (#804)", () => {
-    const frame = withStress(baseFrame);
-    const costs = { ...defaultCosts, flashback: 4 };
-    // 5 + 4 = 9 is affordable at max 9, and the hint names the world's cost.
-    frame.party[0].stress = { current: 5, max: 9 };
-    render(<FrameSurface frame={{ ...frame, stressCosts: costs }} instantNarration />);
-    expect(screen.getByTitle("4 stress — you prepared for this")).toBeTruthy();
-    cleanup();
-
-    // 6 + 4 overshoots, though the default cost of 2 would have fit.
-    frame.party[0].stress = { current: 6, max: 9 };
-    render(<FrameSurface frame={{ ...frame, stressCosts: costs }} instantNarration />);
-    expect(screen.queryByText("Flashback")).toBeNull();
-  });
-
-  it("is not offered on a frame that doesn't carry the world's costs", () => {
-    const unpriced: GameFrame = { ...withStress(baseFrame), stressCosts: undefined };
-    render(<FrameSurface frame={unpriced} instantNarration />);
-    expect(screen.queryByText("Flashback")).toBeNull();
-  });
-});
-
-describe("FrameSurface", () => {
-  it("renders the POST-returned narration with zero streamed deltas", () => {
-    vi.useFakeTimers();
-    render(<FrameSurface frame={baseFrame} />);
-
-    // Let the typewriter run to completion (24ms per tick, 4 chars/tick).
-    act(() => {
-      vi.advanceTimersByTime(24 * Math.ceil(baseFrame.narration.length / 4) + 100);
-    });
-
-    expect(screen.getByText(/The fog rolls in off the harbor/, { exact: false })).toBeDefined();
-  });
-
-  it("does not enter the streaming branch for whitespace-only streamed text", () => {
-    vi.useFakeTimers();
-    render(<FrameSurface frame={baseFrame} busy streamingText={"\n\n"} instantNarration />);
-
-    // instantNarration => the frame narration shows immediately; the
-    // whitespace-only stream must not have replaced it with a bare cursor.
-    expect(screen.getByText(/The fog rolls in off the harbor/, { exact: false })).toBeDefined();
-    // The blinking cursor renders in the streaming branch, and in the
-    // typewriter branch only while it is still typing. With instantNarration
-    // the typewriter is already done, so a cursor here means the whitespace
-    // deltas wrongly flipped the panel into streaming.
-    expect(screen.queryByText("▌")).toBeNull();
-  });
-
-  it("enters the streaming branch once visible prose arrives, typing it in", () => {
-    vi.useFakeTimers();
-    render(<FrameSurface frame={baseFrame} busy streamingText={"You press the attack and"} />);
-
-    // The streamed beat types in rather than landing as a block — the
-    // executor only releases it once it is known to be prose, so without
-    // the reveal it appeared all at once after a silent wait.
-    expect(screen.queryByText(/You press the attack and/)).toBeNull();
-    act(() => {
-      vi.advanceTimersByTime(24 * Math.ceil("You press the attack and".length / 4) + 100);
-    });
-    expect(screen.getByText(/You press the attack and/, { exact: false })).toBeDefined();
-    // And the old frame's narration is gone, not shown underneath.
-    expect(screen.queryByText(/The fog rolls in off the harbor/)).toBeNull();
-  });
-
-  it("carries the reveal from the stream into the settled frame without retyping", () => {
-    vi.useFakeTimers();
-    const beat = "Steel rings against steel as the smuggler draws.";
-    const { rerender } = render(<FrameSurface frame={baseFrame} busy streamingText={beat} />);
-
-    // Part way through the streamed reveal…
-    act(() => {
-      vi.advanceTimersByTime(24 * 5);
-    });
-    const partial = screen.getByText(/Steel rings/, { exact: false }).textContent ?? "";
-    expect(partial.length).toBeLessThan(beat.length);
-
-    // …the settled frame lands with the same prose. The reveal keeps its
-    // place instead of snapping the rest in or starting over.
-    rerender(<FrameSurface frame={{ ...baseFrame, narration: beat }} />);
-    const afterHandoff = screen.getByText(/Steel rings/, { exact: false }).textContent ?? "";
-    expect(afterHandoff.replace("▌", "").length).toBeGreaterThanOrEqual(
-      partial.replace("▌", "").length
-    );
-    expect(afterHandoff.replace("▌", "").length).toBeLessThan(beat.length);
-
-    act(() => {
-      vi.advanceTimersByTime(24 * Math.ceil(beat.length / 4) + 100);
-    });
-    expect(screen.getByText(beat, { exact: false })).toBeDefined();
-  });
-
-  it("does not retype when the settled narration differs from the stream only in whitespace", () => {
-    // The stream keeps a step's trailing whitespace; the persisted
-    // narration is trimmed. They are the same prose, so the reveal must
-    // carry on rather than start over. A strict startsWith would read the
-    // trimmed text as a new beat and type the whole thing a second time.
-    vi.useFakeTimers();
-    const prose = "The lantern gutters, and the tunnel breathes out cold air.";
-    const { rerender } = render(
-      <FrameSurface frame={baseFrame} busy streamingText={`${prose}  \n`} />
-    );
-
-    act(() => {
-      vi.advanceTimersByTime(24 * 6);
-    });
-    const beforeHandoff = (screen.getByText(/The lantern/, { exact: false }).textContent ?? "")
-      .replace("▌", "")
-      .trimEnd();
-    expect(beforeHandoff.length).toBeGreaterThan(0);
-    expect(beforeHandoff.length).toBeLessThan(prose.length);
-
-    rerender(<FrameSurface frame={{ ...baseFrame, narration: prose }} />);
-    const afterHandoff = (screen.getByText(/The lantern/, { exact: false }).textContent ?? "")
-      .replace("▌", "")
-      .trimEnd();
-    // Kept its place: not reset to the start, not snapped to the end.
-    expect(afterHandoff.length).toBeGreaterThanOrEqual(beforeHandoff.length);
-    expect(afterHandoff.length).toBeLessThan(prose.length);
-  });
-
-  it("echoes the pending player line as a dim '>' prompt", () => {
-    render(
-      <FrameSurface frame={baseFrame} busy instantNarration pendingPlayerLine="press the attack" />
-    );
-    expect(screen.getByText(/> press the attack/, { exact: false })).toBeDefined();
-  });
-
-  it("readOnly hides the parser input and shows the viewing banner", () => {
-    render(<FrameSurface frame={baseFrame} readOnly instantNarration />);
-
-    // No free-text input, no submit affordance — past is read-only.
-    expect(screen.queryByPlaceholderText(/what do you do/)).toBeNull();
-    // The pixel banner replaces the input area.
+  it("puts nothing on the art but the HUD — no turn counter, no paging", () => {
+    const { container } = render(<FrameSurface frame={withArt} />);
+    expect(screen.queryByText(/TURN 2/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Previous turn" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Next turn" })).toBeNull();
+    const band = sceneBand(container)!;
+    // The art and the HUD overlay — nothing else.
     expect(
-      screen.getByText(`VIEWING TURN ${baseFrame.turn} — ▶ TO RETURN`, { exact: false })
-    ).toBeDefined();
-    // Narration of the past frame still renders.
-    expect(screen.getByText(/The fog rolls in off the harbor/, { exact: false })).toBeDefined();
+      Array.from(band.children).map(
+        (c) => c.getAttribute("data-art") ?? c.getAttribute("data-testid")
+      )
+    ).toEqual(["ready", "scene-hud"]);
   });
 
-  it("renders the turn nav when viewing the past and pages with ◀ / ▶", () => {
-    const onPrev = vi.fn();
-    const onNext = vi.fn();
-    const turnNav: FrameTurnNav = {
-      current: 2,
-      total: 5,
-      canPrev: true,
-      canNext: true,
-      onPrev,
-      onNext,
-    };
-    render(<FrameSurface frame={baseFrame} readOnly instantNarration turnNav={turnNav} />);
-
-    expect(screen.getByText("TURN 2 / 5", { exact: false })).toBeDefined();
-    fireEvent.click(screen.getByLabelText("Previous turn"));
-    expect(onPrev).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByLabelText("Next turn"));
-    expect(onNext).toHaveBeenCalledTimes(1);
-  });
-
-  it("binds ArrowLeft/ArrowRight only when the text input is not focused", () => {
-    const onPrev = vi.fn();
-    const onNext = vi.fn();
-    const turnNav: FrameTurnNav = {
-      current: 3,
-      total: 3,
-      canPrev: true,
-      canNext: false,
-      onPrev,
-      onNext,
-    };
-    render(<FrameSurface frame={baseFrame} instantNarration turnNav={turnNav} />);
-
-    // Input not focused → ArrowLeft pages back; ArrowRight is a no-op at live.
-    fireEvent.keyDown(window, { key: "ArrowLeft" });
-    expect(onPrev).toHaveBeenCalledTimes(1);
-    fireEvent.keyDown(window, { key: "ArrowRight" });
-    expect(onNext).not.toHaveBeenCalled();
-
-    // Focus the free-text input → arrow keys belong to the input.
-    const input = screen.getByPlaceholderText(/what do you do/);
-    input.focus();
-    fireEvent.keyDown(window, { key: "ArrowLeft" });
-    expect(onPrev).toHaveBeenCalledTimes(1);
+  it("draws the roll as an outcome card in the log, never docked by the action bar", () => {
+    render(<FrameSurface frame={baseFrame} beats={[outcomeBeat(), baseFrame]} />);
+    const card = screen.getByRole("status", { name: /^FAIL/ });
+    expect(log().contains(card)).toBe(true);
+    const input = screen.getByPlaceholderText("what do you do?");
+    expect(input.closest('[role="log"]')).toBeNull();
+    expect(card.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // No docked strip outside the log.
+    expect(screen.getAllByTestId("roll-card")).toHaveLength(1);
   });
 });
 
-describe("FrameSurface — thinking pips across the whole turn (#863 Phase 1)", () => {
-  const pips = () => screen.queryByText("THE GM CONSIDERS YOUR MOVE");
-  /** Long enough for the typewriter to finish revealing `text`. */
-  const revealMs = (text: string) => 24 * Math.ceil(text.length / 4) + 100;
-
-  it("(a) shows the pips and the player's echo the moment the turn goes busy", () => {
-    vi.useFakeTimers();
-    render(
-      <FrameSurface frame={baseFrame} busy instantNarration pendingPlayerLine="pick the lock" />
-    );
-    expect(pips()).not.toBeNull();
-    expect(screen.getByText(/> pick the lock/, { exact: false })).toBeDefined();
-  });
-
-  it("(b) hides the pips while prose is arriving", () => {
-    vi.useFakeTimers();
-    const first = "The tumblers give";
-    const { rerender } = render(
-      <FrameSurface frame={baseFrame} busy streamingText={first} pendingPlayerLine="pick it" />
-    );
-    expect(pips()).toBeNull();
-
-    // A new chunk inside the idle window keeps them hidden.
-    act(() => {
-      vi.advanceTimersByTime(STREAM_IDLE_MS - 100);
-    });
-    const more = `${first} one by one`;
-    rerender(
-      <FrameSurface frame={baseFrame} busy streamingText={more} pendingPlayerLine="pick it" />
-    );
-    expect(pips()).toBeNull();
-    act(() => {
-      vi.advanceTimersByTime(STREAM_IDLE_MS - 100);
-    });
-    rerender(
-      <FrameSurface
-        frame={baseFrame}
-        busy
-        streamingText={`${more}, and`}
-        pendingPlayerLine="pick it"
-      />
-    );
-    expect(pips()).toBeNull();
-  });
-
-  it("(c) brings the pips back once the stream goes quiet while the turn still runs", () => {
-    vi.useFakeTimers();
-    const beat = "The lock clicks open.";
-    const { rerender } = render(<FrameSurface frame={baseFrame} busy streamingText={beat} />);
-    expect(pips()).toBeNull();
-
-    // The GM is in a tool step between beats: nothing new arrives.
-    act(() => {
-      vi.advanceTimersByTime(Math.max(STREAM_IDLE_MS, revealMs(beat)) + 50);
-    });
-    expect(pips()).not.toBeNull();
-    // The streamed prose stays on screen beside them.
-    expect(screen.getByText(/The lock clicks open\./, { exact: false })).toBeDefined();
-
-    // The next beat's prose hides them again, at once.
-    rerender(
-      <FrameSurface frame={baseFrame} busy streamingText={`${beat} A guard turns the corner.`} />
-    );
-    expect(pips()).toBeNull();
-  });
-
-  it("(d) shows no pips once the turn is no longer busy", () => {
-    vi.useFakeTimers();
-    const beat = "The lock clicks open.";
-    const { rerender } = render(<FrameSurface frame={baseFrame} busy streamingText={beat} />);
-    rerender(<FrameSurface frame={{ ...baseFrame, narration: beat }} />);
-    act(() => {
-      vi.advanceTimersByTime(Math.max(STREAM_IDLE_MS, revealMs(beat)) + 50);
-    });
-    expect(pips()).toBeNull();
-
-    rerender(<FrameSurface frame={baseFrame} busy={false} instantNarration />);
-    expect(pips()).toBeNull();
-  });
-});
-
-describe("FrameSurface — scene viewport", () => {
-  it("renders the art as the viewport, with location/time/turn overlaid on it", () => {
-    const withArt: GameFrame = {
-      ...baseFrame,
-      image: {
-        url: "/api/media/world/pack/stair.png",
-        status: "ready",
-        caption: "A flooded stair",
-      },
-      time: { day: 3, hour: 22, minute: 30, formatted: "Day 3, 22:30" },
-    };
-    render(<FrameSurface frame={withArt} instantNarration />);
-
+describe("FrameSurface — the scene band", () => {
+  it("cover-crops ready art from the centre", () => {
+    render(<FrameSurface frame={withArt} />);
     const art = screen.getByAltText("A flooded stair") as HTMLImageElement;
     expect(art.getAttribute("src")).toBe("/api/media/world/pack/stair.png");
-    // Location and turn are drawn on the art, not in panel chrome.
-    expect(screen.getAllByText("Port Miriam").length).toBeGreaterThan(0);
-    expect(screen.getByText(`TURN ${withArt.turn}`, { exact: false })).toBeDefined();
+    expect(art.className).toContain("object-cover");
+    expect(art.className).toContain("object-center");
   });
 
-  it("shows the pending pulse rather than waiting on art", () => {
+  it("holds its full height with a pulsing placeholder while art is pending", () => {
     const pending: GameFrame = { ...baseFrame, image: { url: null, status: "pending" } };
-    render(<FrameSurface frame={pending} instantNarration />);
-
-    expect(screen.getByText(/CONJURING/)).toBeDefined();
+    const { container } = render(<FrameSurface frame={pending} />);
+    const band = sceneBand(container)!;
+    expect(band.className).toContain("h-[40%]");
+    expect(band.className).toContain("max-h-[360px]");
+    const placeholder = band.querySelector('[data-art="pending"]') as HTMLElement;
+    expect(placeholder.dataset.pulse).toBe("true");
+    expect(plateRow(container)).toBeNull();
     // Narration never waits on the image.
-    expect(screen.getByText(/The fog rolls in off the harbor/, { exact: false })).toBeDefined();
+    expect(within(log()).getByText(/The fog rolls in off the harbor/)).toBeDefined();
   });
 
-  it("retries a broken image once, then shows a recoverable fallback without hiding narration", () => {
-    const withBrokenArt: GameFrame = {
+  it("does not pulse the pending placeholder under reduced motion", () => {
+    stubReducedMotion(true);
+    const pending: GameFrame = { ...baseFrame, image: { url: null, status: "pending" } };
+    const { container } = render(<FrameSurface frame={pending} />);
+    const placeholder = container.querySelector('[data-art="pending"]') as HTMLElement;
+    expect(placeholder.dataset.pulse).toBe("false");
+    expect(placeholder.className).not.toContain("animate-pulse");
+  });
+
+  it("keeps the band at full height with the still placeholder when art that was coming settles to none", () => {
+    // Art is configured (an earlier frame had some); this frame's failed.
+    const failed: GameFrame = { ...baseFrame, id: "frame-3", turn: 3 };
+    const { container } = render(<FrameSurface frame={failed} frames={[withArt, failed]} />);
+    const band = sceneBand(container)!;
+    expect(band.className).toContain("h-[40%]");
+    const placeholder = band.querySelector('[data-art="failed"]') as HTMLElement;
+    expect(placeholder.dataset.pulse).toBe("false");
+    expect(within(band).getByTestId("scene-hud")).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(plateRow(container)).toBeNull();
+  });
+
+  it("keeps the band when a pending slot is patched to none in place", () => {
+    // The page settles a slot whose art won't come by rewriting it to
+    // `none` wherever the frame is held — no other frame remembers it.
+    const pending: GameFrame = { ...baseFrame, image: { url: null, status: "pending" } };
+    const { container, rerender } = render(<FrameSurface frame={pending} />);
+    rerender(<FrameSurface frame={baseFrame} />);
+    expect(sceneBand(container)).not.toBeNull();
+    expect(container.querySelector('[data-art="failed"]')).not.toBeNull();
+    expect(plateRow(container)).toBeNull();
+  });
+
+  it("keeps the band when the page says art is configured, even with no art yet", () => {
+    const { container } = render(<FrameSurface frame={baseFrame} artConfigured />);
+    expect(sceneBand(container)).not.toBeNull();
+    expect(container.querySelector('[data-art="failed"]')).not.toBeNull();
+  });
+
+  it("collapses to the slim plate row in a world with no art configured", () => {
+    const { container } = render(
+      <FrameSurface frame={{ ...withStress(baseFrame), time: withArt.time }} />
+    );
+    expect(sceneBand(container)).toBeNull();
+    const row = plateRow(container)!;
+    expect(row.className).toContain("h-10");
+    expect(row.dataset.testid).toBe("scene-hud");
+    // The same plates, laid out in the row: location, time, party.
+    expect(within(row).getByText("Port Miriam")).toBeDefined();
+    expect(within(row).getByText("Day 3, 22:30")).toBeDefined();
+    expect(within(row).getByText("Marlowe")).toBeDefined();
+    expect(screen.queryByText(/conjuring/)).toBeNull();
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("artConfigured={false} collapses the band even after earlier art", () => {
+    const { container } = render(
+      <FrameSurface frame={baseFrame} frames={[withArt, baseFrame]} artConfigured={false} />
+    );
+    expect(sceneBand(container)).toBeNull();
+    expect(plateRow(container)).not.toBeNull();
+  });
+
+  it("retries a broken image once, then settles to the quiet placeholder — never an error", () => {
+    const broken: GameFrame = {
       ...baseFrame,
       image: { url: "/missing.png", status: "ready", caption: "Missing harbor" },
     };
-    render(<FrameSurface frame={withBrokenArt} instantNarration />);
+    const { container } = render(<FrameSurface frame={broken} />);
 
     fireEvent.error(screen.getByAltText("Missing harbor"));
     expect(screen.getByAltText("Missing harbor").getAttribute("src")).toBe(
@@ -392,617 +261,300 @@ describe("FrameSurface — scene viewport", () => {
 
     fireEvent.error(screen.getByAltText("Missing harbor"));
     expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain("SCENE SIGNAL LOST");
-    expect(screen.getByText(/The fog rolls in off the harbor/, { exact: false })).toBeDefined();
-
-    fireEvent.click(screen.getByRole("button", { name: "RETRY IMAGE" }));
-    expect(screen.getByAltText("Missing harbor").getAttribute("src")).toBe(
-      "/missing.png?scene_retry=2"
-    );
+    expect(sceneBand(container)).not.toBeNull();
+    expect(container.querySelector('[data-art="failed"]')).not.toBeNull();
+    expect(screen.queryByText(/SIGNAL LOST/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /RETRY/ })).toBeNull();
+    expect(within(log()).getByText(/The fog rolls in off the harbor/)).toBeDefined();
   });
 
   it("gives a later frame with the same scene URL a fresh bounded attempt", () => {
     const broken: GameFrame = { ...baseFrame, image: { url: "/shared.png", status: "ready" } };
-    const { rerender } = render(<FrameSurface frame={broken} instantNarration />);
+    const { rerender } = render(<FrameSurface frame={broken} />);
     fireEvent.error(screen.getByRole("img"));
     fireEvent.error(screen.getByRole("img"));
     expect(screen.queryByRole("img")).toBeNull();
 
-    rerender(<FrameSurface frame={{ ...broken, id: "next-frame", turn: 3 }} instantNarration />);
+    rerender(<FrameSurface frame={{ ...broken, id: "next-frame", turn: 3 }} />);
     expect(screen.getByRole("img").getAttribute("src")).toBe("/shared.png");
   });
-
-  it("collapses the viewport with no art but keeps location and turn visible", () => {
-    // baseFrame is status:"none". The location/turn line normally lives on
-    // the art — it must move into the narration panel, not vanish with it.
-    render(<FrameSurface frame={baseFrame} instantNarration />);
-
-    expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.queryByText(/CONJURING/)).toBeNull();
-    expect(screen.getAllByText("Port Miriam").length).toBeGreaterThan(0);
-    expect(screen.getByText(`TURN ${baseFrame.turn}`, { exact: false })).toBeDefined();
-  });
 });
 
-describe("FrameSurface — the roll is an inline card closing the turn (KJ playtest 2026-11-29)", () => {
-  const resolvedFrame: GameFrame = {
+describe("FrameSurface — the turn log", () => {
+  const turn = (n: number, narration: string, extra: Partial<GameFrame> = {}): GameFrame => ({
     ...baseFrame,
-    resolution: {
-      tier: "failure",
-      summary: "Marlowe failed at WIT (hard, controlled)",
-      testLabel: "WIT · DC 14",
-      roll: { natural: 4, total: 8, margin: -6 },
-      position: "controlled",
-      effect: "great",
-      gmMoves: [{ id: "offer_hard_bargain", label: "OFFER HARD BARGAIN" }],
-      clocksTicked: [
-        {
-          clockId: "clock:leak",
-          name: "The Leak Spreads",
-          hidden: false,
-          previousStage: 1,
-          currentStage: 2,
-          totalStages: 3,
-          reachedDoom: false,
-          narrative: "Trust is gone.",
-        },
-      ],
-      pushAvailable: true,
-    },
-  };
-  const strip = () => screen.getByRole("status", { name: /^FAIL/ });
-  const narration = () => screen.getByRole("region", { name: "Narration" });
-  /** The action-bar container: the parser input's dock. */
-  const actionBar = () =>
-    screen.getByPlaceholderText("what do you do?").closest(".md\\:row-start-2") as HTMLElement;
-  const withArt: GameFrame = {
-    ...resolvedFrame,
-    image: { url: "https://example.test/scene.png", status: "ready" },
-  };
-
-  /** The Frame wrapping the narration region — the last thing above the action bar. */
-  const narrationFrame = () => narration().parentElement as HTMLElement;
-
-  for (const [label, frame] of [
-    ["without scene art", resolvedFrame],
-    ["with scene art", withArt],
-  ] as const) {
-    it(`renders the roll card as the narration region's last child — ${label}`, () => {
-      render(<FrameSurface frame={frame} instantNarration />);
-      const roll = strip();
-      expect(roll.getAttribute("data-tier")).toBe("failure");
-      expect(narration().contains(roll)).toBe(true);
-      expect(narration().lastElementChild).toBe(roll);
-      expect(actionBar().contains(roll)).toBe(false);
-      // The prose sits above the card.
-      const prose = screen.getByText(/The fog rolls in off the harbor/, { selector: "p" });
-      expect(prose.compareDocumentPosition(roll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      // Trait only — no DC, no position/effect.
-      expect(screen.getByTestId("roll-strip-test").textContent).toBe("WIT");
-      expect(screen.getByText("needs 14")).toBeDefined();
-      expect(screen.queryByText("controlled")).toBeNull();
-      expect(screen.queryByText("great")).toBeNull();
-    });
-  }
-
-  it("nothing renders between the narration Frame and the action bar", () => {
-    render(<FrameSurface frame={resolvedFrame} instantNarration />);
-    // The narration Frame closes the play column; the action bar's
-    // container holds only the parser.
-    expect(narrationFrame().nextElementSibling).toBeNull();
-    expect(actionBar().querySelector("[data-tier]")).toBeNull();
-    expect(
-      actionBar().firstElementChild?.contains(screen.getByPlaceholderText("what do you do?"))
-    ).toBe(true);
+    id: `frame-${n}`,
+    turn: n,
+    narration,
+    ...extra,
   });
 
-  it("with no art the narration frame's first child is the header, not the roll", () => {
-    render(<FrameSurface frame={resolvedFrame} instantNarration />);
-    const first = narration().firstElementChild as HTMLElement;
-    expect(first.contains(strip())).toBe(false);
-    expect(first.textContent).toContain("Port Miriam");
+  it("shows every turn it is given, past turns dimmed", () => {
+    const t1 = turn(1, "The tide goes out.", { playerInput: "wait" });
+    const t2 = turn(2, "A bell rings twice.", { playerInput: "listen" });
+    const { container } = render(<FrameSurface frame={t2} frames={[t1, t2]} />);
+    const sections = container.querySelectorAll("section[data-turn]");
+    expect(Array.from(sections).map((s) => s.getAttribute("data-past"))).toEqual(["true", "false"]);
+    expect(within(sections[0] as HTMLElement).getByText("The tide goes out.")).toBeDefined();
+    expect(within(sections[1] as HTMLElement).getByText("A bell rings twice.")).toBeDefined();
+    expect(screen.getByText("wait")).toBeDefined();
   });
 
-  it("the multi-line OutcomeCard is gone from the surface", () => {
-    render(<FrameSurface frame={resolvedFrame} instantNarration />);
-    expect(screen.queryByText("OFFER HARD BARGAIN")).toBeNull();
-    expect(screen.queryByText(/Trust is gone/)).toBeNull();
-    expect(screen.queryByText(resolvedFrame.resolution!.summary, { selector: "p" })).toBeNull();
-  });
-
-  it("a past turn shows its own card under its prose", () => {
-    render(<FrameSurface frame={resolvedFrame} readOnly instantNarration />);
-    expect(narration().lastElementChild).toBe(strip());
-    expect(screen.getByText(/VIEWING TURN 2/)).toBeDefined();
-  });
-
-  it("tumbles the die only on the latest turn (#998)", () => {
-    const nav = (canNext: boolean): FrameTurnNav => ({
-      current: canNext ? 2 : 3,
-      total: 3,
-      canPrev: true,
-      canNext,
-      onPrev: () => {},
-      onNext: () => {},
-    });
-    const die = () => screen.getByRole("img", { hidden: true, name: "d20 rolled 4" });
-
-    const { unmount } = render(<FrameSurface frame={resolvedFrame} instantNarration />);
-    expect(die().getAttribute("data-tumbling")).toBe("true");
-    unmount();
-
-    const live = render(
-      <FrameSurface frame={resolvedFrame} instantNarration turnNav={nav(false)} />
-    );
-    expect(die().getAttribute("data-tumbling")).toBe("true");
-    live.unmount();
-
-    render(<FrameSurface frame={resolvedFrame} readOnly instantNarration turnNav={nav(true)} />);
-    expect(die().getAttribute("data-tumbling")).toBe("false");
-  });
-
-  it("hides the settled frame's roll while a beat-less turn streams, and omits it for dice-less frames", () => {
-    // Without beats the streamed text is the next turn's — the frame's roll is stale.
-    const { unmount } = render(
-      <FrameSurface frame={resolvedFrame} busy streamingText="The GM is typing" />
-    );
-    expect(screen.queryByRole("status", { name: /^FAIL/ })).toBeNull();
-    unmount();
-
-    const { container } = render(<FrameSurface frame={baseFrame} instantNarration />);
-    expect(container.querySelector("[data-tier]")).toBeNull();
-  });
-
-  it("shows no resist cost, even when the harm is resistable", () => {
-    const frame: GameFrame = {
-      ...resolvedFrame,
-      resolution: { ...resolvedFrame.resolution!, resistable: { severity: "2 harm — hook" } },
-      stressCosts: { ...defaultCosts, resist: { min: 2, max: 2 } },
-    };
-    render(<FrameSurface frame={frame} instantNarration />);
-    expect(strip().textContent).not.toMatch(/RESIST|stress/);
-  });
-
-  it("hands the WorldPanel only the visible clocks the turn's roll ticked (#1259)", () => {
-    const leak = {
-      id: "clock:leak",
-      name: "The Leak Spreads",
-      segments: 3,
-      filled: 2,
-      type: "countdown" as const,
-      paused: false,
-      playerVisible: true,
-    };
-    const tide = { ...leak, id: "clock:tide", name: "The Tide", filled: 1 };
-    const frame: GameFrame = {
-      ...resolvedFrame,
-      clocks: [leak, tide],
-      resolution: {
-        ...resolvedFrame.resolution!,
-        clocksTicked: [
-          ...resolvedFrame.resolution!.clocksTicked,
-          // A hidden tick never animates a row, even one sharing an id.
-          { clockId: "clock:tide", name: "▓▓▓▓▓", hidden: true, reachedDoom: false },
-        ],
-      },
-    };
-    render(<FrameSurface frame={frame} instantNarration />);
-    const leakRow = screen.getByTestId("clock-row-clock:leak");
-    expect(leakRow.dataset.phase).toBe("fill");
-    expect(leakRow.dataset.filled).toBe("1");
-    expect(screen.getByTestId("clock-row-clock:tide").dataset.phase).toBe("settled");
-  });
-
-  it("plays no tick on a read-only past turn", () => {
-    const leak = {
-      id: "clock:leak",
-      name: "The Leak Spreads",
-      segments: 3,
-      filled: 2,
-      type: "countdown" as const,
-      paused: false,
-      playerVisible: true,
-    };
-    render(<FrameSurface frame={{ ...resolvedFrame, clocks: [leak] }} instantNarration readOnly />);
-    expect(screen.getByTestId("clock-row-clock:leak").dataset.phase).toBe("settled");
-  });
-
-  it("leaks nothing of a hidden clock tick", () => {
-    const frame: GameFrame = {
-      ...resolvedFrame,
-      resolution: {
-        ...resolvedFrame.resolution!,
-        clocksTicked: [
-          { clockId: "clock:secret", name: "▓▓▓▓▓", hidden: true, reachedDoom: false },
-        ],
-      },
-    };
-    render(<FrameSurface frame={frame} instantNarration />);
-    expect(screen.queryByText(/▓▓▓▓▓/)).toBeNull();
-  });
-});
-
-describe("FrameSurface — standing affordances and chrome (#579, #580)", () => {
-  const withPc = (
-    stress: { current: number; max: number },
-    extra: Partial<GameFrame> = {},
-    trauma: Array<{ id: string; name: string; description: string; acquiredAt: string }> = []
-  ): GameFrame =>
-    ({
+  it("falls back to the beats, then the frame alone, when no frames are passed", () => {
+    const outcome: GameFrame = {
       ...baseFrame,
-      party: [
-        {
-          id: "char:pc",
-          name: "Marlowe Kane",
-          hp: 7,
-          maxHp: 7,
-          conditions: [],
-          isPlayer: true,
-          stress,
-          ...(trauma.length > 0 ? { trauma } : {}),
-        },
-      ],
-      ...extra,
-    }) as unknown as GameFrame;
-
-  it("offers FLASHBACK when the PC can afford it — it is never reachable from free text alone", () => {
-    render(<FrameSurface frame={withPc({ current: 3, max: 9 })} instantNarration />);
-    expect(screen.getByText("Flashback")).toBeDefined();
-  });
-
-  it("withholds FLASHBACK when the stress cost cannot be paid", () => {
-    render(<FrameSurface frame={withPc({ current: 8, max: 9 })} instantNarration />);
-    expect(screen.queryByText("Flashback")).toBeNull();
-  });
-
-  /** A party led by a companion — the chip must price the isPlayer member (#878). */
-  const withCompanionFirst = (
-    companionStress: { current: number; max: number },
-    playerStress: { current: number; max: number }
-  ): GameFrame => ({
-    ...baseFrame,
-    party: [
-      {
-        id: "char:companion",
-        name: "Brakka",
-        hp: 9,
-        maxHp: 9,
-        conditions: [],
-        isPlayer: false,
-        stress: companionStress,
-      },
-      {
-        id: "char:pc",
-        name: "Marlowe Kane",
-        hp: 7,
-        maxHp: 7,
-        conditions: [],
-        isPlayer: true,
-        stress: playerStress,
-      },
-    ],
-  });
-
-  it("prices FLASHBACK against the player, not whoever leads the party (#878)", () => {
-    // The companion at 8/9 can't pay the 2-stress cost; the player at 0/9 can.
-    render(
-      <FrameSurface
-        frame={withCompanionFirst({ current: 8, max: 9 }, { current: 0, max: 9 })}
-        instantNarration
-      />
-    );
-    expect(screen.getByText("Flashback")).toBeDefined();
-  });
-
-  it("withholds FLASHBACK when the player can't pay, even if a companion could (#878)", () => {
-    render(
-      <FrameSurface
-        frame={withCompanionFirst({ current: 0, max: 9 }, { current: 8, max: 9 })}
-        instantNarration
-      />
-    );
-    expect(screen.queryByText("Flashback")).toBeNull();
-  });
-
-  it("withholds FLASHBACK when no party member is the player (#878)", () => {
-    const frame: GameFrame = {
-      ...baseFrame,
-      party: [
-        {
-          id: "char:companion",
-          name: "Brakka",
-          hp: 9,
-          maxHp: 9,
-          conditions: [],
-          isPlayer: false,
-          stress: { current: 0, max: 9 },
-        },
-      ],
+      id: "b1",
+      beatKind: "outcome",
+      narration: "",
+      resolution,
     };
-    render(<FrameSurface frame={frame} instantNarration />);
-    expect(screen.queryByText("Flashback")).toBeNull();
-  });
-
-  it("withholds FLASHBACK outside exploration — mid-combat it reads as an escape hatch", () => {
-    render(
-      <FrameSurface
-        frame={withPc({ current: 0, max: 9 }, { sceneType: "combat" })}
-        instantNarration
-      />
-    );
-    expect(screen.queryByText("Flashback")).toBeNull();
-  });
-
-  it("withholds FLASHBACK on a past turn — you cannot act from history", () => {
-    render(<FrameSurface frame={withPc({ current: 0, max: 9 })} readOnly instantNarration />);
-    expect(screen.queryByText("Flashback")).toBeNull();
-  });
-
-  it("marks a clock one stage from doom so it reads between turns", () => {
-    const frame = withPc(
-      { current: 0, max: 9 },
-      {
-        clocks: [
-          {
-            id: "c1",
-            name: "The Leak Spreads",
-            segments: 4,
-            filled: 3,
-            type: "countdown",
-            paused: false,
-            playerVisible: true,
-          },
-          {
-            id: "c2",
-            name: "Lantern Oil",
-            segments: 6,
-            filled: 1,
-            type: "countdown",
-            paused: false,
-            playerVisible: true,
-          },
-        ] as GameFrame["clocks"],
-      }
-    );
-    render(<FrameSurface frame={frame} instantNarration />);
-
-    // Only the near-doom clock carries the standing danger cue.
-    expect(screen.getByText(/one stage left/i)).toBeDefined();
-    expect(screen.queryAllByText(/one stage left/i)).toHaveLength(1);
-  });
-
-  it("renders trauma as named scar pips rather than a bare count", () => {
-    const frame = withPc({ current: 2, max: 9 }, {}, [
-      { id: "t1", name: "Haunted", description: "", acquiredAt: "" },
-    ]);
-    render(<FrameSurface frame={frame} instantNarration />);
-
-    expect(screen.getByRole("group", { name: "Trauma: Haunted" })).toBeDefined();
-    expect(screen.getByRole("img", { name: "Trauma: Haunted" }).tabIndex).toBe(0);
-    expect(screen.queryByText("1✖")).toBeNull();
-  });
-});
-
-describe("FrameSurface — beats and decisions (#863 Phase 1)", () => {
-  const outcomeBeat = (id: string, natural: number, summary: string): GameFrame => ({
-    ...baseFrame,
-    id,
-    beatKind: "outcome",
-    narration: "",
-    resolution: {
-      tier: "success",
-      summary,
-      testLabel: "MIGHT · DC 10",
-      roll: { natural, total: natural + 2, margin: natural - 8 },
-      position: "risky",
-      effect: "standard",
-      gmMoves: [],
-      clocksTicked: [],
-      pushAvailable: false,
-    },
-  });
-  const beats: GameFrame[] = [
-    outcomeBeat("beat-1", 14, "The lantern holds."),
-    outcomeBeat("beat-2", 17, "The grate gives."),
-    {
+    const prose: GameFrame = {
       ...baseFrame,
-      id: "beat-3",
+      id: "b2",
       beatKind: "narration",
-      narration: "Iron screams, then gives way to black water.",
-    },
-  ];
-  // The settled frame carries its own resolution: with beats the strip
-  // docks the latest outcome beat's roll instead.
-  const settled: GameFrame = {
-    ...baseFrame,
-    narration: beats[2].narration,
-    resolution: {
-      ...beats[0].resolution!,
-      roll: { natural: 3, total: 5, margin: -5 },
-      tier: "failure",
-    },
-  };
-  const dice = () => screen.queryAllByRole("img", { hidden: true, name: /^d20 rolled/ });
-
-  it("stacks the beats in order and shows only the latest outcome beat's roll, not frame.resolution", () => {
-    const { container } = render(<FrameSurface frame={settled} beats={beats} />);
-    expect(dice().map((d) => d.getAttribute("aria-label"))).toEqual(["d20 rolled 17"]);
-    const narration = screen.getByRole("region", { name: "Narration" });
-    const roll = screen.getByRole("status", { name: "SUCCESS. The grate gives." });
-    // The card closes the turn: after the reel, the region's last child.
-    expect(narration.lastElementChild).toBe(roll);
-    expect(roll.closest(".md\\:row-start-2")).toBeNull();
-    const items = Array.from(container.querySelectorAll("li[data-beat-kind]"));
-    expect(items.map((li) => li.getAttribute("data-beat-kind"))).toEqual([
-      "outcome",
-      "outcome",
-      "narration",
-    ]);
-    // Outcome beats draw nothing in the reel.
-    expect(items[0].textContent).toBe("");
-    expect(items[1].textContent).toBe("");
-    expect(items[2].textContent).toContain("Iron screams, then gives way to black water.");
-    // The prose renders once — the reel's, not the old paragraph's too (the
-    // reel's sr-only live region is a div, so `p` scopes it out).
-    expect(
-      screen.getAllByText("Iron screams, then gives way to black water.", { selector: "p" })
-    ).toHaveLength(1);
+      narration: "Water floods in.",
+    };
+    render(<FrameSurface frame={prose} beats={[outcome, prose]} />);
+    expect(screen.getByRole("status", { name: /^FAIL/ })).toBeDefined();
+    expect(within(log()).getByText("Water floods in.")).toBeDefined();
   });
 
-  it("passes streaming text through to the reel, under the committed beats", () => {
+  it("adds the pending player line as the newest turn, with the stream under it", () => {
+    vi.useFakeTimers();
     const { container } = render(
       <FrameSurface
-        frame={settled}
-        beats={beats.slice(0, 2)}
+        frame={baseFrame}
         busy
-        streamingText="Iron screams"
-        pendingPlayerLine="Pry the grate"
+        streamingText="You press the attack and"
+        pendingPlayerLine="press the attack"
       />
     );
-    // The card shows as soon as the outcome beat exists — the prose streams
-    // in above it, so it stays pinned as the narration's last child.
-    expect(dice().map((d) => d.getAttribute("aria-label"))).toEqual(["d20 rolled 17"]);
-    const narration = screen.getByRole("region", { name: "Narration" });
-    const roll = screen.getByRole("status", { name: "SUCCESS. The grate gives." });
-    expect(narration.lastElementChild).toBe(roll);
-    const streamed = container.querySelector("[data-streaming]") as HTMLElement;
-    expect(streamed.textContent).toContain("Iron screams");
-    expect(streamed.compareDocumentPosition(roll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText(/> Pry the grate/)).toBeDefined();
+    const latest = container.querySelector('section[data-past="false"]') as HTMLElement;
+    expect(latest.getAttribute("data-turn")).toBe("3");
+    expect(within(latest).getByText("press the attack")).toBeDefined();
+    act(() => {
+      vi.advanceTimersByTime(revealMs("You press the attack and"));
+    });
+    const streamed = latest.querySelector("[data-streaming]") as HTMLElement;
+    expect(streamed.textContent).toContain("You press the attack and");
+    // The previous turn's prose stays in the log above it.
+    expect(within(log()).getByText(/The fog rolls in off the harbor/)).toBeDefined();
   });
 
-  it("an empty beats array renders as today", () => {
-    render(<FrameSurface frame={settled} beats={[]} instantNarration />);
-    expect(dice().map((d) => d.getAttribute("aria-label"))).toEqual(["d20 rolled 3"]);
-    expect(screen.getByText(beats[2].narration)).toBeDefined();
+  it("keeps a whitespace-only stream out of the log", () => {
+    const { container } = render(<FrameSurface frame={baseFrame} busy streamingText={"\n\n"} />);
+    expect(container.querySelector("[data-streaming]")).toBeNull();
+    expect(screen.queryByText("▌")).toBeNull();
   });
 
-  it("docks a decision in the action bar, drops the parser and locks the status column", () => {
+  it("renders what it mounted with settled — history does not replay", () => {
+    const { container } = render(
+      <FrameSurface frame={baseFrame} beats={[outcomeBeat(), baseFrame]} />
+    );
+    expect(container.querySelector("[data-revealing]")).toBeNull();
+    expect(
+      screen.getByRole("img", { hidden: true, name: "d20 rolled 4" }).getAttribute("data-tumbling")
+    ).toBe("false");
+  });
+
+  it("plays effects on a turn that lands while mounted", () => {
+    const t2 = turn(2, "The fog rolls in.");
+    const t3 = turn(3, "The grate gives way to black water.", { playerInput: "pry" });
+    const { container, rerender } = render(<FrameSurface frame={t2} frames={[t2]} />);
+    rerender(
+      <FrameSurface frame={t3} frames={[t2, { ...outcomeBeat(3), playerInput: "pry" }, t3]} />
+    );
+    expect(container.querySelector("[data-revealing]")).not.toBeNull();
+    expect(
+      screen.getByRole("img", { hidden: true, name: "d20 rolled 4" }).getAttribute("data-tumbling")
+    ).toBe("true");
+  });
+
+  it("lands prose the stream already showed settled, without typing it out again", () => {
+    const prose = "Steel rings against steel as the smuggler draws.";
+    const t2 = turn(2, "The fog rolls in.");
+    const t3 = turn(3, prose, { playerInput: "draw" });
+    const { container, rerender } = render(
+      <FrameSurface
+        frame={t2}
+        frames={[t2]}
+        busy
+        streamingText={`${prose}  \n`}
+        pendingPlayerLine="draw"
+      />
+    );
+    rerender(<FrameSurface frame={t3} frames={[t2, t3]} />);
+    expect(container.querySelector("[data-revealing]")).toBeNull();
+    expect(within(log()).getByText(prose)).toBeDefined();
+  });
+
+  it("lands new prose settled with instantNarration", () => {
+    const t2 = turn(2, "The fog rolls in.");
+    const t3 = turn(3, "A gull cries.");
+    const { container, rerender } = render(
+      <FrameSurface frame={t2} frames={[t2]} instantNarration />
+    );
+    rerender(<FrameSurface frame={t3} frames={[t2, t3]} instantNarration />);
+    expect(container.querySelector("[data-revealing]")).toBeNull();
+  });
+
+  it("does not replay an older turn backfilled after mount", () => {
+    const t1 = turn(1, "The tide goes out.");
+    const t2 = turn(2, "The fog rolls in.");
+    const { container, rerender } = render(<FrameSurface frame={t2} frames={[t2]} />);
+    rerender(<FrameSurface frame={t2} frames={[t1, t2]} />);
+    expect(within(log()).getByText("The tide goes out.")).toBeDefined();
+    expect(container.querySelector("[data-revealing]")).toBeNull();
+  });
+
+  it("calls onSubmit through the parser", async () => {
+    const onSubmit = vi.fn();
+    render(<FrameSurface frame={baseFrame} onSubmit={onSubmit} />);
+    const input = screen.getByPlaceholderText("what do you do?");
+    fireEvent.change(input, { target: { value: "pick the lock" } });
+    await act(async () => {
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ text: "pick the lock" });
+  });
+});
+
+describe("FrameSurface — thinking pips across the whole turn (#863 Phase 1)", () => {
+  it("(a) shows the pips the moment the turn goes busy", () => {
+    render(
+      <FrameSurface frame={baseFrame} busy instantNarration pendingPlayerLine="pick the lock" />
+    );
+    expect(pips()).not.toBeNull();
+    expect(screen.getByText("pick the lock")).toBeDefined();
+  });
+
+  it("(b) hides the pips while prose is arriving", () => {
+    vi.useFakeTimers();
+    const first = "The tumblers give";
+    const { rerender } = render(<FrameSurface frame={baseFrame} busy streamingText={first} />);
+    expect(pips()).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(STREAM_IDLE_MS - 100);
+    });
+    rerender(<FrameSurface frame={baseFrame} busy streamingText={`${first} one by one`} />);
+    expect(pips()).toBeNull();
+  });
+
+  it("(c) brings the pips back once the stream goes quiet while the turn still runs", () => {
+    vi.useFakeTimers();
+    const beat = "The lock clicks open.";
+    const { rerender } = render(<FrameSurface frame={baseFrame} busy streamingText={beat} />);
+    act(() => {
+      vi.advanceTimersByTime(Math.max(STREAM_IDLE_MS, revealMs(beat)) + 50);
+    });
+    expect(pips()).not.toBeNull();
+    rerender(
+      <FrameSurface frame={baseFrame} busy streamingText={`${beat} A guard turns the corner.`} />
+    );
+    expect(pips()).toBeNull();
+  });
+
+  it("(d) shows no pips once the turn is no longer busy", () => {
+    render(<FrameSurface frame={baseFrame} busy={false} />);
+    expect(pips()).toBeNull();
+  });
+});
+
+describe("FrameSurface's standing Flashback chip", () => {
+  it("is offered in a world that spends stress", () => {
+    render(<FrameSurface frame={withStress(baseFrame)} />);
+    expect(screen.getByText("Flashback")).toBeTruthy();
+  });
+
+  it("is not offered where stress can't be spent (#815)", () => {
+    render(<FrameSurface frame={{ ...withStress(baseFrame), stressSpends: false }} />);
+    expect(screen.queryByText("Flashback")).toBeNull();
+  });
+
+  it("is priced at the world's flashback cost (#804)", () => {
+    const frame = withStress(baseFrame);
+    const costs = { ...defaultCosts, flashback: 4 };
+    frame.party[0].stress = { current: 5, max: 9 };
+    render(<FrameSurface frame={{ ...frame, stressCosts: costs }} />);
+    expect(screen.getByTitle("4 stress — you prepared for this")).toBeTruthy();
+    cleanup();
+
+    frame.party[0].stress = { current: 6, max: 9 };
+    render(<FrameSurface frame={{ ...frame, stressCosts: costs }} />);
+    expect(screen.queryByText("Flashback")).toBeNull();
+  });
+
+  it("is not offered on a frame without the world's costs, outside exploration, or read-only", () => {
+    render(<FrameSurface frame={{ ...withStress(baseFrame), stressCosts: undefined }} />);
+    expect(screen.queryByText("Flashback")).toBeNull();
+    cleanup();
+    render(<FrameSurface frame={{ ...withStress(baseFrame), sceneType: "combat" }} />);
+    expect(screen.queryByText("Flashback")).toBeNull();
+    cleanup();
+    render(<FrameSurface frame={withStress(baseFrame)} readOnly />);
+    expect(screen.queryByText("Flashback")).toBeNull();
+  });
+});
+
+describe("FrameSurface — decisions and locks", () => {
+  const combat: GameFrame = {
+    ...baseFrame,
+    sceneType: "combat",
+    combat: {
+      round: 1,
+      enemies: [
+        {
+          id: "enf",
+          name: "Enforcer",
+          hp: 5,
+          maxHp: 5,
+          tier: "standard",
+          conditions: [],
+          portraitUrl: null,
+        },
+      ],
+      initiative: [],
+    },
+  };
+
+  it("docks a decision in place of the parser and leaves the log readable", () => {
     const { container } = render(
       <FrameSurface
         frame={withStress(baseFrame)}
-        instantNarration
-        beats={beats}
         decision={<div data-testid="decision">Push yourself?</div>}
       />
     );
     expect(screen.getByTestId("decision")).toBeDefined();
-    // The roll stays in the narration; the decision alone fills the action bar.
-    const roll = screen.getByRole("status", { name: "SUCCESS. The grate gives." });
-    expect(screen.getByRole("region", { name: "Narration" }).lastElementChild).toBe(roll);
-    expect(roll.parentElement?.contains(screen.getByTestId("decision"))).toBe(false);
     expect(screen.queryByPlaceholderText("what do you do?")).toBeNull();
     expect(screen.queryByText("Flashback")).toBeNull();
-    expect(
-      screen.getByRole("complementary", { name: "Party and world status" }).hasAttribute("inert")
-    ).toBe(true);
-    // The decision itself stays interactive.
-    expect(screen.getByTestId("decision").closest("[inert]")).toBeNull();
-    expect(container.querySelectorAll("[inert]")).toHaveLength(1);
+    expect(log().closest("[inert]")).toBeNull();
+    expect(log().tabIndex).toBe(0);
+    expect(container.querySelectorAll("[inert]")).toHaveLength(0);
   });
 
-  it("keeps the narration scrollable and focusable while a decision is open (#1100)", () => {
-    render(
-      <FrameSurface
-        frame={baseFrame}
-        instantNarration
-        beats={beats}
-        decision={<div data-testid="decision">Push yourself?</div>}
-      />
-    );
-    const narration = screen.getByRole("region", { name: "Narration" });
-    // Not inside any inert subtree: wheel and touch scrolling hit-test it.
-    expect(narration.closest("[inert]")).toBeNull();
-    expect(
-      screen
-        .getByText("Iron screams, then gives way to black water.", { selector: "p" })
-        .closest("[inert]")
-    ).toBeNull();
-    expect(narration.className).toContain("overflow-y-auto");
-    // Focusable, so the keyboard can scroll it.
-    expect(narration.tabIndex).toBe(0);
-    narration.focus();
-    expect(document.activeElement).toBe(narration);
-  });
-
-  it("locks the play column's state-changing controls while a decision is open", () => {
+  it("pins combat targeting above the input, outside the log, and locks it during a decision", () => {
     const onTargetEnemy = vi.fn();
-    const onSelectDialogueResponse = vi.fn();
-    const onSelectRestOption = vi.fn();
-    const turnNav = {
-      current: 2,
-      total: 3,
-      canPrev: true,
-      canNext: true,
-      onPrev: vi.fn(),
-      onNext: vi.fn(),
-    };
-    const decision = <div data-testid="decision">Push yourself?</div>;
-    const combat: GameFrame = {
-      ...baseFrame,
-      sceneType: "combat",
-      combat: {
-        round: 1,
-        enemies: [
-          {
-            id: "enf",
-            name: "Enforcer",
-            hp: 5,
-            maxHp: 5,
-            tier: "standard",
-            conditions: [],
-            portraitUrl: null,
-          },
-        ],
-        initiative: [],
-      },
-    };
-    const { rerender } = render(
-      <FrameSurface
-        frame={combat}
-        instantNarration
-        turnNav={turnNav}
-        onTargetEnemy={onTargetEnemy}
-        decision={decision}
-      />
+    const { rerender } = render(<FrameSurface frame={combat} onTargetEnemy={onTargetEnemy} />);
+    const target = screen.getByText("Enforcer").closest("button")!;
+    expect(target.closest('[role="log"]')).toBeNull();
+    expect(
+      target.compareDocumentPosition(screen.getByPlaceholderText(/pick a target/)) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    rerender(
+      <FrameSurface frame={combat} onTargetEnemy={onTargetEnemy} decision={<div>Push?</div>} />
     );
-    // The parser input (the action bar) is replaced by the decision.
-    expect(screen.queryByPlaceholderText(/what do you do|pick a target/)).toBeNull();
-    // Turn paging is disabled.
-    expect(screen.getByRole("button", { name: "Previous turn" })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", { name: "Next turn" })).toHaveProperty("disabled", true);
-    // Targeting is disabled.
-    const target = screen.getByText("Enforcer").closest("button");
-    expect(target).not.toBeNull();
-    expect(target).toHaveProperty("disabled", true);
-    fireEvent.click(target!);
+    const locked = screen.getByText("Enforcer").closest("button")!;
+    expect(locked).toHaveProperty("disabled", true);
+    fireEvent.click(locked);
     expect(onTargetEnemy).not.toHaveBeenCalled();
+  });
 
-    rerender(
-      <FrameSurface
-        frame={{
-          ...baseFrame,
-          sceneType: "dialogue",
-          dialogue: {
-            npcName: "Harbormaster",
-            npcPortraitUrl: null,
-            text: "State your business.",
-            responses: [{ id: "r1", text: "Just passing through." }],
-          },
-        }}
-        instantNarration
-        onSelectDialogueResponse={onSelectDialogueResponse}
-        decision={decision}
-      />
-    );
-    // Skip the NPC line's typewriter so the responses render.
-    fireEvent.click(screen.getByText("Harbormaster"));
-    const reply = screen.getByText("Just passing through.").closest("button");
-    expect(reply).toHaveProperty("disabled", true);
-    fireEvent.click(reply!);
-    expect(onSelectDialogueResponse).not.toHaveBeenCalled();
-
-    rerender(
+  it("locks rest options while a decision is open", () => {
+    const onSelectRestOption = vi.fn();
+    render(
       <FrameSurface
         frame={{
           ...baseFrame,
@@ -1012,83 +564,70 @@ describe("FrameSurface — beats and decisions (#863 Phase 1)", () => {
             options: [{ id: "short", label: "Short rest", cost: "", effect: "" }],
           },
         }}
-        instantNarration
         onSelectRestOption={onSelectRestOption}
-        decision={decision}
+        decision={<div>Push?</div>}
       />
     );
-    const rest = screen.getByText("Short rest").closest("button");
+    const rest = screen.getByText("Short rest").closest("button")!;
     expect(rest).toHaveProperty("disabled", true);
-    fireEvent.click(rest!);
+    fireEvent.click(rest);
     expect(onSelectRestOption).not.toHaveBeenCalled();
   });
 
-  it("without a decision nothing is inert and the parser is back", () => {
-    const { container } = render(<FrameSurface frame={baseFrame} instantNarration />);
-    expect(screen.getByPlaceholderText("what do you do?")).toBeDefined();
-    expect(container.querySelectorAll("[inert]")).toHaveLength(0);
+  it("hides scene bands while prose streams in", () => {
+    render(<FrameSurface frame={combat} busy streamingText="The enforcer lunges" />);
+    expect(screen.queryByText("Enforcer")).toBeNull();
   });
 
-  it("ignores the decision on a read-only past turn", () => {
-    const { container } = render(
-      <FrameSurface
-        frame={baseFrame}
-        readOnly
-        instantNarration
-        decision={<div data-testid="decision">Push yourself?</div>}
-      />
-    );
-    expect(screen.queryByTestId("decision")).toBeNull();
-    expect(screen.getByText(/VIEWING TURN 2/)).toBeDefined();
-    expect(container.querySelectorAll("[inert]")).toHaveLength(0);
-  });
-
-  it("arrow keys don't page turns while a decision is open", () => {
-    const onPrev = vi.fn();
+  it("read-only replaces the input with the banner and ignores a decision", () => {
     render(
-      <FrameSurface
-        frame={baseFrame}
-        instantNarration
-        turnNav={{ current: 2, total: 2, canPrev: true, canNext: false, onPrev, onNext: () => {} }}
-        decision={<div>Push yourself?</div>}
-      />
+      <FrameSurface frame={baseFrame} readOnly decision={<div data-testid="decision">Push?</div>} />
     );
-    fireEvent.keyDown(window, { key: "ArrowLeft" });
-    expect(onPrev).not.toHaveBeenCalled();
+    expect(screen.queryByPlaceholderText(/what do you do/)).toBeNull();
+    expect(screen.queryByTestId("decision")).toBeNull();
+    expect(screen.getByText("VIEWING TURN 2")).toBeDefined();
+    expect(within(log()).getByText(/The fog rolls in off the harbor/)).toBeDefined();
   });
 });
 
-describe("FrameSurface's clock reveal (#579)", () => {
-  const revealFrame: GameFrame = {
-    ...baseFrame,
-    clocks: [
-      {
-        id: "c1",
-        name: "Cult Ritual",
-        segments: 6,
-        filled: 3,
-        type: "countdown",
-        doom: "The bell finishes its song",
-        paused: false,
-        playerVisible: true,
-      },
-    ],
-    revealedClockIds: ["c1"],
+describe("FrameSurface — HUD clocks", () => {
+  const leak = {
+    id: "clock:leak",
+    name: "The Leak Spreads",
+    segments: 3,
+    filled: 2,
+    type: "countdown" as const,
+    paused: false,
+    playerVisible: true,
   };
-  const phase = () => screen.getByTestId("clock-row-c1").dataset.phase;
+  const ticked: FrameResolution = {
+    ...resolution,
+    clocksTicked: [
+      {
+        clockId: "clock:leak",
+        name: "The Leak Spreads",
+        hidden: false,
+        previousStage: 1,
+        currentStage: 2,
+        totalStages: 3,
+        reachedDoom: false,
+      },
+      { clockId: "clock:secret", name: "▓▓▓▓▓", hidden: true, reachedDoom: false },
+    ],
+  };
 
-  it("stages the reveal on the live turn", () => {
-    render(<FrameSurface frame={revealFrame} instantNarration />);
-    expect(phase()).toBe("slide");
+  it("stages the visible clocks the turn's roll ticked, and leaks nothing of a hidden one", () => {
+    render(<FrameSurface frame={{ ...baseFrame, clocks: [leak], resolution: ticked }} />);
+    expect(screen.getByTestId("hud-clock-clock:leak").dataset.phase).not.toBe("settled");
+    expect(screen.queryByText(/▓▓▓▓▓/)).toBeNull();
   });
 
-  it("shows the revealed clock settled on a read-only past turn", () => {
-    render(<FrameSurface frame={revealFrame} instantNarration readOnly />);
-    expect(phase()).toBe("settled");
-  });
-
-  it("shows the revealed clock settled while a beat is focused for history paging", () => {
-    render(<FrameSurface frame={revealFrame} instantNarration focusedBeat={0} />);
-    expect(phase()).toBe("settled");
+  it("stages a revealed clock on the live frame and shows it settled read-only", () => {
+    const reveal: GameFrame = { ...baseFrame, clocks: [leak], revealedClockIds: [leak.id] };
+    render(<FrameSurface frame={reveal} />);
+    expect(screen.getByTestId("hud-clock-clock:leak").dataset.phase).toBe("slide");
+    cleanup();
+    render(<FrameSurface frame={reveal} readOnly />);
+    expect(screen.getByTestId("hud-clock-clock:leak").dataset.phase).toBe("settled");
   });
 });

@@ -1,11 +1,11 @@
 /**
  * Frame loop play surface — renders GameFrame envelopes
- * (@mythxengine/types) as composed retro screens. Layout A (Crawler) per
- * docs/frame-loop-design.md.
+ * (@mythxengine/types) as composed retro screens: the scene band
+ * with its minimal HUD over the turn log (#1291).
  */
 
-export { FrameSurface, type FrameSurfaceProps, type FrameTurnNav } from "./FrameSurface";
-export { RollStrip } from "./RollStrip";
+export { FrameSurface, type FrameSurfaceProps } from "./FrameSurface";
+export { OutcomeCard } from "./OutcomeCard";
 export { PushOverlay, type PushOverlayProps } from "./PushOverlay";
 export { DecisionPanel, type DecisionPanelProps } from "./DecisionPanel";
 export { BeatReel, type BeatReelProps, type BeatDecisionChoice } from "./BeatReel";

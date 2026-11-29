@@ -1,82 +1,81 @@
 "use client";
 
 /**
- * FrameSurface — the frame loop's play surface. Renders one GameFrame as
- * a composed retro screen:
+ * FrameSurface — the frame loop's play surface (#1291 M1.3): the scene over
+ * the chat log.
  *
- *   ┌─ scene viewport (the hero) ──────────────┐ ┌ party ┐
- *   │  location · time · turn nav overlaid     │ │       │
- *   ├─ combat tableau (pinned, combat only) ───┤ ├───────┤
- *   ├─ narration + scene band ─────────────────┤ │ world │
- *   │  … roll card last, when the turn rolled  │ │       │
- *   ├──────────────────────────────────────────┴─┴───────┤
- *   │ action bar — full width                            │
+ *   ┌─ scene band — 40% of the height, max 360px ─┐
+ *   │  art, cover-cropped from the centre          │
+ *   │  SceneHud: location/time · clocks · party    │
+ *   ├─ turn log ───────────────────────────────────┤
+ *   │  > player line, prose, outcome card, leads … │
+ *   │  (pinned to the bottom while you read along) │
+ *   ├─ docked: combat targets, scene bands ────────┤
+ *   ├─ action bar: suggestions + parser input ─────┤
  *
- * This is layout **A (Crawler)** from docs/frame-loop-design.md. The June
- * 2026 pick was C (Terminal) — text-first, with the scene art as a 266×150
- * inset — chosen on the grounds that it handled the 4:3 window best. That
- * constraint turned out not to exist: `tauri.conf.json` opens at 1024×768
- * with a 960×720 floor and this page renders into a fixed 1024×768 box, so
- * the design doc's "degrade to 800×600" was unreachable. C was also the
- * most transcript-like of the three, which is the shape the whole product
- * has been trying to get away from since February. See
- * handoffs/036-feb-vision-restoration.md.
+ * The layout the PlayScreenChat comp proves
+ * (stories/4-GameFrame/PlayScreenChat.stories.tsx). Decisions worth keeping,
+ * each with a reason:
  *
- * Layout decisions worth keeping, each with a reason:
- *
- * - **The image is a viewport, not an inset.** It takes the top ~55% of the
- *   left column and `object-fit: cover`s, filling whatever the window gives
- *   it rather than being letterboxed at a fixed size.
- * - **Location, time and turn nav overlay the art** instead of consuming
- *   panel chrome.
- * - **The combat band is pinned under the viewport**, outside the narration
- *   scroll — targeting has to stay reachable while you read. Dialogue, shop
- *   and rest bands follow their prose inside the scroll, because those
- *   choices only make sense after the line lands.
- * - **The action bar spans both columns.**
- * - **No image → no viewport.** `image.status: "none"` collapses the slot
- *   and narration takes the height, so a pack without art (or a failed
- *   generation) degrades gracefully rather than leaving a hole. The
- *   location/turn line moves into the narration panel in that case — it is
- *   normally drawn on the art, and must not vanish with it.
+ * - **The band always holds its space.** Pending art and art that won't come
+ *   (a failed generation, a broken URL after its one retry) show the same
+ *   quiet placeholder — it pulses only while art is pending, and not at all
+ *   under reduced motion. A failure is never an error, and narration never
+ *   waits on art.
+ * - **No art configured → a plate row.** When nothing in the session has
+ *   ever carried art (or the page says image generation is off), there is
+ *   nothing to wait for: the band collapses to one ~40px row of the same
+ *   HUD plates and the log takes the height.
+ * - **The HUD is minimal.** SceneHud is the only thing on the art: no turn
+ *   counter, paging arrows or labels (#863 play-surface rule; KJ: "keep the
+ *   HUD minimal and clean").
+ * - **The log is the story.** TurnLog renders `toLogBlocks(frames,
+ *   { pendingPlayerLine })`: every turn the page holds, then the player's
+ *   pending line with the streamed prose under it. Blocks that land while
+ *   the surface is mounted play their effects; history renders settled.
+ * - **Combat targeting is pinned above the input**, outside the log, so it
+ *   stays reachable while you read. Dialogue, shop and rest bands dock there
+ *   too until they become log cards.
  *
  * The component is presentational: the page owns frame fetching, turn
  * submission, and selection state.
  */
 
 import React from "react";
-import { Frame } from "@mythxengine/glyphkit";
+import { useReducedMotion } from "@mythxengine/glyphkit";
 import type { FrameResolution, GameFrame } from "@mythxengine/types";
-import { BeatReel, type BeatDecisionChoice } from "./BeatReel";
 import { CombatBand } from "./bands/CombatBand";
 import { DialogueBand } from "./bands/DialogueBand";
 import { RestBand } from "./bands/RestBand";
 import { ShopBand } from "./bands/ShopBand";
-import { RollStrip } from "./RollStrip";
 import { ParserInput, type ParserSubmit } from "./ParserInput";
-import { PartyPanel } from "./PartyPanel";
-import { WorldPanel } from "./WorldPanel";
-import { useProgressiveReveal } from "./useProgressiveReveal";
+import { SceneHud } from "./SceneHud";
 import { ThinkingIndicator } from "./ThinkingIndicator";
-
-/**
- * Turn-history navigation state — page-owned, rendered as compact ◀ ▶
- * buttons over the scene art. ArrowLeft/ArrowRight drive onPrev/onNext
- * when the text input is NOT focused.
- */
-export interface FrameTurnNav {
-  /** Turn number of the frame being displayed. */
-  current: number;
-  /** Latest (live) turn number. */
-  total: number;
-  canPrev: boolean;
-  canNext: boolean;
-  onPrev: () => void;
-  onNext: () => void;
-}
+import { TurnLog } from "./TurnLog";
+import { toLogBlocks, type TurnLogBlock } from "./turn-log";
 
 export interface FrameSurfaceProps {
+  /** The live frame: the scene band, HUD and action bar show it. */
   frame: GameFrame;
+  /**
+   * The log's frames — every committed beat the page holds, oldest first,
+   * ending on `frame`'s turn. Omitted: the log shows `beats`, or `frame`
+   * alone.
+   */
+  frames?: GameFrame[];
+  /**
+   * The live turn's beats in commit order (#863 Phase 1). The HUD reads the
+   * latest outcome beat's clock ticks from them; they are also the log's
+   * fallback when `frames` is omitted.
+   */
+  beats?: GameFrame[];
+  /**
+   * Whether the session can get scene art at all. Omitted: art counts as
+   * configured once any frame the surface holds has carried art or a
+   * pending slot. False with no art on the frame collapses the scene band
+   * to the plate row.
+   */
+  artConfigured?: boolean;
   /** Target/selection state is page-owned so it can ride on the next turn submission. */
   targetEnemyId?: string | null;
   selectedChoiceId?: string | null;
@@ -100,45 +99,32 @@ export interface FrameSurfaceProps {
   /** An outcome decision blocks controls without implying a running GM turn. */
   controlsDisabled?: boolean;
   /**
-   * Live narration streamed from the in-flight turn. When non-empty it
-   * renders in place of the current frame's typewriter narration (the
-   * GM-thinking pulse shows only until the first delta arrives).
+   * Live narration streamed from the in-flight turn. Visible prose renders
+   * as the log's last row, under the pending player line.
    */
   streamingText?: string;
   /**
-   * Echo of the player's submitted action — rendered as a dim "> {text}"
-   * line while the turn resolves.
+   * The player's submitted action whose frame has not come back yet — the
+   * log's newest "> {text}" line while the turn resolves.
    */
   pendingPlayerLine?: string | null;
   /**
-   * Reveal the narration instantly instead of typing it out — set when the
-   * player already read the text while it streamed.
+   * The player already read the prose (it streamed, or this is a return to
+   * a settled frame): new prose lands settled instead of typing in.
    */
   instantNarration?: boolean;
   /**
-   * Render the frame as a read-only past turn: the parser input is replaced
-   * by a "VIEWING TURN N" banner and band selection callbacks are dropped.
+   * Render the frame as read-only: the parser input is replaced by a
+   * "VIEWING TURN N" banner, band selection callbacks are dropped and
+   * nothing animates.
    */
   readOnly?: boolean;
-  /** Turn-history navigation — omit to hide the nav controls. */
-  turnNav?: FrameTurnNav;
-  /**
-   * The turn's beats in commit order (#863 Phase 1). When non-empty they
-   * render stacked in the narration frame (BeatReel) in place of the single
-   * prose paragraph, and the inline roll card shows the latest outcome beat's
-   * resolution; `streamingText` becomes the beat still arriving.
-   */
-  beats?: GameFrame[];
-  /** The player's answer per `decisionId`, passed to BeatReel. */
-  beatChoices?: Record<string, BeatDecisionChoice>;
-  /** History paging inside the reel: the beat being looked at. */
-  focusedBeat?: number;
   /**
    * An open decision (the page passes a DecisionPanel). Docks in the
    * action-bar slot in place of the parser input, and every control that
-   * would change state (turn paging, scene bands, the status column) is
-   * locked until it is answered. The narration stays scrollable so the
-   * player can reread what they are deciding on. Ignored when `readOnly`.
+   * would change state (scene bands, the input) is locked until it is
+   * answered. The log stays scrollable so the player can reread what they
+   * are deciding on. Ignored when `readOnly`.
    */
   decision?: React.ReactNode;
   className?: string;
@@ -152,101 +138,76 @@ function withSceneRetry(url: string, attempt: number): string {
 }
 
 /**
- * The hero slot. Returns null on `status: "none"` so the caller's flex
- * column hands the height to narration instead.
+ * The quiet stand-in while art is coming (pulses) or won't come (still).
+ * Never an error, never a button: the band just keeps its space.
  */
-function SceneViewport({
+function ScenePlaceholder({ pending }: { pending: boolean }) {
+  const reduceMotion = useReducedMotion();
+  const pulse = pending && !reduceMotion;
+  return (
+    <div
+      data-art={pending ? "pending" : "failed"}
+      data-pulse={pulse ? "true" : "false"}
+      className={`absolute inset-0 flex items-center justify-center bg-[var(--surface)] ${
+        pulse ? "animate-pulse" : ""
+      }`}
+      style={{
+        backgroundImage:
+          "repeating-linear-gradient(45deg, color-mix(in srgb, var(--foreground-secondary) 8%, transparent) 0 2px, transparent 2px 8px)",
+      }}
+    >
+      <span className="font-pixel text-[length:var(--typo-label)] text-[var(--foreground-secondary)]">
+        conjuring…
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The scene band: 40% of the surface's height (max 360px), always holding
+ * its space. Ready art cover-crops from the centre; anything else is the
+ * placeholder. The HUD is passed in and drawn over it.
+ */
+function SceneBand({
   image,
   location,
-  time,
-  turn,
   children,
 }: {
   image: GameFrame["image"];
   location: string | null;
-  time?: GameFrame["time"];
-  turn: number;
-  children?: React.ReactNode;
+  children: React.ReactNode;
 }) {
   const [retryAttempt, setRetryAttempt] = React.useState(0);
   const [failed, setFailed] = React.useState(false);
-  if (image.status === "none") return null;
-
+  const ready = image.status === "ready" && !!image.url && !failed;
   const imageUrl =
-    image.status === "ready" && image.url && retryAttempt > 0
-      ? withSceneRetry(image.url, retryAttempt)
-      : image.url;
+    image.url && retryAttempt > 0 ? withSceneRetry(image.url, retryAttempt) : image.url;
 
   const handleImageError = () => {
-    if (retryAttempt === 0) {
-      // One automatic cache-busting retry covers stale browser/CDN failures.
-      // A second failure settles into a visible fallback until the player
-      // explicitly retries or a different frame/image remounts the viewport.
-      setRetryAttempt(1);
-    } else {
-      setFailed(true);
-    }
+    // One automatic cache-busting retry covers stale browser/CDN failures.
+    // A second failure settles into the still placeholder until a different
+    // frame or image remounts the band.
+    if (retryAttempt === 0) setRetryAttempt(1);
+    else setFailed(true);
   };
 
   return (
-    // The viewport is the slot that yields when the window gets short: it
-    // has a floor so it never becomes a sliver, but narration's floor wins
-    // first — letting the art take what it wants crushed the prose to a
-    // single line at the smallest window.
-    <div className="relative min-h-[140px] flex-[1.35] border-pixel border-[var(--primary)] bg-[var(--surface)]">
-      {image.status === "ready" && imageUrl && !failed ? (
+    <div
+      data-band="scene"
+      className="relative h-[40%] max-h-[360px] shrink-0 overflow-hidden border-pixel border-[var(--primary)] bg-[var(--surface)]"
+    >
+      {ready && imageUrl ? (
         <img
           src={imageUrl}
           alt={image.caption ?? location ?? "Scene"}
+          data-art="ready"
           onError={handleImageError}
-          className="h-full w-full object-cover"
-          style={{ imageRendering: "pixelated" }}
+          className="absolute inset-0 h-full w-full object-cover object-center [image-rendering:pixelated]"
         />
-      ) : image.status === "ready" && image.url ? (
-        <div
-          role="status"
-          className="flex h-full w-full flex-col items-center justify-center gap-3 px-4 text-center"
-        >
-          <span className="font-pixel text-[10px] tracking-widest text-[var(--foreground-muted)]">
-            ◆ SCENE SIGNAL LOST ◆
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setFailed(false);
-              setRetryAttempt((attempt) => attempt + 1);
-            }}
-            className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-3 py-1 font-pixel text-[9px] tracking-widest text-[var(--primary)]"
-          >
-            RETRY IMAGE
-          </button>
-        </div>
       ) : (
-        <div className="flex h-full w-full items-center justify-center">
-          <span className="animate-pulse font-pixel text-[10px] tracking-widest text-[var(--accent)]">
-            ◆ CONJURING ◆
-          </span>
-        </div>
+        <ScenePlaceholder pending={image.status === "pending"} />
       )}
-
-      {/* Overlays sit on the art so the panels keep their height. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-2">
-        <span className="max-w-[60%] truncate bg-[var(--surface)]/90 px-2 py-1 font-pixel text-[9px] uppercase tracking-widest text-[var(--foreground)]">
-          {location ?? "Unknown"}
-        </span>
-        {time && (
-          <span className="bg-[var(--surface)]/90 px-2 py-1 font-pixel text-[8px] tracking-widest text-[var(--foreground-muted)]">
-            {time.formatted}
-          </span>
-        )}
-      </div>
-
-      <div className="absolute right-2 top-2 flex items-center gap-2">
-        <span className="pointer-events-none bg-[var(--surface)]/90 px-2 py-1 font-pixel text-[8px] tracking-widest text-[var(--primary)]">
-          TURN {turn}
-        </span>
-        {children}
-      </div>
+      {children}
     </div>
   );
 }
@@ -258,7 +219,7 @@ function SceneViewport({
 export const STREAM_IDLE_MS = 600;
 
 /**
- * The resolution the turn's inline roll card shows: the latest outcome
+ * The resolution whose clock ticks the HUD stages: the latest outcome
  * beat's when the turn has beats, else the frame's own.
  */
 function rollOf(frame: GameFrame, beats: GameFrame[] | undefined): FrameResolution | null {
@@ -285,8 +246,62 @@ function useStreamIdle(text: string, streaming: boolean): boolean {
   return streaming && idleText === text;
 }
 
+const NO_LIVE_KEYS: ReadonlySet<string> = new Set();
+
+/** How much of a prose block's opening must match the stream to count as read. */
+const STREAMED_PREFIX = 32;
+
+/**
+ * The keys of blocks that arrived while the surface was mounted — the only
+ * ones TurnLog plays effects on (prose reveal, die tumble).
+ *
+ * - Whatever is present on the first render is history, and so is anything
+ *   that lands later for an OLDER turn than the newest one shown (a history
+ *   backfill after a reconnect is not news).
+ * - Prose the player already read lands settled: with `instantNarration`,
+ *   or when it opens with text the stream just showed — the streamed row
+ *   hands over to the committed block without typing it out again.
+ * - A key, once live, stays live, so a row never flips from its animated
+ *   renderer to the settled one mid-effect.
+ */
+function useLiveKeys(
+  blocks: readonly TurnLogBlock[],
+  enabled: boolean,
+  instantProse: boolean,
+  streamedText: string
+): ReadonlySet<string> {
+  const historyRef = React.useRef<Set<string> | null>(null);
+  const liveRef = React.useRef(new Set<string>());
+  const newestTurnRef = React.useRef(Number.NEGATIVE_INFINITY);
+  const streamedRef = React.useRef("");
+  if (streamedText.trim()) streamedRef.current = streamedText;
+
+  if (historyRef.current === null) {
+    historyRef.current = new Set(blocks.map((b) => b.key));
+    for (const b of blocks) newestTurnRef.current = Math.max(newestTurnRef.current, b.turn);
+  }
+  const history = historyRef.current;
+  const live = liveRef.current;
+  const newestBefore = newestTurnRef.current;
+  for (const block of blocks) {
+    newestTurnRef.current = Math.max(newestTurnRef.current, block.turn);
+    if (history.has(block.key) || live.has(block.key)) continue;
+    const read =
+      block.kind === "prose" &&
+      (instantProse ||
+        (block.text.trim().length > 0 &&
+          streamedRef.current.includes(block.text.trim().slice(0, STREAMED_PREFIX))));
+    if (!enabled || read || block.turn < newestBefore) history.add(block.key);
+    else live.add(block.key);
+  }
+  return enabled ? live : NO_LIVE_KEYS;
+}
+
 export function FrameSurface({
   frame,
+  frames,
+  beats,
+  artConfigured,
   targetEnemyId,
   selectedChoiceId,
   onTargetEnemy,
@@ -304,78 +319,68 @@ export function FrameSurface({
   pendingPlayerLine,
   instantNarration = false,
   readOnly = false,
-  turnNav,
-  beats,
-  beatChoices,
-  focusedBeat,
   decision,
   className,
 }: FrameSurfaceProps) {
   const hasBeats = !!beats && beats.length > 0;
-  // A decision only docks on the live turn — a past frame keeps its banner.
+  // A decision only docks on the live turn — a read-only frame keeps its banner.
   const showDecision = !readOnly && decision !== undefined && decision !== null;
-  // Streaming replaces the settled narration only once VISIBLE prose
-  // arrives — whitespace-only deltas must not swap the panel to a bare
-  // cursor.
+  // Only VISIBLE prose counts as streaming — whitespace-only deltas must not
+  // open a bare cursor row in the log.
   const streaming = (streamingText ?? "").trim().length > 0;
-  // One reveal across both phases of a beat: it starts on the first safe
-  // streamed character and carries straight on into the settled frame,
-  // which holds the same prose. Streamed text is always this turn's new
-  // beat, so it animates even when the settled view would be instant.
-  // The beat reel draws its own prose, so with beats there is nothing to
-  // type out here and the bands must not wait on a hidden reveal.
-  const tw = useProgressiveReveal(
-    streaming ? (streamingText ?? "") : frame.narration,
-    4,
-    !hasBeats && (streaming || !instantNarration)
-  );
-  // Pips show for the whole turn, not only before the first prose: once
-  // the stream goes quiet (the GM is in a tool step between beats) they
-  // come back, and they stay away only while prose is visibly arriving.
+  // Pips show for the whole turn, not only before the first prose: once the
+  // stream goes quiet (the GM is in a tool step between beats) they come
+  // back, and they stay away only while prose is visibly arriving.
   const streamIdle = useStreamIdle(streamingText ?? "", streaming);
-  const proseArriving = streaming && (!streamIdle || !tw.done);
+  const proseArriving = streaming && !streamIdle;
   const disabled = busy || controlsDisabled;
-  // The roll card closing the turn's narration: the latest outcome beat's
-  // when the turn has beats — shown as soon as that beat exists, also while
-  // prose streams in above it. Without beats the streamed text is the NEXT
-  // turn's, so the settled frame's roll would be stale: hide it.
+  const bandsLocked = disabled || showDecision || readOnly;
+  // Without beats a streaming turn is the NEXT turn, so the settled frame's
+  // ticks would be stale.
   const roll = hasBeats ? rollOf(frame, beats) : streaming ? null : rollOf(frame, undefined);
-  // While a decision is open the narration must stay readable (scrollable,
-  // focusable), so the play column is not inert — only its state-changing
-  // controls lock.
-  const locked = disabled || showDecision;
-  const bandsLocked = locked || readOnly;
 
-  React.useEffect(() => {
-    if (!turnNav || disabled || showDecision) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const el = document.activeElement;
-      if (
-        el instanceof HTMLElement &&
-        (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)
-      ) {
-        return;
-      }
-      if (e.key === "ArrowLeft" && turnNav.canPrev) {
-        e.preventDefault();
-        turnNav.onPrev();
-      } else if (e.key === "ArrowRight" && turnNav.canNext) {
-        e.preventDefault();
-        turnNav.onNext();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [turnNav, disabled, showDecision]);
+  const logFrames = React.useMemo(
+    () => frames ?? (hasBeats && beats ? beats : [frame]),
+    [frames, hasBeats, beats, frame]
+  );
+  const blocks = React.useMemo(
+    () => toLogBlocks(logFrames, { pendingPlayerLine }),
+    [logFrames, pendingPlayerLine]
+  );
+  const liveKeys = useLiveKeys(blocks, !readOnly, instantNarration, streamingText ?? "");
 
-  // Past frames render their bands inert — selections are no-ops.
+  // Art is configured once anything the surface has held carried it. Sticky:
+  // a pending slot that settles to `none` is patched in place, and must not
+  // take the band's space away with it.
+  const sawArtRef = React.useRef(false);
+  if (
+    !sawArtRef.current &&
+    [frame, ...logFrames].some((f) => f.image.status === "pending" || f.image.status === "ready")
+  ) {
+    sawArtRef.current = true;
+  }
+  const showBand = frame.image.status !== "none" || (artConfigured ?? sawArtRef.current);
+
+  // Bumped on every submit: the log re-pins to the bottom.
+  const [submitSignal, setSubmitSignal] = React.useState(0);
+  const handleSubmit = React.useMemo<ParserSubmit | undefined>(
+    () =>
+      onSubmit
+        ? (submission) => {
+            setSubmitSignal((n) => n + 1);
+            return onSubmit(submission);
+          }
+        : undefined,
+    [onSubmit]
+  );
+
+  // Read-only frames render their bands inert — selections are no-ops.
   const handleTargetEnemy = readOnly ? undefined : onTargetEnemy;
   const handleDialogueResponse = readOnly ? undefined : onSelectDialogueResponse;
   const handleShopItem = readOnly ? undefined : onSelectShopItem;
   const handleRestOption = readOnly ? undefined : onSelectRestOption;
 
-  const showBands = !streaming && tw.done;
-  const hasViewport = frame.image.status !== "none";
+  const showBands = !streaming;
 
   // Standing FLASHBACK affordance (#580). The feel-report calls this the
   // least discoverable mechanic in the set — it is never reachable from
@@ -413,181 +418,108 @@ export function FrameSurface({
       ]
     : frame.actions;
 
-  const playerEcho = pendingPlayerLine?.trim() ? (
-    <p className="break-words whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground-muted)] opacity-70 [overflow-wrap:anywhere]">
-      {"> "}
-      {pendingPlayerLine.trim()}
-    </p>
-  ) : null;
+  const hud = (
+    <SceneHud
+      location={frame.location}
+      time={frame.time}
+      clocks={frame.clocks}
+      party={frame.party}
+      revealedClockIds={frame.revealedClockIds}
+      // Visible clocks the turn's roll ticked — hidden ticks are not in
+      // frame.clocks, so they never reach the HUD.
+      tickedClockIds={roll?.clocksTicked.filter((t) => !t.hidden).map((t) => t.clockId)}
+      // The set pieces play on the live frame only.
+      animateReveal={!readOnly}
+      variant={showBand ? "overlay" : "row"}
+    />
+  );
 
-  const turnControls = turnNav ? (
-    <div className="flex items-center gap-1 font-pixel text-[8px] tracking-widest">
-      <button
-        type="button"
-        aria-label="Previous turn"
-        disabled={locked || !turnNav.canPrev}
-        onClick={turnNav.onPrev}
-        className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-1.5 py-1 text-[var(--primary)] disabled:opacity-30"
-      >
-        ◀
-      </button>
-      <span className="px-1 text-[var(--foreground-muted)]">
-        TURN {turnNav.current} / {turnNav.total}
-      </span>
-      <button
-        type="button"
-        aria-label="Next turn"
-        disabled={locked || !turnNav.canNext}
-        onClick={turnNav.onNext}
-        className="border-pixel border-[var(--primary)] bg-[var(--surface)] px-1.5 py-1 text-[var(--primary)] disabled:opacity-30"
-      >
-        ▶
-      </button>
-    </div>
-  ) : null;
+  const docked =
+    showBands &&
+    (frame.hints.length > 0 ||
+      (frame.sceneType === "dialogue" && !!frame.dialogue) ||
+      (frame.sceneType === "shop" && !!frame.shop) ||
+      (frame.sceneType === "rest" && !!frame.rest));
 
   return (
     <div
-      className={`grid h-full min-h-0 w-full grid-cols-1 grid-rows-[minmax(280px,1fr)_auto_auto] gap-2 overflow-y-auto bg-[var(--background)] p-2 md:grid-cols-[minmax(0,1fr)_230px] md:grid-rows-[minmax(0,1fr)_auto] md:overflow-hidden ${className ?? ""}`}
+      data-testid="frame-surface"
+      className={`flex h-full min-h-0 w-full flex-col gap-2 overflow-hidden bg-[var(--background)] p-2 ${className ?? ""}`}
     >
-      {/* Main play column. On narrow/short screens it keeps the first row,
-          followed immediately by the action bar; status panels reflow below
-          both so they cannot squeeze narration into an unreadable strip. */}
-      <div className="flex min-w-0 flex-col gap-2 md:min-h-0">
-        <SceneViewport
+      {showBand ? (
+        <SceneBand
           key={`${frame.id}:${frame.image.status}:${frame.image.url ?? ""}`}
           image={frame.image}
           location={frame.location}
-          time={frame.time}
-          turn={frame.turn}
         >
-          {turnControls}
-        </SceneViewport>
+          {hud}
+        </SceneBand>
+      ) : (
+        hud
+      )}
 
-        {/* Combat tableau stays pinned — targeting must not scroll away. */}
-        {showBands && frame.sceneType === "combat" && frame.combat && (
-          <div className="flex-shrink-0">
-            <CombatBand
-              combat={frame.combat}
-              targetId={targetEnemyId}
-              onTarget={handleTargetEnemy}
+      <TurnLog
+        blocks={blocks}
+        streamingText={streaming ? streamingText : undefined}
+        liveKeys={liveKeys}
+        submitSignal={submitSignal}
+        className="flex-1 border-pixel border-[var(--foreground-secondary)] bg-[var(--surface)] p-3"
+      />
+
+      {busy && !proseArriving && <ThinkingIndicator label={busyLabel} />}
+
+      {/* Combat targeting stays pinned above the input — it must not scroll away. */}
+      {showBands && frame.sceneType === "combat" && frame.combat && (
+        <div className="flex-shrink-0">
+          <CombatBand
+            combat={frame.combat}
+            targetId={targetEnemyId}
+            onTarget={handleTargetEnemy}
+            disabled={bandsLocked}
+          />
+        </div>
+      )}
+
+      {docked && (
+        <div className="flex max-h-[40%] flex-shrink-0 flex-col gap-2 overflow-y-auto">
+          {frame.hints.length > 0 && (
+            <ul className="text-[12px] text-[var(--info)]">
+              {frame.hints.map((h) => (
+                <li key={h}>· {h}</li>
+              ))}
+            </ul>
+          )}
+          {frame.sceneType === "dialogue" && frame.dialogue && (
+            <DialogueBand
+              dialogue={frame.dialogue}
+              selectedId={selectedChoiceId}
+              onRespond={handleDialogueResponse}
               disabled={bandsLocked}
             />
-          </div>
-        )}
+          )}
+          {frame.sceneType === "shop" && frame.shop && (
+            <ShopBand
+              shop={frame.shop}
+              selectedId={selectedChoiceId}
+              onSelect={handleShopItem}
+              disabled={bandsLocked}
+            />
+          )}
+          {frame.sceneType === "rest" && frame.rest && (
+            <RestBand
+              rest={frame.rest}
+              selectedId={selectedChoiceId}
+              onSelect={handleRestOption}
+              disabled={bandsLocked}
+            />
+          )}
+        </div>
+      )}
 
-        {/* Floor of roughly three lines — prose is what the player is
-              actually reading, so it is not squeezed out by art. */}
-        <Frame variant="default" fillContent className="min-h-[124px] flex-1">
-          {/* Focusable so the keyboard can scroll it — including while a
-              decision is open and the player rereads the beats. */}
-          <div
-            role="region"
-            aria-label="Narration"
-            tabIndex={0}
-            className="flex h-full flex-col gap-3 overflow-x-hidden overflow-y-auto font-mono"
-            onClick={tw.skip}
-          >
-            {/* With no art there is no viewport to carry the location,
-                  time and turn controls — they move in here rather than
-                  disappearing with it. */}
-            {!hasViewport && (
-              <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--foreground-muted)]/30 pb-2">
-                <span className="min-w-0 break-words font-pixel text-[9px] uppercase tracking-widest text-[var(--foreground)] [overflow-wrap:anywhere]">
-                  {frame.location ?? "Unknown"}
-                  <span className="ml-2 text-[var(--primary)]">TURN {frame.turn}</span>
-                </span>
-                <span className="flex items-center gap-2">
-                  {frame.time && (
-                    <span className="font-pixel text-[8px] tracking-widest text-[var(--foreground-muted)]">
-                      {frame.time.formatted}
-                    </span>
-                  )}
-                  {turnControls}
-                </span>
-              </div>
-            )}
-
-            {hasBeats ? (
-              <>
-                {streaming && playerEcho}
-                <BeatReel
-                  beats={beats}
-                  streamingText={streaming ? streamingText : undefined}
-                  choices={beatChoices}
-                  focusedIndex={focusedBeat}
-                />
-                {!streaming && playerEcho}
-              </>
-            ) : null}
-
-            {hasBeats ? null : streaming ? (
-              <>
-                {playerEcho}
-                <p className="break-words whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)] [overflow-wrap:anywhere]">
-                  {tw.visible}
-                  <span className="animate-pulse">▌</span>
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="break-words whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)] [overflow-wrap:anywhere]">
-                  {tw.visible}
-                  {!tw.done && <span className="animate-pulse">▌</span>}
-                </p>
-                {playerEcho}
-              </>
-            )}
-
-            {showBands && frame.hints.length > 0 && (
-              <ul className="text-[12px] text-[var(--info)]">
-                {frame.hints.map((h) => (
-                  <li key={h}>· {h}</li>
-                ))}
-              </ul>
-            )}
-
-            {showBands && frame.sceneType === "dialogue" && frame.dialogue && (
-              <DialogueBand
-                dialogue={frame.dialogue}
-                selectedId={selectedChoiceId}
-                onRespond={handleDialogueResponse}
-                disabled={bandsLocked}
-              />
-            )}
-            {showBands && frame.sceneType === "shop" && frame.shop && (
-              <ShopBand
-                shop={frame.shop}
-                selectedId={selectedChoiceId}
-                onSelect={handleShopItem}
-                disabled={bandsLocked}
-              />
-            )}
-            {showBands && frame.sceneType === "rest" && frame.rest && (
-              <RestBand
-                rest={frame.rest}
-                selectedId={selectedChoiceId}
-                onSelect={handleRestOption}
-                disabled={bandsLocked}
-              />
-            )}
-
-            {busy && !proseArriving && <ThinkingIndicator label={busyLabel} />}
-
-            {/* The roll closes the turn: the narration's last item, so prose
-                streams in above it and it never pushes the prose down (KJ
-                playtest 2026-11-29). */}
-            {roll && <RollStrip resolution={roll} animateRoll={!turnNav || !turnNav.canNext} />}
-          </div>
-        </Frame>
-      </div>
-
-      {/* Action bar is the second mobile row, ahead of the reflowed status
-          panels. At desktop width it spans the play and status columns. */}
-      <div className="flex min-w-0 flex-col gap-2 md:col-span-2 md:row-start-2">
+      <div className="flex min-w-0 flex-shrink-0 flex-col gap-2">
         {readOnly ? (
-          <div className="flex flex-shrink-0 items-center justify-center border-pixel border-[var(--accent)] bg-[var(--surface)] p-3 font-pixel text-[10px] tracking-widest text-[var(--accent)]">
-            VIEWING TURN {frame.turn} — ▶ TO RETURN
+          <div className="flex flex-shrink-0 items-center justify-center border-pixel border-[var(--accent)] bg-[var(--surface)] p-3 font-pixel text-[length:var(--typo-label)] tracking-widest text-[var(--accent)]">
+            VIEWING TURN {frame.turn}
           </div>
         ) : showDecision ? (
           decision
@@ -596,7 +528,7 @@ export function FrameSurface({
             key={frame.id}
             actions={actions}
             allowFreeText={frame.allowFreeText}
-            onSubmit={onSubmit}
+            onSubmit={handleSubmit}
             value={draft}
             onValueChange={onDraftChange}
             autoFocus={focusInput}
@@ -609,33 +541,6 @@ export function FrameSurface({
           />
         )}
       </div>
-
-      {/* Party/world stay beside play at the supported desktop minimum. They
-          become one or two full-width rows below the action bar on smaller
-          viewports, where the surface itself scrolls. */}
-      <aside
-        aria-label="Party and world status"
-        inert={showDecision}
-        className="grid min-h-0 min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 md:col-start-2 md:row-start-1 md:flex md:w-[230px] md:flex-col"
-      >
-        <PartyPanel
-          party={frame.party}
-          className="min-h-[180px] min-w-0 md:min-h-0 md:flex-[1.2]"
-        />
-        <WorldPanel
-          clocks={frame.clocks}
-          location={frame.location}
-          time={frame.time}
-          revealedClockIds={frame.revealedClockIds}
-          // Visible clocks the turn's roll ticked — hidden ticks are not in
-          // frame.clocks, so they never reach the panel.
-          tickedClockIds={roll?.clocksTicked.filter((t) => !t.hidden).map((t) => t.clockId)}
-          // The reveal plays on the live beat only — history paging and
-          // read-only past turns show the revealed rows settled.
-          animateReveal={!readOnly && focusedBeat === undefined}
-          className="min-h-[180px] min-w-0 md:min-h-0 md:flex-1"
-        />
-      </aside>
     </div>
   );
 }

@@ -4,7 +4,7 @@
  * BeatReel.tsx; this story renders those real components.
  *
  * When #1252 docked the roll in RollStrip (one `h-8` line above the action
- * bar), clock ticks, DOOM and TRAUMA dropped off the visible play surface.
+ * bar; now OutcomeCard), clock ticks, DOOM and TRAUMA dropped off the visible play surface.
  * The plan brings them back as one-line entries in the beat reel, stacked
  * under the outcome beat they came from (beats stack — KJ, #863), in the
  * same `font-pixel` / `--typo-label` voice as BeatReel's collapsed decision
@@ -40,7 +40,7 @@ import {
   type ThemePresetId,
 } from "@mythxengine/glyphkit";
 import type { FrameResolution } from "@mythxengine/types";
-import { RollStrip } from "../../apps/web/src/components/frame";
+import { OutcomeCard } from "../../apps/web/src/components/frame";
 import {
   CONSEQUENCE_TONE_VAR,
   ClockTickLine,
@@ -68,7 +68,7 @@ const PUSH_DICE = 1;
 
 /**
  * The narration frame holding the outcome beat's reel entry, closed by the
- * inline RollStrip card — the two places the outcome beat shows.
+ * inline OutcomeCard — the two places the outcome beat shows.
  */
 function Harness({ resolution }: { resolution: FrameResolution }) {
   return (
@@ -80,7 +80,7 @@ function Harness({ resolution }: { resolution: FrameResolution }) {
               <ConsequenceLines resolution={resolution} pushBonusDice={PUSH_DICE} />
             </li>
           </ol>
-          <RollStrip resolution={resolution} />
+          <OutcomeCard resolution={resolution} />
         </div>
       </Frame>
     </div>
@@ -96,7 +96,7 @@ const meta: Meta<typeof Harness> = {
       description: {
         component:
           "Where clock ticks, DOOM and TRAUMA come back after #1252 docked the roll in " +
-          "RollStrip: one reel line each, under the outcome beat, in the decision line's " +
+          "OutcomeCard: one reel line each, under the outcome beat, in the decision line's " +
           "`font-pixel` / `--typo-label` voice. Renders BeatReel's own consequence lines (#1259).",
       },
     },
