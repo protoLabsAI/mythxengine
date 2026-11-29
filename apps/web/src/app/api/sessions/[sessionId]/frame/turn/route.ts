@@ -2,7 +2,12 @@
  * POST /api/sessions/:sessionId/frame/turn
  *
  * Runs one GM turn (player intent in, next GameFrame out) — the
- * interactive half of the frame loop. Body: { requestId, text, expectedTurn }.
+ * interactive half of the frame loop. Body: { requestId, text, expectedTurn,
+ * stakesConfirm?, actionId? }. `stakesConfirm` is the player's stakes-confirm
+ * policy (default "desperate"); `actionId` names the suggested action the
+ * player clicked, if any. The input counts as staked — and never pauses at
+ * STAKES — only when that id names an action in the stored last frame whose
+ * stakes carry a position; an unknown or stale id is unstaked.
  * 404 unknown session, 503 when no LLM credential is configured.
  *
  * The caller must hold this session's identity cookie (`requireSession`):
@@ -17,6 +22,7 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { GameFrameSchema, type SessionState } from "@mythxengine/types";
 import { randomUUID } from "node:crypto";
 import { FrameTurnLedgerError } from "@mythxengine/storage";
 import {
@@ -49,8 +55,27 @@ const BodySchema = z
     requestId: z.string().uuid(),
     text: z.string().trim().min(1, "text is required"),
     expectedTurn: z.number().int().nonnegative(),
+    stakesConfirm: z.enum(["always", "desperate", "off"]).default("desperate"),
+    actionId: z.string().min(1).optional(),
   })
   .strict();
+
+const LastFrameActionsSchema = GameFrameSchema.pick({ actions: true });
+
+/**
+ * Whether `actionId` names a suggested action in the session's stored last
+ * frame that shows stakes (a position). The client's claim is never trusted
+ * on its own: an unknown, stale or stakeless id is unstaked, so a forged
+ * chip cannot skip the stakes gate.
+ */
+function isStakedAction(session: SessionState | null, actionId: string | undefined): boolean {
+  if (actionId === undefined || !session) return false;
+  const world = session.worldState as { lastFrame?: unknown } | null | undefined;
+  const parsed = LastFrameActionsSchema.safeParse(world?.lastFrame);
+  if (!parsed.success) return false;
+  const action = parsed.data.actions.find((candidate) => candidate.id === actionId);
+  return action?.stakes?.position !== undefined;
+}
 
 class FrameTurnRecoveryRequiredError extends Error {
   constructor(public readonly cause: unknown) {
@@ -99,8 +124,16 @@ export async function POST(
   }
 
   const ledger = getFrameTurnRequestManager();
-  const { requestId, text, expectedTurn } = parsed.data;
-  const inputHash = operationHash({ sessionId, text, expectedTurn });
+  const { requestId, text, expectedTurn, stakesConfirm, actionId } = parsed.data;
+  // The policy and the clicked action are part of the operation: the same
+  // requestId with either changed is a different turn, refused as a conflict.
+  const inputHash = operationHash({
+    sessionId,
+    text,
+    expectedTurn,
+    stakesConfirm,
+    actionId: actionId ?? null,
+  });
   const ownerToken = randomUUID();
 
   try {
@@ -211,7 +244,11 @@ export async function POST(
           let result;
           try {
             result = await withFrameMutation(sessionId, async () => {
-              assertFrameTurn(await getSessionManager().get(sessionId), expectedTurn);
+              const session = await getSessionManager().get(sessionId);
+              assertFrameTurn(session, expectedTurn);
+              // Resolved against the frame the turn runs on, read under the
+              // mutation lock: the last frame the player could have clicked.
+              const staked = isStakedAction(session, actionId);
               executionBegan = true;
               return runFrameTurn(
                 sessionId,
@@ -224,6 +261,10 @@ export async function POST(
                   // Pause at DECIDE: a push/resist offer ends the turn on a
                   // decision beat that POST /frame/turn/decision resumes.
                   pauseForDecisions: true,
+                  // Pause at STAKES (#577 S4): an unstaked roll the policy
+                  // matches waits for "Roll or Rethink?"; a staked chip never.
+                  stakesConfirm,
+                  staked,
                 }
               );
             });
