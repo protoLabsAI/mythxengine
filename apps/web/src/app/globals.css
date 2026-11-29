@@ -889,3 +889,55 @@ body {
   padding: 8px;
   font-family: "Press Start 2P", monospace, system-ui;
 }
+
+/* ============================================
+   Pixel scrollbars (KJ playtest 2026-11-29)
+   Every scrolling element gets GlyphKit ScrollArea's pixel look
+   (packages/mythx-theme/src/components/ScrollArea.tsx): 8px, surface
+   track with a muted left edge, square primary-tinted thumb with a 2px
+   border. Theme tokens only, so every preset recolours it.
+
+   In @layer base so utilities (ScrollArea's arbitrary variants,
+   `scrollbar-none`) still win. The standard properties are gated to
+   engines without ::-webkit-scrollbar (Firefox): Chromium 121+ ignores
+   the ::-webkit-scrollbar pseudos once scrollbar-color/-width are set,
+   which would drop the square thumb border.
+   ============================================ */
+@layer base {
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--surface, var(--background));
+    border-left: 1px solid color-mix(in srgb, var(--foreground-muted) 20%, transparent);
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--primary) 40%, transparent);
+    border: 2px solid color-mix(in srgb, var(--primary) 20%, transparent);
+    border-radius: 0;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--primary) 60%, transparent);
+    border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  }
+
+  *::-webkit-scrollbar-thumb:active {
+    background: color-mix(in srgb, var(--primary) 80%, transparent);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: var(--surface, var(--background));
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--primary) 40%, transparent)
+        var(--surface, var(--background));
+    }
+  }
+}
