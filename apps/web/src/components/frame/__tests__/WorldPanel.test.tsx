@@ -342,6 +342,70 @@ describe("WorldPanel", () => {
       expect(row(next.id).dataset.filled).toBe(String(RITUAL.filled));
     });
 
+    it("plays a tick on consecutive live beats of the same clock (#1278)", () => {
+      vi.useFakeTimers();
+      const first = { ...RITUAL, filled: 1 };
+      const { rerender } = render(
+        <WorldPanel clocks={[first]} location={null} tickedClockIds={[first.id]} animateReveal />
+      );
+      expect(row(first.id).dataset.phase).not.toBe("settled");
+      advance(tickDuration());
+      expect(row(first.id).dataset.phase).toBe("settled");
+
+      // Next live beat: the clock is still in tickedClockIds, now one stage on.
+      const second = { ...RITUAL, filled: 2 };
+      rerender(
+        <WorldPanel clocks={[second]} location={null} tickedClockIds={[second.id]} animateReveal />
+      );
+      const r = row(second.id);
+      expect(r.dataset.phase).not.toBe("settled");
+      expect(r.dataset.filled).toBe("1");
+      expect(r.className).toContain("border-[var(--warning)]");
+      expect(screen.getByText(RITUAL.name).className).toContain("animate-pulse");
+      advance(REVEAL_TIMING.segment);
+      expect(r.dataset.filled).toBe("2");
+      expect(screen.getByTestId("clock-tick-segment").className).toContain("animate-pixel-fade-in");
+      advance(REVEAL_TIMING.settle);
+      expect(row(second.id).dataset.phase).toBe("settled");
+    });
+
+    it("does not replay a tick when re-rendered at the same stage on consecutive beats", () => {
+      vi.useFakeTimers();
+      const first = { ...RITUAL, filled: 1 };
+      const { rerender } = render(
+        <WorldPanel clocks={[first]} location={null} tickedClockIds={[first.id]} animateReveal />
+      );
+      advance(tickDuration());
+      rerender(
+        <WorldPanel
+          clocks={[{ ...first }]}
+          location={null}
+          tickedClockIds={[first.id]}
+          animateReveal
+        />
+      );
+      expect(row(first.id).dataset.phase).toBe("settled");
+      expect(row(first.id).dataset.filled).toBe("1");
+      expect(screen.queryByTestId("clock-tick-segment")).not.toBeInTheDocument();
+      expect(screen.getByText(RITUAL.name).className).not.toContain("animate-pulse");
+
+      // Ticks to 2 and plays, then paging back to a stage already watched stays settled.
+      const second = { ...RITUAL, filled: 2 };
+      rerender(
+        <WorldPanel clocks={[second]} location={null} tickedClockIds={[second.id]} animateReveal />
+      );
+      advance(tickDuration());
+      rerender(
+        <WorldPanel clocks={[first]} location={null} tickedClockIds={[first.id]} animateReveal />
+      );
+      expect(row(first.id).dataset.phase).toBe("settled");
+      rerender(
+        <WorldPanel clocks={[second]} location={null} tickedClockIds={[second.id]} animateReveal />
+      );
+      expect(row(second.id).dataset.phase).toBe("settled");
+      expect(row(second.id).dataset.filled).toBe("2");
+    });
+
     it("keeps a ticking row's text at --typo-label", () => {
       const { container } = render(
         <WorldPanel clocks={[RITUAL]} location={null} tickedClockIds={[RITUAL.id]} animateReveal />
