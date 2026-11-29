@@ -25,6 +25,13 @@
  * runs the continued RESOLVE, NARRATE and the commit (or a DECIDE pause). A
  * continuation that fails leaves the recorded roll in place, so a retry
  * continues over it and never rolls again.
+ *
+ * A "rethink" also answers a STAKES pause (#577 S4): no tool runs, the held
+ * roll never runs and nothing is spent. One revision-checked write under the
+ * decision's fence drops pendingTurn (the pause never advanced frameTurn,
+ * nor wrote frameHistory or turnBeats), and the result is the session
+ * re-projected as it stood before the turn. Once a roll is recorded the dice
+ * are spent and admission refuses a rethink.
  */
 import { getFitd, type RulesContext } from "@mythxengine/engine";
 import {
@@ -49,8 +56,9 @@ import { dispatchSharedTool, type DispatchableSharedTool } from "../../lib/guard
 import type { HostGMTurnToolExecutor } from "../gm-turn/host-turn";
 import { assertFrameDecision, FrameRequestError, type FrameDecisionChoice } from "./admission";
 import { continuePendingTurn, resumePendingTurn, type ResumePendingTurnOptions } from "./executor";
+import { projectGameFrame } from "./project";
 import { HELD_TOOL_SKILLS } from "./stakes";
-import type { FrameTurnResult } from "./turn-result";
+import type { FrameRethinkResult, FrameTurnResult } from "./turn-result";
 
 export interface FrameDecisionInput {
   decisionId: string;
@@ -258,15 +266,54 @@ async function rollHeldCall(
 }
 
 /**
- * Answer the session's paused turn and commit it. Throws FrameRequestError
- * (409) when the decision does not match the paused turn or its tool
- * refuses — in both cases before anything is written.
+ * Rethink on a STAKES pause: drop the pause and hand back the pre-turn
+ * frame. Runs no tool and spends nothing; frameTurn, frameHistory and
+ * turnBeats are left as they are.
+ */
+async function rethinkHeldCall(
+  sessionId: string,
+  pending: PendingTurnStakes,
+  decisionId: string,
+  ctx: ToolContext,
+  options: FrameDecisionOptions
+): Promise<FrameRethinkResult> {
+  // The same guard the resume's commit makes: the stored pause must still be
+  // this request's, waiting on this decision, with no roll recorded since.
+  await ctx.sessions.mutate(sessionId, (current) => {
+    const stored = current.worldState?.pendingTurn;
+    if (
+      stored?.phase !== "stakes" ||
+      stored.requestId !== pending.requestId ||
+      stored.awaiting.decisionId !== decisionId ||
+      stored.answer !== undefined
+    ) {
+      throw new FrameRequestError(
+        "That decision is no longer waiting on this session. Reload before acting.",
+        409,
+        "FRAME_DECISION_STALE"
+      );
+    }
+    const { pendingTurn: _dropped, ...rest } = current.worldState ?? {};
+    current.worldState = rest;
+  });
+  // The pause is gone: anything failing after this point happened after the
+  // decision changed the session.
+  options.onExecutionStart?.();
+  const frame = await projectGameFrame(sessionId);
+  if (!frame) throw new Error(`Session disappeared during decision: ${sessionId}`);
+  return { rethink: true, frame };
+}
+
+/**
+ * Answer the session's paused turn and commit it — or, on a rethink, drop
+ * it. Throws FrameRequestError (409) when the decision does not match the
+ * paused turn or its tool refuses — in both cases before anything is written.
  */
 export async function runFrameDecision(
   sessionId: string,
   input: FrameDecisionInput,
   options: FrameDecisionOptions = {}
-): Promise<FrameTurnResult> {
+): Promise<FrameTurnResult | FrameRethinkResult> {
   const ctx: ToolContext = {
     ...createSqliteToolContext({ writeFence: options.writeFence }),
     sessionId,
@@ -275,9 +322,20 @@ export async function runFrameDecision(
   };
   const session = await ctx.sessions.get(sessionId);
   const pending = assertFrameDecision(session, input.decisionId, input.choice);
-  // admission lets only "roll" through on a STAKES pause.
+  // admission lets only "roll" and "rethink" through on a STAKES pause.
   if (pending.phase === "stakes") {
-    return rollHeldCall(sessionId, pending, input.decisionId, ctx, options);
+    return input.choice === "rethink"
+      ? rethinkHeldCall(sessionId, pending, input.decisionId, ctx, options)
+      : rollHeldCall(sessionId, pending, input.decisionId, ctx, options);
+  }
+  // admission refuses a rethink on a DECIDE pause; narrow for the answer.
+  const choice = input.choice;
+  if (choice === "rethink") {
+    throw new FrameRequestError(
+      `The turn is waiting on a ${pending.awaiting.kind} decision; "rethink" does not answer it.`,
+      409,
+      "FRAME_DECISION_MISMATCH"
+    );
   }
   const resolution = pending.beats.at(-1)?.resolution;
   const actorId = pending.awaiting.actorId;
@@ -286,7 +344,7 @@ export async function runFrameDecision(
   // its result is stored with the answer. Resume over it rather than
   // spending (or refunding) a second time. A stored accept ran no tool, so a
   // push or resist replacing it falls through and runs its tool.
-  if (pending.answer && (pending.answer.choice !== "accept" || input.choice === "accept")) {
+  if (pending.answer && (pending.answer.choice !== "accept" || choice === "accept")) {
     options.onExecutionStart?.();
     const toolResult = pending.answer.toolResult;
     // A stored accept keeps the paused beats as they were; answer them now.
@@ -304,7 +362,7 @@ export async function runFrameDecision(
   }
 
   const extra: PendingTurnToolResult[] = [];
-  if (input.choice !== "accept") {
+  if (choice !== "accept") {
     if (!resolution) {
       throw new FrameRequestError(
         "The paused roll is missing; it cannot be answered.",
@@ -323,7 +381,7 @@ export async function runFrameDecision(
 
     let tool: DispatchableSharedTool;
     let toolInput: Record<string, unknown>;
-    if (input.choice === "push") {
+    if (choice === "push") {
       if (typeof resolution.roll.margin !== "number") {
         throw new FrameRequestError(
           "The paused roll carries no margin to push against.",
@@ -378,8 +436,8 @@ export async function runFrameDecision(
   const fresh = await ctx.sessions.get(sessionId);
   if (!fresh) throw new Error(`Session disappeared during decision: ${sessionId}`);
   const answered: PendingTurn = {
-    ...answeredPendingTurn(pending, input.choice, fresh, extra[0]?.output),
-    answer: { choice: input.choice, ...(extra[0] ? { toolResult: extra[0] } : {}) },
+    ...answeredPendingTurn(pending, choice, fresh, extra[0]?.output),
+    answer: { choice, ...(extra[0] ? { toolResult: extra[0] } : {}) },
   };
   // Record the answer before NARRATE runs, in a revision-checked write under
   // the decision's fence: if narration fails the turn stays paused but
@@ -387,7 +445,7 @@ export async function runFrameDecision(
   // An accept is recorded over the beats as they were, offer intact, so a
   // push or resist can still replace it (it ran no tool).
   const record: PendingTurn =
-    input.choice === "accept" ? { ...pending, answer: { choice: "accept" } } : answered;
+    choice === "accept" ? { ...pending, answer: { choice: "accept" } } : answered;
   await ctx.sessions.mutate(sessionId, (current) => {
     const stored = current.worldState?.pendingTurn;
     if (
