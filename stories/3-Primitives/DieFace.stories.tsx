@@ -4,7 +4,7 @@ import { expect, waitFor, within } from "storybook/test";
 import { DieFace } from "@mythxengine/glyphkit";
 
 /**
- * DieFace (#998) — the pixel d20 face the OutcomeCard shows in place of the
+ * DieFace (#998) — the pixel d20 face the RollStrip shows in place of the
  * roll text. The tumble is deterministic and always settles on `value`;
  * with reduced motion (or `tumble={false}`) the final face shows at once.
  */
@@ -43,17 +43,15 @@ export const CriticalFailure: Story = {
   },
 };
 
-/** Both sizes: `sm` fits the 16px OutcomeCard banner, `default` is 32px. */
+/** Both sizes: `sm` fits the RollStrip line, `default` is 32px. */
 export const Sizes: Story = {
   render: () => (
     <div className="flex items-center gap-4 text-[var(--foreground)]">
-      <div
-        className="flex h-4 items-center gap-2 font-pixel text-[length:var(--typo-label)] uppercase"
-      >
+      <div className="flex h-4 items-center gap-2 font-pixel text-[length:var(--typo-label)] uppercase">
         <DieFace value={17} size="sm" tumble={false} />
         <span>Success</span>
       </div>
-      <DieFace value={17} tumble={false}/>
+      <DieFace value={17} tumble={false} />
       <DieFace value={20} size="sm" tone="critical-success" tumble={false} />
       <DieFace value={1} tone="critical-failure" tumble={false} />
     </div>

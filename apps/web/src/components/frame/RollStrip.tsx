@@ -19,7 +19,7 @@
 import { DieFace, OUTCOME_TIERS, StakesChips, type DieFaceTone } from "@mythxengine/glyphkit";
 import type { FrameResolution, FrameStressCosts } from "@mythxengine/types";
 
-/** Tier label colour — the `--outcome-*` tokens with OutcomeCard's status fallbacks. */
+/** Tier label colour — the `--outcome-*` tokens with status-colour fallbacks. */
 const TIER_TEXT: Record<FrameResolution["tier"], string> = {
   critical_success: "text-[var(--outcome-critical-success,var(--warning))]",
   success: "text-[var(--outcome-success,var(--success))]",
