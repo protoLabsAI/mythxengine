@@ -60,7 +60,7 @@ vi.mock("@mythxengine/agents", () => ({
   setTraceIO: vi.fn(),
 }));
 vi.mock("@/server/gm-turn/prompt-inputs", () => ({ buildGMTurnPromptInputs: async () => ({}) }));
-vi.mock("@/server/frames/scene-art", () => ({ requestSceneArt: vi.fn() }));
+vi.mock("@/server/frames/scene-art", () => ({ requestSceneArt: vi.fn(), prefetchSceneArt: vi.fn() }));
 vi.mock("@/server/frames/schedule-memory", () => ({ scheduleFrameMemory: vi.fn() }));
 vi.mock("@/server/eventBus", async (original) => ({
   ...(await original<typeof import("@/server/eventBus")>()),

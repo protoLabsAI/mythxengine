@@ -33,7 +33,11 @@ import { SCENE_ART_GENERATION_TIMEOUT_MS } from "@/lib/frame-art";
  * - **Generation starts only once the frame is stored.** A provider that
  *   isn't there fails in milliseconds. An outcome that lands before the
  *   frame exists has nothing to resolve, and the frame is then stored
- *   `pending` with nothing left to settle it.
+ *   `pending` with nothing left to settle it. A prefetch
+ *   (`prefetchSceneArt`, at the turn's start and on `set_party_location`)
+ *   may run earlier because it resolves no frame: it only remembers the
+ *   art, which a committing frame then ships `ready` — or joins through
+ *   `start()` while it is still running.
  * - **Late art is addressed by frame id, not turn number.** By the time a
  *   generation lands the player may have paged back through history, or
  *   taken another turn. The outcome resolves the frames it belongs to in
@@ -65,6 +69,28 @@ type SettledImage = { url: string; status: "ready" } | { url: null; status: "non
  * did: the joiner was marked `pending` and never heard back.
  */
 const inFlight = new Map<string, string[]>();
+
+/**
+ * Art that finished generating, per session/location, for the rest of the
+ * process. A prefetch (`prefetchSceneArt`) started at the turn's start or on
+ * `set_party_location` lands here, so the frame that commits for that
+ * location ships `ready` at once instead of flashing `pending` first. Only
+ * a prefetch's art is remembered — a generation a frame started settles
+ * that frame as before — and never a failure: the next request retries.
+ * Bounded so a long-lived server can't grow it without limit; the oldest
+ * entry goes first, and an evicted location just generates (or finds its
+ * world-media copy) again.
+ */
+const finished = new Map<string, string>();
+const FINISHED_CAP = 500;
+function rememberArt(key: string, url: string): void {
+  finished.delete(key);
+  finished.set(key, url);
+  if (finished.size > FINISHED_CAP) {
+    const oldest = finished.keys().next().value;
+    if (oldest !== undefined) finished.delete(oldest);
+  }
+}
 
 /**
  * Upper bound on how long a frame waits for art. The generation is
@@ -147,6 +173,14 @@ export function requestSceneArt(
   if (frame.image.status === "ready") return null;
   if (!worldPackId || !locationId) return null;
 
+  // A prefetch already finished this location's art: ship it now, with no
+  // pending flash. Still in flight, the pending path below joins it.
+  const prefetched = finished.get(inFlightKey(sessionId, locationId));
+  if (prefetched) {
+    frame.image = { url: prefetched, status: "ready" };
+    return null;
+  }
+
   if (coolingDown(sessionId)) {
     frame.image = { url: null, status: "none" };
     return null;
@@ -155,6 +189,33 @@ export function requestSceneArt(
   frame.image = { url: null, status: "pending" };
   const frameId = frame.id;
   return { start: () => startGeneration(ctx, frameId, sessionId, locationId) };
+}
+
+/**
+ * Start this location's art early — at the turn's start, or as soon as the
+ * party moves — so it is often finished by the time the turn's frame
+ * commits. No frame waits on it: the outcome is remembered for the
+ * location, and a frame that commits while it is still running joins it
+ * through the ordinary pending path.
+ *
+ * Fire-and-forget like the rest of this module: it never throws and never
+ * delays the turn, and a failure only logs (and counts toward the
+ * session's cooldown, which it also respects).
+ */
+export function prefetchSceneArt(
+  ctx: ToolContext,
+  opts: { sessionId: string; worldPackId: string | null; locationId: string | null }
+): void {
+  const { sessionId, worldPackId, locationId } = opts;
+  if (!worldPackId || !locationId) return;
+  try {
+    const key = inFlightKey(sessionId, locationId);
+    if (finished.has(key) || inFlight.has(key)) return;
+    if (coolingDown(sessionId)) return;
+    runGeneration(ctx, key, sessionId, locationId, [], { remember: true });
+  } catch (err) {
+    console.error("[Frames] scene art prefetch failed to start", { sessionId, locationId }, err);
+  }
 }
 
 function startGeneration(
@@ -167,30 +228,55 @@ function startGeneration(
   const waiting = inFlight.get(key);
   if (waiting) {
     // Art is already coming for this location — wait for it too rather
-    // than queue a second generation.
+    // than queue a second generation. A prefetch's list starts empty, so
+    // this is how a committed frame joins one.
     waiting.push(frameId);
     return;
   }
 
   const frameIds = [frameId];
+  // A prefetch may have finished between this frame being marked pending
+  // and its storage commit allowing start(): settle it with that art.
+  const prefetched = finished.get(key);
+  if (prefetched) {
+    void resolveFrames(ctx, sessionId, frameIds, { url: prefetched, status: "ready" });
+    return;
+  }
   // Another location may have opened the cooldown after this frame was
   // marked pending but before its storage commit allowed start().
   if (coolingDown(sessionId)) {
     void resolveFrames(ctx, sessionId, frameIds, { url: null, status: "none" });
     return;
   }
+  runGeneration(ctx, key, sessionId, locationId, frameIds, { remember: false });
+}
+
+/**
+ * Claim `key`, generate detached, and resolve whichever frames joined.
+ * `remember` keeps the art for later frames — a prefetch's only job.
+ */
+function runGeneration(
+  ctx: ToolContext,
+  key: string,
+  sessionId: string,
+  locationId: string,
+  frameIds: string[],
+  opts: { remember: boolean }
+): void {
   inFlight.set(key, frameIds);
 
   // Detached on purpose: the turn's POST response must not wait on art.
   // Neither step throws, so this never rejects.
   void (async () => {
     const image = await generate(ctx, sessionId, locationId);
+    if (opts.remember && image.status === "ready") rememberArt(key, image.url);
     // Released before the outcome is stored, not after: a frame joining
     // during that write would be added to a list nobody reads again. Now
-    // it starts a fresh request instead — which finds this art in the
-    // world-media cache, or fails as fast as this one did.
+    // it starts a fresh request instead — which finds this art remembered
+    // (a prefetch) or in the world-media cache, or fails as fast as this
+    // one did.
     inFlight.delete(key);
-    await resolveFrames(ctx, sessionId, frameIds, image);
+    if (frameIds.length > 0) await resolveFrames(ctx, sessionId, frameIds, image);
   })();
 }
 
