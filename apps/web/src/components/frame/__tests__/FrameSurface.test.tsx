@@ -635,6 +635,85 @@ describe("FrameSurface — decisions and locks", () => {
   });
 });
 
+describe("FrameSurface — scene cards live in the log (#1291 M2.2)", () => {
+  const scenes: Array<[string, Partial<GameFrame>, string]> = [
+    [
+      "dialogue",
+      {
+        sceneType: "dialogue",
+        dialogue: {
+          npcName: "Mara",
+          npcPortraitUrl: null,
+          text: "You're late.",
+          responses: [{ id: "r1", text: "Sorry." }],
+        },
+      },
+      "Mara",
+    ],
+    [
+      "shop",
+      {
+        sceneType: "shop",
+        shop: {
+          shopName: "The Brass Lantern",
+          keeperName: "Ollo",
+          keeperPortraitUrl: null,
+          playerGold: 12,
+          flavor: "",
+          items: [{ id: "rope", name: "Rope", price: 2, rarity: "common", blurb: "" }],
+        },
+      },
+      "Rope",
+    ],
+    [
+      "rest",
+      {
+        sceneType: "rest",
+        rest: {
+          haven: "The Salt Cellar",
+          options: [{ id: "short", label: "Short rest", cost: "", effect: "" }],
+        },
+      },
+      "Short rest",
+    ],
+  ];
+
+  it.each(scenes)("draws the %s card inside the log, not docked under it", (kind, extra, text) => {
+    const { container } = render(<FrameSurface frame={{ ...baseFrame, ...extra }} />);
+    const card = container.querySelector(`[data-log-card="${kind}"]`);
+    expect(card).not.toBeNull();
+    expect(log().contains(card)).toBe(true);
+    // Exactly one copy on the surface: the log's.
+    expect(screen.getAllByText(text)).toHaveLength(1);
+    expect(log().contains(screen.getByText(text))).toBe(true);
+  });
+
+  it("the newest card answers with the page's callbacks", () => {
+    const onSelectShopItem = vi.fn();
+    render(
+      <FrameSurface
+        frame={{ ...baseFrame, ...scenes[1]![1] }}
+        onSelectShopItem={onSelectShopItem}
+      />
+    );
+    fireEvent.click(within(log()).getByText("Rope").closest("button")!);
+    expect(onSelectShopItem).toHaveBeenCalledWith("rope");
+  });
+
+  it("locks the card while a turn is in flight", () => {
+    const onSelectRestOption = vi.fn();
+    render(
+      <FrameSurface
+        frame={{ ...baseFrame, ...scenes[2]![1] }}
+        onSelectRestOption={onSelectRestOption}
+        busy
+      />
+    );
+    const rest = within(log()).getByText("Short rest").closest("button")!;
+    expect(rest).toHaveProperty("disabled", true);
+  });
+});
+
 describe("FrameSurface — HUD clocks", () => {
   const leak = {
     id: "clock:leak",

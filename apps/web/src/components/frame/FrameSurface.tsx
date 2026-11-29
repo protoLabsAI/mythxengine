@@ -10,7 +10,7 @@
  *   ├─ turn log ───────────────────────────────────┤
  *   │  > player line, prose, outcome card, leads … │
  *   │  (pinned to the bottom while you read along) │
- *   ├─ docked: combat targets, scene bands ────────┤
+ *   ├─ docked: combat targets, hints ──────────────┤
  *   ├─ action bar: suggestions + parser input ─────┤
  *
  * The layout the PlayScreenChat comp proves
@@ -35,8 +35,8 @@
  *   pending line with the streamed prose under it. Blocks that land while
  *   the surface is mounted play their effects; history renders settled.
  * - **Combat targeting is pinned above the input**, outside the log, so it
- *   stays reachable while you read. Dialogue, shop and rest bands dock there
- *   too until they become log cards.
+ *   stays reachable while you read. Dialogue, shop and rest are cards in the
+ *   log (#1291 M2.2): only the newest turn's card answers.
  *
  * The component is presentational: the page owns frame fetching, turn
  * submission, and selection state.
@@ -46,13 +46,10 @@ import React from "react";
 import { useReducedMotion } from "@mythxengine/glyphkit";
 import type { FrameResolution, GameFrame } from "@mythxengine/types";
 import { CombatBand } from "./bands/CombatBand";
-import { DialogueBand } from "./bands/DialogueBand";
-import { RestBand } from "./bands/RestBand";
-import { ShopBand } from "./bands/ShopBand";
 import { ParserInput, type ParserSubmit } from "./ParserInput";
 import { SceneHud } from "./SceneHud";
 import { ThinkingIndicator } from "./ThinkingIndicator";
-import { TurnLog } from "./TurnLog";
+import { TurnLog, type TurnLogCardState } from "./TurnLog";
 import { toLogBlocks, type TurnLogBlock } from "./turn-log";
 
 export interface FrameSurfaceProps {
@@ -382,6 +379,26 @@ export function FrameSurface({
 
   const showBands = !streaming;
 
+  // The newest turn's dialogue / shop / rest card, in the log: the same
+  // callbacks the bands had, locked while a turn streams or a decision is open.
+  const cards = React.useMemo<TurnLogCardState>(
+    () => ({
+      selectedId: selectedChoiceId,
+      onDialogueResponse: onSelectDialogueResponse,
+      onShopItem: onSelectShopItem,
+      onRestOption: onSelectRestOption,
+      locked: bandsLocked || streaming,
+    }),
+    [
+      selectedChoiceId,
+      onSelectDialogueResponse,
+      onSelectShopItem,
+      onSelectRestOption,
+      bandsLocked,
+      streaming,
+    ]
+  );
+
   // Standing FLASHBACK affordance (#580). The feel-report calls this the
   // least discoverable mechanic in the set — it is never reachable from
   // free text alone because a player who doesn't know it exists has no
@@ -432,12 +449,7 @@ export function FrameSurface({
     />
   );
 
-  const docked =
-    showBands &&
-    (frame.hints.length > 0 ||
-      (frame.sceneType === "dialogue" && !!frame.dialogue) ||
-      (frame.sceneType === "shop" && !!frame.shop) ||
-      (frame.sceneType === "rest" && !!frame.rest));
+  const docked = showBands && frame.hints.length > 0;
 
   return (
     <div
@@ -461,6 +473,7 @@ export function FrameSurface({
         streamingText={streaming ? streamingText : undefined}
         liveKeys={liveKeys}
         submitSignal={submitSignal}
+        cards={cards}
         className="flex-1 border-pixel border-[var(--foreground-secondary)] bg-[var(--surface)] p-3"
       />
 
@@ -480,37 +493,11 @@ export function FrameSurface({
 
       {docked && (
         <div className="flex max-h-[40%] flex-shrink-0 flex-col gap-2 overflow-y-auto">
-          {frame.hints.length > 0 && (
-            <ul className="text-[12px] text-[var(--info)]">
-              {frame.hints.map((h) => (
-                <li key={h}>· {h}</li>
-              ))}
-            </ul>
-          )}
-          {frame.sceneType === "dialogue" && frame.dialogue && (
-            <DialogueBand
-              dialogue={frame.dialogue}
-              selectedId={selectedChoiceId}
-              onRespond={onSelectDialogueResponse}
-              disabled={bandsLocked}
-            />
-          )}
-          {frame.sceneType === "shop" && frame.shop && (
-            <ShopBand
-              shop={frame.shop}
-              selectedId={selectedChoiceId}
-              onSelect={onSelectShopItem}
-              disabled={bandsLocked}
-            />
-          )}
-          {frame.sceneType === "rest" && frame.rest && (
-            <RestBand
-              rest={frame.rest}
-              selectedId={selectedChoiceId}
-              onSelect={onSelectRestOption}
-              disabled={bandsLocked}
-            />
-          )}
+          <ul className="text-[12px] text-[var(--info)]">
+            {frame.hints.map((h) => (
+              <li key={h}>· {h}</li>
+            ))}
+          </ul>
         </div>
       )}
 

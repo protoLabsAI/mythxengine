@@ -80,6 +80,7 @@ const turn1 = [
     playerInput: "Search the desk",
     beatKind: "narration",
     narration: "Papers scatter.",
+    sceneType: "dialogue",
     leadsRevealed: [LEAD],
     dialogue: DIALOGUE,
   }),
@@ -287,5 +288,42 @@ describe("toLogBlocks image beats (#1291 M3.3)", () => {
       {}
     );
     expect(blocks.map((b) => b.kind)).toEqual(["image", "prose"]);
+  });
+});
+
+describe("toLogBlocks scene cards (#1291 M2.2)", () => {
+  const SHOP = {
+    shopName: "The Brass Lantern",
+    keeperName: "Ollo",
+    keeperPortraitUrl: null,
+    playerGold: 12,
+    flavor: "",
+    items: [],
+  };
+  const REST = { haven: "The Salt Cellar", options: [] };
+  const close = (extra: Record<string, unknown>) =>
+    frame({
+      id: "f9",
+      turn: 9,
+      playerInput: "Look around",
+      narration: "The room settles.",
+      awaiting: RESIST,
+      ...extra,
+    });
+
+  it.each([
+    ["dialogue", { sceneType: "dialogue", dialogue: DIALOGUE }],
+    ["shop", { sceneType: "shop", shop: SHOP }],
+    ["rest", { sceneType: "rest", rest: REST }],
+  ])("orders prose → %s card → decision", (kind, extra) => {
+    const blocks = toLogBlocks([close(extra)]);
+    expect(blocks.map((b) => b.kind)).toEqual(["player", "prose", kind, "decision"]);
+  });
+
+  it("draws a card only for its own scene type, as the bands did", () => {
+    const blocks = toLogBlocks([
+      close({ sceneType: "exploration", dialogue: DIALOGUE, shop: SHOP }),
+    ]);
+    expect(blocks.map((b) => b.kind)).toEqual(["player", "prose", "decision"]);
   });
 });

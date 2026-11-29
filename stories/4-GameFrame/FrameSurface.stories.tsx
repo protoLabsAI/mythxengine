@@ -167,8 +167,8 @@ export const Combat: Story = {
       description: {
         story:
           "The combat band sits outside the log, directly above the input — targeting has to " +
-          "stay reachable while you read. Dialogue, shop and rest bands dock there too until " +
-          "they become log cards.",
+          "stay reachable while you read. Dialogue, shop and rest are cards in the log " +
+          "instead (#1291 M2.2).",
       },
     },
   },

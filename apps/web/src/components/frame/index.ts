@@ -24,6 +24,7 @@ export { useTypewriter } from "@mythxengine/glyphkit";
 export {
   TurnLog,
   TURN_LOG_RENDERERS,
+  type TurnLogCardState,
   type TurnLogDecisionState,
   type TurnLogProps,
   type TurnLogRegistry,

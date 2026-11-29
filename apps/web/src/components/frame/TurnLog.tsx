@@ -10,8 +10,13 @@
  * - **Registry.** `TURN_LOG_RENDERERS` maps every block kind to its renderer.
  *   It is a `Record<TurnLogBlockKind, …>`, so a kind added to the union
  *   without a renderer is a compile error. It draws player, prose, outcome,
- *   consequence, lead, decision and image; dialogue, shop, rest and combat
- *   render nothing yet (later #1291 cards fill them).
+ *   consequence, lead, decision, image, dialogue, shop and rest; combat
+ *   renders nothing yet (a later #1291 card fills it).
+ * - **Scene cards** (#1291 M2.2) — dialogue, shop and rest — are the frame
+ *   bands (./bands) drawn in the log, after the turn's prose and before its
+ *   decision. No label over them. Only the newest turn's card answers: its
+ *   buttons call the `cards` callbacks, and lock while `cards.locked`. Every
+ *   older card is read-only — its buttons disabled, its line already typed.
  * - **Images** (#1291 M3.3) are a picture card: a fixed 4:3 box, at most
  *   280px wide, in a GlyphKit Card's pixel border. Pending holds the box
  *   with a quiet placeholder (its pulse is motion-safe only); ready fills it
@@ -54,6 +59,9 @@ import { decisionLine, type BeatDecisionChoice } from "./BeatReel";
 import { ConsequenceLines } from "./ConsequenceLines";
 import { DecisionPanel } from "./DecisionPanel";
 import { OutcomeCard } from "./OutcomeCard";
+import { DialogueBand } from "./bands/DialogueBand";
+import { RestBand } from "./bands/RestBand";
+import { ShopBand } from "./bands/ShopBand";
 import type { TurnLogBlock, TurnLogBlockKind } from "./turn-log";
 import { useProgressiveReveal } from "./useProgressiveReveal";
 import { useStickToBottom } from "./useStickToBottom";
@@ -84,7 +92,20 @@ export interface TurnLogProps {
    * none: a later pushed outcome in its turn says it was taken.
    */
   choices?: Readonly<Record<string, BeatDecisionChoice>>;
+  /** The newest turn's dialogue / shop / rest card: its selection and callbacks. */
+  cards?: TurnLogCardState;
   className?: string;
+}
+
+/** What the newest turn's scene card answers with (FrameSurface's band callbacks). */
+export interface TurnLogCardState {
+  /** The selected response / item / option. */
+  selectedId?: string | null;
+  onDialogueResponse?: (responseId: string) => void;
+  onShopItem?: (itemId: string) => void;
+  onRestOption?: (optionId: string) => void;
+  /** The card's buttons disable (a turn in flight, a decision open), the card stays. */
+  locked?: boolean;
 }
 
 /** The live decision panel's inputs that the block itself does not carry. */
@@ -338,6 +359,68 @@ function ImageRow({ block }: TurnLogRowProps<"image">) {
   );
 }
 
+interface CardContextValue {
+  state?: TurnLogCardState;
+  /** The newest rendered turn: only its card answers. */
+  newestTurn: number | undefined;
+}
+
+const CardContext = React.createContext<CardContextValue>({ newestTurn: undefined });
+
+/** The card's selection, callbacks and lock — read-only unless the block is in the newest turn. */
+function useCard(turn: number) {
+  const { state, newestTurn } = React.useContext(CardContext);
+  const interactive = turn === newestTurn;
+  return {
+    interactive,
+    state: interactive ? state : undefined,
+    disabled: !interactive || !!state?.locked,
+  };
+}
+
+function DialogueRow({ block, live }: TurnLogRowProps<"dialogue">) {
+  const { interactive, state, disabled } = useCard(block.turn);
+  return (
+    <div data-log-card="dialogue" data-interactive={interactive ? "true" : "false"}>
+      <DialogueBand
+        dialogue={block.dialogue}
+        selectedId={state?.selectedId}
+        onRespond={state?.onDialogueResponse}
+        disabled={disabled}
+        reveal={live}
+      />
+    </div>
+  );
+}
+
+function ShopRow({ block }: TurnLogRowProps<"shop">) {
+  const { interactive, state, disabled } = useCard(block.turn);
+  return (
+    <div data-log-card="shop" data-interactive={interactive ? "true" : "false"}>
+      <ShopBand
+        shop={block.shop}
+        selectedId={state?.selectedId}
+        onSelect={state?.onShopItem}
+        disabled={disabled}
+      />
+    </div>
+  );
+}
+
+function RestRow({ block }: TurnLogRowProps<"rest">) {
+  const { interactive, state, disabled } = useCard(block.turn);
+  return (
+    <div data-log-card="rest" data-interactive={interactive ? "true" : "false"}>
+      <RestBand
+        rest={block.rest}
+        selectedId={state?.selectedId}
+        onSelect={state?.onRestOption}
+        disabled={disabled}
+      />
+    </div>
+  );
+}
+
 const renderNothing = (): React.ReactNode => null;
 
 /**
@@ -352,10 +435,10 @@ export const TURN_LOG_RENDERERS: TurnLogRegistry = {
   lead: LeadRow,
   decision: DecisionRow,
   image: ImageRow,
-  // Later #1291 cards fill these in.
-  dialogue: renderNothing,
-  shop: renderNothing,
-  rest: renderNothing,
+  dialogue: DialogueRow,
+  shop: ShopRow,
+  rest: RestRow,
+  // A later #1291 card fills this in.
   combat: renderNothing,
 };
 
@@ -420,6 +503,7 @@ export function TurnLog({
   onDecide,
   decision,
   choices,
+  cards,
   className,
 }: TurnLogProps) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
@@ -435,6 +519,11 @@ export function TurnLog({
   const streaming = streamingText !== undefined && streamingText.length > 0;
   // The stream belongs to the latest turn; with no turn yet it opens one.
   const rendered = groups.length > 0 || !streaming ? groups : [{ turn: 0, blocks: [] }];
+  const newestTurn = rendered.at(-1)?.turn;
+  const cardContext = React.useMemo<CardContextValue>(
+    () => ({ state: cards, newestTurn }),
+    [cards, newestTurn]
+  );
 
   return (
     <ScrollArea
@@ -447,30 +536,32 @@ export function TurnLog({
       className={`min-h-0 font-mono ${className ?? ""}`}
     >
       <DecisionContext.Provider value={decisionContext}>
-        <div ref={contentRef} className="flex flex-col gap-4">
-          {rendered.map((group, i) => {
-            const past = i < rendered.length - 1;
-            return (
-              <section
-                key={group.turn}
-                data-turn={group.turn}
-                data-past={past ? "true" : "false"}
-                className={past ? TURN_LOG_PAST : TURN_LOG_CURRENT}
-              >
-                <ol className="flex flex-col gap-2">
-                  {group.blocks.map((block) => (
-                    <TurnLogRow
-                      key={block.key}
-                      block={block}
-                      live={liveKeys?.has(block.key) ?? false}
-                    />
-                  ))}
-                  {!past && streaming && <StreamingRow text={streamingText} />}
-                </ol>
-              </section>
-            );
-          })}
-        </div>
+        <CardContext.Provider value={cardContext}>
+          <div ref={contentRef} className="flex flex-col gap-4">
+            {rendered.map((group, i) => {
+              const past = i < rendered.length - 1;
+              return (
+                <section
+                  key={group.turn}
+                  data-turn={group.turn}
+                  data-past={past ? "true" : "false"}
+                  className={past ? TURN_LOG_PAST : TURN_LOG_CURRENT}
+                >
+                  <ol className="flex flex-col gap-2">
+                    {group.blocks.map((block) => (
+                      <TurnLogRow
+                        key={block.key}
+                        block={block}
+                        live={liveKeys?.has(block.key) ?? false}
+                      />
+                    ))}
+                    {!past && streaming && <StreamingRow text={streamingText} />}
+                  </ol>
+                </section>
+              );
+            })}
+          </div>
+        </CardContext.Provider>
       </DecisionContext.Provider>
     </ScrollArea>
   );
