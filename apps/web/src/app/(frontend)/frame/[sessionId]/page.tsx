@@ -149,6 +149,20 @@ const HistoryBeatsSchema = z.record(z.string(), z.array(GameFrameSchema).min(1))
 type AnswerableAwaiting = Extract<FrameAwaiting, { kind: "push" | "resist" }>;
 type DecisionChoice = "push" | "resist" | "accept";
 
+/**
+ * When a turn pauses for "Roll or Rethink?" before a roll (#577 S4): only
+ * for desperate rolls, by default. A suggested action that shows its stakes
+ * never pauses — the click is the confirm. The turn route reads it per
+ * request; it is not part of the frame.
+ */
+type StakesConfirmPolicy = "always" | "desperate" | "off";
+const STAKES_CONFIRM: StakesConfirmPolicy = "desperate";
+
+/** Whether a turn answered paused on the stakes confirm, before any roll. */
+function pausedOnStakes(frame: GameFrame | null | undefined): boolean {
+  return frame?.awaiting?.kind === "stakes_confirm";
+}
+
 function answerableAwaiting(frame: GameFrame | null | undefined): AnswerableAwaiting | null {
   const awaiting = frame?.awaiting;
   return awaiting && (awaiting.kind === "push" || awaiting.kind === "resist") ? awaiting : null;
@@ -198,6 +212,8 @@ type PendingTurn = {
   draft: string;
   expectedTurn: number;
   echo: boolean;
+  /** The clicked suggestion's id; absent for free text and synthetic turns. */
+  actionId?: string;
 };
 
 type RequestStatus = {
@@ -214,6 +230,8 @@ type RecoveryNotice = {
   kind: "in_progress" | "committed" | "failed" | "unknown";
   message: string;
   retryText?: string;
+  /** The suggestion the failed turn was played from, re-sent on retry. */
+  retryActionId?: string;
 };
 
 type SessionRecoveryHold = {
@@ -237,7 +255,9 @@ function readPendingTurn(sessionId: string): PendingTurn | null {
       typeof (value as PendingTurn).text !== "string" ||
       typeof (value as PendingTurn).draft !== "string" ||
       typeof (value as PendingTurn).expectedTurn !== "number" ||
-      typeof (value as PendingTurn).echo !== "boolean"
+      typeof (value as PendingTurn).echo !== "boolean" ||
+      ((value as PendingTurn).actionId !== undefined &&
+        typeof (value as PendingTurn).actionId !== "string")
     )
       return null;
     return value as PendingTurn;
@@ -784,7 +804,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           await refreshAuthoritative();
           if (pendingTurnRef.current?.requestId !== pending.requestId) return;
           persistPendingTurn(null);
-          if (draftRef.current === pending.draft) updateDraft("");
+          // A turn held on the stakes confirm committed nothing yet; Rethink
+          // hands the draft back, so it stays.
+          if (draftRef.current === pending.draft && !pausedOnStakes(status.frame)) updateDraft("");
           requestIdRef.current = null;
           setRecovery({ kind: "committed", message: "TURN COMMITTED — CURRENT STATE RESTORED" });
           return;
@@ -830,6 +852,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           kind: "failed",
           message: "TURN DID NOT COMMIT — YOUR ACTION IS READY TO RETRY",
           retryText: pending.text,
+          retryActionId: pending.actionId,
         });
       } catch {
         if (
@@ -973,7 +996,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   }, [connectionState, inspectPending, inspectSessionRecovery, refreshAuthoritative]);
 
   const submitTurn = React.useCallback(
-    async (text: string, opts?: { echo?: boolean; draft?: string }) => {
+    async (text: string, opts?: { echo?: boolean; draft?: string; actionId?: string }) => {
       const lifetime = lifetimeRef.current;
       if (
         !frame ||
@@ -994,6 +1017,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         draft: opts?.draft ?? text,
         expectedTurn: frame.turn,
         echo: opts?.echo !== false,
+        ...(opts?.actionId ? { actionId: opts.actionId } : {}),
       };
       requestRef.current = request;
       requestIdRef.current = requestId;
@@ -1008,7 +1032,13 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         const r = await fetch(`/api/sessions/${sessionId}/frame/turn`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ requestId, text, expectedTurn: frame?.turn ?? 0 }),
+          body: JSON.stringify({
+            requestId,
+            text,
+            expectedTurn: frame?.turn ?? 0,
+            stakesConfirm: STAKES_CONFIRM,
+            ...(pending.actionId ? { actionId: pending.actionId } : {}),
+          }),
           signal: request.signal,
         });
         const body = (await r.json().catch(() => null)) as unknown;
@@ -1079,14 +1109,20 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         setTargetEnemyId(null);
         setChoiceId(null);
         persistPendingTurn(null);
-        if (draftRef.current === pending.draft) updateDraft("");
+        // A turn held on "Roll or Rethink?" has not rolled or committed;
+        // Rethink returns the draft to the input, so it is kept until the
+        // roll goes through. Push/resist pauses come after the roll and
+        // clear it as before.
+        const heldOnStakes = pausedOnStakes(next);
+        if (draftRef.current === pending.draft && !heldOnStakes) updateDraft("");
         requestIdRef.current = null;
         busyRef.current = false;
         setBusy(false);
         setPendingPlayerLine(null);
         resetStream();
         setRecovery(null);
-        return true;
+        // False tells ParserInput to keep its text (it clears on true).
+        return !heldOnStakes;
       } catch {
         if (!lifetime.signal.aborted && !request.signal.aborted) await inspectPending(pending);
         return false;
@@ -1139,7 +1175,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         : item
           ? `${s.text} (item: ${item.name} [${item.id}])`
           : s.text;
-      return submitTurn(text, { draft: s.text });
+      return submitTurn(text, { draft: s.text, actionId: s.action?.id });
     },
     [submitTurn, targetEnemyId, choiceId, frame]
   );
@@ -1412,11 +1448,12 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const retryRecoveredTurn = React.useCallback(async () => {
     const text = recovery?.retryText;
     if (!text) return;
+    const actionId = recovery?.retryActionId;
     const prior = pendingTurnRef.current;
     if (prior) persistPendingTurn(null);
     setRecovery(null);
-    await submitTurn(text, { draft: prior?.draft ?? draft });
-  }, [draft, persistPendingTurn, recovery?.retryText, submitTurn]);
+    await submitTurn(text, { draft: prior?.draft ?? draft, actionId });
+  }, [draft, persistPendingTurn, recovery?.retryActionId, recovery?.retryText, submitTurn]);
 
   const dismissRecovery = React.useCallback(() => {
     persistPendingTurn(null);
