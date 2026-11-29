@@ -67,6 +67,11 @@ const PHASE_ORDER: RevealPhase[] = ["slide", "name", "doom", "fill", "settled"];
 const reached = (phase: RevealPhase, step: RevealPhase) =>
   PHASE_ORDER.indexOf(phase) >= PHASE_ORDER.indexOf(step);
 
+/** The critical row's marker: the clock has landed, or one stage remains. */
+function criticalLabel(c: ClockSnapshot): string {
+  return c.filled >= c.segments ? "doom" : "one stage left";
+}
+
 /** One stage from doom (or at it). */
 function isCritical(c: ClockSnapshot): boolean {
   return !c.paused && c.segments > 0 && c.filled >= c.segments - 1;
@@ -183,7 +188,7 @@ function ClockRow({ clock: c }: { clock: ClockSnapshot }) {
       />
       {critical && (
         <span className="font-pixel text-[length:var(--typo-label)] uppercase tracking-widest text-[var(--error)]">
-          {c.filled >= c.segments ? "◆ doom" : "◆ one stage left"}
+          ◆ {criticalLabel(c)}
         </span>
       )}
     </div>
@@ -277,7 +282,7 @@ function RevealClockRow({
       {critical ? (
         <span className={`uppercase tracking-widest text-[var(--error)] ${LABEL}`}>
           <span aria-hidden="true">◆ </span>
-          {clock.filled >= clock.segments ? "doom" : "one stage left"}
+          {criticalLabel(clock)}
         </span>
       ) : null}
     </motion.div>
@@ -369,7 +374,7 @@ function TickClockRow({
       {critical ? (
         <span className={`uppercase tracking-widest text-[var(--error)] ${LABEL}`}>
           <span aria-hidden="true">◆ </span>
-          {clock.filled >= clock.segments ? "doom" : "one stage left"}
+          {criticalLabel(clock)}
         </span>
       ) : null}
     </div>
@@ -442,7 +447,14 @@ export function WorldPanel({
             revealed.has(c.id) ? (
               <RevealClockRow key={c.id} clock={c} animate={animate} played={played} />
             ) : ticked.has(c.id) ? (
-              <TickClockRow key={c.id} clock={c} animate={animate} played={played} />
+              <TickClockRow
+                // Keyed by stage: a clock that ticks again on the next live beat
+                // remounts, so its played-set check runs for the new stage.
+                key={`tick:${c.id}:${c.filled}`}
+                clock={c}
+                animate={animate}
+                played={played}
+              />
             ) : (
               <ClockRow key={c.id} clock={c} />
             )
