@@ -17,8 +17,9 @@
  * local — it's this card's presentation, not a shared primitive.
  */
 
-import { DieFace, OUTCOME_TIERS, StakesChips, type DieFaceTone } from "@mythxengine/glyphkit";
+import { DieFace, OUTCOME_TIERS, StakesChips } from "@mythxengine/glyphkit";
 import type { FrameResolution, FrameStressCosts } from "@mythxengine/types";
+import { dieTone, resistCostLabel } from "./RollStrip";
 
 /** Banner styles per tier: crit-gold / green / amber / red / red-on-background. */
 const TIER_STYLE: Record<FrameResolution["tier"], string> = {
@@ -34,13 +35,6 @@ const TIER_STYLE: Record<FrameResolution["tier"], string> = {
     "border-[var(--outcome-critical-failure,var(--error))] bg-[var(--background)] text-[var(--outcome-critical-failure,var(--error))]",
 };
 
-/** The die face takes the crit tones; every other tier is neutral. */
-function dieTone(tier: FrameResolution["tier"]): DieFaceTone {
-  if (tier === "critical_success") return "critical-success";
-  if (tier === "critical_failure") return "critical-failure";
-  return "neutral";
-}
-
 function Chip({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
     <span
@@ -49,12 +43,6 @@ function Chip({ className, children }: { className?: string; children: React.Rea
       {children}
     </span>
   );
-}
-
-/** What a resist spends in this world: "1–3 stress", or "2 stress" when flat. */
-function resistCostLabel(resist: FrameStressCosts["resist"] | undefined): string {
-  if (!resist) return "stress";
-  return resist.min === resist.max ? `${resist.min} stress` : `${resist.min}–${resist.max} stress`;
 }
 
 export function OutcomeCard({
