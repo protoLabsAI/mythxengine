@@ -68,7 +68,15 @@ const variants: FrameAwaiting[] = [
 
 describe("BeatKindSchema / OutcomeTierSchema", () => {
   it("accepts every beat kind and rejects others", () => {
-    for (const k of ["stakes", "outcome", "consequence", "narration", "activity", "reveal"]) {
+    for (const k of [
+      "stakes",
+      "outcome",
+      "consequence",
+      "narration",
+      "activity",
+      "reveal",
+      "image",
+    ]) {
       expect(BeatKindSchema.parse(k)).toBe(k);
     }
     expect(BeatKindSchema.safeParse("intent").success).toBe(false);
@@ -150,6 +158,52 @@ describe("GameFrameSchema beat fields", () => {
       GameFrameSchema.safeParse({ ...baseFrame, awaiting: { kind: "push", decisionId: "d" } })
         .success
     ).toBe(false);
+  });
+});
+
+describe("image beats (#1291)", () => {
+  const picture = {
+    image: { url: null, status: "pending", prompt: "a scarred harbormaster" },
+    subject: "the harbormaster",
+  } as const;
+
+  it("parses an image beat with a pending picture", () => {
+    const frame = GameFrameSchema.parse({ ...baseFrame, beatKind: "image", picture });
+    expect(frame.beatKind).toBe("image");
+    expect(frame.picture).toEqual(picture);
+  });
+
+  it("rejects an image beat without a picture", () => {
+    expect(GameFrameSchema.safeParse({ ...baseFrame, beatKind: "image" }).success).toBe(false);
+  });
+
+  it("rejects an image beat whose picture has no image", () => {
+    expect(
+      GameFrameSchema.safeParse({
+        ...baseFrame,
+        beatKind: "image",
+        picture: { subject: "the harbormaster" },
+      }).success
+    ).toBe(false);
+  });
+
+  it("rejects a narration beat carrying a picture", () => {
+    expect(
+      GameFrameSchema.safeParse({ ...baseFrame, beatKind: "narration", picture }).success
+    ).toBe(false);
+  });
+
+  it("rejects a picture on a frame with no beatKind", () => {
+    expect(GameFrameSchema.safeParse({ ...baseFrame, picture }).success).toBe(false);
+  });
+
+  it("bounds the subject to 1..120 characters and rejects extra picture keys", () => {
+    const at = (p: unknown) =>
+      GameFrameSchema.safeParse({ ...baseFrame, beatKind: "image", picture: p }).success;
+    expect(at({ ...picture, subject: "" })).toBe(false);
+    expect(at({ ...picture, subject: "x".repeat(121) })).toBe(false);
+    expect(at({ ...picture, subject: "x".repeat(120) })).toBe(true);
+    expect(at({ ...picture, kind: "creature" })).toBe(false);
   });
 });
 

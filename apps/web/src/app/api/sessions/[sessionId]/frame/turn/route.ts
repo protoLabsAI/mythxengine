@@ -60,7 +60,9 @@ const BodySchema = z
   })
   .strict();
 
-const LastFrameActionsSchema = GameFrameSchema.pick({ actions: true });
+// GameFrameSchema carries a refinement, so `.pick` is unavailable; build
+// the one-field view from its shape instead.
+const LastFrameActionsSchema = z.object({ actions: GameFrameSchema.shape.actions });
 
 /**
  * Whether `actionId` names a suggested action in the session's stored last
