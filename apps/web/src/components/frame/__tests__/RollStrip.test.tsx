@@ -139,6 +139,21 @@ describe("rollTrait / rollNeeded", () => {
     expect(rollNeeded({ natural: 20, total: 20 })).toBeUndefined();
   });
 
+  it("a negative total (natural 1 at -2) still shows the real DC (#1289)", () => {
+    // 1 − 2 = −1 against DC 14 → margin −15; flooring the total would read "needs 15"
+    expect(rollNeeded({ natural: 1, total: -1, margin: -15 })).toBe(14);
+    render(
+      <RollStrip
+        resolution={{
+          ...base,
+          tier: "critical_failure",
+          roll: { natural: 1, total: -1, margin: -15 },
+        }}
+      />
+    );
+    expect(screen.getByTestId("roll-strip-needed")).toHaveTextContent("needs 14");
+  });
+
   it("roll-under: needs = total + margin (the target), shown as ≤N", () => {
     // Engine: margin = target − total; 12 against under 45 → margin 33
     expect(rollNeeded({ natural: 12, total: 12, margin: 33, rollUnder: true })).toBe(45);

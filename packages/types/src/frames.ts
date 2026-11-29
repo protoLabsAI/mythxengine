@@ -142,13 +142,20 @@ export const FrameResolutionSchema = z.object({
   /** What was attempted, for the card header (e.g. "WIT · DC 14" or "Iron Knife vs Enforcer"). */
   testLabel: z.string().optional(),
   roll: z.object({
-    natural: z.number(),
-    total: z.number(),
+    /** The dice alone; 0 is a real face on zero-based dice (d100 00–99). */
+    natural: z.number().int().nonnegative(),
+    /**
+     * Natural plus modifiers: the engine's signed total. A penalty can take it
+     * under zero (a natural 1 at -2 totals -1; a roll-under push subtracts its
+     * bonus), and the card derives "needs N" from total and margin, so it is
+     * never clipped.
+     */
+    total: z.number().int(),
     /**
      * Roll total minus difficulty; absent for attacks (not exposed). In a
      * roll-under world it is target minus total (≥ 0 still a success).
      */
-    margin: z.number().optional(),
+    margin: z.number().int().optional(),
     /** Set in roll-under worlds: the roll has to come in at or under total + margin. */
     rollUnder: z.boolean().optional(),
   }),
@@ -476,7 +483,7 @@ export const GameFrameSchema = z.object({
   id: z.string(),
   sessionId: z.string(),
   /** Monotonic per-session frame counter. */
-  turn: z.number(),
+  turn: z.number().int().nonnegative(),
   sceneType: SceneTypeSchema,
   /** Display name of where the party is; null before first framing. */
   location: z.string().nullable(),
