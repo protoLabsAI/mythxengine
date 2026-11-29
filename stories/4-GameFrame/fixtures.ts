@@ -657,3 +657,117 @@ export const RESOLUTION_PUSHED_TRAUMA: NonNullable<GameFrame["resolution"]> = {
   actorId: "pc-2",
   pushed: { bonus: 1, stressCost: 2, traumaGained: "Pushed Too Far" },
 };
+
+// ------------------------------------------- play screen chat comp (#1291)
+// The scene + minimal HUD over a chat log. The scene/HUD half is a real
+// GameFrame (location, time, party, clocks, image); the chat half is a
+// list of turn groups — player line, prose, then the turn's cards — that
+// no component renders yet, so the comp draws it from this shape.
+
+/** One turn in the chat log: what the player did, what the GM said, then the turn's cards. */
+export interface PlayChatTurn {
+  id: string;
+  playerInput: string;
+  prose: string;
+  /** The roll, shown as the outcome card under the prose. */
+  resolution?: NonNullable<GameFrame["resolution"]>;
+  /** A lead the turn revealed, as one line under the prose. */
+  lead?: string;
+  /** The decision the turn is paused on (the inline Roll/Rethink block). */
+  awaiting?: FrameAwaiting;
+}
+
+/** Turn 14's scene: the undercroft, one running clock. */
+export const PLAY_CHAT_FRAME: GameFrame = {
+  ...base,
+  id: "frame-14-play-chat",
+  turn: 14,
+  sceneType: "exploration",
+  location: "The Sunken Stair — Undercroft",
+  image: {
+    url: SCENES.corridor,
+    status: "ready",
+    caption: "A drowned stairwell descends into amber lamplight.",
+  },
+  clocks: [CLOCKS[0]],
+  narration: "",
+  actions: [
+    { id: "pc1", label: "Climb down first", kind: "move", disabled: false },
+    { id: "pc2", label: "Drop the lantern to look", kind: "custom", disabled: false },
+    { id: "pc3", label: "Listen to the bell", kind: "custom", disabled: false },
+  ],
+};
+
+/** The same scene with no clock running: the clocks plate is gone. */
+export const PLAY_CHAT_FRAME_NO_CLOCKS: GameFrame = { ...PLAY_CHAT_FRAME, clocks: [] };
+
+/** A paused and a finished clock: neither is "running", so neither reaches the HUD. */
+export const PLAY_CHAT_SETTLED_CLOCKS: GameFrame["clocks"] = [
+  { ...CLOCKS[0], id: "c-paused", paused: true },
+  { ...CLOCKS[1], id: "c-done", filled: CLOCKS[1].segments },
+];
+
+/** Five in the party: the strip shows the PC and "+4". */
+export const PLAY_CHAT_FIVE_PARTY: GameFrame["party"] = [
+  ...PARTY,
+  {
+    id: "pc-4",
+    name: "Oriel",
+    hp: 6,
+    maxHp: 10,
+    conditions: [],
+    isPlayer: false,
+    stress: { current: 2, max: 9 },
+  },
+  {
+    id: "pc-5",
+    name: "Tamsin",
+    hp: 12,
+    maxHp: 12,
+    conditions: [],
+    isPlayer: false,
+    stress: { current: 0, max: 9 },
+  },
+];
+
+const PLAY_CHAT_EARLIER: PlayChatTurn[] = [
+  {
+    id: "t12",
+    playerInput: "Follow the bell down the stair",
+    prose:
+      "The stair ends at a flooded landing. Black water laps at the third step, and somewhere below a bell tolls — slow, patient, wrong.",
+  },
+  {
+    id: "t13",
+    playerInput: "Kez checks the grate for tracks",
+    prose:
+      "Fresh scratches ring the lock, and a smear of tallow on the bars. Someone came through here tonight with a candle and a key they didn't trust.",
+    resolution: BEAT_OUTCOME_LANTERN.resolution,
+    lead: "The candle-maker on Lantern Row sells that tallow.",
+  },
+];
+
+/** Three turns; the latest rolled partial and revealed a lead. */
+export const PLAY_CHAT_TURNS: PlayChatTurn[] = [
+  ...PLAY_CHAT_EARLIER,
+  {
+    id: "t14",
+    playerInput: "Pry the grate before the bell finishes",
+    prose:
+      "Iron screams, then gives. Bram drops the bent grate into the silt and the bell below misses a beat — as if something heard. Rungs, slick with black water, go down further than the light can follow.",
+    resolution: GRATE_RESOLUTION,
+    lead: "The bell answers noise. Something below is listening.",
+  },
+];
+
+/** The latest turn is paused on the stakes: the Roll/Rethink block sits at its bottom. */
+export const PLAY_CHAT_TURNS_DECISION: PlayChatTurn[] = [
+  ...PLAY_CHAT_EARLIER,
+  {
+    id: "t14",
+    playerInput: "Pry the grate before the bell finishes",
+    prose:
+      "Bram sets his shoulder to the bars. The lock is old, the hinges older; the bell has two more notes in it, maybe three.",
+    awaiting: AWAITING_STAKES,
+  },
+];
