@@ -9,8 +9,8 @@
  * tap-to-page.
  *
  * - **Stakes** beats are one attempt line plus GlyphKit's StakesChips.
- * - **Outcome** beats draw no roll here: FrameSurface's RollStrip card
- *   closes the turn's narration (KJ playtest 2026-11-29). What the roll
+ * - **Outcome** beats draw no roll here: the turn log's OutcomeCard
+ *   shows the roll (KJ playtest 2026-11-29). What the roll
  *   cost stays in the reel as consequence lines (#1259): the push line (with
  *   any trauma), then one line per clock it ticked. They keep their
  *   live-region announcement and any collapsed decision line.
@@ -35,13 +35,20 @@
 
 import React from "react";
 import { StakesChips, useReducedMotion } from "@mythxengine/glyphkit";
-import type {
-  FrameAwaiting,
-  FrameClockTick,
-  FrameResolution,
-  GameFrame,
-  OutcomeTier,
-} from "@mythxengine/types";
+import type { FrameAwaiting, GameFrame, OutcomeTier } from "@mythxengine/types";
+import { ConsequenceLines, PROSE, stressLabel } from "./ConsequenceLines";
+
+// The consequence lines moved to ./ConsequenceLines (shared with TurnLog);
+// re-exported so existing imports from BeatReel keep working.
+export {
+  CONSEQUENCE_TONE_TEXT,
+  CONSEQUENCE_TONE_VAR,
+  ClockTickLine,
+  ConsequenceLines,
+  PushTraumaLine,
+  pushTraumaText,
+  type ConsequenceTone,
+} from "./ConsequenceLines";
 
 /** How the player answered a decision: the panel's commit or decline button. */
 export type BeatDecisionChoice = "commit" | "decline";
@@ -72,122 +79,8 @@ const TIER_LABEL: Record<OutcomeTier, string> = {
   critical_failure: "Critical failure",
 };
 
-const PROSE =
-  "break-words whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--foreground)] [overflow-wrap:anywhere]";
-
 /** One beat's dim state: the opacity step, and nothing else. */
 const DIMMED = "opacity-40";
-
-function stressLabel(n: number): string {
-  return `${n} stress`;
-}
-
-// ------------------------------------------------- consequence lines (#1259)
-
-/** The decision line's voice: pixel face at the type floor, tracked caps. */
-const REEL_LINE =
-  "font-pixel text-[length:var(--typo-label)] uppercase tracking-widest leading-relaxed";
-
-/** A consequence line's tone. */
-export type ConsequenceTone = "warning" | "error" | "muted";
-
-/**
- * Each tone's colour: the text-grade tokens (#1274), which hold AA on
- * `--surface`. The bare `--warning` / `--error` / `--foreground-muted` don't.
- */
-export const CONSEQUENCE_TONE_TEXT: Record<ConsequenceTone, string> = {
-  warning: "text-[var(--warning-text)]",
-  error: "text-[var(--error-text)]",
-  muted: "text-[var(--foreground-muted-text)]",
-};
-
-/** The CSS variable each tone reads (what a contrast check measures). */
-export const CONSEQUENCE_TONE_VAR: Record<ConsequenceTone, string> = {
-  warning: "--warning-text",
-  error: "--error-text",
-  muted: "--foreground-muted-text",
-};
-
-type FramePushed = NonNullable<FrameResolution["pushed"]>;
-
-/**
- * A clock tick under the outcome beat. A visible tick names the clock and
- * its stage (DOOM when it fills), then its stage narrative as prose. A hidden
- * tick says only that something advanced: never its name, stages or
- * narrative.
- */
-export function ClockTickLine({
-  tick,
-  showNarrative = true,
-}: {
-  tick: FrameClockTick;
-  showNarrative?: boolean;
-}) {
-  if (tick.hidden) {
-    return (
-      <p data-reel-line="clock-hidden" className={`${REEL_LINE} ${CONSEQUENCE_TONE_TEXT.muted}`}>
-        <span className="sr-only">A hidden clock advances</span>
-        <span aria-hidden="true">⏵ ▓▓▓▓▓ ADVANCES…</span>
-      </p>
-    );
-  }
-  const tone: ConsequenceTone = tick.reachedDoom ? "error" : "warning";
-  const stages =
-    tick.currentStage !== undefined && tick.totalStages !== undefined
-      ? ` ${tick.currentStage}/${tick.totalStages}`
-      : "";
-  return (
-    <>
-      <p
-        data-reel-line={tick.reachedDoom ? "clock-doom" : "clock-tick"}
-        className={`${REEL_LINE} ${CONSEQUENCE_TONE_TEXT[tone]}`}
-      >
-        {/* The marker is decorative: the words carry the meaning. */}
-        <span aria-hidden="true">⏵ </span>
-        {`${tick.name}${stages}`}
-      </p>
-      {showNarrative && tick.narrative && <p className={PROSE}>{tick.narrative}</p>}
-    </>
-  );
-}
-
-/**
- * The push line, with the trauma the push cost appended. `bonusDice` is the
- * push offer's dice count; without it the line shows the bonus rolled
- * (`pushed.bonus` is the rolled amount, not a dice count).
- */
-export function pushTraumaText(pushed: FramePushed, bonusDice?: number): string {
-  const bonus = bonusDice !== undefined ? `+${bonusDice}d6` : `+${pushed.bonus}`;
-  const base = `Pushed · ${bonus} · ${stressLabel(pushed.stressCost)}`;
-  return pushed.traumaGained ? `${base} · Trauma — ${pushed.traumaGained}` : base;
-}
-
-export function PushTraumaLine({ pushed, bonusDice }: { pushed: FramePushed; bonusDice?: number }) {
-  return (
-    <p data-reel-line="push-trauma" className={`${REEL_LINE} ${CONSEQUENCE_TONE_TEXT.error}`}>
-      {pushTraumaText(pushed, bonusDice)}
-    </p>
-  );
-}
-
-/** Every line an outcome beat's resolution adds to the reel, in reel order. */
-export function ConsequenceLines({
-  resolution,
-  pushBonusDice,
-}: {
-  resolution: FrameResolution;
-  /** The push offer's dice count, for the push line's `+Nd6`. */
-  pushBonusDice?: number;
-}) {
-  return (
-    <>
-      {resolution.pushed && <PushTraumaLine pushed={resolution.pushed} bonusDice={pushBonusDice} />}
-      {resolution.clocksTicked.map((tick) => (
-        <ClockTickLine key={tick.clockId} tick={tick} />
-      ))}
-    </>
-  );
-}
 
 /** The dice count of the push offer at or before `index` — the one a push answered. */
 function pushOfferDice(beats: GameFrame[], index: number): number | undefined {
@@ -274,9 +167,9 @@ function BeatBody({ beat, pushBonusDice }: { beat: GameFrame; pushBonusDice?: nu
       );
     }
     case "outcome":
-      // The roll is FrameSurface's RollStrip card at the bottom of the
-      // turn, not in the reel (KJ playtest 2026-11-29); what it cost — push,
-      // trauma, clock ticks — stays here (#1259). The beat still announces
+      // The roll is the turn log's OutcomeCard, not in the reel (KJ playtest
+      // 2026-11-29); what it cost — push, trauma, clock ticks — stays here
+      // (#1259). The beat still announces
       // through the live region below.
       return beat.resolution ? (
         <ConsequenceLines resolution={beat.resolution} pushBonusDice={pushBonusDice} />

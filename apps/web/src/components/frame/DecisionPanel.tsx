@@ -5,10 +5,11 @@
  * pauses on (#863 Phase 1): confirm the stakes, push, resist, take a
  * bargain. It renders the frame's typed `awaiting` decision.
  *
- * Docked in the action-bar slot, not a modal (KJ decision 1, #863,
- * 2026-11-26): it renders inline where the parser input normally sits,
- * and while it is open GlyphKit's shared focus trap keeps Tab inside it.
- * Escape does nothing; the only ways out are the two buttons.
+ * Never a modal (KJ decision 1, #863, 2026-11-26): it renders inline —
+ * docked where the parser input sits, and in the chat log as TurnLog's live
+ * `decision` block (#1291 M2.1a) — and while it is open GlyphKit's shared
+ * focus trap keeps Tab inside it. Escape does nothing; the only ways out
+ * are the two buttons.
  *
  * Top to bottom: the heading naming the decision (the panel's accessible
  * name), the cost previewed on the actor's own stress bar, only the

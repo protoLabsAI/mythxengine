@@ -79,7 +79,11 @@ vi.mock("@mythxengine/agents", () => ({
   setSpanIO: vi.fn(),
   setTraceIO: vi.fn(),
 }));
-vi.mock("../../gm-turn/prompt-inputs", () => ({ buildGMTurnPromptInputs: async () => ({}) }));
+vi.mock("../../gm-turn/prompt-inputs", () => ({
+  buildGMTurnPromptInputs: async () => ({}),
+  // A sentinel so the test can see which system half the facts ride in.
+  formatTurnFacts: () => "## CURRENT TURN FACTS (fixture)",
+}));
 vi.mock("../scene-art", () => ({ requestSceneArt: vi.fn(), prefetchSceneArt: vi.fn() }));
 vi.mock("../../eventBus", async (original) => ({
   ...(await original<typeof import("../../eventBus")>()),
@@ -512,6 +516,10 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
 
     // The frame-turn instructions live in the session-stable (cached) half.
     expect(request?.system.stable).toContain("## FRAME TURN MODE");
+    // The actor sheet + location facts change every turn (#1291 S2): they
+    // ride in the per-turn half, never the block cached across turns.
+    expect(request?.system.perTurn).toContain("## CURRENT TURN FACTS (fixture)");
+    expect(request?.system.stable).not.toContain("CURRENT TURN FACTS");
     expect(request?.messages.at(-1)).toEqual({ role: "user", content: "Open the hatch" });
     expect(request?.tools.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(["start_dialogue", "suggest_actions", "load_skill"])

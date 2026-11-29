@@ -19,6 +19,11 @@
  * default preset), and Combat, the densest scene, ships twice more in
  * kingdom-quest (registered in getThemeDisplayInfo()) so the floor is checked
  * against a second preset's palette and type.
+ *
+ * The surface is the #1291 layout: the scene band with its HUD over the turn
+ * log, the action bar at the bottom. The HUD plates and the log rows are
+ * already at the floor; what can still be under it lives in the docked bands
+ * (combat targets, dialogue, shop, rest) and the hints list.
  */
 
 import type { Meta, StoryObj } from "@storybook/react";
@@ -60,19 +65,6 @@ const FLOOR_STYLESHEET =
   `@layer base {\n${floorSelectors(SUB_FLOOR_CLASSES.map((cls) => `!${cls}`))} {\n` +
   `  font-size: var(--typo-label) !important;\n}\n}\n`;
 
-/** Turn nav is page-owned state; mirrors FrameSurface.stories so the overlay is drawn. */
-function useTurnNav(current: number, total: number) {
-  const [turn, setTurn] = React.useState(current);
-  return {
-    current: turn,
-    total,
-    canPrev: turn > 1,
-    canNext: turn < total,
-    onPrev: () => setTurn((t) => Math.max(1, t - 1)),
-    onNext: () => setTurn((t) => Math.min(total, t + 1)),
-  };
-}
-
 function Harness({
   frame,
   floor = false,
@@ -87,7 +79,6 @@ function Harness({
 }) {
   const [targetEnemyId, setTargetEnemyId] = React.useState<string | null>(null);
   const [selectedChoiceId, setSelectedChoiceId] = React.useState<string | null>(null);
-  const turnNav = useTurnNav(frame.turn, frame.turn + 3);
 
   return (
     <div className={floor ? FLOOR_SCOPE : undefined} data-type-floor={floor ? "11px" : "current"}>
@@ -102,7 +93,6 @@ function Harness({
           onSelectShopItem={setSelectedChoiceId}
           onSelectRestOption={setSelectedChoiceId}
           onSubmit={(s) => console.log("[story] submit", s)}
-          turnNav={turnNav}
           instantNarration
         />
       </div>
@@ -135,86 +125,17 @@ function describe(story: string): Story["parameters"] {
 }
 
 // ------------------------------------------------------------ findings
-// Measured from the rendered stories (Storybook build, 960×720, headless
-// Chromium; each floor story's layout diffed against its "current" twin),
-// not guessed. Owners are the files under apps/web/src/components/frame.
+// The findings this comp first recorded (#998) were measured on layout A —
+// the Party/World column, the scene-art caption and the turn nav — and are
+// retired with it (#1291 M1.3; git history has them). On this layout the
+// HUD plates and log rows are drawn at --typo-label already; the docked bands
+// are what each floor story checks, and new findings are recorded here only
+// once measured from the rendered stories.
 
-/** Shared by every scene: the party column holds three cards in a fixed-height scroll. */
-/** Combat and exploration give the art viewport more height, so the party column is shorter. */
-const KEZ_LOST_TALL_VIEWPORT =
-  "everything below Kez's HP line — the `ST` label, stress pips and `HIDDEN` chip " +
-  "(about 45px more than today, where only the card's bottom border is hidden) —";
-
-function partyPanelFinding(lost: string): string {
-  return (
-    "**PartyPanel** — the third party card (Kez) is cut off by the panel's fixed-height " +
-    `scroll: at the floor ${lost} falls below the fold. Every card grows taller because the ` +
-    "HP/ST labels and the `BLEEDING`/`HIDDEN` condition chips (forced to 8px with " +
-    "`!text-[8px]`) all reach 11px; the column needs a tighter card or a shorter World panel."
-  );
-}
-
-const IMAGE_CAPTION_FINDING =
-  "**FrameSurface** (scene-art overlay) — the location caption (`max-w-[60%] truncate`) " +
-  "now ellipsizes long names: `THE SUNKEN STAIR — FLOODED LAN…`. The time chip and the " +
-  "`TURN n` / nav labels fit.";
-
-const WORLD_PANEL_FINDING =
-  "**WorldPanel** — the `WHERE` value (`text-[10px]`) wraps from two lines to three, " +
-  "breaking mid-name (`… —` / `Nave`) under the label. It fits inside the panel; it reads badly.";
-
-const COMBAT_FLOOR_FINDINGS = [
-  "Measured at the floor; three components break.",
-  "",
-  "- **CombatBand** — the enemy row overflows horizontally. Three enemy cards are already " +
-    "10px too wide for the column today; at the floor the third card (Bell-Keeper) runs " +
-    "about 133px past the band, across the column gap and over the World panel's header, " +
-    "and its `ELITE` tier chip is pushed out of sight. The initiative strip " +
-    "(`KEZ BRAM HUSKS WREN BELL-KEEPER`) still fits on one line. The row needs to wrap or " +
-    "the cards need to shrink.",
-  `- ${IMAGE_CAPTION_FINDING}`,
-  `- ${partyPanelFinding(KEZ_LOST_TALL_VIEWPORT)}`,
-  "",
-  "Fine at the floor: the narration panel, the action bar and parser input (already ≥ 11px), " +
-    "and the World panel (the combat fixture's `WHERE` wrap is unchanged at two lines).",
-].join("\n");
-
-const EXPLORATION_FLOOR_FINDINGS = [
-  "Measured at the floor; two components break.",
-  "",
-  `- ${partyPanelFinding(KEZ_LOST_TALL_VIEWPORT)}`,
-  `- ${WORLD_PANEL_FINDING}`,
-  "",
-  "Fine at the floor: the scene-art caption (`THE SUNKEN STAIR — UNDERCROFT` fits without " +
-    "truncating), the narration and its bullet list, and the suggested-action chips.",
-].join("\n");
-
-const DIALOGUE_FLOOR_FINDINGS = [
-  "Measured at the floor; three components are affected.",
-  "",
-  "- **DialogueBand** — no clipping by width, but the band sits inside the narration scroll " +
-    "and its response list was already mostly below the fold at 960×720 (one and a half of " +
-    "four responses visible). The floor pushes it another ~12px down; the tone chips " +
-    "(`DEFIANT`, `PROBE`, `PRESS`, `HOLD`, forced to 8px with `!text-[8px]`) grow to 11px and " +
-    "still fit beside each line. The `▸` bullet before each response is a decorative glyph " +
-    "with no `aria-hidden`, so the floor enlarges it too — mark it `aria-hidden` in the migration.",
-  `- ${partyPanelFinding("the `HIDDEN` chip (about 23px of the card; nothing is hidden today)")}`,
-  `- ${WORLD_PANEL_FINDING}`,
-  "",
-  "Fine at the floor: the scene-art caption (`WARDGATE CHAPEL — NAVE`), the NPC name and line, " +
-    "and the parser input.",
-].join("\n");
-
-const COMBAT_FLOOR_KQ_FINDINGS = [
-  "The same three breaks as **Combat — 11px floor**, at the same pixel offsets: kingdom-quest " +
-    "changes the palette, but `font-pixel` renders in the same face as cassette-retro, so the " +
-    "geometry is identical.",
-  "",
-  "- **CombatBand** — the Bell-Keeper enemy card overflows ~133px into the World panel and " +
-    "loses its `ELITE` chip.",
-  `- ${IMAGE_CAPTION_FINDING}`,
-  `- ${partyPanelFinding(KEZ_LOST_TALL_VIEWPORT)}`,
-].join("\n");
+const FLOOR_NOTE =
+  "Every `text-[8px]` / `text-[9px]` / `text-[10px]` inside the surface raised to " +
+  "`--typo-label`. The scene band, its HUD and the turn log hold their layout; compare the " +
+  "docked band and the action bar with the current twin.";
 
 // ------------------------------------------------------------- combat
 
@@ -227,7 +148,7 @@ export const CombatCurrent: Story = {
 export const CombatFloor: Story = {
   name: "Combat — 11px floor",
   args: { frame: COMBAT_FRAME, floor: true },
-  parameters: describe(COMBAT_FLOOR_FINDINGS),
+  parameters: describe(FLOOR_NOTE),
 };
 
 // -------------------------------------------------------- exploration
@@ -241,7 +162,7 @@ export const ExplorationCurrent: Story = {
 export const ExplorationFloor: Story = {
   name: "Exploration — 11px floor",
   args: { frame: EXPLORATION_FRAME, floor: true },
-  parameters: describe(EXPLORATION_FLOOR_FINDINGS),
+  parameters: describe(FLOOR_NOTE),
 };
 
 // ----------------------------------------------------------- dialogue
@@ -255,7 +176,7 @@ export const DialogueCurrent: Story = {
 export const DialogueFloor: Story = {
   name: "Dialogue — 11px floor",
   args: { frame: DIALOGUE_FRAME, floor: true },
-  parameters: describe(DIALOGUE_FLOOR_FINDINGS),
+  parameters: describe(FLOOR_NOTE),
 };
 
 // --------------------------------------------------- second preset
@@ -271,5 +192,5 @@ export const CombatFloorKingdomQuest: Story = {
   name: "Combat — 11px floor (kingdom-quest)",
   args: { frame: COMBAT_FRAME, floor: true },
   globals: { theme: "kingdom-quest" },
-  parameters: describe(COMBAT_FLOOR_KQ_FINDINGS),
+  parameters: describe(FLOOR_NOTE),
 };

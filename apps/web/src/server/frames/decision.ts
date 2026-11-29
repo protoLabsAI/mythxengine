@@ -131,6 +131,28 @@ function withActorRefreshed(beat: GameFrame, session: SessionState, actorId: str
 }
 
 /**
+ * `turn` with each image beat's picture taken from `stored` (by beat id)
+ * wherever the stored one has settled and `turn`'s still waits — a settled
+ * picture is never reverted to `pending`.
+ */
+export function withSettledPictures(turn: PendingTurn, stored: readonly GameFrame[]): PendingTurn {
+  const settled = new Map(
+    stored.flatMap((b) =>
+      b.picture && b.picture.image.status !== "pending" ? [[b.id, b.picture] as const] : []
+    )
+  );
+  if (!settled.size) return turn;
+  let changed = false;
+  const beats = turn.beats.map((beat) => {
+    const picture = beat.picture?.image.status === "pending" ? settled.get(beat.id) : undefined;
+    if (!picture) return beat;
+    changed = true;
+    return { ...beat, picture: { ...picture, image: { ...picture.image } } };
+  });
+  return changed ? { ...turn, beats } : turn;
+}
+
+/**
  * The paused turn with its decision answered: the last outcome beat no
  * longer offers what the player answered, and a push's upgraded roll is the
  * beat's resolution.
@@ -446,6 +468,10 @@ export async function runFrameDecision(
   // push or resist can still replace it (it ran no tool).
   const record: PendingTurn =
     choice === "accept" ? { ...pending, answer: { choice: "accept" } } : answered;
+  // The turn's picture (#1291) can settle into the stored pendingTurn while
+  // the decision's tool runs: keep what settled rather than writing back the
+  // `pending` this request read, and resume over the same.
+  let resumed = answered;
   await ctx.sessions.mutate(sessionId, (current) => {
     const stored = current.worldState?.pendingTurn;
     if (
@@ -459,9 +485,13 @@ export async function runFrameDecision(
         "FRAME_DECISION_STALE"
       );
     }
-    current.worldState = { ...(current.worldState ?? {}), pendingTurn: record };
+    current.worldState = {
+      ...(current.worldState ?? {}),
+      pendingTurn: withSettledPictures(record, stored.beats),
+    };
+    resumed = withSettledPictures(answered, stored.beats);
   });
-  return resumePendingTurn(fresh, answered, extra, {
+  return resumePendingTurn(fresh, resumed, extra, {
     turnPort: options.turnPort,
     signal: options.signal,
     writeFence: options.writeFence,

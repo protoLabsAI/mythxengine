@@ -239,10 +239,24 @@ try {
     }
     releaseHistory();
     await page.waitForResponse((response) => response.url().endsWith("/frame/history"));
-    // #693 separately removes the pre-existing PWA header that covers top-row clicks.
-    await page.getByRole("button", { name: "Previous turn" }).focus();
-    await page.keyboard.press("Enter");
-    await page.getByText("VIEWING TURN 3 — ▶ TO RETURN").waitFor();
+    // No turn paging (#1291): earlier turns stay readable in the chat log,
+    // dimmed as past, with the live turn last.
+    const log = page.getByRole("log", { name: "Story so far" });
+    // Turn 4 is the live turn and is already logged after the second
+    // submit; turn 1 only arrives with the released /frame/history
+    // response, so wait on it before asserting the log (#1320).
+    await log.locator('section[data-turn="1"]').waitFor();
+    assert.deepEqual(
+      await log
+        .locator("section[data-turn]")
+        .evaluateAll((nodes) => nodes.map((node) => [node.dataset.turn, node.dataset.past])),
+      [
+        ["1", "true"],
+        ["2", "true"],
+        ["3", "true"],
+        ["4", "false"],
+      ]
+    );
     await context.close();
   }
 

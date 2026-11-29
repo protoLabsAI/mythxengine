@@ -10,6 +10,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { WorldContentPack } from "@mythxengine/worlds";
 
 const getActiveAct = vi.fn();
 const listCompleteForSession = vi.fn();
@@ -19,8 +20,13 @@ vi.mock("../../../lib/sqlite-tool-context", () => ({
   getStoryPageManager: () => ({ listCompleteForSession }),
 }));
 
-const { buildGMTurnPromptInputs, describeCompanionBehavior, STORY_PAGE_PROMPT_LIMIT } =
-  await import("../prompt-inputs");
+const {
+  buildGMTurnPromptInputs,
+  describeCompanionBehavior,
+  formatTurnFacts,
+  ACTOR_SHEET_ITEM_LIMIT,
+  STORY_PAGE_PROMPT_LIMIT,
+} = await import("../prompt-inputs");
 
 beforeEach(() => {
   getActiveAct.mockReset().mockResolvedValue(undefined);
@@ -204,5 +210,234 @@ describe("buildGMTurnPromptInputs — acts, pages and pacing", () => {
   it("tolerates a null session snapshot entirely", async () => {
     const out = await buildGMTurnPromptInputs("s1", null);
     expect(out).toMatchObject({ storyPages: [], pacingState: null });
+  });
+});
+
+// ── #1291 S2: actor sheet + current location facts ─────────────────────
+
+const rook = {
+  id: "char:rook",
+  name: "Jack Rourke",
+  archetypeId: "arch:dockhand",
+  abilities: { STR: 2, DEX: 1, WIL: 0 },
+  hp: { current: 5, max: 7 },
+  skills: [{ id: "sk:brawl", name: "Brawl", ability: "STR", bonus: 2, description: "" }],
+  specialAbilities: [
+    {
+      id: "sa:grit",
+      name: "Grit",
+      description: "",
+      usage: "per_scene",
+      usesRemaining: 1,
+      effect: { type: "narrative", description: "" },
+    },
+  ],
+  equipment: { weapons: ["Boathook (d6)"], armor: "Oilskin coat", gear: ["Lantern", "Rope"] },
+  conditions: [{ id: "cond:soaked", name: "Soaked", description: "Wet through" }],
+  flags: [],
+  personality: [],
+  background: "Grew up on the wharf",
+  psychology: { fears: [], goals: [], ambitions: [], bonds: [], flaws: [] },
+  stress: { current: 3, max: 9 },
+  trauma: [{ id: "t1", name: "Haunted", description: "" }],
+};
+
+const kezChar = { ...rook, id: "char:kez", name: "Kez" };
+
+const sessionWithActor = {
+  characters: { "char:rook": rook, "char:kez": kezChar },
+  players: {
+    p1: { id: "p1", name: "KJ", controlType: "human", characterId: "char:rook" },
+    p2: { id: "p2", name: "Kez", controlType: "ai", characterId: "char:kez" },
+  },
+  currentLocationId: "loc:wharf",
+  flags: ["tide-out"],
+  discoveredLeads: [{ leadId: "lead:found" }],
+};
+
+function lead(id: string, sourceId: string, prominence: string, extra: object = {}) {
+  return {
+    id,
+    information: `info ${id}`,
+    targetSituationId: "sit:customs",
+    discovery: { method: "location", sourceId, description: `how ${id}` },
+    prominence,
+    ...extra,
+  };
+}
+
+const pack = {
+  locations: {
+    "loc:wharf": {
+      id: "loc:wharf",
+      name: "Blackwater Wharf",
+      description: "Rotting piers over black water.",
+      type: "landmark",
+      atmosphere: "Fog and gull cries",
+      features: ["Crane", "Fish market"],
+      connections: [
+        { to: "loc:tavern", travel: "A short walk uphill", risk: "Pickpockets" },
+        "loc:customs",
+      ],
+      encounters: [],
+      npcs: ["npc:harbormaster"],
+    },
+    "loc:tavern": { id: "loc:tavern", name: "The Drowned Rat" },
+  },
+  npcs: {
+    "npc:harbormaster": { id: "npc:harbormaster", name: "Mara Vell", narrativeRole: "quest_giver" },
+    "npc:fence": {
+      id: "npc:fence",
+      name: "Old Tobin",
+      narrativeRole: "merchant",
+      locations: ["loc:wharf"],
+    },
+    "npc:elsewhere": { id: "npc:elsewhere", name: "Nobody", narrativeRole: "background" },
+  },
+  situations: {
+    "sit:smuggling": {
+      outgoingLeads: [
+        lead("lead:crates", "loc:wharf", "obvious"),
+        lead("lead:hidden", "loc:wharf", "hidden"),
+        lead("lead:found", "loc:wharf", "obvious"),
+        lead("lead:gated", "loc:wharf", "available", {
+          prerequisites: { blockedByFlags: ["tide-out"] },
+        }),
+        lead("lead:elsewhere", "loc:tavern", "obvious"),
+      ],
+    },
+  },
+} as unknown as WorldContentPack;
+
+describe("buildGMTurnPromptInputs — actor sheet and scene facts (#1291 S2)", () => {
+  it("builds the human player's sheet with the fields get_character returns", async () => {
+    const out = await buildGMTurnPromptInputs("s1", sessionWithActor, { worldPack: pack });
+
+    expect(out.actorSheet).toEqual({
+      characterId: "char:rook",
+      name: "Jack Rourke",
+      archetypeId: "arch:dockhand",
+      hp: { current: 5, max: 7 },
+      stress: { current: 3, max: 9 },
+      trauma: ["Haunted"],
+      abilities: { STR: 2, DEX: 1, WIL: 0 },
+      skills: [{ name: "Brawl", ability: "STR", bonus: 2 }],
+      specialAbilities: [{ name: "Grit", usage: "per_scene", usesRemaining: 1 }],
+      conditions: ["Soaked"],
+      inventory: ["Boathook (d6)", "Oilskin coat (worn)", "Lantern", "Rope"],
+      moreItems: 0,
+    });
+  });
+
+  it("builds the current location's facts: NPCs present, exits and visible leads", async () => {
+    const out = await buildGMTurnPromptInputs("s1", sessionWithActor, { worldPack: pack });
+
+    expect(out.sceneFacts).toEqual({
+      locationId: "loc:wharf",
+      name: "Blackwater Wharf",
+      type: "landmark",
+      description: "Rotting piers over black water.",
+      atmosphere: "Fog and gull cries",
+      features: ["Crane", "Fish market"],
+      npcsPresent: [
+        { id: "npc:harbormaster", name: "Mara Vell", role: "quest_giver" },
+        { id: "npc:fence", name: "Old Tobin", role: "merchant" },
+      ],
+      exits: [
+        {
+          id: "loc:tavern",
+          name: "The Drowned Rat",
+          travel: "A short walk uphill",
+          risk: "Pickpockets",
+        },
+        { id: "loc:customs", name: "loc:customs" },
+      ],
+      // Hidden, already-discovered, flag-blocked and other-location leads
+      // are all left out.
+      visibleLeads: [
+        { id: "lead:crates", information: "info lead:crates", discovery: "how lead:crates" },
+      ],
+    });
+  });
+
+  it("lists itemized inventory equipped-first, with gold, capped at the item limit", async () => {
+    const items = Array.from({ length: ACTOR_SHEET_ITEM_LIMIT + 2 }, (_, i) => ({
+      id: `item:${i}`,
+      name: `Item ${i}`,
+      quantity: i === 0 ? 3 : 1,
+    }));
+    const out = await buildGMTurnPromptInputs("s1", {
+      ...sessionWithActor,
+      characters: {
+        "char:rook": {
+          ...rook,
+          inventory: { mode: "itemized", items, equipped: { mainHand: "item:5" }, gold: 42 },
+        },
+      },
+    });
+
+    expect(out.actorSheet?.inventory[0]).toBe("Item 5 (equipped)");
+    expect(out.actorSheet?.inventory).toContain("Item 0 x3");
+    expect(out.actorSheet?.inventory).toHaveLength(ACTOR_SHEET_ITEM_LIMIT);
+    expect(out.actorSheet?.moreItems).toBe(2);
+    expect(out.actorSheet?.gold).toBe(42);
+  });
+
+  it("omits the facts when there is no actor, no pack, or no known location", async () => {
+    const noPlayers = await buildGMTurnPromptInputs("s1", {
+      characters: { "char:rook": rook, "char:kez": kezChar },
+    });
+    expect(noPlayers.actorSheet).toBeUndefined();
+    expect(noPlayers.sceneFacts).toBeUndefined();
+
+    const unknownLoc = await buildGMTurnPromptInputs(
+      "s1",
+      { ...sessionWithActor, currentLocationId: "loc:nowhere" },
+      { worldPack: pack }
+    );
+    expect(unknownLoc.sceneFacts).toBeUndefined();
+    expect(unknownLoc.actorSheet?.name).toBe("Jack Rourke");
+  });
+
+  it("falls back to the lone non-companion character when no human holds one", async () => {
+    const out = await buildGMTurnPromptInputs("s1", {
+      characters: { "char:rook": rook, "char:kez": kezChar },
+      players: { p2: { id: "p2", controlType: "ai", characterId: "char:kez" } },
+    });
+    expect(out.actorSheet?.characterId).toBe("char:rook");
+  });
+});
+
+describe("formatTurnFacts", () => {
+  it("dates the facts to the start of the turn and lets this turn's tool results supersede them (#1304)", async () => {
+    const out = await buildGMTurnPromptInputs("s1", sessionWithActor, { worldPack: pack });
+    const text = formatTurnFacts(out);
+
+    expect(text).toContain("as of the START of this turn, before this turn's tool calls");
+    expect(text).toContain("The results of this turn's tool calls supersede them");
+  });
+
+  it("renders the sheet and location, and tells the GM no lookup is needed", async () => {
+    const out = await buildGMTurnPromptInputs("s1", sessionWithActor, { worldPack: pack });
+    const text = formatTurnFacts(out);
+
+    expect(text).toContain("## CURRENT TURN FACTS");
+    expect(text).toContain("no `get_character` or `quick_research` lookup is needed for them");
+    expect(text).not.toContain("current as of this turn");
+    expect(text).toContain("### Acting character: Jack Rourke (id: char:rook, arch:dockhand)");
+    expect(text).toContain("- HP 5/7 | Stress 3/9");
+    expect(text).toContain("- Skills: Brawl (STR) +2");
+    expect(text).toContain("- Conditions: Soaked");
+    expect(text).toContain("### Current location: Blackwater Wharf (id: loc:wharf, landmark)");
+    expect(text).toContain("Mara Vell (id: npc:harbormaster, quest_giver)");
+    expect(text).toContain(
+      "  - The Drowned Rat (id: loc:tavern) — A short walk uphill (risk: Pickpockets)"
+    );
+    expect(text).toContain("info lead:crates (id: lead:crates; how lead:crates)");
+    expect(text).not.toContain("lead:hidden");
+  });
+
+  it("is empty when neither fact is known, so the per-turn block gains nothing", () => {
+    expect(formatTurnFacts({})).toBe("");
   });
 });

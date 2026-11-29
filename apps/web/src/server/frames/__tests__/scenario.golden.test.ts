@@ -74,7 +74,10 @@ vi.mock("@mythxengine/agents", () => ({
   setSpanIO: vi.fn(),
   setTraceIO: vi.fn(),
 }));
-vi.mock("../../gm-turn/prompt-inputs", () => ({ buildGMTurnPromptInputs: async () => ({}) }));
+vi.mock("../../gm-turn/prompt-inputs", () => ({
+  buildGMTurnPromptInputs: async () => ({}),
+  formatTurnFacts: () => "",
+}));
 vi.mock("../scene-art", () => ({ requestSceneArt: vi.fn(), prefetchSceneArt: vi.fn() }));
 vi.mock("../../eventBus", async (original) => ({
   ...(await original<typeof import("../../eventBus")>()),

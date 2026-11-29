@@ -28,13 +28,24 @@ vi.mock("@/contexts/EventBusContext", () => ({
   }),
 }));
 
-// The reel's beats as FrameSurface last received them. Beat art is not drawn
-// in the reel, so a beat's image slot is only observable here.
-const surface = vi.hoisted(() => ({ beats: undefined as GameFrame[] | undefined }));
+// The beats and log frames as FrameSurface last received them. Beat art is
+// not drawn in the log, and the log has no paging, so a beat's or a past
+// frame's image slot is only observable here.
+const surface = vi.hoisted(() => ({
+  beats: undefined as GameFrame[] | undefined,
+  frames: undefined as GameFrame[] | undefined,
+  submitSignal: undefined as number | undefined,
+  pendingPlayerLine: undefined as string | null | undefined,
+  streamingText: undefined as string | undefined,
+}));
 vi.mock("@/components/frame", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/frame")>();
   function FrameSurface(props: React.ComponentProps<typeof actual.FrameSurface>) {
     surface.beats = props.beats;
+    surface.frames = props.frames;
+    surface.submitSignal = props.submitSignal;
+    surface.pendingPlayerLine = props.pendingPlayerLine;
+    surface.streamingText = props.streamingText;
     return <actual.FrameSurface {...props} />;
   }
   return { ...actual, FrameSurface };
@@ -77,6 +88,26 @@ function frame(turn = 2, overrides: Partial<GameFrame> = {}): GameFrame {
     ...overrides,
   };
 }
+/** The turn the log shows as current (not dimmed) — the live frame's once it lands. */
+function latestLogTurn(): string | null | undefined {
+  return document.querySelector('section[data-turn][data-past="false"]')?.getAttribute("data-turn");
+}
+
+/** Wait until the log's current turn is `turn`. */
+async function expectLatestTurn(turn: number) {
+  await waitFor(() => expect(latestLogTurn()).toBe(String(turn)));
+}
+
+/** The scene band's pulsing placeholder while art is pending. */
+function pendingArt(): Element | null {
+  return document.querySelector('[data-art="pending"]');
+}
+
+/** A frame the page handed the log, by id. */
+function logFrame(id: string): GameFrame | undefined {
+  return surface.frames?.find((f) => f.id === id);
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
@@ -105,6 +136,10 @@ beforeEach(() => {
   window.sessionStorage.clear();
   window.localStorage.clear();
   surface.beats = undefined;
+  surface.frames = undefined;
+  surface.submitSignal = undefined;
+  surface.pendingPlayerLine = undefined;
+  surface.streamingText = undefined;
 });
 afterEach(() => {
   cleanup();
@@ -197,7 +232,7 @@ it("acknowledges a submitted action synchronously, before the turn request settl
   fireEvent.click(action);
   expect(screen.getByText("THE GM CONSIDERS YOUR MOVE")).toBeInTheDocument();
   expect(submit).toHaveBeenCalledTimes(1);
-  expect(screen.getByText(/> Inspect/)).toBeInTheDocument();
+  expect(within(screen.getByRole("log")).getByText("Inspect")).toBeInTheDocument();
   await act(async () => pending.resolve(response({ frame: frame(3) })));
 });
 
@@ -365,7 +400,7 @@ it.each(["http", "schema"])("shows a retryable initial %s failure", async (failu
 
   expect(await screen.findByRole("alert")).toHaveTextContent(/could not be (completed|read)/i);
   fireEvent.click(screen.getByRole("button", { name: "RETRY LOAD" }));
-  expect(await screen.findByText("TURN 2")).toBeInTheDocument();
+  await expectLatestTurn(2);
   expect(frameReads).toBe(2);
 });
 
@@ -466,7 +501,7 @@ it("claims the session's identity once when history answers 401, then reads it a
   vi.stubGlobal("fetch", fetcher);
   render(<FramePlayPage />);
 
-  expect(await screen.findByText("TURN 2")).toBeInTheDocument();
+  await expectLatestTurn(2);
   await waitFor(() => expect(historyReads).toBe(2));
   expect(claims).toHaveLength(1);
   expect(claims[0]!.method).toBe("POST");
@@ -498,7 +533,7 @@ it("shares one identity claim when the frame and history both answer 401", async
   vi.stubGlobal("fetch", fetcher);
   render(<FramePlayPage />);
 
-  expect(await screen.findByText("TURN 2")).toBeInTheDocument();
+  await expectLatestTurn(2);
   expect(frameReads).toBe(2);
   expect(claims).toHaveLength(1);
   expect(claims[0]!.method).toBe("POST");
@@ -582,7 +617,7 @@ it("recovers a per-tab pending turn after reload without replaying it", async ()
   render(<FramePlayPage />);
 
   expect(await screen.findByText("TURN COMMITTED — CURRENT STATE RESTORED")).toBeInTheDocument();
-  expect(screen.getByText("TURN 3")).toBeInTheDocument();
+  expect(latestLogTurn()).toBe("3");
   expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   expect(fetcher.mock.calls.some(([url]) => url.endsWith("/frame/turn/pending-tab-request"))).toBe(
     true
@@ -983,7 +1018,7 @@ it("retries a confirmed uncommitted turn only after the player asks", async () =
   render(<FramePlayPage />);
 
   fireEvent.click(await screen.findByRole("button", { name: "RETRY ACTION" }));
-  expect(await screen.findByText("TURN 3")).toBeInTheDocument();
+  await expectLatestTurn(3);
   expect(posts).toBe(1);
   // The retry is the same suggestion, so it keeps its actionId.
   expect(retried).toMatchObject({ text: "Search the desk", actionId: "search" });
@@ -1034,7 +1069,7 @@ it("reconciles when another tab finishes a turn", async () => {
   });
   vi.stubGlobal("fetch", fetcher);
   render(<FramePlayPage />);
-  await screen.findByText("TURN 2");
+  await expectLatestTurn(2);
   live = frame(3, { narration: "Another tab advanced." });
   emit(FrameStreamEventTypes.TURN_FINISHED, {
     requestId: "another-tab-request",
@@ -1076,7 +1111,7 @@ it("ignores late load and turn responses from a previous session", async () => {
     oldHistory.resolve(response({ frames: [frame(1, { sessionId: "session-a" })] }));
   });
   expect(screen.queryByText("Stale response")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Previous turn" })).not.toBeInTheDocument();
+  expect(logFrame("frame-1")).toBeUndefined();
   expect(screen.getByRole("textbox")).toHaveValue("");
   const request = fetcher.mock.calls.find(([url]) => url.endsWith("/turn"));
   expect(request?.[1]?.signal?.aborted).toBe(true);
@@ -1092,23 +1127,27 @@ it("merges delayed initial history without losing newly played turns", async () 
     await waitFor(() => expect(input).toBeEnabled());
     fireEvent.change(input, { target: { value: text } });
     fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() => expect(screen.getByText(`TURN ${turn}`)).toBeInTheDocument());
+    await expectLatestTurn(turn);
   }
   await act(async () => history.resolve(response({ frames: [frame(1), frame(2)] })));
-  fireEvent.click(screen.getByRole("button", { name: "Previous turn" }));
-  expect(screen.getByText("VIEWING TURN 3 — ▶ TO RETURN")).toBeInTheDocument();
+  // The log holds the backfilled turns and both played ones, in order.
+  expect(surface.frames?.map((f) => f.turn)).toEqual([1, 2, 3, 4]);
+  expect(latestLogTurn()).toBe("4");
 });
 
-it("collapses a pulsing viewport when scene art will not arrive", async () => {
+it("settles a pulsing scene band to the still placeholder when scene art will not arrive", async () => {
   mockServer(frame(2, { image: { url: null, status: "pending" } }), () => response({}));
   render(<FramePlayPage />);
-  expect(await screen.findByText(/CONJURING/)).toBeInTheDocument();
+  await waitFor(() => expect(pendingArt()).not.toBeNull());
 
   emit(FrameStreamEventTypes.IMAGE_UNAVAILABLE, { frameId: "frame-2" });
 
-  expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+  // The band keeps its space — art was configured — but stops pulsing.
+  expect(pendingArt()).toBeNull();
+  expect(document.querySelector('[data-art="failed"]')).not.toBeNull();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  expect(screen.getByText("TURN 2")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(latestLogTurn()).toBe("2");
 });
 
 it("settles a frame whose art outcome reached the page before the frame did", async () => {
@@ -1126,8 +1165,8 @@ it("settles a frame whose art outcome reached the page before the frame did", as
     pending.resolve(response({ frame: frame(3, { image: { url: null, status: "pending" } }) }))
   );
 
-  await waitFor(() => expect(screen.getByText("TURN 3")).toBeInTheDocument());
-  expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+  await expectLatestTurn(3);
+  expect(pendingArt()).toBeNull();
 });
 
 it("keeps the outcome for the frame a turn was played from", async () => {
@@ -1141,13 +1180,11 @@ it("keeps the outcome for the frame a turn was played from", async () => {
   // Turn 2's art settles while turn 3 is resolving...
   emit(FrameStreamEventTypes.IMAGE_UNAVAILABLE, { frameId: "frame-2" });
   await act(async () => pending.resolve(response({ frame: frame(3) })));
-  await waitFor(() => expect(screen.getByText("TURN 3")).toBeInTheDocument());
+  await expectLatestTurn(3);
 
-  // ...and paging back must not resurrect the pulse from the copy the
-  // turn was submitted with.
-  fireEvent.click(screen.getByRole("button", { name: "Previous turn" }));
-  expect(screen.getByText("VIEWING TURN 2 — ▶ TO RETURN")).toBeInTheDocument();
-  expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+  // ...and the log's turn 2 must not resurrect the pending slot from the
+  // copy the turn was submitted with.
+  expect(logFrame("frame-2")?.image.status).toBe("none");
 });
 
 // A reload reads a slot still waiting on art back as `none`, and the page
@@ -1170,25 +1207,23 @@ it("shows art that landed while a reload was still loading history", async () =>
   const history = deferred<Response>();
   mockServer(frame(3), () => response({}), history.promise);
   render(<FramePlayPage />);
-  await screen.findByText("TURN 3");
+  await expectLatestTurn(3);
 
   emit(FrameStreamEventTypes.IMAGE_READY, { frameId: "frame-2", url: "/art-2.png" });
   await act(async () => history.resolve(response({ frames: [frame(2), frame(3)] })));
 
-  fireEvent.click(screen.getByRole("button", { name: "Previous turn" }));
-  expect(screen.getByText("VIEWING TURN 2 — ▶ TO RETURN")).toBeInTheDocument();
-  expect(screen.getByRole("img")).toHaveAttribute("src", "/art-2.png");
+  expect(logFrame("frame-2")?.image).toEqual({ url: "/art-2.png", status: "ready" });
 });
 
 it("swaps in scene art that lands after its frame", async () => {
   mockServer(frame(2, { image: { url: null, status: "pending" } }), () => response({}));
   render(<FramePlayPage />);
-  await screen.findByText(/CONJURING/);
+  await waitFor(() => expect(pendingArt()).not.toBeNull());
 
   emit(FrameStreamEventTypes.IMAGE_READY, { frameId: "frame-2", url: "/art.png" });
 
   expect(screen.getByRole("img")).toHaveAttribute("src", "/art.png");
-  expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+  expect(pendingArt()).toBeNull();
 });
 
 it("never blanks art a frame already shows", async () => {
@@ -1208,16 +1243,16 @@ it("bounds a pending slot when storage or event delivery fails, and still accept
   await act(async () => {
     render(<FramePlayPage />);
   });
-  expect(screen.getByText(/CONJURING/)).toBeInTheDocument();
+  expect(pendingArt()).not.toBeNull();
   expect(screen.getByRole("textbox")).toBeEnabled();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(SCENE_ART_PENDING_TIMEOUT_MS - 1);
   });
-  expect(screen.getByText(/CONJURING/)).toBeInTheDocument();
+  expect(pendingArt()).not.toBeNull();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1);
   });
-  expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+  expect(pendingArt()).toBeNull();
   expect(screen.getByRole("textbox")).toBeEnabled();
   emit(FrameStreamEventTypes.IMAGE_READY, { frameId: "frame-2", url: "/late.png" });
   expect(screen.getByRole("img")).toHaveAttribute("src", "/late.png");
@@ -1238,11 +1273,11 @@ it("keeps the original pending deadline when delayed history repeats the frame",
   await act(async () => {
     await vi.advanceTimersByTimeAsync(SCENE_ART_PENDING_TIMEOUT_MS / 2 - 1);
   });
-  expect(screen.getByText(/CONJURING/)).toBeInTheDocument();
+  expect(pendingArt()).not.toBeNull();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1);
   });
-  expect(screen.queryByText(/CONJURING/)).not.toBeInTheDocument();
+  expect(pendingArt()).toBeNull();
 });
 
 // ── Beat-based turn (#863 Phase 1, W3b) ───────────────────────────────
@@ -1361,18 +1396,71 @@ it("settles a beat's pending art to none at the deadline when no art event arriv
   expect(rollStrip("The rope frays.")).toBeInTheDocument();
 });
 
-/**
- * The roll docked above the action bar (an outcome beat draws nothing in
- * the reel). `outcomeBeat` rolls a partial.
- */
+/** A turn whose GM showed a picture (#1291): its image beat, then narration. */
+function pictureTurn() {
+  const narration = frame(3, {
+    beatKind: "narration",
+    narration: "The harbourmaster turns.",
+    image: { url: null, status: "pending" },
+  });
+  const picture = frame(3, {
+    id: "frame-3-picture",
+    beatKind: "image",
+    narration: "",
+    image: { url: null, status: "pending" },
+    picture: { image: { url: null, status: "pending" }, subject: "the harbourmaster" },
+  });
+  return { narration, picture };
+}
+
+async function playPictureTurn() {
+  const { narration, picture } = pictureTurn();
+  mockServer(frame(2), () => response({ frame: narration, beats: [picture, narration] }));
+  await act(async () => {
+    render(<FramePlayPage />);
+  });
+  const input = screen.getByRole("textbox");
+  fireEvent.change(input, { target: { value: "Look at him" } });
+  await act(async () => {
+    fireEvent.keyDown(input, { key: "Enter" });
+  });
+  return () => surface.beats?.find((b) => b.id === picture.id);
+}
+
+it("settles an image beat's scene slot with its turn's scene art, not its picture's", async () => {
+  const pictureBeat = await playPictureTurn();
+  emit(FrameStreamEventTypes.IMAGE_READY, { frameId: "frame-3-picture", url: "/face.png" });
+  expect(pictureBeat()?.picture?.image).toEqual({ url: "/face.png", status: "ready" });
+  // The picture's outcome is not the scene's.
+  expect(pictureBeat()?.image).toEqual({ url: null, status: "pending" });
+  emit(FrameStreamEventTypes.IMAGE_READY, { frameId: "frame-3", url: "/harbour.png" });
+  expect(pictureBeat()?.image).toEqual({ url: "/harbour.png", status: "ready" });
+  expect(pictureBeat()?.picture?.image).toEqual({ url: "/face.png", status: "ready" });
+});
+
+it("arms no deadline for an image beat's scene slot once its picture is ready", async () => {
+  vi.useFakeTimers();
+  const pictureBeat = await playPictureTurn();
+  emit(FrameStreamEventTypes.IMAGE_READY, { frameId: "frame-3-picture", url: "/face.png" });
+  // The scene never reports: the turn's deadline settles the image beat's
+  // scene slot with the narration beat's, and nothing is re-armed after.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(SCENE_ART_PENDING_TIMEOUT_MS);
+  });
+  expect(pictureBeat()?.image).toEqual({ url: null, status: "none" });
+  expect(pictureBeat()?.picture?.image).toEqual({ url: "/face.png", status: "ready" });
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+/** The roll's outcome card in the turn log. `outcomeBeat` rolls a partial. */
 function rollStrip(summary: string) {
   return screen.getByRole("status", { name: `PARTIAL. ${summary}` });
 }
 
-/** A beat's text, in the stacked reel (not its screen-reader announcement). */
+/** A beat's text, in the turn log's rows (not a screen-reader announcement). */
 async function expectBeat(text: string) {
   await waitFor(() => {
-    const beats = [...document.querySelectorAll("li[data-beat-kind]")];
+    const beats = [...document.querySelectorAll("li[data-log-kind]")];
     expect(beats.some((beat) => beat.textContent?.includes(text))).toBe(true);
   });
 }
@@ -1382,6 +1470,59 @@ async function playTurn() {
   fireEvent.change(input, { target: { value: "Climb" } });
   fireEvent.keyDown(input, { key: "Enter" });
 }
+
+it("streams the concatenated deltas, batched per animation frame and flushed at turn end", async () => {
+  const turn = deferred<Response>();
+  const post = vi.fn((_body: Record<string, unknown>) => turn.promise);
+  mockServer(frame(2), post);
+  render(<FramePlayPage />);
+  await playTurn();
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+  const requestId = String(post.mock.calls[0][0].requestId);
+
+  emit(FrameStreamEventTypes.TURN_STARTED, { requestId, turnToken: "t1", turn: 3 });
+  const deltas = ["The ", "rope ", "holds, ", "barely", "."];
+  const rendersBefore = surface.streamingText;
+  act(() => {
+    const listener = bus.listeners.get(`session:${route.sessionId}:chat`);
+    for (const delta of deltas) {
+      listener?.({
+        id: "delta",
+        type: FrameStreamEventTypes.NARRATION_DELTA,
+        channel: `session:${route.sessionId}:chat`,
+        timestamp: 0,
+        source: { type: "server" },
+        payload: { requestId, turnToken: "t1", delta },
+      });
+    }
+  });
+  // No commit per delta: the text waits on the next animation frame.
+  expect(surface.streamingText).toBe(rendersBefore);
+
+  // Turn end flushes the pending frame — the final text is never lost.
+  emit(FrameStreamEventTypes.TURN_FINISHED, { requestId, turnToken: "t1", turn: 3, status: "ok" });
+  expect(surface.streamingText).toBe(deltas.join(""));
+
+  await act(async () => turn.resolve(response({ frame: frame(3) })));
+});
+
+it("commits streamed deltas on the next animation frame without a turn-end flush", async () => {
+  const turn = deferred<Response>();
+  const post = vi.fn((_body: Record<string, unknown>) => turn.promise);
+  mockServer(frame(2), post);
+  render(<FramePlayPage />);
+  await playTurn();
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+  const requestId = String(post.mock.calls[0][0].requestId);
+
+  emit(FrameStreamEventTypes.TURN_STARTED, { requestId, turnToken: "t1", turn: 3 });
+  emit(FrameStreamEventTypes.NARRATION_DELTA, { requestId, turnToken: "t1", delta: "Salt " });
+  emit(FrameStreamEventTypes.NARRATION_DELTA, { requestId, turnToken: "t1", delta: "spray." });
+  await waitFor(() => expect(surface.streamingText).toBe("Salt spray."));
+
+  await act(async () => turn.resolve(response({ frame: frame(3) })));
+  await expectLatestTurn(3);
+});
 
 it("stacks every outcome beat a turn returns", async () => {
   const narration = frame(3, {
@@ -1402,16 +1543,16 @@ it("stacks every outcome beat a turn returns", async () => {
   render(<FramePlayPage />);
   await playTurn();
 
-  // Both outcome beats are in the reel; the strip docks the latest roll.
+  // Both outcome beats are in the log, each as its own card, in order.
   expect(
     await screen.findByRole("status", { name: "PARTIAL. The hinge snaps." })
   ).toBeInTheDocument();
-  expect(screen.queryByRole("status", { name: "PARTIAL. The lock gives." })).toBeNull();
+  expect(screen.getByRole("status", { name: "PARTIAL. The lock gives." })).toBeInTheDocument();
   await expectBeat("Both doors give at once.");
-  expect(document.querySelectorAll('[data-beat-kind="outcome"]')).toHaveLength(2);
+  expect(document.querySelectorAll('li[data-log-kind="outcome"]')).toHaveLength(2);
 });
 
-it("shows a past turn's beats from history while paging", async () => {
+it("shows a past turn's beats from history in the log", async () => {
   const past = frame(1, { id: "frame-1-narration", narration: "The gate was open." });
   mockServer(
     frame(2),
@@ -1422,11 +1563,9 @@ it("shows a past turn's beats from history while paging", async () => {
     })
   );
   render(<FramePlayPage />);
-  fireEvent.click(await screen.findByRole("button", { name: /previous turn/i }));
 
-  expect(
-    await screen.findByRole("status", { name: "PARTIAL. The guard looked away." })
-  ).toBeInTheDocument();
+  const card = await screen.findByRole("status", { name: "PARTIAL. The guard looked away." });
+  expect(card.closest('section[data-turn="1"]')).toHaveAttribute("data-past", "true");
   await expectBeat("The gate was open.");
 });
 
@@ -1458,9 +1597,11 @@ it("docks the push decision in place of the input and commits a push", async () 
   emit(FrameStreamEventTypes.TURN_STARTED, { requestId, turnToken: "t1", turn: 3 });
   emit(FrameStreamEventTypes.NARRATION_DELTA, { requestId: "other", turnToken: "t1", delta: "X" });
   emit(FrameStreamEventTypes.NARRATION_DELTA, { requestId, turnToken: "t1", delta: "You haul" });
-  expect(document.querySelector("[data-streaming]")).toHaveTextContent("You haul");
+  // The log's streaming row types the prose in.
+  await waitFor(() =>
+    expect(document.querySelector("[data-streaming]")).toHaveTextContent("You haul")
+  );
   expect(document.querySelector("[data-streaming]")).not.toHaveTextContent("X");
-  expect(screen.getByText("Pushed · +1d6 · 2 stress")).toBeInTheDocument();
 
   await act(async () => decision.resolve(resumedTurn()));
 
@@ -1520,7 +1661,7 @@ it("keeps the decision open with the error when its POST fails", async () => {
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
 
-it("reopens a failed decision in the reel and lets it be answered again", async () => {
+it("reopens a failed decision and lets it be answered again", async () => {
   let calls = 0;
   const answer = vi.fn((_body: Record<string, unknown>) =>
     ++calls === 1 ? response({ error: "Frame decision failed" }, 500) : resumedTurn()
@@ -1536,7 +1677,7 @@ it("reopens a failed decision in the reel and lets it be answered again", async 
       "THE DECISION COULD NOT BE COMPLETED — TRY AGAIN"
     )
   );
-  // Offered again: both choices are live and the reel holds no answered line.
+  // Offered again: both choices are live and nothing reads as answered.
   expect(within(panel).getByRole("button", { name: "Push · 2 stress" })).toBeEnabled();
   expect(within(panel).getByRole("button", { name: "Accept" })).toBeEnabled();
   expect(document.querySelector("[data-decision-line]")).toBeNull();
@@ -1616,10 +1757,8 @@ it("collapses a decision answered elsewhere to what was actually chosen", async 
 
   fireEvent.click(await screen.findByRole("button", { name: "Push · 2 stress" }));
   await expectBeat("You let the rope go.");
-  // The failed push must not be remembered as the answer.
-  await waitFor(() =>
-    expect(document.querySelector("[data-decision-line]")).toHaveTextContent("Accepted the roll")
-  );
+  // The failed push must not be remembered as the answer. (The log's
+  // decision card, #1291 M2, draws the settled line again.)
   expect(screen.queryByText("Pushed · +1d6 · 2 stress")).not.toBeInTheDocument();
 });
 
@@ -1797,8 +1936,8 @@ it("closes the stakes panel at once on Roll, then plays the turn and clears the 
   // The panel is gone before the decision answers; the GM is working.
   expect(screen.queryByRole("region", { name: "Leap the gap" })).not.toBeInTheDocument();
   expect(screen.getByText("THE GM CONSIDERS YOUR MOVE")).toBeInTheDocument();
-  // The stakes line stays in the reel while the roll plays.
-  expect(document.querySelector('li[data-beat-kind="stakes"]')).not.toBeNull();
+  // The stakes beat stays in the turn the log shows while the roll plays.
+  expect(surface.frames?.some((f) => f.beatKind === "stakes")).toBe(true);
 
   const narration = frame(3, {
     id: "frame-3-narration",
@@ -1842,11 +1981,6 @@ it("keeps a Roll that pauses on push out of history until the push commits it", 
   await screen.findByRole("region", { name: "Push yourself?" });
   expect(answer.mock.calls[0][0]).toMatchObject({ decisionId: "decision-stakes", choice: "roll" });
 
-  // Paused on push, the pager is locked, and history is keyed by frame id
-  // and never drops an entry. So if the push-paused beat had landed in
-  // history now, it would still be there as a second turn-3 entry below.
-  expect(screen.getByRole("button", { name: "Previous turn" })).toBeDisabled();
-
   fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
   await waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
   expect(answer.mock.calls[1][0]).toMatchObject({ decisionId: "decision-push", choice: "accept" });
@@ -1857,16 +1991,15 @@ it("keeps a Roll that pauses on push out of history until the push commits it", 
   await waitFor(() => expect(input).toBeEnabled());
   fireEvent.change(input, { target: { value: "Keep going" } });
   fireEvent.keyDown(input, { key: "Enter" });
-  await waitFor(() => expect(screen.getByText("TURN 4")).toBeInTheDocument());
+  await expectLatestTurn(4);
 
-  // Turn 3 is in history once, as the committed frame: the push-paused
-  // beat never landed there, so one more step back reaches turn 2.
-  fireEvent.click(screen.getByRole("button", { name: "Previous turn" }));
-  expect(screen.getByText("VIEWING TURN 3 — ▶ TO RETURN")).toBeInTheDocument();
+  // Turn 3 is in the log once, as the committed turn: the push-paused beat
+  // never landed in history as a second turn-3 entry.
+  expect(document.querySelectorAll('section[data-turn="3"]')).toHaveLength(1);
+  expect(
+    [...document.querySelectorAll("section[data-turn]")].map((s) => s.getAttribute("data-turn"))
+  ).toEqual(["2", "3", "4"]);
   await expectBeat("You haul yourself over the ledge.");
-  fireEvent.click(screen.getByRole("button", { name: "Previous turn" }));
-  expect(screen.getByText("VIEWING TURN 2 — ▶ TO RETURN")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Previous turn" })).toBeDisabled();
 });
 
 it("reopens the stakes panel with the error when the Roll answer fails", async () => {
@@ -1908,7 +2041,7 @@ it("Rethink restores the draft with focus, commits nothing, and keeps the pre-pa
   expect(input).toHaveValue("Leap the gap blindly");
   await waitFor(() => expect(input).toHaveFocus());
   // The stakes beat is dropped: the frame is the pre-turn one again.
-  expect(document.querySelector('li[data-beat-kind="stakes"]')).toBeNull();
+  expect(surface.frames?.some((f) => f.beatKind === "stakes")).toBe(false);
   expect(await screen.findByText("The gap yawns.")).toBeInTheDocument();
 
   fireEvent.change(input, { target: { value: "Find a plank" } });
@@ -1948,4 +2081,65 @@ it("reopens the stakes panel on reload while a stakes pause is open", async () =
     choice: "rethink",
   });
   expect(await screen.findByRole("textbox")).toHaveValue("Leap the gap");
+});
+
+// ── The log is the history (#1291 M1.4): no turn paging ───────────────
+
+it("hands the log every past frame plus the live frame, oldest first", async () => {
+  mockServer(frame(3), () => response({}), response({ frames: [frame(2), frame(1), frame(3)] }));
+  render(<FramePlayPage />);
+  await waitFor(() =>
+    expect(surface.frames?.map((f) => f.id)).toEqual(["frame-1", "frame-2", "frame-3"])
+  );
+  await expectLatestTurn(3);
+});
+
+it("renders no paging controls, and ArrowLeft/ArrowRight do nothing", async () => {
+  mockServer(frame(3), () => response({}), response({ frames: [frame(1), frame(2), frame(3)] }));
+  render(<FramePlayPage />);
+  await waitFor(() =>
+    expect(surface.frames?.map((f) => f.id)).toEqual(["frame-1", "frame-2", "frame-3"])
+  );
+  for (const name of [/◀/, /▶/, /previous turn/i, /next turn/i, /back to live/i]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+  expect(screen.queryByText(/VIEWING/i)).toBeNull();
+
+  fireEvent.keyDown(window, { key: "ArrowLeft" });
+  fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+  fireEvent.keyDown(window, { key: "ArrowRight" });
+
+  await expectLatestTurn(3);
+  expect(screen.queryByText(/VIEWING/i)).toBeNull();
+  expect(screen.getByRole("textbox")).toBeInTheDocument();
+  expect(surface.frames?.map((f) => f.id)).toEqual(["frame-1", "frame-2", "frame-3"]);
+});
+
+it("bumps submitSignal on every submit so the log re-pins to the bottom", async () => {
+  const pending = deferred<Response>();
+  const submit = vi.fn<(body: Record<string, unknown>, init: RequestInit) => Promise<Response>>(
+    () => pending.promise
+  );
+  mockServer(frame(2), submit);
+  render(<FramePlayPage />);
+  const input = await screen.findByRole("textbox");
+  const before = surface.submitSignal;
+  expect(before).toBe(0);
+
+  fireEvent.change(input, { target: { value: "Pick the lock" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  expect(surface.submitSignal).toBe(1);
+  expect(surface.pendingPlayerLine).toBe("Pick the lock");
+
+  await act(async () => pending.resolve(response({ frame: frame(3) })));
+  await expectLatestTurn(3);
+  expect(surface.submitSignal).toBe(1);
+
+  submit.mockImplementation(() => Promise.resolve(response({ frame: frame(4) })));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Slip inside" } });
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+  expect(surface.submitSignal).toBe(2);
+  await expectLatestTurn(4);
 });

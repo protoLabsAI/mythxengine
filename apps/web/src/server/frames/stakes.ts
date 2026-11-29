@@ -53,12 +53,16 @@ export const HELD_TOOL_SKILLS: Readonly<Record<HoldableRollTool, readonly string
  * item moved), and Rethink cannot take that back — so such a roll is not
  * held. `load_skill` is here because it only admits the skill into the
  * turn's in-memory context (attack requires the combat-runner skill).
+ * `show_picture` changes no game state: its picture is a beat the turn adds
+ * at commit, and a held roll's pause abandons it (#1291), so Rethink still
+ * takes back everything the player saw.
  */
 export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   "quick_research",
   "batch_lookup",
   "lookup_rule",
   "load_skill",
+  "show_picture",
   "load_world_summary",
   "get_character",
   "list_characters",

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * RollStrip — the inline roll card at the bottom of the turn (KJ playtest
+ * OutcomeCard — the inline roll card at the bottom of the turn (KJ playtest
  * 2026-11-29): die, trait, what the roll needed and the tier — nothing
  * else. Screen readers get the summary the card does not show.
  */
@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { OUTCOME_TIERS } from "@mythxengine/glyphkit";
 import type { FrameResolution } from "@mythxengine/types";
-import { RollStrip, rollNeeded, rollTrait } from "../RollStrip";
+import { OutcomeCard, rollNeeded, rollTrait } from "../OutcomeCard";
 
 const base: FrameResolution = {
   tier: "partial",
@@ -27,33 +27,33 @@ afterEach(cleanup);
 /** Text sizes below the --typo-label floor (#998), e.g. text-[7px]. */
 const SUB_FLOOR = /\btext-\[(?:[0-9]|10)px\]/;
 
-describe("RollStrip", () => {
+describe("OutcomeCard", () => {
   it.each(Object.keys(OUTCOME_TIERS) as FrameResolution["tier"][])(
     "%s shows its short label",
     (tier) => {
-      render(<RollStrip resolution={{ ...base, tier }} />);
+      render(<OutcomeCard resolution={{ ...base, tier }} />);
       expect(screen.getByText(OUTCOME_TIERS[tier].shortLabel)).toBeInTheDocument();
     }
   );
 
   it("renders the d20 face with the natural roll", () => {
-    render(<RollStrip resolution={base} />);
+    render(<OutcomeCard resolution={base} />);
     expect(screen.getByRole("img", { hidden: true, name: "d20 rolled 12" })).toBeInTheDocument();
   });
 
   it("gives the die the crit tone on crits and neutral otherwise", () => {
-    const { rerender } = render(<RollStrip resolution={{ ...base, tier: "critical_failure" }} />);
+    const { rerender } = render(<OutcomeCard resolution={{ ...base, tier: "critical_failure" }} />);
     expect(screen.getByRole("img", { hidden: true })).toHaveAttribute(
       "data-tone",
       "critical-failure"
     );
-    rerender(<RollStrip resolution={{ ...base, tier: "success" }} />);
+    rerender(<OutcomeCard resolution={{ ...base, tier: "success" }} />);
     expect(screen.getByRole("img", { hidden: true })).toHaveAttribute("data-tone", "neutral");
   });
 
   it("shows only the trait, the roll, what it needed and the tier (KJ playtest 2026-11-29)", () => {
     render(
-      <RollStrip
+      <OutcomeCard
         resolution={{
           ...base,
           tier: "success",
@@ -83,7 +83,7 @@ describe("RollStrip", () => {
 
   it("an attack (no margin) shows its test label as is and no 'needs'", () => {
     render(
-      <RollStrip
+      <OutcomeCard
         resolution={{
           ...base,
           testLabel: "Iron Knife vs Enforcer",
@@ -97,7 +97,7 @@ describe("RollStrip", () => {
 
   it("truncates a long trait instead of wrapping", () => {
     render(
-      <RollStrip resolution={{ ...base, testLabel: "Rusted Grappling Hook vs Gate Warden" }} />
+      <OutcomeCard resolution={{ ...base, testLabel: "Rusted Grappling Hook vs Gate Warden" }} />
     );
     const label = screen.getByTestId("roll-strip-test");
     expect(label).toHaveTextContent("Rusted Grappling Hook vs Gate Warden");
@@ -106,7 +106,7 @@ describe("RollStrip", () => {
   });
 
   it("keeps readable text at or above the --typo-label floor", () => {
-    render(<RollStrip resolution={{ ...base, position: "risky", effect: "standard" }} />);
+    render(<OutcomeCard resolution={{ ...base, position: "risky", effect: "standard" }} />);
     const root = screen.getByRole("status");
     expect(root).toHaveClass("text-[length:var(--typo-label)]");
     for (const el of [root, ...root.querySelectorAll("*")]) {
@@ -115,7 +115,7 @@ describe("RollStrip", () => {
   });
 
   it("speaks '<TIER>. <summary>' from its status region", () => {
-    render(<RollStrip resolution={base} />);
+    render(<OutcomeCard resolution={base} />);
     const status = screen.getByRole("status");
     const spoken = "PARTIAL. Marlowe slips the lock, but the hinge shrieks";
     expect(status).toHaveAccessibleName(spoken);
@@ -143,7 +143,7 @@ describe("rollTrait / rollNeeded", () => {
     // 1 − 2 = −1 against DC 14 → margin −15; flooring the total would read "needs 15"
     expect(rollNeeded({ natural: 1, total: -1, margin: -15 })).toBe(14);
     render(
-      <RollStrip
+      <OutcomeCard
         resolution={{
           ...base,
           tier: "critical_failure",
@@ -159,7 +159,7 @@ describe("rollTrait / rollNeeded", () => {
     expect(rollNeeded({ natural: 12, total: 12, margin: 33, rollUnder: true })).toBe(45);
     expect(rollNeeded({ natural: 50, total: 50, margin: -5, rollUnder: true })).toBe(45);
     render(
-      <RollStrip
+      <OutcomeCard
         resolution={{
           ...base,
           tier: "success",

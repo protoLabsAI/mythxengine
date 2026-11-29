@@ -116,6 +116,9 @@ export const QUEUE_FULL_MAX_ATTEMPTS = 5;
 export const QUEUE_FULL_RETRY_BASE_MS = 2_000;
 export const QUEUE_FULL_RETRY_MAX_MS = 60_000;
 
+/** Every live-socket warning `runTurns` emits starts with this, so callers can tell them apart. */
+export const SOCKET_WARNING_PREFIX = "live event socket";
+
 /** How long the live-event socket may take to open before the run goes on without it. */
 export const SOCKET_CONNECT_TIMEOUT_MS = 5_000;
 
@@ -1366,14 +1369,14 @@ export async function runTurns(t: DriverTransport, opts: TurnLoopOptions): Promi
       onDisconnect: () => {
         live.markDisconnected();
         opts.emitWarning?.(
-          `live event socket ${socketUrl} disconnected — firstBeatMs/firstNarrationMs/beatCount will be null from here on`
+          `${SOCKET_WARNING_PREFIX} ${socketUrl} disconnected — firstBeatMs/firstNarrationMs/beatCount will be null from here on`
         );
       },
     });
     live.markConnected();
   } catch (err) {
     opts.emitWarning?.(
-      `live event socket ${socketUrl} did not connect (${err instanceof Error ? err.message : String(err)}) — firstBeatMs/firstNarrationMs/beatCount will be null`
+      `${SOCKET_WARNING_PREFIX} ${socketUrl} did not connect (${err instanceof Error ? err.message : String(err)}) — firstBeatMs/firstNarrationMs/beatCount will be null`
     );
   }
 

@@ -41,6 +41,11 @@ export type {
   GenerateWorldImagesDetail,
 } from "./generate-world-images.js";
 
+// The GM's mid-turn picture choice (#1291). Not in `imagegenTools`: it does
+// no generation itself — the frame turn executor acts on it.
+export { showPictureTool, ShowPictureInputSchema, ShowPictureKindSchema } from "./show-picture.js";
+export type { ShowPictureInput, ShowPictureKind, ShowPictureOutput } from "./show-picture.js";
+
 // Export all imagegen tools as an array
 import { generateSceneImageTool } from "./generate-scene-image.js";
 import { generatePortraitTool } from "./generate-portrait.js";

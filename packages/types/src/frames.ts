@@ -373,8 +373,25 @@ export const BeatKindSchema = z.enum([
   "narration",
   "activity",
   "reveal",
+  "image",
 ]);
 export type BeatKind = z.infer<typeof BeatKindSchema>;
+
+/**
+ * What an `image` beat shows: a picture partway through the turn of a new
+ * character, creature or important object the GM chose with
+ * `show_picture` — at most one per turn (#1291). The art slot follows the
+ * scene image's rules: it ships `pending` and never holds the prose back.
+ * Only an image beat carries it, and an image beat always does.
+ */
+export const FramePictureSchema = z
+  .object({
+    image: FrameImageSchema,
+    /** What the picture is of, as the GM named it. */
+    subject: z.string().min(1).max(120),
+  })
+  .strict();
+export type FramePicture = z.infer<typeof FramePictureSchema>;
 
 /** Confirm the framed stakes before the dice roll. */
 const AwaitingStakesConfirmSchema = z
@@ -478,99 +495,121 @@ export const FrameLeadRevealSchema = z
   .strict();
 export type FrameLeadReveal = z.infer<typeof FrameLeadRevealSchema>;
 
-export const GameFrameSchema = z.object({
-  /** Stable id for this frame (frame-<turn>-<nonce>). */
-  id: z.string(),
-  sessionId: z.string(),
-  /** Monotonic per-session frame counter. */
-  turn: z.number().int().nonnegative(),
-  sceneType: SceneTypeSchema,
-  /** Display name of where the party is; null before first framing. */
-  location: z.string().nullable(),
-  image: FrameImageSchema,
-  /** The GM beat for this frame — prose, no tool chatter. */
-  narration: z.string(),
-  /**
-   * The dice beat that produced this frame, when one happened —
-   * rendered as the outcome card above the narration.
-   */
-  resolution: FrameResolutionSchema.optional(),
-  /**
-   * The player intent that produced this frame — free text or a
-   * suggested-action label. Persisted so the executor can replay
-   * frameHistory as alternating user/assistant conversation memory.
-   * Absent on state-only projections (turn 0 HUD frames).
-   */
-  playerInput: z.string().optional(),
-  /**
-   * The narrative act this beat was committed in. Stamped by the turn
-   * executor on every frame it commits, so frame memory can page beats
-   * without ever folding two acts into one story page. Absent on
-   * state-only projections, which belong to no committed turn.
-   */
-  actNumber: z.number().int().positive().optional(),
-  /**
-   * Which beat of the phased turn this frame is. Stamped by the turn
-   * executor on every beat it commits, so the client can stage the reel.
-   * Absent on state-only projections (turn 0 HUD frames), which are no beat.
-   */
-  beatKind: BeatKindSchema.optional(),
-  /**
-   * The decision this beat is waiting on, when the turn paused for the
-   * player (confirm stakes, push, resist, bargain). Absent when nothing
-   * is pending.
-   */
-  awaiting: FrameAwaitingSchema.optional(),
-  party: z.array(CharacterSnapshotSchema),
-  clocks: z.array(ClockSnapshotSchema).default([]),
-  /**
-   * The ids of clocks that became playerVisible during this turn — by
-   * `reveal_clock` or `tick_clock` with `reveal` — used to stage the
-   * reveal — including a clock started hidden and revealed in the same
-   * turn. Every id is also in `clocks`; a clock created already visible
-   * is no reveal. Stamped by the turn executor on the frames it commits;
-   * a state-only projection (GET /frame, including the re-served last
-   * beat) carries `[]`, so a reload never replays a reveal.
-   */
-  revealedClockIds: z.array(z.string()).default([]),
-  /**
-   * The leads discovered during this turn by `reveal_lead`, one entry per
-   * lead, in call order — used to stage the reveal. A repeat reveal of a
-   * lead already discovered is no reveal. Stamped by the turn executor on
-   * the frames it commits; a state-only projection (GET /frame, including
-   * the re-served last beat) carries `[]`, so a reload never replays a reveal.
-   */
-  leadsRevealed: z.array(FrameLeadRevealSchema).default([]),
-  time: TimeSnapshotSchema.optional(),
-  actions: z.array(SuggestedActionSchema).default([]),
-  /**
-   * Whether this world spends stress (`mechanics.fitd.stressSpends`). The
-   * frame carries it because standing affordances are the client's to
-   * offer — a world where every character has a stress tracker but can't
-   * spend it (a penalty-stress world) must not show a push or flashback.
-   * Absent on frames stored before this field: treated as on.
-   */
-  stressSpends: z.boolean().optional(),
-  /**
-   * The world's stress-spend costs, stamped by projection alongside
-   * `stressSpends` so the push overlay and the flashback chip price
-   * themselves from the world rather than from the defaults.
-   */
-  stressCosts: FrameStressCostsSchema.optional(),
-  allowFreeText: z.boolean().default(true),
-  /** Discoverable threads surfaced in exploration frames. */
-  hints: z.array(z.string()).default([]),
-  // Exactly the band matching sceneType is expected to be present.
-  dialogue: FrameDialogueSchema.optional(),
-  shop: FrameShopSchema.optional(),
-  rest: FrameRestSchema.optional(),
-  combat: FrameCombatSchema.optional(),
-});
+export const GameFrameSchema = z
+  .object({
+    /** Stable id for this frame (frame-<turn>-<nonce>). */
+    id: z.string(),
+    sessionId: z.string(),
+    /** Monotonic per-session frame counter. */
+    turn: z.number().int().nonnegative(),
+    sceneType: SceneTypeSchema,
+    /** Display name of where the party is; null before first framing. */
+    location: z.string().nullable(),
+    image: FrameImageSchema,
+    /** The GM beat for this frame — prose, no tool chatter. */
+    narration: z.string(),
+    /**
+     * The dice beat that produced this frame, when one happened —
+     * rendered as the outcome card above the narration.
+     */
+    resolution: FrameResolutionSchema.optional(),
+    /**
+     * The player intent that produced this frame — free text or a
+     * suggested-action label. Persisted so the executor can replay
+     * frameHistory as alternating user/assistant conversation memory.
+     * Absent on state-only projections (turn 0 HUD frames).
+     */
+    playerInput: z.string().optional(),
+    /**
+     * The narrative act this beat was committed in. Stamped by the turn
+     * executor on every frame it commits, so frame memory can page beats
+     * without ever folding two acts into one story page. Absent on
+     * state-only projections, which belong to no committed turn.
+     */
+    actNumber: z.number().int().positive().optional(),
+    /**
+     * Which beat of the phased turn this frame is. Stamped by the turn
+     * executor on every beat it commits, so the client can stage the reel.
+     * Absent on state-only projections (turn 0 HUD frames), which are no beat.
+     */
+    beatKind: BeatKindSchema.optional(),
+    /**
+     * The decision this beat is waiting on, when the turn paused for the
+     * player (confirm stakes, push, resist, bargain). Absent when nothing
+     * is pending.
+     */
+    awaiting: FrameAwaitingSchema.optional(),
+    /**
+     * The picture an `image` beat shows. Present exactly when `beatKind` is
+     * `"image"`.
+     */
+    picture: FramePictureSchema.optional(),
+    party: z.array(CharacterSnapshotSchema),
+    clocks: z.array(ClockSnapshotSchema).default([]),
+    /**
+     * The ids of clocks that became playerVisible during this turn — by
+     * `reveal_clock` or `tick_clock` with `reveal` — used to stage the
+     * reveal — including a clock started hidden and revealed in the same
+     * turn. Every id is also in `clocks`; a clock created already visible
+     * is no reveal. Stamped by the turn executor on the frames it commits;
+     * a state-only projection (GET /frame, including the re-served last
+     * beat) carries `[]`, so a reload never replays a reveal.
+     */
+    revealedClockIds: z.array(z.string()).default([]),
+    /**
+     * The leads discovered during this turn by `reveal_lead`, one entry per
+     * lead, in call order — used to stage the reveal. A repeat reveal of a
+     * lead already discovered is no reveal. Stamped by the turn executor on
+     * the frames it commits; a state-only projection (GET /frame, including
+     * the re-served last beat) carries `[]`, so a reload never replays a reveal.
+     */
+    leadsRevealed: z.array(FrameLeadRevealSchema).default([]),
+    time: TimeSnapshotSchema.optional(),
+    actions: z.array(SuggestedActionSchema).default([]),
+    /**
+     * Whether this world spends stress (`mechanics.fitd.stressSpends`). The
+     * frame carries it because standing affordances are the client's to
+     * offer — a world where every character has a stress tracker but can't
+     * spend it (a penalty-stress world) must not show a push or flashback.
+     * Absent on frames stored before this field: treated as on.
+     */
+    stressSpends: z.boolean().optional(),
+    /**
+     * The world's stress-spend costs, stamped by projection alongside
+     * `stressSpends` so the push overlay and the flashback chip price
+     * themselves from the world rather than from the defaults.
+     */
+    stressCosts: FrameStressCostsSchema.optional(),
+    allowFreeText: z.boolean().default(true),
+    /** Discoverable threads surfaced in exploration frames. */
+    hints: z.array(z.string()).default([]),
+    // Exactly the band matching sceneType is expected to be present.
+    dialogue: FrameDialogueSchema.optional(),
+    shop: FrameShopSchema.optional(),
+    rest: FrameRestSchema.optional(),
+    combat: FrameCombatSchema.optional(),
+  })
+  .superRefine((frame, ctx) => {
+    const isImageBeat = frame.beatKind === "image";
+    if (isImageBeat && !frame.picture) {
+      ctx.addIssue({
+        code: "custom",
+        message: "an image beat must carry a picture",
+        path: ["picture"],
+      });
+    } else if (!isImageBeat && frame.picture) {
+      ctx.addIssue({
+        code: "custom",
+        message: "only an image beat may carry a picture",
+        path: ["picture"],
+      });
+    }
+  });
 export type GameFrame = z.infer<typeof GameFrameSchema>;
 
 /** The response of one phased turn: the beats it committed, in order. */
 export const FrameTurnBeatsSchema = z.object({
-  turn: z.number(),
+  turn: z.number().int().nonnegative(),
   beats: z.array(GameFrameSchema).min(1),
 });
 export type FrameTurnBeats = z.infer<typeof FrameTurnBeatsSchema>;

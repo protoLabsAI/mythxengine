@@ -100,6 +100,10 @@ describe("stakesGateOf — what ran before the roll", () => {
     expect(stakesGateOf(gate({ priorToolNames: ["load_skill"], toolName: "attack" }))).toBe("hold");
   });
 
+  it("holds after show_picture, which changes no state (#1291)", () => {
+    expect(stakesGateOf(gate({ priorToolNames: ["show_picture", "get_character"] }))).toBe("hold");
+  });
+
   it("a state-changing tool (advance_time) before the roll means no hold: skipped", () => {
     expect(stakesGateOf(gate({ priorToolNames: ["advance_time"] }))).toBe("skipped");
     expect(shouldHoldRoll(gate({ priorToolNames: ["advance_time"] }))).toBe(false);

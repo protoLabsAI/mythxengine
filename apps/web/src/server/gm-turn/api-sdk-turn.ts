@@ -4,11 +4,18 @@ import {
   stepCountIs,
   streamText,
   type LanguageModel,
+  type LanguageModelUsage,
   type ModelMessage,
+  type ProviderMetadata,
   type SystemModelMessage,
   type ToolCallPart,
 } from "ai";
-import { endChildSpan, setSpanIO, startChildSpan } from "@mythxengine/agents";
+import {
+  endChildSpan,
+  setActiveSpanAttributes,
+  setSpanIO,
+  startChildSpan,
+} from "@mythxengine/agents";
 import { channelMarkerTransform } from "../../lib/chat/channel-marker-filter";
 import { getTelemetryConfig } from "../../lib/langfuse";
 import { checkSharedToolGate } from "../../lib/guarded-tool-dispatch";
@@ -30,19 +37,32 @@ import {
   type HostGMTurnToolResult,
 } from "./host-turn";
 import { BOOKKEEP_STEP_CAP } from "./bookkeep";
+import {
+  GM_PROVIDER_RETRY,
+  isOutputPart,
+  withProviderRetry,
+  withStepProviderRetry,
+  type ProviderRetryAttempt,
+  type ProviderRetryInfo,
+  type ProviderRetryPolicy,
+} from "./retry-policy";
 
 /**
  * Preserve a non-Error stream failure (e.g. a {code, retryAfter} object) in
- * the thrown message instead of collapsing it to "[object Object]".
+ * the thrown message instead of collapsing it to "[object Object]", and keep
+ * the original value as `cause` so GM_PROVIDER_RETRY can still classify it
+ * (Anthropic's mid-stream `{type: "overloaded_error"}` carries only a type).
  */
 function toStreamError(value: unknown): Error {
   if (value instanceof Error) return value;
   if (typeof value === "string") return new Error(value);
+  let message: string;
   try {
-    return new Error(JSON.stringify(value) ?? String(value));
+    message = JSON.stringify(value) ?? String(value);
   } catch {
-    return new Error(String(value));
+    message = String(value);
   }
+  return new Error(message, { cause: value });
 }
 
 function normalizeToolResults(results: readonly unknown[]): HostGMTurnToolResult[] {
@@ -135,6 +155,281 @@ function withTrailingCacheBreakpoint(messages: readonly ModelMessage[]): ModelMe
   return cleaned;
 }
 
+/** One model call's prompt-cache token counts, when its provider reports them. */
+export interface CacheUsage {
+  cacheReadTokens: number;
+  /** Undefined when the provider reports reads but not writes. */
+  cacheWriteTokens: number | undefined;
+  inputTokens: number | undefined;
+}
+
+function finiteCount(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * Read a step's prompt-cache usage (#1291 S1). The read count comes from the
+ * AI SDK usage (`inputTokenDetails.cacheReadTokens`, else the deprecated
+ * `cachedInputTokens`), the write count from the usage details, else
+ * Anthropic's `cacheCreationInputTokens` provider metadata. A provider that
+ * reports no cache-read count yields undefined: nothing is recorded for it.
+ */
+export function readCacheUsage(
+  usage: LanguageModelUsage | undefined,
+  providerMetadata: ProviderMetadata | undefined
+): CacheUsage | undefined {
+  if (!usage) return undefined;
+  const cacheReadTokens =
+    finiteCount(usage.inputTokenDetails?.cacheReadTokens) ?? finiteCount(usage.cachedInputTokens);
+  if (cacheReadTokens === undefined) return undefined;
+  return {
+    cacheReadTokens,
+    cacheWriteTokens:
+      finiteCount(usage.inputTokenDetails?.cacheWriteTokens) ??
+      finiteCount(providerMetadata?.anthropic?.cacheCreationInputTokens),
+    inputTokens: finiteCount(usage.inputTokens),
+  };
+}
+
+/** Span attributes for one call's cache usage. */
+function cacheUsageAttributes(cache: CacheUsage): Record<string, number> {
+  return {
+    "gm.cache_read_tokens": cache.cacheReadTokens,
+    ...(cache.cacheWriteTokens !== undefined
+      ? { "gm.cache_write_tokens": cache.cacheWriteTokens }
+      : {}),
+    ...(cache.inputTokens !== undefined ? { "gm.input_tokens": cache.inputTokens } : {}),
+  };
+}
+
+/**
+ * Prompt-cache bookkeeping for one port call (#1291 S1). Each recorded model
+ * call sets `gm.cache_read_tokens` / `gm.cache_write_tokens` /
+ * `gm.input_tokens` on its own span, and the running totals on the ambient
+ * `chat:turn` span (what scripts/frame-latency-report.ts reads per turn).
+ *
+ * A RESOLVE request always carries a cache marker; when two consecutive
+ * RESOLVE steps both report zero cache reads, the cache is not hitting, so
+ * it warns once per call with the model id and the two step indexes. A step
+ * whose provider reports no cache fields records nothing and breaks the run.
+ */
+function createCacheTally() {
+  const totals = { read: 0, write: 0, input: 0, writeSeen: false, inputSeen: false };
+  let previousZeroReadStep: number | undefined;
+  let warned = false;
+
+  const record = (span: ReturnType<typeof startChildSpan>, cache: CacheUsage): void => {
+    for (const [key, value] of Object.entries(cacheUsageAttributes(cache))) {
+      span.setAttribute(key, value);
+    }
+    totals.read += cache.cacheReadTokens;
+    if (cache.cacheWriteTokens !== undefined) {
+      totals.write += cache.cacheWriteTokens;
+      totals.writeSeen = true;
+    }
+    if (cache.inputTokens !== undefined) {
+      totals.input += cache.inputTokens;
+      totals.inputSeen = true;
+    }
+    setActiveSpanAttributes(
+      cacheUsageAttributes({
+        cacheReadTokens: totals.read,
+        cacheWriteTokens: totals.writeSeen ? totals.write : undefined,
+        inputTokens: totals.inputSeen ? totals.input : undefined,
+      })
+    );
+  };
+
+  return {
+    /** A RESOLVE step: record it, and watch for a cache that never hits. */
+    resolveStep(
+      span: ReturnType<typeof startChildSpan>,
+      stepIndex: number,
+      modelId: string | undefined,
+      cache: CacheUsage | undefined,
+      cacheMarked: boolean
+    ): void {
+      if (!cache) {
+        previousZeroReadStep = undefined;
+        return;
+      }
+      record(span, cache);
+      if (!cacheMarked || cache.cacheReadTokens > 0) {
+        previousZeroReadStep = undefined;
+        return;
+      }
+      if (!warned && previousZeroReadStep === stepIndex - 1) {
+        warned = true;
+        console.warn(
+          `[gm-turn] prompt cache never hit: model ${modelId ?? "(unknown)"} reported 0 ` +
+            `cache-read tokens on RESOLVE steps ${previousZeroReadStep} and ${stepIndex} ` +
+            "despite a cache marker on each request"
+        );
+      }
+      previousZeroReadStep = stepIndex;
+    },
+    /** A NARRATE call: recorded only, never warned on. */
+    narrate(span: ReturnType<typeof startChildSpan>, cache: CacheUsage | undefined): void {
+      if (cache) record(span, cache);
+    },
+  };
+}
+
+type CacheTally = ReturnType<typeof createCacheTally>;
+
+/**
+ * Tools that only read state, so an identical repeat within one RESOLVE is
+ * answered from the earlier result instead of running again (#1291 E2).
+ * Explicit allowlist: a tool absent here always runs. State-changing tools
+ * (roll_test, attack, adjust_stress, set_party_location, …) must never be
+ * listed — the engine runs every roll. `load_skill` is left out because it
+ * changes what the turn's gates admit.
+ */
+export const REPEAT_SAFE_TOOLS: ReadonlySet<string> = new Set([
+  "quick_research",
+  "batch_lookup",
+  "lookup_rule",
+  "load_world_summary",
+  "get_character",
+  "list_characters",
+  "list_inventory",
+  "get_stress",
+  "get_time",
+  "get_combat_state",
+  "get_location",
+  "get_npc",
+  "get_monster",
+  "get_item",
+  "get_encounter",
+  "get_condition",
+  "get_situation",
+  "get_arc",
+  "get_faction",
+  "get_archetype",
+  "get_active_clocks",
+  "get_available_leads",
+  "get_discovered_leads",
+  "search_leads",
+  "get_relationship",
+  "list_relationships",
+  "get_npc_disposition",
+  "search_notes",
+  "get_investigation_status",
+  "get_unrevealed_clues",
+]);
+
+/** The note a repeated read-only call's result carries. */
+export function repeatCallNote(step: number): string {
+  return `Same call as step ${step}; result unchanged.`;
+}
+
+/** A result the repeat guard must not hand back: held, or a dispatch denial. */
+function isUnreusableResult(output: unknown): boolean {
+  if (output === HELD_TOOL_RESULT) return true;
+  return (
+    typeof output === "object" &&
+    output !== null &&
+    (output as { status?: unknown }).status === "denied"
+  );
+}
+
+/**
+ * JSON with object keys sorted, so key order never defeats deep equality.
+ * NaN, Infinity and -0 serialize as `JSON.stringify` does (null, null and 0);
+ * that is acceptable because tool inputs are parsed JSON.
+ *
+ * @internal Exported for tests.
+ */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "undefined";
+}
+
+/** Resolves after pending I/O callbacks, letting sibling calls start first. */
+function afterSiblingCallsStart(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+/**
+ * Wrap a RESOLVE executor so a REPEAT_SAFE_TOOLS call deep-equal to an
+ * earlier one in the same RESOLVE returns that call's result with a note,
+ * without executing (no dispatch, no ledger row). Any call to a tool outside
+ * the allowlist may change state, so it clears what was remembered both when
+ * it starts and when it settles. Calls in one step run concurrently: while a
+ * state-changing call is in flight, a lookup runs normally and is not
+ * remembered (its read may land either side of the change), and a lookup
+ * that was in flight when the change started is dropped too. A lookup yields
+ * once before deciding, so a state-changing call issued alongside it in the
+ * same step is already counted. A failed, denied or held earlier call is
+ * never reused: the repeat runs normally (dispatchSharedTool turns a handler
+ * or gate failure into a `{ status: "denied" }` result, which may not hold a
+ * step later).
+ */
+function withRepeatCallGuard(
+  inner: HostGMTurnToolExecutor | undefined,
+  currentStep: () => number
+): HostGMTurnToolExecutor {
+  const seen = new Map<string, { step: number; output: Promise<unknown> }>();
+  let writesInFlight = 0;
+  // Bumps whenever a state-changing call starts or settles.
+  let epoch = 0;
+  const invalidate = () => {
+    epoch += 1;
+    seen.clear();
+  };
+  return async (call) => {
+    const run = () => (inner ? inner(call) : call.execute());
+    if (!REPEAT_SAFE_TOOLS.has(call.tool.name)) {
+      invalidate();
+      writesInFlight += 1;
+      try {
+        return await run();
+      } finally {
+        writesInFlight -= 1;
+        invalidate();
+      }
+    }
+    await afterSiblingCallsStart();
+    if (writesInFlight > 0) return run();
+    const key = `${call.tool.name}:${canonicalJson(call.input)}`;
+    const earlier = seen.get(key);
+    if (earlier) {
+      const lookupEpoch = epoch;
+      const reused = await earlier.output.then(
+        (output) => (isUnreusableResult(output) ? undefined : { output }),
+        () => undefined
+      );
+      if (reused && epoch === lookupEpoch) {
+        call.annotateSpan?.({ "gm.repeat_call": true });
+        const note = repeatCallNote(earlier.step);
+        return typeof reused.output === "string"
+          ? `${note}\n\n${reused.output}`
+          : { note, result: reused.output };
+      }
+      if (writesInFlight > 0) return run();
+    }
+    const entry = { step: currentStep(), output: run() };
+    const entryEpoch = epoch;
+    seen.set(key, entry);
+    entry.output.then(
+      (output) => {
+        const stale = isUnreusableResult(output) || epoch !== entryEpoch;
+        if (stale && seen.get(key) === entry) seen.delete(key);
+      },
+      () => {
+        if (seen.get(key) === entry) seen.delete(key);
+      }
+    );
+    return entry.output;
+  };
+}
+
 /**
  * NARRATE's closing instruction, appended after the RESOLVE transcript. The
  * prose rules live here, not in the RESOLVE system prompt: RESOLVE is asked
@@ -157,6 +452,23 @@ export interface ApiSdkGMTurnModels {
   narrate: LanguageModel;
 }
 
+export interface ApiSdkGMTurnPortOptions {
+  /** Provider retry policy for RESOLVE and NARRATE; {@link GM_PROVIDER_RETRY} by default. */
+  retryPolicy?: ProviderRetryPolicy;
+}
+
+/**
+ * Record a fired retry on a phase span (#1291 E3): `gm.retry_count` is the
+ * retries so far, `gm.retry_reason` the latest one's cause.
+ */
+function recordRetry(span: ReturnType<typeof startChildSpan>, info: ProviderRetryInfo): void {
+  span.setAttribute("gm.retry_count", info.retryCount);
+  span.setAttribute("gm.retry_reason", info.reason);
+  console.warn(
+    `[api-sdk-turn] provider error (${info.reason}); retry ${info.retryCount} in ${info.delayMs}ms`
+  );
+}
+
 /**
  * Bind the currently selected API models to the provider-neutral turn port.
  * Selection remains deliberately fixed to this adapter in frame/executor.ts;
@@ -175,7 +487,11 @@ export interface ApiSdkGMTurnModels {
  *   records the turn (next actions, pacing, notes, time); its text is
  *   discarded. Its failure never fails the turn.
  */
-export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPort {
+export function createApiSdkGMTurnPort(
+  models: ApiSdkGMTurnModels,
+  options: ApiSdkGMTurnPortOptions = {}
+): HostGMTurnPort {
+  const retryPolicy = options.retryPolicy ?? GM_PROVIDER_RETRY;
   return {
     transport: "api-sdk",
     async run(request: HostGMTurnRequest): Promise<HostGMTurnResult> {
@@ -223,7 +539,11 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
             return (await decided) === "held" ? HELD_TOOL_RESULT : run();
           }
         : request.executeTool;
-      const tools = toAISDKTools(request.tools, request.toolContext, resolveExecutor, {
+      // Repeated read-only lookups (#1291 E2): the 1-based RESOLVE step a
+      // call runs in, set by prepareStep before that step's model call.
+      let resolveStepNumber = 1;
+      const guardedExecutor = withRepeatCallGuard(resolveExecutor, () => resolveStepNumber);
+      const tools = toAISDKTools(request.tools, request.toolContext, guardedExecutor, {
         name: "frame:tool",
         phase: "RESOLVE",
       });
@@ -238,34 +558,63 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
         turn: request.turn,
       };
 
+      // Prompt-cache usage for this turn's RESOLVE steps and NARRATE call
+      // (#1291 S1). Every RESOLVE request carries the stable system block's
+      // breakpoint, so a step that reads nothing from cache is a miss.
+      const cacheTally = createCacheTally();
+      const resolveCacheMarked = system.some(
+        (block) => block.providerOptions?.anthropic?.cacheControl !== undefined
+      );
+
       // ── RESOLVE ──────────────────────────────────────────────────────
       const resolveSpan = startChildSpan("frame:resolve", { "frame.phase": "RESOLVE" });
+      // GM_PROVIDER_RETRY (#1291 E3) at each step's model call: a step that
+      // fails before its first output part is re-requested on its own. The
+      // earlier steps' tools already ran and are in its messages, so nothing
+      // is replayed; a step that has streamed output is never retried.
+      // `gm.retry_count` on frame:resolve counts retries across all steps.
+      let resolveRetries = 0;
+      const resolveModel = withStepProviderRetry(models.resolve, {
+        policy: retryPolicy,
+        onRetry: (info) => {
+          resolveRetries += 1;
+          recordRetry(resolveSpan, { ...info, retryCount: resolveRetries });
+        },
+      });
       const result = streamText({
-        model: models.resolve,
+        model: resolveModel,
         system,
         messages,
         tools,
         // A held call ends RESOLVE after its step: nothing past it may run
         // before the player confirms.
         stopWhen: [stepCountIs(request.stepCap), () => held !== undefined],
-        prepareStep: async ({ messages: stepMessages }) => ({
-          // The provider sees only the host-selected subset for this step.
-          // De-duplicate and intersect defensively so a faulty resolver cannot
-          // expand the fixed turn-level allowlist.
-          activeTools: [
-            ...new Set(
-              (await request.resolveActiveToolNames()).filter((name) => allowedToolNames.has(name))
-            ),
-          ],
-          // Cache breakpoint on the step's last message. On step 1 it marks
-          // the current input; on later steps it walks forward over the
-          // accumulated tool transcript, so each step reads the previous
-          // ones from cache. Exactly one message breakpoint plus the stable
-          // system block = two per request, under Anthropic's max of four.
-          messages: withTrailingCacheBreakpoint(stepMessages),
-        }),
+        prepareStep: async ({ messages: stepMessages, stepNumber }) => {
+          resolveStepNumber = stepNumber + 1;
+          return {
+            // The provider sees only the host-selected subset for this step.
+            // De-duplicate and intersect defensively so a faulty resolver cannot
+            // expand the fixed turn-level allowlist.
+            activeTools: [
+              ...new Set(
+                (await request.resolveActiveToolNames()).filter((name) =>
+                  allowedToolNames.has(name)
+                )
+              ),
+            ],
+            // Cache breakpoint on the step's last message. On step 1 it marks
+            // the current input; on later steps it walks forward over the
+            // accumulated tool transcript, so each step reads the previous
+            // ones from cache. Exactly one message breakpoint plus the stable
+            // system block = two per request, under Anthropic's max of four.
+            messages: withTrailingCacheBreakpoint(stepMessages),
+          };
+        },
         experimental_transform: channelMarkerTransform(),
         abortSignal: request.signal,
+        // The AI SDK's own retries are off: GM_PROVIDER_RETRY, on each
+        // step's call via resolveModel, is the only retry layer.
+        maxRetries: 0,
         ...getTelemetryConfig("frame-turn", telemetryMetadata),
       });
 
@@ -317,6 +666,15 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
               stepToolNames.push(part.toolName);
             } else if (part.type === "finish-step") {
               stepFinishReason = part.finishReason;
+              if (stepSpan) {
+                cacheTally.resolveStep(
+                  stepSpan,
+                  stepIndex,
+                  part.response.modelId,
+                  readCacheUsage(part.usage, part.providerMetadata),
+                  resolveCacheMarked
+                );
+              }
               closeStepSpan("ok");
             } else if (part.type === "error") {
               streamError = part.error;
@@ -368,6 +726,8 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
         signal: request.signal,
         stream: request.stream,
         telemetryMetadata,
+        cacheTally,
+        retryPolicy,
       });
       const narration = narrated.narration;
       finishReason = narrated.finishReason;
@@ -403,6 +763,8 @@ export function createApiSdkGMTurnPort(models: ApiSdkGMTurnModels): HostGMTurnPo
         signal: request.signal,
         stream: request.stream,
         telemetryMetadata: { sessionId: request.toolContext.sessionId, turn: request.turn },
+        cacheTally: createCacheTally(),
+        retryPolicy,
       });
     },
 
@@ -557,6 +919,9 @@ async function narrateOver(
     signal?: AbortSignal;
     stream: HostGMTurnStreamSink;
     telemetryMetadata: { sessionId?: string; turn?: number };
+    /** Records the call's prompt-cache usage on frame:narrate (#1291 S1). */
+    cacheTally: CacheTally;
+    retryPolicy: ProviderRetryPolicy;
   }
 ): Promise<HostGMNarrateResult> {
   let visibleStreamed = false;
@@ -581,33 +946,51 @@ async function narrateOver(
       ...input.messages,
       { role: "user", content: NARRATE_PROMPT },
     ];
-    const followup = streamText({
-      model,
-      experimental_transform: channelMarkerTransform(),
-      system: input.system,
-      // The breakpoint walks onto the NARRATE prompt, the same way it
-      // walks forward over RESOLVE's steps (still two markers total).
-      // Caveat: Anthropic caches tools → system → messages, and NARRATE
-      // advertises no tools, so its prefix cannot match RESOLVE's tool
-      // block; the marker caches NARRATE's own prefix for a retry.
-      messages: withTrailingCacheBreakpoint(followupMessages),
-      ...(input.tools ? { tools: input.tools, activeTools: [] } : {}),
-      toolChoice: "none",
-      abortSignal: input.signal,
-      ...getTelemetryConfig("frame-narrate", input.telemetryMetadata),
+    // Retried under GM_PROVIDER_RETRY (#1291 E3) only before any output
+    // has streamed: partial prose the player saw is never replayed.
+    const attemptNarrate = async (attempt: ProviderRetryAttempt) => {
+      const followup = streamText({
+        model,
+        experimental_transform: channelMarkerTransform(),
+        system: input.system,
+        // The breakpoint walks onto the NARRATE prompt, the same way it
+        // walks forward over RESOLVE's steps (still two markers total).
+        // Caveat: Anthropic caches tools → system → messages, and NARRATE
+        // advertises no tools, so its prefix cannot match RESOLVE's tool
+        // block; the marker caches NARRATE's own prefix for a retry.
+        messages: withTrailingCacheBreakpoint(followupMessages),
+        ...(input.tools ? { tools: input.tools, activeTools: [] } : {}),
+        toolChoice: "none",
+        abortSignal: input.signal,
+        // The AI SDK's own retries are off: GM_PROVIDER_RETRY is the only layer.
+        maxRetries: 0,
+        ...getTelemetryConfig("frame-narrate", input.telemetryMetadata),
+      });
+      let followupError: unknown;
+      for await (const part of followup.fullStream) {
+        if (isOutputPart(part.type)) attempt.markStreamed();
+        if (part.type === "text-delta") emitNarration(part.text);
+        else if (part.type === "finish-step") {
+          input.cacheTally.narrate(narrateSpan, readCacheUsage(part.usage, part.providerMetadata));
+        } else if (part.type === "error") followupError = part.error;
+      }
+      if (followupError !== undefined) throw toStreamError(followupError);
+      input.signal?.throwIfAborted();
+      return {
+        text: (await followup.text).trim(),
+        // The turn's finish reason is NARRATE's: a NARRATE cut off at the
+        // token limit reports "length". `outcome` still records a RESOLVE
+        // that hit the step cap.
+        finishReason: await followup.finishReason,
+      };
+    };
+    const narrated = await withProviderRetry(attemptNarrate, {
+      policy: input.retryPolicy,
+      signal: input.signal,
+      onRetry: (info) => recordRetry(narrateSpan, info),
     });
-    let followupError: unknown;
-    for await (const part of followup.fullStream) {
-      if (part.type === "text-delta") emitNarration(part.text);
-      else if (part.type === "error") followupError = part.error;
-    }
-    if (followupError !== undefined) throw toStreamError(followupError);
-    input.signal?.throwIfAborted();
-    narration = (await followup.text).trim();
-    // The turn's finish reason is NARRATE's: a NARRATE cut off at the
-    // token limit reports "length". `outcome` still records a RESOLVE
-    // that hit the step cap.
-    finishReason = await followup.finishReason;
+    narration = narrated.text;
+    finishReason = narrated.finishReason;
     narrateSpan.setAttribute("frame.finish_reason", finishReason);
     endChildSpan(narrateSpan, "ok");
   } catch (err) {

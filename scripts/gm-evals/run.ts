@@ -59,6 +59,7 @@ import { getDb, getSessionState, SqliteSessionManager, type Database } from "@my
 import {
   DEFAULT_INPUTS,
   NARRATION_DELTA_EVENT,
+  SOCKET_WARNING_PREFIX,
   getFrame,
   realTransport,
   runTurns,
@@ -343,6 +344,29 @@ export function pausedAtOf(
 
 // ─── One run ────────────────────────────────────────────────────────
 
+/**
+ * The graded turn's `emitWarning`. Narration timing — and so every
+ * `calledBefore(..., narration)` check — comes from the live socket, so a
+ * socket that fails to connect or drops during the graded turn is kept as
+ * the run's failure instead of reading as "narration never happened".
+ * Other driver warnings are only printed.
+ */
+export class GradedTurnWarnings {
+  private socket: string | null = null;
+
+  constructor(private readonly print: (message: string) => void = console.warn) {}
+
+  readonly emitWarning = (message: string): void => {
+    if (message.startsWith(SOCKET_WARNING_PREFIX)) this.socket ??= message;
+    this.print(`${TAG} warning: ${message}`);
+  };
+
+  /** The first live-socket failure seen, or null when the socket held. */
+  get socketFailure(): string | null {
+    return this.socket;
+  }
+}
+
 export type RunOutcome =
   | { kind: "graded"; sessionId: string; result: CaseRunResult }
   | {
@@ -477,6 +501,7 @@ export async function playRun(ctx: RunContext, evalCase: GmEvalCase): Promise<Ru
 
     const stateBefore = readState(ctx.db, setup.sessionId);
     ctx.recorder.reset();
+    const warnings = new GradedTurnWarnings();
     const graded = await runTurns(ctx.t, {
       ...loop,
       turns: 1,
@@ -484,9 +509,13 @@ export async function playRun(ctx: RunContext, evalCase: GmEvalCase): Promise<Ru
       stakesConfirm: evalCase.stakesConfirm,
       actionId,
       decide: evalCase.decide,
+      emitWarning: warnings.emitWarning,
     });
     const gradedFailed = failedTurn(graded);
     if (gradedFailed !== null) throw new RunError("graded", turnError(gradedFailed));
+    if (warnings.socketFailure !== null) {
+      throw new RunError("graded", warnings.socketFailure);
+    }
     const decisionFailed = graded.decisions.find((d) => d.outcome !== "ok");
     if (decisionFailed !== undefined) {
       throw new RunError(

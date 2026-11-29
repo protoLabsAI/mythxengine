@@ -23,6 +23,7 @@ import {
   buildEvents,
   exitCodeFor,
   formatTable,
+  GradedTurnWarnings,
   parseRunCli,
   pausedAtOf,
   sumTokens,
@@ -31,6 +32,7 @@ import {
   type LedgerToolRow,
   type RunOutcome,
 } from "../run";
+import { runTurns, type DriverTransport, type OpenSocket } from "../../frame-turn-driver";
 
 const PLAYER = "pc-1";
 
@@ -511,5 +513,63 @@ describe("harness pieces", () => {
         {},
       ])
     ).toEqual({ input: 112, output: 24, generations: 4 });
+  });
+});
+
+describe("graded-turn socket failures", () => {
+  /** A transport whose frame read fails, so runTurns stops right after opening the socket. */
+  function transport(openSocket: OpenSocket): DriverTransport {
+    return {
+      fetch: (async () => {
+        throw new Error("no server");
+      }) as typeof fetch,
+      randomUUID: () => "uuid-1",
+      now: () => 0,
+      sleep: async () => {},
+      openSocket,
+    };
+  }
+
+  async function play(
+    openSocket: OpenSocket
+  ): Promise<{ warnings: GradedTurnWarnings; printed: string[] }> {
+    const printed: string[] = [];
+    const warnings = new GradedTurnWarnings((m) => printed.push(m));
+    await runTurns(transport(openSocket), {
+      baseUrl: "http://localhost:3000",
+      sessionId: "s1",
+      cookie: null,
+      turns: 1,
+      inputs: ["look around"],
+      emitWarning: warnings.emitWarning,
+    }).catch(() => {});
+    return { warnings, printed };
+  }
+
+  it("keeps a socket that never connects as the run's failure", async () => {
+    const { warnings, printed } = await play(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    expect(warnings.socketFailure).toMatch(/did not connect \(ECONNREFUSED\)/);
+    expect(printed).toHaveLength(1);
+  });
+
+  it("keeps a socket that drops mid-turn as the run's failure", async () => {
+    const { warnings } = await play(async (_url, init) => {
+      init.onDisconnect();
+      return { close: () => {} };
+    });
+    expect(warnings.socketFailure).toMatch(/disconnected/);
+  });
+
+  it("a socket that holds is no failure, and other warnings are only printed", async () => {
+    const printed: string[] = [];
+    const warnings = new GradedTurnWarnings((m) => printed.push(m));
+    warnings.emitWarning("turn 1 still awaits a decision after 4 answers — stopping");
+    expect(warnings.socketFailure).toBeNull();
+    expect(printed).toHaveLength(1);
+    const held = await play(async () => ({ close: () => {} }));
+    expect(held.warnings.socketFailure).toBeNull();
+    expect(held.printed).toEqual([]);
   });
 });

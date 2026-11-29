@@ -48,6 +48,18 @@ lost during reconnection. It does not invent a stored success or claim to cancel
 a provider job; a later projection can use art that reached world media. Browser
 suspension can delay a timer until the page resumes.
 
+## Image beats (#1291)
+
+A turn's `show_picture` adds an image beat with id `<frame id>-picture`. Its
+picture settles under that id: the same FRAME_IMAGE_READY /
+FRAME_IMAGE_UNAVAILABLE events, written onto the stored beat (in `turnBeats`
+or a paused turn's `pendingTurn.beats`) and read back as none by
+`withoutPendingArt`. The beat's scene slot is the turn's scene, so it settles
+with the narration beat's id (`<frame id>`), never with the picture's. The
+page waits on the two ids separately, each with its own deadline. A decision
+answered on a paused turn keeps a picture that settled while its tool ran;
+the answer's write never puts `pending` back.
+
 ## Validation
 
 Focused tests use isolated SQLite and a fake generator; no image provider is

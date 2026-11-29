@@ -9,8 +9,8 @@
  * in-panel set piece on the live beat: the row slides in, shows its name,
  * then its doom line, fills its segments one at a time inside a `--warning`
  * pixel border, and settles. No modal, no "revealed" chip. With reduced
- * motion, or when the frame is shown without its live beat (history paging,
- * a read-only past turn), the row renders settled at once. Narration never
+ * motion, or when the frame is shown without its live beat
+ * (`animateReveal` false), the row renders settled at once. Narration never
  * waits on it — the reveal runs on its own timers inside this panel.
  *
  * A visible clock that ticked this beat (`tickedClockIds`, from the focused
@@ -61,10 +61,10 @@ export function revealDuration(filled: number): number {
   );
 }
 
-type RevealPhase = "slide" | "name" | "doom" | "fill" | "settled";
+export type RevealPhase = "slide" | "name" | "doom" | "fill" | "settled";
 
 const PHASE_ORDER: RevealPhase[] = ["slide", "name", "doom", "fill", "settled"];
-const reached = (phase: RevealPhase, step: RevealPhase) =>
+export const reached = (phase: RevealPhase, step: RevealPhase) =>
   PHASE_ORDER.indexOf(phase) >= PHASE_ORDER.indexOf(step);
 
 /** The critical row's marker: the clock has landed, or one stage remains. */
@@ -84,7 +84,7 @@ export function tickDuration(): number {
   return REVEAL_TIMING.segment + REVEAL_TIMING.settle;
 }
 
-type RevealMode = "reveal" | "tick";
+export type RevealMode = "reveal" | "tick";
 
 /**
  * Drive one row through its reveal. `live` is decided once, at mount: a row
@@ -94,8 +94,11 @@ type RevealMode = "reveal" | "tick";
  * `mode: "tick"` is the short variant for a clock that advanced this beat:
  * it opens on the fill phase showing the previous count (`filled - 1`), adds
  * the new segment after one segment step, then holds and settles.
+ *
+ * Shared with SceneHud's clocks plate (#1291), so the panel and the HUD stage
+ * the same set piece on the same timings.
  */
-function useRevealPhase(filled: number, live: boolean, mode: RevealMode = "reveal") {
+export function useRevealPhase(filled: number, live: boolean, mode: RevealMode = "reveal") {
   const startShown = mode === "tick" ? Math.max(0, filled - 1) : 0;
   const startPhase: RevealPhase = mode === "tick" ? "fill" : "slide";
   const [running, setRunning] = React.useState(live);
@@ -409,8 +412,8 @@ export function WorldPanel({
    */
   tickedClockIds?: string[];
   /**
-   * Stage the reveal set piece — true only on the live beat. History paging
-   * and read-only past turns pass false and the revealed rows show settled.
+   * Stage the reveal set piece — true only on the live beat. Pass false to
+   * show the revealed rows settled at once.
    */
   animateReveal?: boolean;
   className?: string;
@@ -419,7 +422,7 @@ export function WorldPanel({
   const animate = animateReveal && !reduceMotion;
   const revealed = new Set(revealedClockIds);
   const ticked = new Set(tickedClockIds);
-  // Survives frame changes within this panel, so paging back to the live
+  // Survives frame changes within this panel, so a re-render of the live
   // frame does not replay a reveal the player already watched.
   const played = React.useRef(new Set<string>()).current;
 

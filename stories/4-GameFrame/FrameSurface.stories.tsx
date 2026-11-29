@@ -1,31 +1,29 @@
 /**
- * Stories for the frame loop's play surface
- * (apps/web/src/components/frame) — layout **A (Crawler)**.
+ * Stories for the frame loop's play surface (apps/web/src/components/frame):
+ * the scene over the chat log (#1291 M1.3), the layout the PlayScreenChat
+ * comp proves.
  *
- * The June 2026 pick was C (Terminal), on the stated grounds that it
- * handled the 4:3 window best. That constraint did not exist:
- * `tauri.conf.json` opens at 1024×768 with a 960×720 floor and `/frame`
- * renders into a fixed 1024×768 box, so `frame-loop-design.md`'s
- * "degrade to 800×600" was unreachable — and C was the most
- * transcript-like of the three layouts, which is the shape the product
- * has been trying to escape since February. A is now the surface; the
- * Terminal component and its A/B comps are deleted (greenfield rule —
- * git history has them). See handoffs/036-feb-vision-restoration.md.
+ *   - the scene band — 40% of the height, max 360px, art cover-cropped from
+ *     the centre — always holds its space; pending and failed art show the
+ *     same quiet placeholder (it pulses only while pending);
+ *   - with no art configured, the band collapses to a ~40px plate row;
+ *   - SceneHud is the only thing on the art (KJ: "keep the HUD minimal and
+ *     clean") — no turn counter, no paging arrows;
+ *   - TurnLog below, fed by `toLogBlocks(frames, { pendingPlayerLine })`;
+ *   - the action bar (suggestions + parser input) at the bottom.
  *
- * Fixtures are real GameFrame envelopes; selection state lives here the
- * way the live page owns it.
+ * The Party/World side column and the docked RollStrip are gone: the party
+ * strip and clocks live on the HUD, the roll is an outcome card in the log.
+ *
+ * Fixtures are real GameFrame envelopes; selection state lives here the way
+ * the live page owns it.
  */
 
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { expect, within } from "storybook/test";
 import type { FrameResolution, GameFrame } from "@mythxengine/types";
-import {
-  DecisionPanel,
-  FrameSurface,
-  RollStrip,
-  type BeatDecisionChoice,
-} from "../../apps/web/src/components/frame";
+import { DecisionPanel, FrameSurface, OutcomeCard } from "../../apps/web/src/components/frame";
 import {
   ALL_FRAMES,
   AWAITING_PUSH,
@@ -40,57 +38,76 @@ import {
   PENDING_IMAGE_FRAME,
   REST_FRAME,
   SHOP_FRAME,
-  STACKED_TURN_CHOICES,
   STREAMING_TEXT,
   STREAMING_TURN_BEATS,
 } from "./fixtures";
 
-/** No scene art at all — a pack without art, or a generation that failed. */
-const NO_ART_FRAME: GameFrame = {
+/** The smallest window the shipped app can hand the surface (tauri.conf.json min size). */
+const SCREEN_WIDTH = 960;
+const SCREEN_HEIGHT = 720;
+
+/** Art that was coming and settled to none — a failed generation. */
+const FAILED_ART_FRAME: GameFrame = {
   ...EXPLORATION_FRAME,
+  id: "frame-12-failed",
   image: { url: null, status: "none" },
 };
 
-/** Turn nav is page-owned state; stories drive it so the controls are exercised. */
-function useTurnNav(current: number, total: number) {
-  const [turn, setTurn] = React.useState(current);
-  return {
-    current: turn,
-    total,
-    canPrev: turn > 1,
-    canNext: turn < total,
-    onPrev: () => setTurn((t) => Math.max(1, t - 1)),
-    onNext: () => setTurn((t) => Math.min(total, t + 1)),
-  };
+/** Two earlier turns, so every story's log has history above the live turn. */
+function historyFor(frame: GameFrame): GameFrame[] {
+  return [
+    {
+      ...EXPLORATION_FRAME,
+      id: `history-${frame.turn - 2}`,
+      turn: frame.turn - 2,
+      playerInput: "Follow the bell down the stair",
+      narration:
+        "The stair ends at a flooded landing. Black water laps at the third step, and somewhere below a bell tolls — slow, patient, wrong.",
+    },
+    {
+      ...EXPLORATION_FRAME,
+      id: `history-${frame.turn - 1}`,
+      turn: frame.turn - 1,
+      playerInput: "Kez checks the grate for tracks",
+      narration:
+        "Fresh scratches ring the lock, and a smear of tallow on the bars. Someone came through here tonight with a candle and a key they didn't trust.",
+    },
+  ];
 }
 
 function Harness({
   frame,
-  width = 1024,
-  height = 768,
-  withNav = false,
+  width = SCREEN_WIDTH,
+  height = SCREEN_HEIGHT,
   beats,
-  beatChoices,
   streamingText,
+  pendingPlayerLine,
+  artConfigured,
   decision,
 }: {
   frame: GameFrame;
   width?: number;
   height?: number;
-  withNav?: boolean;
   beats?: GameFrame[];
-  beatChoices?: Record<string, BeatDecisionChoice>;
   streamingText?: string;
+  pendingPlayerLine?: string;
+  artConfigured?: boolean;
   decision?: React.ReactNode;
 }) {
   const [targetEnemyId, setTargetEnemyId] = React.useState<string | null>(null);
   const [selectedChoiceId, setSelectedChoiceId] = React.useState<string | null>(null);
-  const turnNav = useTurnNav(frame.turn, frame.turn + 3);
+  const frames = React.useMemo(
+    () => [...historyFor(frame), ...(beats && beats.length > 0 ? beats : [frame])],
+    [frame, beats]
+  );
 
   return (
     <div style={{ width, height }} className="border border-[var(--foreground-muted)]/30">
       <FrameSurface
         frame={frame}
+        frames={frames}
+        beats={beats}
+        artConfigured={artConfigured}
         targetEnemyId={targetEnemyId}
         selectedChoiceId={selectedChoiceId}
         onTargetEnemy={setTargetEnemyId}
@@ -98,11 +115,9 @@ function Harness({
         onSelectShopItem={setSelectedChoiceId}
         onSelectRestOption={setSelectedChoiceId}
         onSubmit={(s) => console.log("[story] submit", s)}
-        turnNav={withNav ? turnNav : undefined}
         instantNarration
-        beats={beats}
-        beatChoices={beatChoices}
         streamingText={streamingText}
+        pendingPlayerLine={pendingPlayerLine}
         busy={streamingText !== undefined}
         decision={decision}
       />
@@ -125,73 +140,89 @@ const meta: Meta<typeof Harness> = {
 export default meta;
 type Story = StoryObj<typeof Harness>;
 
-// ------------------------------------------------ scene types at 1024×768
+/** The layout every scene shares: band + HUD, log, input — and nothing else. */
+async function expectSceneOverChat(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const band = canvasElement.querySelector('[data-band="scene"]');
+  await expect(band).not.toBeNull();
+  await expect(within(band as HTMLElement).getByTestId("scene-hud")).toBeInTheDocument();
+  await expect(canvas.getByRole("log", { name: "Story so far" })).toBeInTheDocument();
+  await expect(canvas.queryByRole("complementary")).not.toBeInTheDocument();
+  await expect(canvas.queryByRole("button", { name: "Previous turn" })).not.toBeInTheDocument();
+  await expect(canvas.queryByText(/TURN \d+/)).not.toBeInTheDocument();
+}
 
-export const Exploration: Story = { args: { frame: EXPLORATION_FRAME } };
+// --------------------------------------------- scene types at the floor
+
+export const Exploration: Story = {
+  args: { frame: EXPLORATION_FRAME },
+  play: async ({ canvasElement }) => expectSceneOverChat(canvasElement),
+};
 
 export const Combat: Story = {
-  name: "Combat (band pinned under the tableau)",
+  name: "Combat (targeting pinned above the input)",
   args: { frame: COMBAT_FRAME },
   parameters: {
     docs: {
       description: {
         story:
-          "The combat band sits outside the narration scroll, directly under the encounter " +
-          "tableau — targeting has to stay reachable while you read. Dialogue, shop and rest " +
-          "bands follow their prose inside the scroll instead, because those choices only " +
-          "make sense after the line lands.",
+          "The combat band sits outside the log, directly above the input — targeting has to " +
+          "stay reachable while you read. Dialogue, shop and rest are cards in the log " +
+          "instead (#1291 M2.2).",
       },
     },
   },
+  play: async ({ canvasElement }) => expectSceneOverChat(canvasElement),
 };
 
 export const Dialogue: Story = { args: { frame: DIALOGUE_FRAME } };
 export const Shop: Story = { args: { frame: SHOP_FRAME } };
 export const Rest: Story = { args: { frame: REST_FRAME } };
 
-export const TurnHistory: Story = {
-  name: "Turn history (nav overlays the art)",
-  args: { frame: EXPLORATION_FRAME, withNav: true },
+export const DesktopWindow: Story = {
+  name: "Default window (1024×768)",
+  args: { frame: EXPLORATION_FRAME, width: 1024, height: 768 },
 };
 
-// ---------------------------------------------------------- degrade paths
+// ---------------------------------------------------------- art states
 
 export const ImagePending: Story = {
-  name: "Image pending (frame never waits on art)",
+  name: "Image pending (band holds its space, narration never waits)",
   args: { frame: PENDING_IMAGE_FRAME },
-};
-
-export const NoArt: Story = {
-  name: "No art at all (viewport collapses)",
-  args: { frame: NO_ART_FRAME },
-  parameters: {
-    docs: {
-      description: {
-        story:
-          '`image.status: "none"` drops the viewport entirely and narration takes the height. ' +
-          "The location, time and turn controls normally drawn on the art move into the " +
-          "narration panel rather than vanishing with it. This is the fallback that makes an " +
-          "image-forward layout safe to ship: a pack with no art, or a generation that failed, " +
-          "degrades to a text-first screen instead of leaving a hole.",
-      },
-    },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-art="pending"]')).not.toBeNull();
   },
 };
 
-export const FloorSize: Story = {
-  name: "Smallest real window (960×720)",
-  args: { frame: COMBAT_FRAME, width: 960, height: 720 },
+export const ImageFailed: Story = {
+  name: "Image failed (still placeholder, never an error)",
+  args: { frame: FAILED_ART_FRAME, artConfigured: true },
+  play: async ({ canvasElement }) => {
+    const placeholder = canvasElement.querySelector('[data-art="failed"]') as HTMLElement;
+    await expect(placeholder).not.toBeNull();
+    await expect(placeholder.dataset.pulse).toBe("false");
+    await expect(within(canvasElement).queryByRole("alert")).not.toBeInTheDocument();
+  },
+};
+
+export const NoArtConfigured: Story = {
+  name: "No art configured (the band collapses to a plate row)",
+  args: { frame: FAILED_ART_FRAME, artConfigured: false },
   parameters: {
     docs: {
       description: {
         story:
-          "The smallest window the play surface can actually be handed, on the densest scene " +
-          "type. `tauri.conf.json` opens at 1024×768 and sets `minWidth: 960 / minHeight: 720`, " +
-          "and `/frame` renders into a fixed 1024×768 box clamped by the viewport — so nothing " +
-          "smaller is reachable in the shipped app. The scene viewport is the slot that yields " +
-          "when height gets tight; narration holds a floor of roughly three lines.",
+          "With no image generation configured there is nothing to wait for: the scene band " +
+          "shrinks to one ~40px row of the same HUD plates — location and time, the party " +
+          "strip, running clocks — and the log takes the height.",
       },
     },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-band="scene"]')).toBeNull();
+    const row = canvasElement.querySelector('[data-band="plates"]') as HTMLElement;
+    await expect(row).not.toBeNull();
+    await expect(row.getBoundingClientRect().height).toBeLessThanOrEqual(40);
   },
 };
 
@@ -205,11 +236,11 @@ const MULTI_BEAT_TURN: GameFrame[] = [
 ];
 
 export const MultiBeatTurn: Story = {
-  name: "Multi-beat turn (two outcomes, then prose, stacked)",
+  name: "Multi-beat turn (two outcome cards, then prose, in the log)",
   args: { frame: BEAT_NARRATION, beats: MULTI_BEAT_TURN },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getAllByRole("img", { name: /^d20 rolled/ })).toHaveLength(2);
+    const log = within(canvasElement).getByRole("log", { name: "Story so far" });
+    await expect(within(log).getAllByRole("img", { name: /^d20 rolled/ })).toHaveLength(2);
   },
 };
 
@@ -218,7 +249,15 @@ export const StreamingAfterBeats: Story = {
   args: {
     frame: BEAT_OUTCOME_GRATE,
     beats: STREAMING_TURN_BEATS,
-    beatChoices: STACKED_TURN_CHOICES,
+    streamingText: STREAMING_TEXT,
+  },
+};
+
+export const StreamingNextTurn: Story = {
+  name: "Streaming a new turn (the player's line opens it)",
+  args: {
+    frame: EXPLORATION_FRAME,
+    pendingPlayerLine: "Pry the grate open",
     streamingText: STREAMING_TEXT,
   },
 };
@@ -244,14 +283,15 @@ export const AwaitingPush: Story = {
   },
 };
 
-// ---------------------------------------------- RollStrip (inline roll card)
+// ---------------------------------------------- OutcomeCard (the roll in the log)
 
 /**
- * RollStrip comps (KJ playtest 2026-11-29: the roll is a small card at the
- * BOTTOM of the turn's narration — die, trait, "needs N" and the tier, no
- * position/effect, no summary, no resist cost). Each story closes a stand-in
- * narration panel with the card at the 960px floor width, in deep-dungeon
- * and kingdom-quest.
+ * OutcomeCard comps (KJ playtest 2026-11-29: the roll is a small card under
+ * the turn's prose — die, trait, "needs N" and the tier, no position/effect,
+ * no summary, no resist cost). It was the RollStrip docked under the
+ * narration; in the chat-log screen it is TurnLog's outcome row. Each story
+ * closes a stand-in log turn with the card at the 960px floor width, in
+ * deep-dungeon and kingdom-quest.
  */
 const STRIP_SUCCESS: FrameResolution = {
   ...(BEAT_OUTCOME_LANTERN.resolution as FrameResolution),
@@ -286,7 +326,7 @@ const STRIP_NO_STAKES: FrameResolution = {
   effect: undefined,
 };
 
-function RollStripInline({ resolution }: { resolution: FrameResolution }) {
+function OutcomeCardInline({ resolution }: { resolution: FrameResolution }) {
   return (
     <div
       style={{ width: 960 }}
@@ -295,7 +335,7 @@ function RollStripInline({ resolution }: { resolution: FrameResolution }) {
       <p className="text-[13px] leading-relaxed text-[var(--foreground)]">
         Silt gives under your boots as you lean on the grate.
       </p>
-      <RollStrip resolution={resolution} animateRoll />
+      <OutcomeCard resolution={resolution} animateRoll />
     </div>
   );
 }
@@ -313,10 +353,10 @@ function stripStory(
   theme: "deep-dungeon" | "kingdom-quest"
 ): Story {
   return {
-    name: `RollStrip — ${c.name} (${theme})`,
+    name: `OutcomeCard — ${c.name} (${theme})`,
     args: { frame: EXPLORATION_FRAME },
     globals: { theme },
-    render: () => <RollStripInline resolution={c.resolution} />,
+    render: () => <OutcomeCardInline resolution={c.resolution} />,
     play: async ({ canvasElement }) => {
       const canvas = within(canvasElement);
       const card = canvas.getByRole("status");
@@ -331,14 +371,14 @@ function stripStory(
   };
 }
 
-export const RollStripSuccessDeepDungeon = stripStory(STRIP_CASES[0], "deep-dungeon");
-export const RollStripPartialDeepDungeon = stripStory(STRIP_CASES[1], "deep-dungeon");
-export const RollStripCritFailDeepDungeon = stripStory(STRIP_CASES[2], "deep-dungeon");
-export const RollStripLongLabelDeepDungeon = stripStory(STRIP_CASES[3], "deep-dungeon");
-export const RollStripNoStakesDeepDungeon = stripStory(STRIP_CASES[4], "deep-dungeon");
+export const OutcomeCardSuccessDeepDungeon = stripStory(STRIP_CASES[0], "deep-dungeon");
+export const OutcomeCardPartialDeepDungeon = stripStory(STRIP_CASES[1], "deep-dungeon");
+export const OutcomeCardCritFailDeepDungeon = stripStory(STRIP_CASES[2], "deep-dungeon");
+export const OutcomeCardLongLabelDeepDungeon = stripStory(STRIP_CASES[3], "deep-dungeon");
+export const OutcomeCardNoStakesDeepDungeon = stripStory(STRIP_CASES[4], "deep-dungeon");
 
-export const RollStripSuccessKingdomQuest = stripStory(STRIP_CASES[0], "kingdom-quest");
-export const RollStripPartialKingdomQuest = stripStory(STRIP_CASES[1], "kingdom-quest");
-export const RollStripCritFailKingdomQuest = stripStory(STRIP_CASES[2], "kingdom-quest");
-export const RollStripLongLabelKingdomQuest = stripStory(STRIP_CASES[3], "kingdom-quest");
-export const RollStripNoStakesKingdomQuest = stripStory(STRIP_CASES[4], "kingdom-quest");
+export const OutcomeCardSuccessKingdomQuest = stripStory(STRIP_CASES[0], "kingdom-quest");
+export const OutcomeCardPartialKingdomQuest = stripStory(STRIP_CASES[1], "kingdom-quest");
+export const OutcomeCardCritFailKingdomQuest = stripStory(STRIP_CASES[2], "kingdom-quest");
+export const OutcomeCardLongLabelKingdomQuest = stripStory(STRIP_CASES[3], "kingdom-quest");
+export const OutcomeCardNoStakesKingdomQuest = stripStory(STRIP_CASES[4], "kingdom-quest");

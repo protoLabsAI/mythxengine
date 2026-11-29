@@ -64,8 +64,14 @@ vi.mock("@mythxengine/agents", () => ({
   setSpanIO: vi.fn(),
   setTraceIO: vi.fn(),
 }));
-vi.mock("@/server/gm-turn/prompt-inputs", () => ({ buildGMTurnPromptInputs: async () => ({}) }));
-vi.mock("@/server/frames/scene-art", () => ({ requestSceneArt: vi.fn(), prefetchSceneArt: vi.fn() }));
+vi.mock("@/server/gm-turn/prompt-inputs", () => ({
+  buildGMTurnPromptInputs: async () => ({}),
+  formatTurnFacts: () => "",
+}));
+vi.mock("@/server/frames/scene-art", () => ({
+  requestSceneArt: vi.fn(),
+  prefetchSceneArt: vi.fn(),
+}));
 vi.mock("@/server/frames/schedule-memory", () => ({ scheduleFrameMemory: vi.fn() }));
 vi.mock("@/server/eventBus", async (original) => ({
   ...(await original<typeof import("@/server/eventBus")>()),
@@ -78,6 +84,7 @@ const { dispatchSharedTool } = await import("@/lib/guarded-tool-dispatch");
 const { runFrameTurn } = await import("@/server/frames/executor");
 const { createLedgerToolExecutor } = await import("@/server/frames/request-ledger");
 const { POST } = await import("../decision/route");
+const { POST: postTurn } = await import("../route");
 const { GET: getHistory } = await import("@/app/api/sessions/[sessionId]/frame/history/route");
 
 type StreamPart =
@@ -931,4 +938,54 @@ describe("POST /frame/turn/decision", () => {
     );
     expect(response.status).toBe(404);
   });
+});
+
+describe("early 400/404 responses are never cached (#1300)", () => {
+  const routes = [
+    {
+      name: "POST /frame/turn",
+      post: postTurn,
+      path: "frame/turn",
+      validBody: () => ({ requestId: randomUUID(), text: "look around", expectedTurn: 0 }),
+    },
+    {
+      name: "POST /frame/turn/decision",
+      post: POST,
+      path: "frame/turn/decision",
+      validBody: () => ({ requestId: randomUUID(), decisionId: "d", choice: "accept" }),
+    },
+  ];
+
+  async function send(
+    post: (typeof routes)[number]["post"],
+    path: string,
+    id: string,
+    body: unknown
+  ): Promise<Response> {
+    return post(
+      new Request(`http://localhost/api/sessions/${id}/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: await sessionCookie(id) },
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ sessionId: id }) }
+    );
+  }
+
+  it.each(routes)("$name: an invalid body is a no-store 400", async ({ post, path }) => {
+    const response = await send(post, path, sessionId, { requestId: "not-a-uuid" });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "Invalid request body" });
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+  });
+
+  it.each(routes)(
+    "$name: a missing session is a no-store 404",
+    async ({ post, path, validBody }) => {
+      const response = await send(post, path, "nope", validBody());
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({ error: "Session not found" });
+      expect(response.headers.get("Cache-Control")).toContain("no-store");
+    }
+  );
 });
