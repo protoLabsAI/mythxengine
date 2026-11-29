@@ -48,7 +48,13 @@ import { SCENE_ART_GENERATION_TIMEOUT_MS } from "@/lib/frame-art";
  *   overwrite one that has already settled.
  */
 
-import { generateSceneImageTool, type ToolContext } from "@mythxengine/tools";
+import {
+  generateItemArtTool,
+  generatePortraitTool,
+  generateSceneImageTool,
+  type ShowPictureKind,
+  type ToolContext,
+} from "@mythxengine/tools";
 import { resolveWorldImage } from "@mythxengine/worlds";
 import type { GameFrame } from "@mythxengine/types";
 import type { StoredTurnBeats } from "./turn-result";
@@ -409,10 +415,15 @@ async function generate(
   } catch (err) {
     console.error("[Frames] scene art generation failed", { sessionId, locationId }, err);
   }
+  recordProviderFailure(sessionId);
+  return { url: null, status: "none" };
+}
+
+/** Count one failed generation toward the session's cooldown. */
+function recordProviderFailure(sessionId: string): void {
   const failures = (providerFailures.get(sessionId)?.failures ?? 0) + 1;
   const expires = Date.now() + PROVIDER_RETRY_AFTER_MS;
   providerFailures.set(sessionId, { failures, until: failures >= 2 ? expires : 0, expires });
-  return { url: null, status: "none" };
 }
 
 /**
@@ -512,4 +523,159 @@ function announce(sessionId: string, frameId: string, image: SettledImage): void
       sessionId
     )
   );
+}
+
+// ============================================================================
+// Pictures — the image beat `show_picture` asks for (#1291)
+// ============================================================================
+
+/**
+ * Whether a `show_picture` call can get art right now: an image provider is
+ * configured and the session is not cooling down after failed generations.
+ * Without one the executor refuses the call and adds no beat, rather than
+ * committing a picture slot that can only ever settle `none`. Never throws.
+ */
+export function pictureArtAvailable(ctx: ToolContext, sessionId: string): boolean {
+  if (!ctx.imageGen) return false;
+  try {
+    const config = ctx.imageGen();
+    if (!config.imagesApi && !config.pixelgenUrl) return false;
+  } catch (err) {
+    console.warn("[Frames] image provider config unreadable; no picture", { sessionId }, err);
+    return false;
+  }
+  return !coolingDown(sessionId);
+}
+
+/** A picture generating for an image beat. */
+export interface PictureRequest {
+  /**
+   * Settle the picture once its beat is stored — committed in `turnBeats`
+   * or held in a paused turn's `pendingTurn.beats`: the outcome is written
+   * onto the stored beat, then announced by the beat's id. Generation is
+   * already running; this only decides when its outcome lands, for the
+   * same reason scene art waits for its frame (an outcome that arrives
+   * before the beat exists has nothing to resolve). Only the first of
+   * `settle`/`abandon` counts.
+   */
+  settle(beatId: string): void;
+  /** The beat was never stored (the turn failed or paused before the roll): drop the outcome. */
+  abandon(): void;
+}
+
+/**
+ * Start generating `show_picture`'s art now, detached. RESOLVE goes on and
+ * NARRATE streams without waiting on it; nothing it does can fail a turn,
+ * and every way of not getting art settles the slot `none`.
+ *
+ * A character or creature gets a portrait, an object item art — both built
+ * from the subject and the world's art style (the tools read the pack's
+ * aesthetic), saved to session media.
+ */
+export function requestPicture(
+  ctx: ToolContext,
+  opts: { sessionId: string; subject: string; kind: ShowPictureKind }
+): PictureRequest {
+  const { sessionId } = opts;
+  const outcome = generatePicture(ctx, opts);
+  let done = false;
+  return {
+    settle: (beatId) => {
+      if (done) return;
+      done = true;
+      void outcome.then((image) => resolvePicture(ctx, sessionId, beatId, image));
+    },
+    abandon: () => {
+      done = true;
+    },
+  };
+}
+
+/** One picture generation to its outcome. Never rejects. */
+async function generatePicture(
+  ctx: ToolContext,
+  opts: { sessionId: string; subject: string; kind: ShowPictureKind }
+): Promise<SettledImage> {
+  const { sessionId, subject, kind } = opts;
+  try {
+    const work: Promise<{ imageUrl?: string; message: string }> =
+      kind === "object"
+        ? generateItemArtTool.handler({ sessionId, name: subject }, ctx)
+        : generatePortraitTool.handler(
+            {
+              sessionId,
+              name: subject,
+              description: kind === "creature" ? "a creature" : "a character",
+            },
+            ctx
+          );
+    const result = await withTimeout(work, GENERATION_TIMEOUT_MS, "picture");
+    if (result.imageUrl) {
+      providerFailures.delete(sessionId);
+      return { url: result.imageUrl, status: "ready" };
+    }
+    console.warn("[Frames] picture produced no image", {
+      sessionId,
+      kind,
+      message: result.message,
+    });
+  } catch (err) {
+    console.error("[Frames] picture generation failed", { sessionId, kind }, err);
+  }
+  recordProviderFailure(sessionId);
+  return { url: null, status: "none" };
+}
+
+/** Store a picture's outcome on its beat, then tell the page. */
+async function resolvePicture(
+  ctx: ToolContext,
+  sessionId: string,
+  beatId: string,
+  image: SettledImage
+): Promise<void> {
+  try {
+    if (await storePictureOutcome(ctx, sessionId, beatId, image)) {
+      announce(sessionId, beatId, image);
+    }
+  } catch (err) {
+    console.error("[Frames] could not store picture outcome", { sessionId, beatId }, err);
+  }
+}
+
+/**
+ * Write `image` onto the image beat `beatId`'s picture, wherever the beat is
+ * stored — a committed turn's `turnBeats`, or a paused turn's
+ * `pendingTurn.beats` (a resume carries it into `turnBeats` from there) —
+ * and only while it is still `pending`. Compare-and-set like
+ * `storeOutcome`. Returns whether a pending picture was resolved.
+ */
+async function storePictureOutcome(
+  ctx: ToolContext,
+  sessionId: string,
+  beatId: string,
+  image: SettledImage
+): Promise<boolean> {
+  let resolved = false;
+  await ctx.sessions.mutate(sessionId, (session) => {
+    resolved = false;
+    const world = session.worldState ?? {};
+    const resolve = (beat: GameFrame): GameFrame => {
+      if (beat.id !== beatId || beat.picture?.image.status !== "pending") return beat;
+      resolved = true;
+      return { ...beat, picture: { ...beat.picture, image: { ...image } } };
+    };
+    if (world.turnBeats && typeof world.turnBeats === "object") {
+      world.turnBeats = Object.fromEntries(
+        Object.entries(world.turnBeats as StoredTurnBeats).map(([turn, beats]) => [
+          turn,
+          beats.map(resolve),
+        ])
+      );
+    }
+    if (world.pendingTurn) {
+      world.pendingTurn = { ...world.pendingTurn, beats: world.pendingTurn.beats.map(resolve) };
+    }
+    session.worldState = world;
+  });
+  return resolved;
 }

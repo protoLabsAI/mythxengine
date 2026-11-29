@@ -19,8 +19,13 @@
  */
 
 import { randomUUID } from "crypto";
-import { allSharedTools } from "@mythxengine/tools";
-import type { BrowseShopOutput, SetPartyLocationOutput } from "@mythxengine/tools";
+import { allSharedTools, showPictureTool } from "@mythxengine/tools";
+import type {
+  BrowseShopOutput,
+  SetPartyLocationOutput,
+  ShowPictureKind,
+  ShowPictureOutput,
+} from "@mythxengine/tools";
 import type { SessionWriteFence } from "@mythxengine/storage";
 import { buildSystemPromptParts } from "@mythxengine/agents/system-prompt";
 import {
@@ -86,7 +91,13 @@ import { awaitingFor, decisionKindOf } from "./decide";
 import { buildStakesAwaiting, rollActorOf, stakesGateOf, type StakesConfirmPolicy } from "./stakes";
 import { FRAME_REPLAY_WINDOW } from "./memory";
 import { projectGameFrame } from "./project";
-import { prefetchSceneArt, requestSceneArt } from "./scene-art";
+import {
+  pictureArtAvailable,
+  prefetchSceneArt,
+  requestPicture,
+  requestSceneArt,
+  type PictureRequest,
+} from "./scene-art";
 import type { FrameTurnResult, StoredTurnBeats } from "./turn-result";
 import {
   FrameStreamEventTypes,
@@ -554,6 +565,57 @@ export function turnBeatsOf(frame: GameFrame, resolutions: FrameResolution[]): G
     })
   );
   return [...outcomes, frame];
+}
+
+/** The tool the GM calls to put a picture on screen mid-turn (#1291). */
+const SHOW_PICTURE = showPictureTool.name;
+
+/** What `show_picture` answers when the executor refuses the call. */
+export interface ShowPictureRefusal {
+  accepted: false;
+  reason: string;
+}
+
+/** The turn's one accepted `show_picture`: what it shows, and its art in flight. */
+interface TurnPicture {
+  subject: string;
+  request: PictureRequest;
+}
+
+/** `show_picture`'s own output, when `output` is one. */
+function acceptedPictureOf(
+  output: unknown
+): { subject: string; kind: ShowPictureKind } | undefined {
+  const o = output as Partial<ShowPictureOutput> | null | undefined;
+  if (o?.accepted !== true || typeof o.subject !== "string" || !o.subject) return undefined;
+  if (o.kind !== "character" && o.kind !== "creature" && o.kind !== "object") return undefined;
+  return { subject: o.subject, kind: o.kind };
+}
+
+/**
+ * The image beat for the turn's picture: the turn's scene (like an outcome
+ * beat), no prose and no roll of its own, and the picture `pending` until
+ * its art settles.
+ */
+export function pictureBeatOf(frame: GameFrame, subject: string): GameFrame {
+  const { resolution: _resolution, awaiting: _awaiting, ...scene } = frame;
+  return {
+    ...scene,
+    id: `${frame.id}-picture`,
+    image: { ...frame.image },
+    narration: "",
+    beatKind: "image",
+    picture: { image: { url: null, status: "pending" }, subject },
+  };
+}
+
+/**
+ * `beats` with the image beat placed before the last beat — the beat that
+ * stands for the turn (the narration beat, or the paused decision) stays last.
+ */
+export function withPictureBeat(beats: GameFrame[], pictureBeat: GameFrame | null): GameFrame[] {
+  if (!pictureBeat) return beats;
+  return [...beats.slice(0, -1), pictureBeat, ...beats.slice(-1)];
 }
 
 /**
@@ -1174,14 +1236,25 @@ async function executeFrameTurn(
   // against the full `tools` map, not the per-step activeTools view). The union
   // never exposes world-gen, and tools the world can't use (stress spends, say)
   // are never registered, so they can never enter the active set.
-  const tools = getToolDefinitionsForPhases(allSharedTools, ["exploration", "combat"], fitd);
+  //
+  // `show_picture` (#1291) is RESOLVE's in every phase: registered here and
+  // advertised on every RESOLVE step, never offered to BOOKKEEP. The tool
+  // only records the GM's choice; `executeTool` below turns the turn's
+  // first accepted call into the image beat.
+  const tools = [
+    ...getToolDefinitionsForPhases(allSharedTools, ["exploration", "combat"], fitd),
+    showPictureTool,
+  ];
   const resolveActiveToolNames = async (): Promise<string[]> => {
     const current = await ctx.sessions.get(sessionId);
     const phase: GamePhase = current?.combat?.active ? "combat" : "exploration";
     // The bookkeeping tools wait for BOOKKEEP, after the narration.
-    return getActiveToolDefinitions(tools, phase, fitd)
-      .map((definition) => definition.name)
-      .filter((name) => !isBookkeepingTool(name));
+    return [
+      ...getActiveToolDefinitions(tools, phase, fitd)
+        .map((definition) => definition.name)
+        .filter((name) => !isBookkeepingTool(name)),
+      SHOW_PICTURE,
+    ];
   };
 
   // ── Streaming plumbing (createFrameTurnStream) ──────────────────────
@@ -1268,12 +1341,46 @@ async function executeFrameTurn(
       { ...unfencedCtx, sessionId },
       { sessionId, worldPackId: worldPackId ?? null, locationId: locationId ?? null }
     );
+  // ── Picture (#1291) ──────────────────────────────────────────────────
+  // The turn's first accepted `show_picture` starts its art now, detached,
+  // and becomes the image beat at commit; its outcome is stored onto the
+  // beat once the beat is, and announced by the beat's id. Nothing waits on
+  // it — not NARRATE, not the commit — and a failed picture is never an error.
+  let picture: TurnPicture | null = null;
+  const pictureCtx = { ...unfencedCtx, sessionId };
+  const takePicture = (output: unknown): unknown => {
+    const asked = acceptedPictureOf(output);
+    if (!asked) return output;
+    if (picture) {
+      return { accepted: false, reason: "one picture per turn" } satisfies ShowPictureRefusal;
+    }
+    if (!pictureArtAvailable(pictureCtx, sessionId)) {
+      return { accepted: false, reason: "no art configured" } satisfies ShowPictureRefusal;
+    }
+    picture = {
+      subject: asked.subject,
+      request: requestPicture(pictureCtx, { sessionId, ...asked }),
+    };
+    return output;
+  };
+  /** The image beat for this turn's picture, if one was accepted. */
+  const pictureBeat = (frame: GameFrame): GameFrame | null =>
+    picture ? pictureBeatOf(frame, picture.subject) : null;
+  /** Once the beats are stored: settle the picture onto its beat. */
+  const settlePicture = (stored: readonly GameFrame[]): void => {
+    const beat = stored.find((b) => b.beatKind === "image");
+    if (picture && beat) picture.request.settle(beat.id);
+  };
+
   const executeTool: HostGMTurnToolExecutor = async (call) => {
     const run = options.executeTool ? options.executeTool(call) : call.execute();
     const toolName = call.tool.name;
     const slot = liveSlots.push(undefined) - 1;
     try {
-      const result = await run;
+      const executed = await run;
+      // Decided after the call settles, synchronously: of two calls in one
+      // step, exactly one is accepted.
+      const result = toolName === SHOW_PICTURE ? takePicture(executed) : executed;
       liveSlots[slot] = { toolName, output: result };
       if (toolName === "set_party_location") {
         const moved = (result as Partial<SetPartyLocationOutput> | null)?.currentLocationId;
@@ -1502,6 +1609,10 @@ async function executeFrameTurn(
       // before the roll changed state (the gate only holds after read-only
       // tools), so frameTurn does not move.
       const held = turnResult.held;
+      // The stakes beat is the pause's only beat, so a picture taken before
+      // the held roll is dropped; the continued RESOLVE may show one again.
+      (picture as TurnPicture | null)?.request.abandon();
+      picture = null;
       const awaiting = buildStakesAwaiting(
         held,
         rollActorOf(held.toolName, held.input, frame.party),
@@ -1590,9 +1701,11 @@ async function executeFrameTurn(
         ...outcomeBeats[outcomeBeats.length - 1],
         awaiting,
       };
+      // The picture waits with the pause, just before the decision beat; a
+      // resume commits it with the rest.
       const { beats } = FrameTurnBeatsSchema.parse({
         turn,
-        beats: [...answeredBeats(), ...outcomeBeats],
+        beats: withPictureBeat([...answeredBeats(), ...outcomeBeats], pictureBeat(frame)),
       });
       const pendingTurn = PendingTurnSchema.parse({
         turn,
@@ -1615,6 +1728,7 @@ async function executeFrameTurn(
       await writeWorld((currentWorld) => ({ ...currentWorld, pendingTurn }));
       endChildSpan(commitSpan, "ok");
       commitSpan = null;
+      settlePicture(beats);
       publishRemainingBeats(resolutions);
 
       publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
@@ -1686,7 +1800,10 @@ async function executeFrameTurn(
     frame.beatKind = "narration";
     const { beats } = FrameTurnBeatsSchema.parse({
       turn,
-      beats: [...answeredBeats(), ...turnBeatsOf(frame, resolutions)],
+      beats: withPictureBeat(
+        [...answeredBeats(), ...turnBeatsOf(frame, resolutions)],
+        pictureBeat(frame)
+      ),
     });
 
     commitSpan = turnSpan.runInContext(() =>
@@ -1721,6 +1838,8 @@ async function executeFrameTurn(
     // — started any earlier, it could land before the frame existed and
     // leave it stored `pending` with nothing left to settle it.
     sceneArt?.start();
+    // Likewise the picture: its beat is stored now.
+    settlePicture(beats);
 
     publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
       requestId,
@@ -1757,6 +1876,8 @@ async function executeFrameTurn(
     }
     return { frame, beats };
   } catch (err) {
+    // The turn stored no beat for the picture: its outcome has nowhere to go.
+    (picture as TurnPicture | null)?.request.abandon();
     // Stop any pending delta flush, then close the stream marker so
     // subscribers don't wait on a turn that already failed (the POST
     // surfaces the actual error).
@@ -1938,8 +2059,9 @@ export async function resumePendingTurn(
     const frame = await projectGameFrame(sessionId, { turn });
     if (!frame) throw new Error(`Session disappeared during turn: ${sessionId}`);
     // Same frame id the paused beats were cut from, so `${id}-b${n}` holds.
-    // A DECIDE pause a STAKES continuation wrote leads with its stakes beat.
-    frame.id = firstBeat.id.replace(/-(?:b\d+|stakes)$/, "");
+    // A DECIDE pause a STAKES continuation wrote leads with its stakes beat,
+    // and one whose only roll paused leads with its picture, if it took one.
+    frame.id = firstBeat.id.replace(/-(?:b\d+|stakes|picture)$/, "");
     frame.revealedClockIds = revealedClockIdsOf(frame, hiddenClocksBefore, frameResults);
     frame.leadsRevealed = leadsRevealedOf(frameResults);
     applySceneBands(frame, frameResults);
@@ -1974,13 +2096,23 @@ export async function resumePendingTurn(
         image: { ...frame.image },
       })
     );
-    const { beats } = FrameTurnBeatsSchema.parse({ turn, beats: [...outcomes, frame] });
+    let { beats } = FrameTurnBeatsSchema.parse({ turn, beats: [...outcomes, frame] });
 
     await ctx.sessions.mutate(sessionId, (current) => {
       const currentWorld = current.worldState ?? {};
       if (currentWorld.pendingTurn?.requestId !== paused.requestId) {
         throw new Error(`Turn ${turn} is no longer paused on request ${paused.requestId}`);
       }
+      // A picture can settle into the stored pendingTurn while this resume
+      // narrates (its outcome is announced then): commit the stored picture,
+      // not the copy `paused` was read with, or the announced art is lost.
+      const storedPictures = new Map(
+        currentWorld.pendingTurn.beats.flatMap((b) => (b.picture ? [[b.id, b.picture]] : []))
+      );
+      beats = beats.map((beat) => {
+        const stored = beat.picture ? storedPictures.get(beat.id) : undefined;
+        return stored ? { ...beat, picture: { ...stored, image: { ...stored.image } } } : beat;
+      });
       const priorHistory = Array.isArray(currentWorld.frameHistory)
         ? (currentWorld.frameHistory as GameFrame[])
         : [];

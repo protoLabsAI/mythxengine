@@ -1387,6 +1387,62 @@ it("settles a beat's pending art to none at the deadline when no art event arriv
   expect(rollStrip("The rope frays.")).toBeInTheDocument();
 });
 
+/** A turn whose GM showed a picture (#1291): its image beat, then narration. */
+function pictureTurn() {
+  const narration = frame(3, {
+    beatKind: "narration",
+    narration: "The harbourmaster turns.",
+    image: { url: null, status: "pending" },
+  });
+  const picture = frame(3, {
+    id: "frame-3-picture",
+    beatKind: "image",
+    narration: "",
+    image: { url: null, status: "pending" },
+    picture: { image: { url: null, status: "pending" }, subject: "the harbourmaster" },
+  });
+  return { narration, picture };
+}
+
+async function playPictureTurn() {
+  const { narration, picture } = pictureTurn();
+  mockServer(frame(2), () => response({ frame: narration, beats: [picture, narration] }));
+  await act(async () => {
+    render(<FramePlayPage />);
+  });
+  const input = screen.getByRole("textbox");
+  fireEvent.change(input, { target: { value: "Look at him" } });
+  await act(async () => {
+    fireEvent.keyDown(input, { key: "Enter" });
+  });
+  return () => surface.beats?.find((b) => b.id === picture.id);
+}
+
+it("settles an image beat's scene slot with its turn's scene art, not its picture's", async () => {
+  const pictureBeat = await playPictureTurn();
+  emit(FrameStreamEventTypes.IMAGE_READY, { frameId: "frame-3-picture", url: "/face.png" });
+  expect(pictureBeat()?.picture?.image).toEqual({ url: "/face.png", status: "ready" });
+  // The picture's outcome is not the scene's.
+  expect(pictureBeat()?.image).toEqual({ url: null, status: "pending" });
+  emit(FrameStreamEventTypes.IMAGE_READY, { frameId: "frame-3", url: "/harbour.png" });
+  expect(pictureBeat()?.image).toEqual({ url: "/harbour.png", status: "ready" });
+  expect(pictureBeat()?.picture?.image).toEqual({ url: "/face.png", status: "ready" });
+});
+
+it("arms no deadline for an image beat's scene slot once its picture is ready", async () => {
+  vi.useFakeTimers();
+  const pictureBeat = await playPictureTurn();
+  emit(FrameStreamEventTypes.IMAGE_READY, { frameId: "frame-3-picture", url: "/face.png" });
+  // The scene never reports: the turn's deadline settles the image beat's
+  // scene slot with the narration beat's, and nothing is re-armed after.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(SCENE_ART_PENDING_TIMEOUT_MS);
+  });
+  expect(pictureBeat()?.image).toEqual({ url: null, status: "none" });
+  expect(pictureBeat()?.picture?.image).toEqual({ url: "/face.png", status: "ready" });
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 /** The roll's outcome card in the turn log. `outcomeBeat` rolls a partial. */
 function rollStrip(summary: string) {
   return screen.getByRole("status", { name: `PARTIAL. ${summary}` });

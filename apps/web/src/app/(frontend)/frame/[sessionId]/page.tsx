@@ -90,10 +90,41 @@ function mergeFrames(older: GameFrame[], newer: GameFrame[]): GameFrame[] {
  * only settles a slot that is waiting — it must never blank art.
  */
 function settleArt(frame: GameFrame, outcomes: ReadonlyMap<string, GameFrame["image"]>): GameFrame {
+  if (frame.picture) return settlePictureBeat(frame, frame.picture, outcomes);
   const image = outcomes.get(frame.id);
   if (!image) return frame;
   if (image.status === "none" && frame.image.status !== "pending") return frame;
   return { ...frame, image };
+}
+
+/**
+ * The id an image beat's scene slot settles under (#1291): the beat's own id
+ * addresses its picture, and the scene it shares with the turn settles with
+ * the narration beat it was cut from.
+ */
+function pictureSceneIdOf(beatId: string): string {
+  return beatId.replace(/-picture$/, "");
+}
+
+/** One slot with its outcome, if any: `none` only settles a waiting slot. */
+function settleSlot(
+  slot: GameFrame["image"],
+  outcome: GameFrame["image"] | undefined
+): GameFrame["image"] {
+  if (!outcome || (outcome.status === "none" && slot.status !== "pending")) return slot;
+  return outcome;
+}
+
+/** An image beat: its picture under its own id, its scene under the turn's. */
+function settlePictureBeat(
+  frame: GameFrame,
+  picture: NonNullable<GameFrame["picture"]>,
+  outcomes: ReadonlyMap<string, GameFrame["image"]>
+): GameFrame {
+  const image = settleSlot(frame.image, outcomes.get(pictureSceneIdOf(frame.id)));
+  const pictureImage = settleSlot(picture.image, outcomes.get(frame.id));
+  if (image === frame.image && pictureImage === picture.image) return frame;
+  return { ...frame, image, picture: { ...picture, image: pictureImage } };
 }
 
 /** Settle art across every turn's beats (only `frameId`'s, when given). */
@@ -106,7 +137,12 @@ function settleBeatsArt(
   const next: Record<number, GameFrame[]> = {};
   for (const [turn, beats] of Object.entries(all)) {
     next[Number(turn)] = beats.map((b) => {
-      if (frameId !== undefined && b.id !== frameId) return b;
+      if (
+        frameId !== undefined &&
+        b.id !== frameId &&
+        !(b.picture && pictureSceneIdOf(b.id) === frameId)
+      )
+        return b;
       const settled = settleArt(b, outcomes);
       if (settled !== b) changed = true;
       return settled;
@@ -459,7 +495,13 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     // `settleBeatsArt` looks up in `artOutcomesRef`).
     const pending = new Set<string>();
     const collect = (f: GameFrame) => {
-      if (f.image.status === "pending") pending.add(f.id);
+      if (!f.picture) {
+        if (f.image.status === "pending") pending.add(f.id);
+        return;
+      }
+      // An image beat waits under two ids: its picture's and its scene's.
+      if (f.picture.image.status === "pending") pending.add(f.id);
+      if (f.image.status === "pending") pending.add(pictureSceneIdOf(f.id));
     };
     history.forEach(collect);
     if (frame) collect(frame);

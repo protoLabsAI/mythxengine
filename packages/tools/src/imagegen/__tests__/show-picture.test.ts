@@ -39,6 +39,13 @@ describe("show_picture", () => {
     ).toBe(false);
   });
 
+  it("accepts the session id every frame-turn dispatch stamps on the input", () => {
+    expect(
+      ShowPictureInputSchema.safeParse({ subject: "a gull", kind: "creature", sessionId: "s-1" })
+        .success
+    ).toBe(true);
+  });
+
   it.each(["character", "creature", "object"] as const)(
     "accepts a valid %s and returns accepted",
     async (kind) => {
