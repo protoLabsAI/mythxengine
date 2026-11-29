@@ -77,12 +77,26 @@ throwaway NPC. That is collaboration, not a problem.
 
 ### When to roll
 
-- **Auto-success (no roll):** within established capability, no meaningful
-  opposition or risk, mundane or trivially easy.
+Not rolling is the default. Roll only when all three hold:
+
+1. The outcome is genuinely uncertain.
+2. Something opposes or threatens the PC.
+3. Failure would change the situation: a cost, harm, a lost chance.
+
+If you can't name what failure costs, don't roll.
+
+**No roll for:** moving through a space with no hazard; looking around or
+examining something that isn't dangerous; talking to an ally or companion;
+using comms; recalling what the character knows; routine actions of the
+character's trade.
+
+- **Auto-success (no roll):** within established capability, no opposition, or
+  no cost to failure.
 - **Auto-fail (no roll):** physically impossible, violates world rules, requires
   resources the character lacks.
-- **Roll required:** the outcome is uncertain, the stakes are meaningful, and
-  failure would be interesting.
+
+At most one roll per player action outside combat. Never roll again to retry
+the same action in the same turn.
 
 ### Position & effect — set before rolling
 

@@ -754,9 +754,20 @@ mcp__rpg__add_deadline({
 
 ### When to Roll
 
-- **Auto-Success:** Within capabilities, no opposition, trivially easy
-- **Auto-Fail:** Physically impossible, violates world rules, lacks required resources
-- **Roll Required:** Outcome uncertain, stakes meaningful, opposition exists
+Not rolling is the default. Roll only when all three hold:
+
+1. The outcome is genuinely uncertain.
+2. Something opposes or threatens the PC.
+3. Failure would change the situation: a cost, harm, a lost chance.
+
+If you can't name what failure costs, don't roll.
+
+**No roll for:** moving through a space with no hazard; looking around or examining something that isn't dangerous; talking to an ally or companion; using comms; recalling what the character knows; routine actions of the character's trade.
+
+- **Auto-Success:** Within capabilities, no opposition, or no cost to failure. No roll.
+- **Auto-Fail:** Physically impossible, violates world rules, lacks required resources. No roll.
+
+At most one roll per player action outside combat. Never roll again to retry the same action in the same turn.
 
 ### Difficulty Levels
 
