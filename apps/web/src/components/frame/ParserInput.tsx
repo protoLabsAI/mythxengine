@@ -29,6 +29,7 @@ export function ParserInput({
   placeholder = "what do you do?",
   value,
   onValueChange,
+  autoFocus = false,
 }: {
   actions: SuggestedAction[];
   allowFreeText: boolean;
@@ -38,6 +39,8 @@ export function ParserInput({
   /** Controlled draft, used by the frame recovery layer across reloads. */
   value?: string;
   onValueChange?: (value: string) => void;
+  /** Focus the text input whenever it is (or becomes) usable while set. */
+  autoFocus?: boolean;
 }) {
   const [localText, setLocalText] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
@@ -47,6 +50,9 @@ export function ParserInput({
   const text = value ?? localText;
   const textRef = React.useRef(text);
   textRef.current = text;
+  React.useEffect(() => {
+    if (autoFocus && !unavailable) inputRef.current?.focus();
+  }, [autoFocus, unavailable]);
   const setText = React.useCallback(
     (next: string) => {
       if (value === undefined) setLocalText(next);

@@ -145,9 +145,10 @@ const PendingDecisionSchema = z
 /** GET /frame/history's beats map: turn number (as a JSON key) → that turn's beats. */
 const HistoryBeatsSchema = z.record(z.string(), z.array(GameFrameSchema).min(1));
 
-/** The decisions the page answers. Stakes and bargains are not emitted yet. */
-type AnswerableAwaiting = Extract<FrameAwaiting, { kind: "push" | "resist" }>;
-type DecisionChoice = "push" | "resist" | "accept";
+/** The decisions the page answers. Bargains are not emitted yet. */
+type AnswerableAwaiting = Extract<FrameAwaiting, { kind: "push" | "resist" | "stakes_confirm" }>;
+/** Push/resist commit, accept declines either; roll/rethink answer a stakes pause. */
+type DecisionChoice = "push" | "resist" | "accept" | "roll" | "rethink";
 
 /**
  * When a turn pauses for "Roll or Rethink?" before a roll (#577 S4): only
@@ -165,7 +166,10 @@ function pausedOnStakes(frame: GameFrame | null | undefined): boolean {
 
 function answerableAwaiting(frame: GameFrame | null | undefined): AnswerableAwaiting | null {
   const awaiting = frame?.awaiting;
-  return awaiting && (awaiting.kind === "push" || awaiting.kind === "resist") ? awaiting : null;
+  return awaiting &&
+    (awaiting.kind === "push" || awaiting.kind === "resist" || awaiting.kind === "stakes_confirm")
+    ? awaiting
+    : null;
 }
 
 /** Parse a turn's `beats` against the frame it ends on; null when they don't hold. */
@@ -380,6 +384,11 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   );
   const [decisionBusy, setDecisionBusy] = React.useState(false);
   const [decisionError, setDecisionError] = React.useState<string | null>(null);
+  // Roll on a stakes pause closes the panel at once: the stakes line stays in
+  // the reel and the turn plays on under the thinking indicator.
+  const [rollingStakes, setRollingStakes] = React.useState(false);
+  // Rethink hands the draft back to the input with focus; cleared on the next turn.
+  const [focusDraft, setFocusDraft] = React.useState(false);
 
   // Live narration streamed from the in-flight turn. `streamingText`
   // mirrors `streamedRef` for rendering; the ref keeps the accumulator
@@ -1024,6 +1033,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       persistPendingTurn(pending);
       busyRef.current = true;
       setBusy(true);
+      setFocusDraft(false);
       setError(null);
       // Echo what the player actually typed/chose; synthetic prompts
       // (the auto-run opening turn) pass echo: false.
@@ -1199,8 +1209,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   );
 
   // ── Decision (#863 Phase 1, W3b) ────────────────────────────────────
-  // A turn paused on a push or resist offer docks the DecisionPanel in the
-  // parser's slot. The answer POSTs /frame/turn/decision, which runs the
+  // A turn paused on a push or resist offer (or, before its roll, on the
+  // stakes confirm) docks the DecisionPanel in the parser's slot. The answer POSTs /frame/turn/decision, which runs the
   // decision's tool, narrates and commits the turn; its narration streams
   // in under the outcome beats (keyed by the decision's requestId) and the
   // returned beats replace the paused ones. A failed answer keeps the panel
@@ -1233,12 +1243,15 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       busyRef.current = true;
       setBusy(true);
       setDecisionBusy(true);
+      // Roll closes the stakes panel now, not when the turn lands (#577 S4).
+      setRollingStakes(choice === "roll");
+      setFocusDraft(false);
       setDecisionError(null);
       setError(null);
       // The reel collapses the answered decision while its narration streams.
       setDecisionChoices((all) => ({
         ...all,
-        [awaiting.decisionId]: choice === "accept" ? "decline" : "commit",
+        [awaiting.decisionId]: choice === "accept" || choice === "rethink" ? "decline" : "commit",
       }));
       // A failed answer reopens the decision in the reel (#1106). An abort
       // (unmount, lifetime end) never rolls back — nothing is left to show it.
@@ -1255,6 +1268,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         busyRef.current = false;
         setBusy(false);
         setDecisionBusy(false);
+        setRollingStakes(false);
         resetStream();
       };
       try {
@@ -1293,6 +1307,33 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         }
         const result = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
         const parsed = GameFrameSchema.safeParse(result.frame);
+        if (choice === "rethink" && result.rethink === true && parsed.success) {
+          // Rethink committed no turn: the frame is the pre-turn projection,
+          // whose turn the next submission expects. The stakes beat goes; the
+          // draft (kept through the pause) returns to the input with focus.
+          const next = settleArt(parsed.data, artOutcomesRef.current);
+          const pausedTurn = frame.turn;
+          setInstantNarration(true);
+          setFrame(next);
+          setBeatsByTurn((all) => {
+            if (pausedTurn === next.turn || !(pausedTurn in all)) return all;
+            const rest = { ...all };
+            delete rest[pausedTurn];
+            return rest;
+          });
+          setDecisionChoices((all) => {
+            if (!(decisionId in all)) return all;
+            const rest = { ...all };
+            delete rest[decisionId];
+            return rest;
+          });
+          setHistory((h) => mergeFrames(h, [next]));
+          setViewIndex(null);
+          setRecovery(null);
+          setFocusDraft(true);
+          settle();
+          return;
+        }
         const beats = parsed.success ? parseTurnBeats(parsed.data, result.beats) : null;
         if (!parsed.success || !beats) {
           settle();
@@ -1308,7 +1349,11 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         setBeatsByTurn((all) =>
           withTurnBeats(all, [[next.turn, beats.map((b) => settleArt(b, outcomes))]])
         );
-        setHistory((h) => mergeFrames(h, [next]));
+        // A rolled stakes pause can pause again on push/resist: not committed
+        // yet, so it stays out of history until that decision commits it.
+        if (!answerableAwaiting(next)) setHistory((h) => mergeFrames(h, [next]));
+        // The roll ran: the action the draft held is spent.
+        if (choice === "roll") updateDraft("");
         setViewIndex(null);
         setTargetEnemyId(null);
         setChoiceId(null);
@@ -1331,6 +1376,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       refreshAuthoritative,
       resetStream,
       sessionId,
+      updateDraft,
     ]
   );
 
@@ -1473,7 +1519,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       ? reelBeatsFor(viewedFrame, beatsByTurn[viewedFrame.turn])
       : undefined;
   const decisionPanel =
-    liveDecision && decisionActor && !viewingPast && !recoveryBlocksInput ? (
+    liveDecision && decisionActor && !viewingPast && !recoveryBlocksInput && !rollingStakes ? (
       <DecisionPanel
         awaiting={liveDecision}
         actor={decisionActor}
@@ -1481,8 +1527,18 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         newTracker={frame?.stressCosts?.newTracker}
         submitting={decisionBusy}
         error={decisionError ?? undefined}
-        onCommit={() => void submitDecision(liveDecision.kind === "push" ? "push" : "resist")}
-        onDecline={() => void submitDecision("accept")}
+        onCommit={() =>
+          void submitDecision(
+            liveDecision.kind === "stakes_confirm"
+              ? "roll"
+              : liveDecision.kind === "push"
+                ? "push"
+                : "resist"
+          )
+        }
+        onDecline={() =>
+          void submitDecision(liveDecision.kind === "stakes_confirm" ? "rethink" : "accept")
+        }
       />
     ) : undefined;
 
@@ -1594,6 +1650,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
                 }
                 draft={viewingPast ? undefined : draft}
                 onDraftChange={viewingPast ? undefined : updateDraft}
+                focusInput={!viewingPast && focusDraft}
                 controlsDisabled={
                   resolvingRecovery ||
                   recoveryBlocksInput ||

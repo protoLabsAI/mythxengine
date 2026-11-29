@@ -88,6 +88,11 @@ export interface FrameSurfaceProps {
   /** Controlled player draft, persisted by the page recovery layer. */
   draft?: string;
   onDraftChange?: (value: string) => void;
+  /**
+   * Put focus in the text input once it is usable — set after Rethink hands
+   * the draft back (#577 S4).
+   */
+  focusInput?: boolean;
   /** Disables input while a turn is resolving. */
   busy?: boolean;
   /** Optional admission state while the turn waits for its session lock. */
@@ -301,6 +306,7 @@ export function FrameSurface({
   onSubmit,
   draft,
   onDraftChange,
+  focusInput = false,
   busy = false,
   busyLabel,
   controlsDisabled = false,
@@ -606,6 +612,7 @@ export function FrameSurface({
             onSubmit={onSubmit}
             value={draft}
             onValueChange={onDraftChange}
+            autoFocus={focusInput}
             disabled={disabled}
             placeholder={
               frame.sceneType === "combat" && !targetEnemyId
