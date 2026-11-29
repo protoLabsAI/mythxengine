@@ -36,8 +36,10 @@ import { SCENE_ART_GENERATION_TIMEOUT_MS } from "@/lib/frame-art";
  *   `pending` with nothing left to settle it. A prefetch
  *   (`prefetchSceneArt`, at the turn's start and on `set_party_location`)
  *   may run earlier because it resolves no frame: it only remembers the
- *   art, which a committing frame then ships `ready` — or joins through
- *   `start()` while it is still running.
+ *   art, which a committing frame then ships `ready` (if the location's
+ *   world media still holds it) — or joins through `start()` while it is
+ *   still running. A prefetch that failed is remembered for the turn, so
+ *   that turn's frame settles `none` instead of failing a second time.
  * - **Late art is addressed by frame id, not turn number.** By the time a
  *   generation lands the player may have paged back through history, or
  *   taken another turn. The outcome resolves the frames it belongs to in
@@ -47,6 +49,7 @@ import { SCENE_ART_GENERATION_TIMEOUT_MS } from "@/lib/frame-art";
  */
 
 import { generateSceneImageTool, type ToolContext } from "@mythxengine/tools";
+import { resolveWorldImage } from "@mythxengine/worlds";
 import type { GameFrame } from "@mythxengine/types";
 import type { StoredTurnBeats } from "./turn-result";
 import { getEventBus, createEvent } from "../eventBus";
@@ -76,20 +79,61 @@ const inFlight = new Map<string, string[]>();
  * `set_party_location` lands here, so the frame that commits for that
  * location ships `ready` at once instead of flashing `pending` first. Only
  * a prefetch's art is remembered — a generation a frame started settles
- * that frame as before — and never a failure: the next request retries.
- * Bounded so a long-lived server can't grow it without limit; the oldest
- * entry goes first, and an evicted location just generates (or finds its
- * world-media copy) again.
+ * that frame as before. A failure is remembered separately and briefly
+ * (`failedPrefetches`). Bounded so a long-lived server can't grow it
+ * without limit; the oldest entry goes first, and an evicted location just
+ * generates (or finds its world-media copy) again.
+ *
+ * World media can change under an entry — the art deleted, or replaced by
+ * a newer accepted image, from the world browser or another process — so
+ * a remembered world-media URL is checked against the location's current
+ * media before it ships (`stillCurrent`), and dropped if it no longer is.
  */
 const finished = new Map<string, string>();
 const FINISHED_CAP = 500;
 function rememberArt(key: string, url: string): void {
+  failedPrefetches.delete(key);
   finished.delete(key);
   finished.set(key, url);
   if (finished.size > FINISHED_CAP) {
     const oldest = finished.keys().next().value;
     if (oldest !== undefined) finished.delete(oldest);
   }
+}
+
+/**
+ * How long a failed prefetch stands in for the same turn's commit.
+ *
+ * Without it a prefetch that failed left nothing behind, so the frame that
+ * committed for that location generated again — a second full wait on a
+ * provider that had just failed, and a second failure that opened the
+ * session cooldown inside one turn. Within this window the commit settles
+ * `none` instead (and consumes the entry), and a second prefetch of the
+ * location skips. The next turn retries normally. Long enough to cover a
+ * slow turn between its start and its commit; short enough that a
+ * location is never written off for longer than a turn or two.
+ */
+const PREFETCH_FAILURE_TTL_MS = 5 * 60_000;
+
+/** Failed prefetches, per session/location → when the entry expires. */
+const failedPrefetches = new Map<string, number>();
+function rememberFailure(key: string): void {
+  failedPrefetches.delete(key);
+  failedPrefetches.set(key, Date.now() + PREFETCH_FAILURE_TTL_MS);
+}
+/** Whether `key`'s prefetch failed within the window; prunes expired entries. */
+function prefetchFailed(key: string): boolean {
+  const now = Date.now();
+  for (const [k, expires] of failedPrefetches) {
+    if (expires <= now) failedPrefetches.delete(k);
+  }
+  return failedPrefetches.has(key);
+}
+/** Like `prefetchFailed`, but spends the entry: one commit settles on it. */
+function consumePrefetchFailure(key: string): boolean {
+  const failed = prefetchFailed(key);
+  failedPrefetches.delete(key);
+  return failed;
 }
 
 /**
@@ -134,6 +178,33 @@ function inFlightKey(sessionId: string, locationId: string): string {
   return `${sessionId}::${locationId}`;
 }
 
+/**
+ * Whether remembered art may still ship for this location.
+ *
+ * Art a prefetch saved to world media is current only while the location's
+ * world media still resolves to it — the same lookup `generate_scene_image`
+ * uses to find a stored copy. Deleted, or replaced by a newer image, it is
+ * not. A URL outside this pack's world media (a session-media fallback) has
+ * no entry there to check, and a context with no world-media store has
+ * nothing to check against; both stand. A failed lookup drops the entry:
+ * the frame then generates, which finds the stored copy if there is one.
+ */
+async function stillCurrent(
+  ctx: ToolContext,
+  url: string,
+  worldPackId: string,
+  locationId: string
+): Promise<boolean> {
+  if (!ctx.worldMedia || !url.startsWith(`/api/media/world/${worldPackId}/`)) return true;
+  try {
+    const media = await ctx.worldMedia.listByEntity(worldPackId, "location", locationId);
+    return resolveWorldImage({ worldId: worldPackId, media, role: "scene" })?.image.url === url;
+  } catch (err) {
+    console.error("[Frames] world-media check failed", { worldPackId, locationId }, err);
+    return false;
+  }
+}
+
 /** Rejects after `ms`, and cleans up its timer either way. */
 function withTimeout<T>(work: Promise<T>, ms: number, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
@@ -162,22 +233,39 @@ export interface SceneArtRequest {
  * already has art, there is nothing to key generation off (no world pack
  * or location), or the provider failed recently — in which case the slot
  * is `none` from the start instead of pending.
+ *
+ * Async only to check remembered art against current world media; it
+ * never generates, and never throws.
  */
-export function requestSceneArt(
+export async function requestSceneArt(
   ctx: ToolContext,
   frame: GameFrame,
   opts: { sessionId: string; worldPackId: string | null; locationId: string | null }
-): SceneArtRequest | null {
+): Promise<SceneArtRequest | null> {
   const { sessionId, worldPackId, locationId } = opts;
 
   if (frame.image.status === "ready") return null;
   if (!worldPackId || !locationId) return null;
+  const key = inFlightKey(sessionId, locationId);
 
   // A prefetch already finished this location's art: ship it now, with no
-  // pending flash. Still in flight, the pending path below joins it.
-  const prefetched = finished.get(inFlightKey(sessionId, locationId));
+  // pending flash — unless world media moved on since. Still in flight,
+  // the pending path below joins it.
+  const prefetched = finished.get(key);
   if (prefetched) {
-    frame.image = { url: prefetched, status: "ready" };
+    if (await stillCurrent(ctx, prefetched, worldPackId, locationId)) {
+      frame.image = { url: prefetched, status: "ready" };
+      return null;
+    }
+    // Only drop the entry that was checked: a fresh prefetch may have
+    // replaced it during the lookup.
+    if (finished.get(key) === prefetched) finished.delete(key);
+  }
+
+  // This turn's prefetch for the location just failed: settle now rather
+  // than wait on the same provider again. The next turn retries.
+  if (!inFlight.has(key) && consumePrefetchFailure(key)) {
+    frame.image = { url: null, status: "none" };
     return null;
   }
 
@@ -211,6 +299,9 @@ export function prefetchSceneArt(
   try {
     const key = inFlightKey(sessionId, locationId);
     if (finished.has(key) || inFlight.has(key)) return;
+    // Failed moments ago: a retry within the same turn would only wait out
+    // the same provider again.
+    if (prefetchFailed(key)) return;
     if (coolingDown(sessionId)) return;
     runGeneration(ctx, key, sessionId, locationId, [], { remember: true });
   } catch (err) {
@@ -242,6 +333,12 @@ function startGeneration(
     void resolveFrames(ctx, sessionId, frameIds, { url: prefetched, status: "ready" });
     return;
   }
+  // ...or failed in that gap: settle it as the prefetch did, without a
+  // second wait on the provider.
+  if (consumePrefetchFailure(key)) {
+    void resolveFrames(ctx, sessionId, frameIds, { url: null, status: "none" });
+    return;
+  }
   // Another location may have opened the cooldown after this frame was
   // marked pending but before its storage commit allowed start().
   if (coolingDown(sessionId)) {
@@ -269,7 +366,10 @@ function runGeneration(
   // Neither step throws, so this never rejects.
   void (async () => {
     const image = await generate(ctx, sessionId, locationId);
-    if (opts.remember && image.status === "ready") rememberArt(key, image.url);
+    if (opts.remember) {
+      if (image.status === "ready") rememberArt(key, image.url);
+      else rememberFailure(key);
+    }
     // Released before the outcome is stored, not after: a frame joining
     // during that write would be added to a list nobody reads again. Now
     // it starts a fresh request instead — which finds this art remembered

@@ -1648,7 +1648,7 @@ async function executeFrameTurn(
     // the party just left, then hang it on this frame.
     // Scene art settles after the turn lease is released. Its own CAS update
     // must therefore use the ordinary context rather than this turn's fence.
-    const sceneArt = requestSceneArt({ ...unfencedCtx, sessionId }, frame, {
+    const sceneArt = await requestSceneArt({ ...unfencedCtx, sessionId }, frame, {
       sessionId,
       worldPackId: worldPackId ?? null,
       locationId:
@@ -1939,7 +1939,7 @@ export async function resumePendingTurn(
     }
 
     const fresh = await ctx.sessions.get(sessionId);
-    const sceneArt = requestSceneArt({ ...unfencedCtx, sessionId }, frame, {
+    const sceneArt = await requestSceneArt({ ...unfencedCtx, sessionId }, frame, {
       sessionId,
       worldPackId: worldPackId ?? null,
       locationId:

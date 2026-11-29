@@ -127,7 +127,7 @@ async function storeFrame(frame: GameFrame, via: SqliteSessionManager = sessions
 
 /** One executor turn: decide the slot, store the frame, then start. */
 async function playTurn(frame: GameFrame, locationId = "loc-stair") {
-  const request = requestSceneArt(ctx(), frame, {
+  const request = await requestSceneArt(ctx(), frame, {
     sessionId: SESSION,
     worldPackId: "pack",
     locationId,
@@ -172,10 +172,10 @@ function deferred<T>() {
 }
 
 describe("requestSceneArt — deciding the slot", () => {
-  it("leaves a frame that already has art alone", () => {
+  it("leaves a frame that already has art alone", async () => {
     const frame = makeFrame("frame-7", { image: { url: "/art.png", status: "ready" } });
 
-    const request = requestSceneArt(ctx(), frame, {
+    const request = await requestSceneArt(ctx(), frame, {
       sessionId: SESSION,
       worldPackId: "pack",
       locationId: "loc",
@@ -185,15 +185,15 @@ describe("requestSceneArt — deciding the slot", () => {
     expect(frame.image).toEqual({ url: "/art.png", status: "ready" });
   });
 
-  it("leaves the slot empty without a world pack or location to key generation off", () => {
+  it("leaves the slot empty without a world pack or location to key generation off", async () => {
     const frame = makeFrame("frame-7");
 
-    const noPack = requestSceneArt(ctx(), frame, {
+    const noPack = await requestSceneArt(ctx(), frame, {
       sessionId: SESSION,
       worldPackId: null,
       locationId: "loc",
     });
-    const noLocation = requestSceneArt(ctx(), frame, {
+    const noLocation = await requestSceneArt(ctx(), frame, {
       sessionId: SESSION,
       worldPackId: "pack",
       locationId: null,
@@ -205,11 +205,11 @@ describe("requestSceneArt — deciding the slot", () => {
     expect(frame.image.status).toBe("none");
   });
 
-  it("marks the slot pending up front but generates only once started", () => {
+  it("marks the slot pending up front but generates only once started", async () => {
     mocks.handler.mockImplementation(() => new Promise(() => {}));
     const frame = makeFrame("frame-7");
 
-    const request = requestSceneArt(ctx(), frame, {
+    const request = await requestSceneArt(ctx(), frame, {
       sessionId: SESSION,
       worldPackId: "pack",
       locationId: "loc-stair",
@@ -253,7 +253,7 @@ describe("requestSceneArt — every pending slot resolves", () => {
   it("settles the turn's outcome beats with the narration beat that waited", async () => {
     mocks.handler.mockResolvedValue({ imageUrl: "/stair.png" });
     const target = makeFrame("frame-7", { beatKind: "narration" });
-    const request = requestSceneArt(ctx(), target, {
+    const request = await requestSceneArt(ctx(), target, {
       sessionId: SESSION,
       worldPackId: "pack",
       locationId: "loc-stair",
@@ -282,7 +282,7 @@ describe("requestSceneArt — every pending slot resolves", () => {
     mocks.handler.mockRejectedValue(new Error("pixelgen unreachable"));
     const frame = makeFrame("frame-7");
 
-    const request = requestSceneArt(ctx(), frame, {
+    const request = await requestSceneArt(ctx(), frame, {
       sessionId: SESSION,
       worldPackId: "pack",
       locationId: "loc-stair",
@@ -500,7 +500,7 @@ describe("requestSceneArt — overlapping and late outcomes", () => {
   it("announces nothing for a frame that is no longer stored", async () => {
     mocks.handler.mockResolvedValue({ imageUrl: "/art.png" });
     const frame = makeFrame("frame-7");
-    const request = requestSceneArt(ctx(), frame, {
+    const request = await requestSceneArt(ctx(), frame, {
       sessionId: SESSION,
       worldPackId: "pack",
       locationId: "loc-stair",
@@ -533,7 +533,7 @@ describe("requestSceneArt — overlapping and late outcomes", () => {
 it("rechecks cooldown for already pending frames and scopes it to the failing session", async () => {
   mocks.handler.mockResolvedValue(NO_IMAGE);
   const queued = makeFrame("queued");
-  const request = requestSceneArt(ctx(), queued, {
+  const request = await requestSceneArt(ctx(), queued, {
     sessionId: SESSION,
     worldPackId: "pack",
     locationId: "queued-loc",
@@ -552,7 +552,7 @@ it("rechecks cooldown for already pending frames and scopes it to the failing se
 
   await sessions.create(createEmptySession("other", "Other session"));
   const elsewhere = makeFrame("other-frame", { sessionId: "other" });
-  const independent = requestSceneArt(ctx(), elsewhere, {
+  const independent = await requestSceneArt(ctx(), elsewhere, {
     sessionId: "other",
     worldPackId: "pack",
     locationId: "a",
@@ -595,7 +595,7 @@ it("releases the generation claim before awaiting outcome storage", async () => 
 it("contains storage failure and releases the claim for later frames", async () => {
   mocks.handler.mockResolvedValue({ imageUrl: "/art.png" });
   const frame = makeFrame("failed-store");
-  const request = requestSceneArt(ctx(), frame, {
+  const request = await requestSceneArt(ctx(), frame, {
     sessionId: SESSION,
     worldPackId: "pack",
     locationId: "same",
@@ -666,7 +666,7 @@ describe("prefetchSceneArt — art started before the frame commits", () => {
 
     // The slot is decided while the prefetch runs...
     const frame = makeFrame("frame-7");
-    const request = requestSceneArt(ctx(), frame, {
+    const request = await requestSceneArt(ctx(), frame, {
       sessionId: SESSION,
       worldPackId: "pack",
       locationId: "loc-stair",
@@ -692,15 +692,102 @@ describe("prefetchSceneArt — art started before the frame commits", () => {
     // Nothing was stored or announced for a prefetch with no frame.
     expect(mocks.publish).not.toHaveBeenCalled();
 
-    // Not remembered: the frame tries again, and settles pending → none.
+    // The same turn's commit settles on that failure: one generation, the
+    // slot `none` from the start, and the session's cooldown still shut.
     const frame = makeFrame("frame-7");
-    await playTurn(frame);
-    expect(frame.image.status).toBe("pending");
+    const request = await playTurn(frame);
     await settle();
 
-    expect(mocks.handler).toHaveBeenCalledTimes(2);
+    expect(request).toBeNull();
+    expect(frame.image).toEqual({ url: null, status: "none" });
     expect(storedImage("frame-7")).toEqual({ url: null, status: "none" });
-    expect(published(FrameStreamEventTypes.IMAGE_UNAVAILABLE)).toEqual([{ frameId: "frame-7" }]);
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+    // Another location still generates: one failure did not open the cooldown.
+    mocks.handler.mockResolvedValue({ imageUrl: "/hall.png" });
+    const elsewhere = makeFrame("frame-hall");
+    await playTurn(elsewhere, "loc-hall");
+    expect(elsewhere.image.status).toBe("pending");
+    await settle();
+    expect(mocks.handler).toHaveBeenCalledTimes(2);
+    expect(storedImage("frame-hall")).toEqual({ url: "/hall.png", status: "ready" });
+    error.mockRestore();
+  });
+
+  it("skips a second prefetch of a location whose prefetch just failed", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.handler.mockRejectedValue(new Error("pixelgen down"));
+    prefetch();
+    await settle();
+    // set_party_location back to the same place within the turn.
+    prefetch();
+    await settle();
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+    error.mockRestore();
+  });
+
+  it("settles a frame marked pending while a prefetch was failing, without regenerating", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const art = deferred<{ imageUrl: string }>();
+    mocks.handler.mockReturnValue(art.promise.then(() => Promise.reject(new Error("boom"))));
+    prefetch();
+    const frame = makeFrame("frame-7");
+    const request = await requestSceneArt(ctx(), frame, {
+      sessionId: SESSION,
+      worldPackId: "pack",
+      locationId: "loc-stair",
+    });
+    expect(frame.image.status).toBe("pending");
+    // The prefetch fails before the frame is stored and started.
+    art.resolve({ imageUrl: "unused" });
+    await settle();
+    await storeFrame(frame);
+    request?.start();
+    await settle();
+
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+    expect(storedImage("frame-7")).toEqual({ url: null, status: "none" });
+    error.mockRestore();
+  });
+
+  it("retries a failed prefetch's location on a later turn", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.handler.mockRejectedValueOnce(new Error("pixelgen down"));
+    prefetch();
+    await settle();
+    await playTurn(makeFrame("frame-1", { turn: 1 }));
+    await settle();
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+    expect(storedImage("frame-1")).toEqual({ url: null, status: "none" });
+
+    // The next turn: the commit spent the failure, so this generates again.
+    mocks.handler.mockResolvedValue({ imageUrl: "/stair.png" });
+    const next = makeFrame("frame-2", { turn: 2 });
+    await playTurn(next);
+    expect(next.image.status).toBe("pending");
+    await settle();
+    expect(mocks.handler).toHaveBeenCalledTimes(2);
+    expect(storedImage("frame-2")).toEqual({ url: "/stair.png", status: "ready" });
+    error.mockRestore();
+  });
+
+  it("retries a failed prefetch's location once the short window has passed", async () => {
+    vi.useFakeTimers();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.handler.mockRejectedValueOnce(new Error("pixelgen down"));
+    prefetch();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.handler).toHaveBeenCalledTimes(1);
+
+    // No commit consumed the failure; the window alone lets it go.
+    await vi.advanceTimersByTimeAsync(RETRY_WINDOW_MS);
+    mocks.handler.mockResolvedValue({ imageUrl: "/stair.png" });
+    prefetch();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.handler).toHaveBeenCalledTimes(2);
+
+    const frame = makeFrame("frame-9", { turn: 9 });
+    expect(await playTurn(frame)).toBeNull();
+    expect(frame.image).toEqual({ url: "/stair.png", status: "ready" });
     error.mockRestore();
   });
 
@@ -717,6 +804,112 @@ describe("prefetchSceneArt — art started before the frame commits", () => {
     expect(mocks.handler).toHaveBeenCalledTimes(1);
     expect(storedImage("frame-7")).toEqual({ url: null, status: "none" });
     error.mockRestore();
+  });
+
+  describe("remembered art and the location's current world media", () => {
+    type MediaEntry = { id: string; filename: string; role?: string };
+    let media: MediaEntry[];
+    const worldMedia = {
+      listByEntity: vi.fn(async (packId: string, entityType: string, entityId: string) =>
+        packId === "pack" && entityType === "location" && entityId === "loc-stair" ? media : []
+      ),
+      save: vi.fn(),
+    };
+    const mediaCtx = () => ({ sessions, worldMedia }) as unknown as ToolContext;
+    const OLD_URL = "/api/media/world/pack/scene_old.png";
+    const NEW_URL = "/api/media/world/pack/scene_new.png";
+
+    async function prefetchAndCommit(frameId: string) {
+      prefetchSceneArt(mediaCtx(), {
+        sessionId: SESSION,
+        worldPackId: "pack",
+        locationId: "loc-stair",
+      });
+      await settle();
+      const frame = makeFrame(frameId);
+      const request = await requestSceneArt(mediaCtx(), frame, {
+        sessionId: SESSION,
+        worldPackId: "pack",
+        locationId: "loc-stair",
+      });
+      await storeFrame(frame);
+      request?.start();
+      await settle();
+      return { frame, request };
+    }
+
+    beforeEach(() => {
+      worldMedia.listByEntity.mockClear();
+      // The prefetch saved its art to world media, as generateAndSave does.
+      media = [{ id: "old", filename: "scene_old.png", role: "scene" }];
+      mocks.handler.mockResolvedValueOnce({ imageUrl: OLD_URL });
+    });
+
+    it("ships remembered art while world media still holds it", async () => {
+      const { frame, request } = await prefetchAndCommit("frame-7");
+      expect(request).toBeNull();
+      expect(frame.image).toEqual({ url: OLD_URL, status: "ready" });
+      expect(worldMedia.listByEntity).toHaveBeenCalledWith("pack", "location", "loc-stair");
+      expect(mocks.handler).toHaveBeenCalledTimes(1);
+    });
+
+    it("drops remembered art whose world media was removed", async () => {
+      await prefetchAndCommit("frame-1");
+      media = [];
+      mocks.handler.mockResolvedValue({ imageUrl: "/api/media/world/pack/scene_regen.png" });
+
+      const frame = makeFrame("frame-2", { turn: 8 });
+      const request = await requestSceneArt(mediaCtx(), frame, {
+        sessionId: SESSION,
+        worldPackId: "pack",
+        locationId: "loc-stair",
+      });
+      expect(frame.image).toEqual({ url: null, status: "pending" });
+      await storeFrame(frame);
+      request?.start();
+      await settle();
+
+      expect(mocks.handler).toHaveBeenCalledTimes(2);
+      expect(storedImage("frame-2")).toEqual({
+        url: "/api/media/world/pack/scene_regen.png",
+        status: "ready",
+      });
+    });
+
+    it("drops remembered art that newer world media replaced", async () => {
+      await prefetchAndCommit("frame-1");
+      media = [...media, { id: "new", filename: "scene_new.png", role: "scene" }];
+      // The tool finds the replacement as its stored copy.
+      mocks.handler.mockResolvedValue({ imageUrl: NEW_URL });
+
+      const frame = makeFrame("frame-2", { turn: 8 });
+      const request = await requestSceneArt(mediaCtx(), frame, {
+        sessionId: SESSION,
+        worldPackId: "pack",
+        locationId: "loc-stair",
+      });
+      expect(frame.image.url).not.toBe(OLD_URL);
+      await storeFrame(frame);
+      request?.start();
+      await settle();
+      expect(storedImage("frame-2")).toEqual({ url: NEW_URL, status: "ready" });
+    });
+
+    it("drops remembered art when the world-media check fails", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      await prefetchAndCommit("frame-1");
+      worldMedia.listByEntity.mockRejectedValueOnce(new Error("disk gone"));
+      mocks.handler.mockResolvedValue({ imageUrl: OLD_URL });
+
+      const frame = makeFrame("frame-2", { turn: 8 });
+      await requestSceneArt(mediaCtx(), frame, {
+        sessionId: SESSION,
+        worldPackId: "pack",
+        locationId: "loc-stair",
+      });
+      expect(frame.image).toEqual({ url: null, status: "pending" });
+      error.mockRestore();
+    });
   });
 
   it("does nothing without a world pack or location, or while the session cools down", async () => {

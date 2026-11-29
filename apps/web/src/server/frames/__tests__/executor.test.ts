@@ -828,7 +828,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     // generation started before the frame was written could settle first,
     // find nothing to resolve, and leave the stored frame pending forever.
     let storedAtStart: unknown;
-    vi.mocked(requestSceneArt).mockImplementationOnce((_ctx, frame) => {
+    vi.mocked(requestSceneArt).mockImplementationOnce(async (_ctx, frame) => {
       frame.image = { url: null, status: "pending" };
       return {
         start: () => {
