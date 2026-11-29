@@ -10,8 +10,14 @@
  * - **Registry.** `TURN_LOG_RENDERERS` maps every block kind to its renderer.
  *   It is a `Record<TurnLogBlockKind, …>`, so a kind added to the union
  *   without a renderer is a compile error. It draws player, prose, outcome,
- *   consequence, lead and decision; image, dialogue, shop, rest and combat
+ *   consequence, lead, decision and image; dialogue, shop, rest and combat
  *   render nothing yet (later #1291 cards fill them).
+ * - **Images** (#1291 M3.3) are a picture card: a fixed 4:3 box, at most
+ *   280px wide, in a GlyphKit Card's pixel border. Pending holds the box
+ *   with a quiet placeholder (its pulse is motion-safe only); ready fills it
+ *   cover-cropped, alt = the picture's subject. No caption, no label. An
+ *   image with no art (`none`, or art that fails to load) draws nothing — a
+ *   failed image is never an error.
  * - **Decisions** (#1291 M2.1a) are answered inline, as protoagent's
  *   HitlDisplay does: only the block with `live: true` is answerable. It
  *   renders the DecisionPanel (stakes confirm, push, resist, bargain) with
@@ -37,7 +43,7 @@
  */
 
 import React from "react";
-import { ScrollArea, StakesChips, useReducedMotion } from "@mythxengine/glyphkit";
+import { Card, ScrollArea, StakesChips, useReducedMotion } from "@mythxengine/glyphkit";
 import type {
   CharacterSnapshot,
   FrameAwaiting,
@@ -302,6 +308,36 @@ function DecisionRow({ block }: TurnLogRowProps<"decision">) {
   return <SettledDecisionLine awaiting={block.awaiting} settled={settled.get(block.key)} />;
 }
 
+/** The picture card's box: fixed 4:3, at most 280px wide, so a pending slot holds its space. */
+const IMAGE_BOX = "relative aspect-[4/3] w-full max-w-[280px] overflow-hidden p-0";
+
+function ImageRow({ block }: TurnLogRowProps<"image">) {
+  const { image, subject } = block.picture;
+  // The url that failed to load: a later url (art swapped in by id) gets its own try.
+  const [brokenUrl, setBrokenUrl] = React.useState<string | null>(null);
+  if (image.status === "none") return null;
+  if (image.status === "pending") {
+    return (
+      <Card motion="none" data-log-image="pending" aria-hidden="true" className={IMAGE_BOX}>
+        <div className="absolute inset-0 bg-[var(--surface-elevated)] motion-safe:animate-pulse" />
+      </Card>
+    );
+  }
+  // Ready with no url, or art that failed to load: no art to show.
+  const url = image.url;
+  if (!url || url === brokenUrl) return null;
+  return (
+    <Card motion="none" data-log-image="ready" className={IMAGE_BOX}>
+      <img
+        src={url}
+        alt={subject}
+        onError={() => setBrokenUrl(url)}
+        className="absolute inset-0 h-full w-full object-cover [image-rendering:pixelated]"
+      />
+    </Card>
+  );
+}
+
 const renderNothing = (): React.ReactNode => null;
 
 /**
@@ -315,8 +351,8 @@ export const TURN_LOG_RENDERERS: TurnLogRegistry = {
   consequence: ConsequenceRow,
   lead: LeadRow,
   decision: DecisionRow,
+  image: ImageRow,
   // Later #1291 cards fill these in.
-  image: renderNothing,
   dialogue: renderNothing,
   shop: renderNothing,
   rest: renderNothing,

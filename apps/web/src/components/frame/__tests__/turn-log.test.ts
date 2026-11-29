@@ -248,3 +248,44 @@ describe("toLogBlocks", () => {
     ]);
   });
 });
+
+describe("toLogBlocks image beats (#1291 M3.3)", () => {
+  const PICTURE = {
+    image: { url: null, status: "pending" },
+    subject: "The drowned bell-ringer",
+  };
+
+  it("maps an image beat to an image block, in beat order", () => {
+    const blocks = toLogBlocks(
+      [
+        frame({ id: "f7-b0", turn: 7, playerInput: "Wade in", narration: "The water is cold." }),
+        frame({
+          id: "f7-b1",
+          turn: 7,
+          playerInput: "Wade in",
+          beatKind: "image",
+          picture: PICTURE,
+        }),
+        frame({ id: "f7", turn: 7, playerInput: "Wade in", narration: "It turns to face you." }),
+      ],
+      {}
+    );
+    expect(blocks.map((b) => b.kind)).toEqual(["player", "prose", "image", "prose"]);
+    expect(blocks[2]).toEqual({
+      kind: "image",
+      turn: 7,
+      key: "7:image:0",
+      beatId: "f7-b1",
+      picture: PICTURE,
+    });
+    for (const block of blocks) expect(() => TurnLogBlockSchema.parse(block)).not.toThrow();
+  });
+
+  it("keeps an image beat's own line under its picture", () => {
+    const blocks = toLogBlocks(
+      [frame({ id: "f8", turn: 8, beatKind: "image", picture: PICTURE, narration: "Look." })],
+      {}
+    );
+    expect(blocks.map((b) => b.kind)).toEqual(["image", "prose"]);
+  });
+});

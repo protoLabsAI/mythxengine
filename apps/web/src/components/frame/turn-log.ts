@@ -3,7 +3,7 @@
  *
  * `toLogBlocks` flattens the committed beats of the session's turns into
  * typed log blocks the chat log renders one row each: the player's line, the
- * turn's beats (prose, outcome, consequence — in BeatReel's order), the leads
+ * turn's beats (prose, outcome, consequence, image — in BeatReel's order), the leads
  * it revealed, its scene bands, and the decision it ended on.
  *
  * View code, not a wire contract: it lives in apps/web, never in
@@ -23,8 +23,8 @@ import {
   FrameClockTickSchema,
   FrameCombatSchema,
   FrameDialogueSchema,
-  FrameImageSchema,
   FrameLeadRevealSchema,
+  FramePictureSchema,
   FrameResolutionSchema,
   FrameRestSchema,
   FrameShopSchema,
@@ -58,7 +58,10 @@ export const TurnLogBlockSchema = z.discriminatedUnion("kind", [
     })
     .strict(),
   z.object({ kind: z.literal("lead"), ...base, lead: FrameLeadRevealSchema }).strict(),
-  z.object({ kind: z.literal("image"), ...base, image: FrameImageSchema }).strict(),
+  /** An image beat's picture (#1291 M3.3), in beat order; its slot may still be pending. */
+  z
+    .object({ kind: z.literal("image"), ...base, beatId: z.string(), picture: FramePictureSchema })
+    .strict(),
   z
     .object({
       kind: z.literal("decision"),
@@ -127,6 +130,14 @@ function beatBlocks(
           clocksTicked: resolution.clocksTicked,
         });
       }
+      return blocks;
+    }
+    case "image": {
+      // The picture, then any line the GM set under it.
+      const blocks: Unkeyed<TurnLogBlock>[] = beat.picture
+        ? [{ kind: "image", beatId: beat.id, picture: beat.picture }]
+        : [];
+      if (beat.narration) blocks.push({ kind: "prose", beatId: beat.id, text: beat.narration });
       return blocks;
     }
     default:
