@@ -10,6 +10,7 @@
  *   ├─ turn log ───────────────────────────────────┤
  *   │  > player line, prose, outcome card, leads … │
  *   │  (pinned to the bottom while you read along) │
+ *   │  … and the open decision, answered in place   │
  *   ├─ docked: hints ──────────────────────────────┤
  *   ├─ action bar: combat targets (live combat), ──┤
  *   │  suggestions + parser input                  │
@@ -52,7 +53,8 @@ import { CombatBand } from "./bands/CombatBand";
 import { ParserInput, type ParserSubmit } from "./ParserInput";
 import { SceneHud } from "./SceneHud";
 import { ThinkingIndicator } from "./ThinkingIndicator";
-import { TurnLog, type TurnLogCardState } from "./TurnLog";
+import type { BeatDecisionChoice } from "./BeatReel";
+import { TurnLog, type TurnLogCardState, type TurnLogDecisionState } from "./TurnLog";
 import { toLogBlocks, type TurnLogBlock } from "./turn-log";
 
 export interface FrameSurfaceProps {
@@ -127,6 +129,17 @@ export interface FrameSurfaceProps {
    * are deciding on.
    */
   decision?: React.ReactNode;
+  /**
+   * Answers the turn's open decision where it stands in the log (#1291
+   * M2.1b): the log's live decision row is the DecisionPanel. Omitted (the
+   * page withholds it while recovering a turn), the row reads as its
+   * settled line. Ignored while a docked `decision` is passed.
+   */
+  onDecide?: (decisionId: string, choice: BeatDecisionChoice) => void;
+  /** The live decision panel's state besides the party (taken from `frame`). */
+  decisionState?: Omit<TurnLogDecisionState, "party">;
+  /** The player's answer per `decisionId`, for the log's settled decision lines. */
+  decisionChoices?: Readonly<Record<string, BeatDecisionChoice>>;
   className?: string;
 }
 
@@ -317,6 +330,9 @@ export function FrameSurface({
   instantNarration = false,
   submitSignal: submitSignalProp,
   decision,
+  onDecide,
+  decisionState,
+  decisionChoices,
   className,
 }: FrameSurfaceProps) {
   const hasBeats = !!beats && beats.length > 0;
@@ -350,6 +366,12 @@ export function FrameSurface({
   const logBlocks = React.useMemo(
     () => (showDecision ? blocks.filter((b) => !(b.kind === "decision" && b.live)) : blocks),
     [blocks, showDecision]
+  );
+
+  const party = frame.party;
+  const logDecision = React.useMemo<TurnLogDecisionState>(
+    () => ({ ...decisionState, party }),
+    [decisionState, party]
   );
 
   // Art is configured once anything the surface has held carried it. Sticky:
@@ -478,6 +500,9 @@ export function FrameSurface({
         streamingText={streaming ? streamingText : undefined}
         liveKeys={liveKeys}
         submitSignal={submitSignal}
+        onDecide={showDecision ? undefined : onDecide}
+        decision={logDecision}
+        choices={decisionChoices}
         cards={cards}
         className="flex-1 border-pixel border-[var(--foreground-secondary)] bg-[var(--surface)] p-3"
       />
