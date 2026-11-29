@@ -20,3 +20,11 @@ export { InitialsAvatar, FramePortrait } from "./InitialsAvatar";
 // The typewriter hook moved into GlyphKit (ported from the old local
 // ./useTypewriter); re-exported so the frame barrel keeps its surface.
 export { useTypewriter } from "@mythxengine/glyphkit";
+export {
+  TurnLog,
+  TURN_LOG_RENDERERS,
+  type TurnLogProps,
+  type TurnLogRegistry,
+  type TurnLogRowProps,
+} from "./TurnLog";
+export { toLogBlocks, type TurnLogBlock, type TurnLogBlockKind } from "./turn-log";
