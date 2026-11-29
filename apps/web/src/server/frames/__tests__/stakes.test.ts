@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FrameAwaitingSchema, type CharacterSnapshot } from "@mythxengine/types";
+import { DIFFICULTY, FrameAwaitingSchema, type CharacterSnapshot } from "@mythxengine/types";
 import {
   buildStakesAwaiting,
   rollActorOf,
@@ -166,6 +166,31 @@ describe("buildStakesAwaiting", () => {
     );
     expect(awaiting.stakes).toEqual({ position: "risky", effect: "standard", difficulty: "DC 12" });
     expect(awaiting.testLabel).toBe("DC 12");
+  });
+
+  it.each([
+    ["easy", DIFFICULTY.EASY],
+    ["standard", DIFFICULTY.STANDARD],
+    ["hard", DIFFICULTY.HARD],
+    ["extreme", DIFFICULTY.EXTREME],
+  ] as const)("a %s roll_test shows its DC from DIFFICULTY", (difficulty, dc) => {
+    const awaiting = buildStakesAwaiting(
+      { toolName: "roll_test", input: { ...desperate, difficulty } },
+      hero,
+      "Try it"
+    );
+    expect(awaiting.stakes.difficulty).toBe(`DC ${dc}`);
+    expect(awaiting.testLabel).toBe(`WIT · DC ${dc}`);
+  });
+
+  it("an unknown difficulty shows as written, with no DC", () => {
+    const awaiting = buildStakesAwaiting(
+      { toolName: "roll_test", input: { ...desperate, difficulty: "panic" } },
+      hero,
+      "Try it"
+    );
+    expect(awaiting.stakes.difficulty).toBe("panic");
+    expect(awaiting.testLabel).toBe("WIT · panic");
   });
 
   it("an attack has no test line", () => {

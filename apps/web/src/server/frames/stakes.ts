@@ -13,7 +13,13 @@
  */
 import { randomUUID } from "crypto";
 import { z } from "zod";
-import type { ActionStakes, CharacterSnapshot, FrameAwaiting } from "@mythxengine/types";
+import {
+  DIFFICULTY,
+  type ActionStakes,
+  type CharacterSnapshot,
+  type DifficultyLevel,
+  type FrameAwaiting,
+} from "@mythxengine/types";
 
 /**
  * When an unstaked roll pauses for a confirm. "desperate" holds a roll
@@ -108,13 +114,18 @@ function rollCallOf(input: unknown): RollCall {
   return parsed.success ? parsed.data : {};
 }
 
-/** roll_test's difficulty levels as DCs (packages/tools roll-test.ts). */
-const DIFFICULTY_DC: Readonly<Record<string, number>> = {
-  easy: 8,
-  standard: 12,
-  hard: 16,
-  extreme: 20,
-};
+function isDifficultyLevel(key: string): key is DifficultyLevel {
+  return key in DIFFICULTY;
+}
+
+/**
+ * roll_test's lowercase difficulty level as its DC, from the canonical
+ * `DIFFICULTY` table; undefined for a level that isn't one of them.
+ */
+function difficultyDcOf(difficulty: string): number | undefined {
+  const key = difficulty.toUpperCase();
+  return isDifficultyLevel(key) ? DIFFICULTY[key] : undefined;
+}
 
 export interface StakesGateInput {
   toolName: string;
@@ -207,7 +218,7 @@ export function buildStakesAwaiting(
   let testLabel: string | undefined;
   if (held.toolName === "roll_test") {
     const difficulty = call.difficulty ?? "standard";
-    const dc = DIFFICULTY_DC[difficulty];
+    const dc = difficultyDcOf(difficulty);
     if (call.ability) stakes.ability = call.ability;
     if (call.skill) stakes.skill = call.skill;
     stakes.difficulty = dc !== undefined ? `DC ${dc}` : difficulty;
