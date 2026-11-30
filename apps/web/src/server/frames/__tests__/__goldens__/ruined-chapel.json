@@ -20,7 +20,8 @@
           "hp": 7,
           "maxHp": 7,
           "conditions": [],
-          "isPlayer": false
+          "isPlayer": false,
+          "portraitUrl": null
         }
       ],
       "clocks": [],
@@ -226,7 +227,8 @@
           "hp": 5,
           "maxHp": 7,
           "conditions": [],
-          "isPlayer": false
+          "isPlayer": false,
+          "portraitUrl": null
         }
       ],
       "clocks": [],
@@ -460,7 +462,8 @@
           "hp": 5,
           "maxHp": 7,
           "conditions": [],
-          "isPlayer": false
+          "isPlayer": false,
+          "portraitUrl": null
         }
       ],
       "clocks": [],
@@ -688,7 +691,8 @@
           "hp": 5,
           "maxHp": 7,
           "conditions": [],
-          "isPlayer": false
+          "isPlayer": false,
+          "portraitUrl": null
         }
       ],
       "clocks": [],

@@ -63,6 +63,7 @@ const withStress = (frame: GameFrame): GameFrame => ({
       maxHp: 7,
       conditions: [],
       isPlayer: true,
+      portraitUrl: null,
       stress: { current: 0, max: 9 },
     },
   ],

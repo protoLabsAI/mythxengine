@@ -23,6 +23,7 @@ interface SessionCharacter {
   maxHp?: number;
   conditions?: Array<{ name: string } | string>;
   hidden?: boolean; // GM-only flag
+  images?: { portrait?: { url?: string } };
 }
 
 interface SessionPlayer {
@@ -122,6 +123,7 @@ export async function GET(
         maxHp: hpValue?.max ?? char.maxHp ?? 10,
         conditions: (char.conditions ?? []).map((c) => (typeof c === "string" ? c : c.name)),
         isPlayer: Object.values(state.players ?? {}).some((p) => p.characterId === char.id),
+        portraitUrl: char.images?.portrait?.url ?? null,
       };
     });
 
@@ -179,6 +181,7 @@ export async function GET(
             maxHp: hpValue?.max ?? npc.maxHp ?? 10,
             conditions: (npc.conditions ?? []).map((c) => (typeof c === "string" ? c : c.name)),
             isPlayer: false,
+            portraitUrl: npc.images?.portrait?.url ?? null,
           };
         }),
         upcomingEvents: state.upcomingEvents ?? [],
