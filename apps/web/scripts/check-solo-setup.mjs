@@ -264,15 +264,18 @@ try {
     assert.equal(creates.length, 2);
     assert.notEqual(creates[1].owner, original.owner);
     assert.equal(creates[1].body.setupCharacters[1].name, "Brakka Stone");
-    assert.ok(
-      calls.some(
-        (call) =>
-          call.method === "DELETE" &&
-          call.path === `/api/sessions/${original.body.sessionId}/setup` &&
-          call.owner === original.owner
-      )
-    );
-    assert.ok(!(await sessions()).some((session) => session.id === original.body.sessionId));
+    // The old owner's setup DELETE is async; wait for it and its effect.
+    await eventually(async () => {
+      assert.ok(
+        calls.some(
+          (call) =>
+            call.method === "DELETE" &&
+            call.path === `/api/sessions/${original.body.sessionId}/setup` &&
+            call.owner === original.owner
+        )
+      );
+      assert.ok(!(await sessions()).some((session) => session.id === original.body.sessionId));
+    });
     await context.close();
     console.log("PASS actual changed companion selection cancels old owner and publishes once");
   }
