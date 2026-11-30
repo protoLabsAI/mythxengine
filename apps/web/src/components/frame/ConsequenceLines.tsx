@@ -126,8 +126,8 @@ export function ConsequenceLines({
       {resolution.pushed && (
         <PushTraumaLine pushed={resolution.pushed} bonusLabel={pushBonusDice} />
       )}
-      {resolution.clocksTicked.map((tick) => (
-        <ClockTickLine key={tick.clockId} tick={tick} />
+      {resolution.clocksTicked.map((tick, index) => (
+        <ClockTickLine key={`${tick.clockId}-${index}`} tick={tick} />
       ))}
     </>
   );

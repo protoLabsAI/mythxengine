@@ -403,6 +403,21 @@ describe("TurnLog decision blocks", () => {
     expect(container.querySelector("[data-decision-waiting]")).not.toBeNull();
   });
 
+  it("an unanswered live stakes confirm without onDecide keeps its attempt and chips (#1337)", () => {
+    const { container } = render(
+      <TurnLog blocks={[decision(STAKES, true)]} decision={DECISION_STATE} />
+    );
+    const waiting = container.querySelector<HTMLElement>("[data-decision-waiting]");
+    expect(waiting).not.toBeNull();
+    const row = within(waiting as HTMLElement);
+    expect(row.getByText("Climb the bell tower")).toBeInTheDocument();
+    expect(row.getByText("risky")).toBeInTheDocument();
+    expect(row.getByText("standard")).toBeInTheDocument();
+    expect(row.getByText("Waiting on your call…")).toBeInTheDocument();
+    expect(container.querySelector("[data-decision-line]")).toBeNull();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
   it("an unanswered live push without onDecide waits — never 'Accepted the roll' (#1309)", () => {
     const { container } = render(
       <TurnLog blocks={[decision(PUSH, true)]} decision={DECISION_STATE} />
