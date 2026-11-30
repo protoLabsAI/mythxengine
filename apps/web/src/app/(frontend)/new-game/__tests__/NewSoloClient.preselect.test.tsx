@@ -119,10 +119,10 @@ beforeEach(() => {
           {
             id: "test",
             name: "Test",
-            kind: "openai",
+            kind: "openai-compatible",
             baseUrl: "http://localhost",
             apiKey: "test",
-            models: [],
+            availableModels: ["test-model"],
             enabled: true,
           },
         ],

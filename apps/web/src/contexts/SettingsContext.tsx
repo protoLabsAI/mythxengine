@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { ThemePresetId } from "@mythxengine/glyphkit";
 import type { Connection, ConnectionsConfig, TierRoleAssignment } from "@mythxengine/agents/config";
+import { autoAssignSoleConnection } from "@/lib/connections/auto-assign";
 
 // ============================================================================
 // Types
@@ -446,6 +447,20 @@ export function SettingsProvider({
   const setAssignment = useCallback((assignment: TierRoleAssignment) => {
     setSettings((prev) => ({ ...prev, llm: { ...prev.llm, assignment } }));
   }, []);
+
+  // One enabled connection + unassigned tiers → fill those tiers from it
+  // (#1351), so a fresh install's sole Claude Code connection actually
+  // serves every role instead of falling through to the keyless legacy
+  // config. Runs once hydration settles and whenever connections change —
+  // never before hydration, or it would race the GET above. The POST effect
+  // below mirrors the result to llm-connections.json. Only connections drive
+  // it, so a tier the player deliberately clears isn't instantly refilled.
+  useEffect(() => {
+    if (!isLoaded || !llmHydrated) return;
+    const next = autoAssignSoleConnection(settings.llm.connections, settings.llm.assignment);
+    if (next) setAssignment(next);
+    // Intentionally keyed on connections (and hydration), not assignment.
+  }, [isLoaded, llmHydrated, settings.llm.connections, setAssignment]);
 
   const updateSettings = useCallback((updates: Partial<SettingsState>) => {
     setSettings((prev) => ({
