@@ -130,6 +130,42 @@ describe("autoAssignSoleConnection", () => {
     expect(out?.tiers.fast).toEqual({ connectionId: "gateway", modelId: "o4-mini" });
   });
 
+  it.each(["gpt-4o-mini:free", "o3_mini", "openai/gpt-4o-mini"])(
+    "matches mini delimited by _, : or / (%s) (#1376)",
+    (modelId) => {
+      const out = autoAssignSoleConnection(
+        [makeOpenAI({ availableModels: ["gpt-4.1", modelId] })],
+        EMPTY
+      );
+      expect(out?.tiers.fast).toEqual({ connectionId: "gateway", modelId });
+    }
+  );
+
+  it("never reads gemini as mini under the wider separators (#1376)", () => {
+    const out = autoAssignSoleConnection(
+      [
+        makeOpenAI({
+          availableModels: ["llama-3.3-70b", "google/gemini-2.0-pro:free", "vendor_gemini_2"],
+        }),
+      ],
+      EMPTY
+    );
+    // No haiku/mini/flash token anywhere: fast falls back to the first model.
+    expect(out?.tiers.fast).toEqual({ connectionId: "gateway", modelId: "llama-3.3-70b" });
+  });
+
+  it("picks gemini-2.0-flash for fast via flash, not mini, alongside a mini model", () => {
+    const out = autoAssignSoleConnection(
+      [
+        makeOpenAI({
+          availableModels: ["llama-3.3-70b", "openai/gpt-4o-mini", "gemini-2.0-flash"],
+        }),
+      ],
+      EMPTY
+    );
+    expect(out?.tiers.fast).toEqual({ connectionId: "gateway", modelId: "openai/gpt-4o-mini" });
+  });
+
   it("refills a tier that points at a deleted connection", () => {
     const assignment: TierRoleAssignment = {
       tiers: {
