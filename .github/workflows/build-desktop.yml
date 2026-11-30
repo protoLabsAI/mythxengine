@@ -177,6 +177,12 @@ jobs:
           mkdir -p "$STAGE/bundled-packs"
           cp -R packages/mcp-server/bundled-packs/. "$STAGE/bundled-packs/"
 
+          # Runtime skills. server-ws.js is bundled into apps/web, so the prompts
+          # loader resolves skills at <apps/web>/skills; without them the server
+          # exits at startup ("Skill not found: combat-runner").
+          mkdir -p "$NESTED/skills"
+          cp packages/prompts/src/skills/*.md "$NESTED/skills/"
+
           # LLM config — ships the openai-compatible gateway URLs.
           # The local file is gitignored (users override per-machine);
           # we materialize the shipping config here so the build is
@@ -298,7 +304,8 @@ jobs:
           STAGE=apps/desktop/src-tauri/resources/server
           OUT=apps/desktop/src-tauri/resources/server.tar.gz
           # macOS bsdtar preserves symlinks by default (no -h flag).
-          tar -C apps/desktop/src-tauri/resources -czf "$OUT" server
+          # COPYFILE_DISABLE stops macOS tar adding AppleDouble ._* files.
+          COPYFILE_DISABLE=1 tar -C apps/desktop/src-tauri/resources -czf "$OUT" server
           rm -rf "$STAGE"
           ls -lh "$OUT"
 

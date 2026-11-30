@@ -64,6 +64,12 @@ if [[ -d packages/mcp-server/bundled-packs ]]; then
   cp -R packages/mcp-server/bundled-packs/. "$STAGE/bundled-packs/"
 fi
 
+# Runtime skills. server-ws.js is bundled into apps/web, so the prompts
+# loader resolves skills at <apps/web>/skills; without them the server
+# exits at startup ("Skill not found: combat-runner").
+mkdir -p "$NESTED/skills"
+cp packages/prompts/src/skills/*.md "$NESTED/skills/"
+
 cat > "$STAGE/llm-config.json" <<'JSON'
 {
   "tiers": {
@@ -105,7 +111,8 @@ echo "=== [3/6] Bundle server-ws.js with Bun ==="
   --external 'bun:sqlite'
 
 echo "=== [4/6] Archive server bundle as tar.gz ==="
-tar -C apps/desktop/src-tauri/resources -czf "$TAR_OUT" server
+# COPYFILE_DISABLE stops macOS tar adding AppleDouble ._* files.
+COPYFILE_DISABLE=1 tar -C apps/desktop/src-tauri/resources -czf "$TAR_OUT" server
 rm -rf "$STAGE"
 ls -lh "$TAR_OUT"
 

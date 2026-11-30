@@ -35,6 +35,9 @@ writeFileSync(
   ].join("\n")
 );
 
+// An AppleDouble sidecar like the ones macOS tar adds: binary, no frontmatter.
+writeFileSync(join(tempDir, "._test-skill.md"), "\u0000\u0005\u0016\u0007Mac OS X");
+
 beforeEach(() => {
   resetSkillsCache();
 });
