@@ -1289,6 +1289,7 @@ const MARA = {
   maxHp: 10,
   conditions: [],
   isPlayer: true,
+  portraitUrl: null,
   stress: { current: 2, max: 9 },
 };
 

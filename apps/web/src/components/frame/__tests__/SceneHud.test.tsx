@@ -45,6 +45,7 @@ function member(i: number, overrides: Partial<CharacterSnapshot> = {}): Characte
     maxHp: 12,
     conditions: [],
     isPlayer: false,
+    portraitUrl: null,
     stress: { current: i % 4, max: 9 },
     ...overrides,
   };

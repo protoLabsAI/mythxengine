@@ -19,6 +19,7 @@ import {
   type PendingTurnToolResult,
   type SessionState,
 } from "@mythxengine/types";
+import { seedPlayers } from "./helpers/players";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
 import type {
   HostGMTurnPort,
@@ -272,6 +273,44 @@ describe("continuePendingTurn", () => {
       frameHistory: [frame],
       turnBeats: { 1: beats },
     });
+  });
+
+  it("credits every beat of a Roll continuation to the human player's character", async () => {
+    await seedPlayers(createSqliteToolContext().sessions, sessionId);
+    const { paused, pending, rollResult } = await pauseAndRoll();
+    expect(paused.frame.playerCharacterId).toBe("hero");
+
+    const { port } = continuingPort({ harm: true, narration: "You fall short; rock bites." });
+    const { frame, beats } = await continuePendingTurn(stored(), pending, rollResult, {
+      turnPort: port,
+      pauseForDecisions: false,
+    });
+
+    expect(frame).toMatchObject({ playerInput: "Leap the chasm", playerCharacterId: "hero" });
+    expect(beats.map((b) => b.playerCharacterId)).toEqual(["hero", "hero", "hero"]);
+    expect((stored().worldState.frameHistory as GameFrame[]).at(-1)?.playerCharacterId).toBe(
+      "hero"
+    );
+  });
+
+  it("a DECIDE pause resumed after a Roll keeps the player's character on the frame", async () => {
+    await seedPlayers(createSqliteToolContext().sessions, sessionId);
+    const { pending, rollResult } = await pauseAndRoll();
+    const { port } = continuingPort({ harm: false, narration: "unused" });
+    await continuePendingTurn(stored(), pending, rollResult, { turnPort: port });
+    const decide = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+    expect(decide.beats.map((b) => b.playerCharacterId)).toEqual(["hero", "hero"]);
+
+    const narratePort: HostGMTurnPort = {
+      transport: "native",
+      run: async () => {
+        throw new Error("resume must not run RESOLVE");
+      },
+      narrate: async () => ({ narration: "You let it ride.", finishReason: "stop" }),
+    };
+    const { frame } = await resumePendingTurn(stored(), decide, [], { turnPort: narratePort });
+
+    expect(frame).toMatchObject({ playerInput: "Leap the chasm", playerCharacterId: "hero" });
   });
 
   it("a roll that offers a push pauses again at DECIDE, under the decision's request", async () => {

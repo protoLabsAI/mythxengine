@@ -31,6 +31,11 @@ export const CharacterSnapshotSchema = z
     maxHp: z.number().int().positive(),
     conditions: z.array(z.string()),
     isPlayer: z.boolean(),
+    /**
+     * The character's portrait (`Character.images.portrait.url`), or null
+     * when it has none — the turn log shows it beside the character's lines.
+     */
+    portraitUrl: z.string().nullable().default(null),
     /** Stress tracker; whole counts, current never above max (the engine clamps). */
     stress: z
       .object({

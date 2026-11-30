@@ -30,6 +30,7 @@ const member: AIPartyMember = {
   maxHp: 10,
   conditions: [],
   isPlayer: false,
+  portraitUrl: null,
 };
 
 const item: Item = {

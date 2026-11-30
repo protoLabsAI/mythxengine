@@ -23,6 +23,7 @@ function snapshot(conditions: string[]): CharacterSnapshot {
     maxHp: 7,
     conditions,
     isPlayer: true,
+    portraitUrl: null,
   };
 }
 
