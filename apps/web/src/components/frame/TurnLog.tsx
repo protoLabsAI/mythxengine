@@ -604,7 +604,7 @@ export function TurnLog({
                         live={liveKeys?.has(block.key) ?? false}
                       />
                     ))}
-                    {!past && streaming && <StreamingRow text={streamingText} />}
+                    {!past && streaming && <StreamingRow text={streamingText ?? ""} />}
                   </ol>
                 </section>
               );
