@@ -387,16 +387,47 @@ describe("TurnLog decision blocks", () => {
     expect(container.querySelector("[data-decision-line]")).toBeNull();
   });
 
-  it("without onDecide (or without its actor) the live block falls back to its line", () => {
+  it("without onDecide (or without its actor) an unanswered live block waits", () => {
     const { container, rerender } = render(
       <TurnLog blocks={[decision(RESIST, true)]} decision={DECISION_STATE} />
     );
     expect(screen.queryAllByRole("button")).toHaveLength(0);
-    expect(container.querySelector("[data-decision-line]")).toHaveTextContent("Resist · severe");
+    expect(container.querySelector("[data-decision-line]")).toBeNull();
+    expect(container.querySelector("[data-decision-waiting]")).toHaveTextContent(
+      "Waiting on your call…"
+    );
     rerender(
       <TurnLog blocks={[decision(RESIST, true)]} onDecide={vi.fn()} decision={{ party: [] }} />
     );
     expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(container.querySelector("[data-decision-waiting]")).not.toBeNull();
+  });
+
+  it("an unanswered live push without onDecide waits — never 'Accepted the roll' (#1309)", () => {
+    const { container } = render(
+      <TurnLog blocks={[decision(PUSH, true)]} decision={DECISION_STATE} />
+    );
+    expect(screen.getByText("Waiting on your call…")).toBeInTheDocument();
+    expect(screen.queryByText("Accepted the roll")).toBeNull();
+    expect(container.querySelector("[data-decision-line]")).toBeNull();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("a live push answered but not answerable here reads as its settled line", () => {
+    render(
+      <TurnLog
+        blocks={[decision(PUSH, true)]}
+        decision={DECISION_STATE}
+        choices={{ [PUSH.decisionId]: "decline" }}
+      />
+    );
+    expect(screen.getByText("Accepted the roll")).toBeInTheDocument();
+    expect(screen.queryByText("Waiting on your call…")).toBeNull();
+  });
+
+  it("a settled push from an earlier turn with no recorded answer still reads as accepted", () => {
+    renderLog([decision(PUSH, false, 1), decision(RESIST, true, 2)]);
+    expect(screen.getByText("Accepted the roll")).toBeInTheDocument();
   });
 });
 

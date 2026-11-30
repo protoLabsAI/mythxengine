@@ -10,7 +10,7 @@ import { render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import type { FrameAwaiting, FrameStressCosts, GameFrame } from "@mythxengine/types";
-import { BeatReel, type BeatDecisionChoice } from "../BeatReel";
+import { BeatReel, decisionLine, type BeatDecisionChoice } from "../BeatReel";
 
 const PUSH: FrameAwaiting = {
   kind: "push",
@@ -463,5 +463,19 @@ describe("BeatReel consequence lines (#1259)", () => {
     );
     expect(container.querySelector("[data-decision-line]")).toHaveTextContent("Accepted the roll");
     expect(container.querySelector('[data-reel-line="push-trauma"]')).not.toBeInTheDocument();
+  });
+});
+
+describe("decisionLine: an open push (#1309)", () => {
+  it("with no answer and no later beat returns null, never the accept/decline text", () => {
+    const line = decisionLine(PUSH, [], undefined);
+    expect(line).toBeNull();
+    expect(line).not.toBe("Accepted the roll");
+    expect(decisionLine(PUSH, [], undefined, "1d6")).toBeNull();
+  });
+
+  it("with an answer still names it", () => {
+    expect(decisionLine(PUSH, [], "decline")).toBe("Accepted the roll");
+    expect(decisionLine(PUSH, [], "commit", "1d6")).toBe("Pushed · +1d6 · 2 stress");
   });
 });

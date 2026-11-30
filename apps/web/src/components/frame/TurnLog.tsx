@@ -31,8 +31,10 @@
  *   HitlDisplay does: only the block with `live: true` is answerable. It
  *   renders the DecisionPanel (stakes confirm, push, resist, bargain) with
  *   its focus trap, its initial focus and its inert Escape, and scrolls
- *   itself into view on mount. Every other decision is one settled line
- *   (BeatReel's `decisionLine`): no buttons, nothing focusable. A taken push
+ *   itself into view on mount. A live block the log can't answer (no
+ *   `onDecide`) and that has no answer yet reads "Waiting on your call…".
+ *   Every other decision is one settled line (BeatReel's `decisionLine`):
+ *   no buttons, nothing focusable. A taken push
  *   draws no line — the consequence row's push line already says it.
  * - **Rows.** Each row is `React.memo`, keyed by `block.key`, so a streaming
  *   delta re-renders only the live streaming row, never a settled one.
@@ -86,8 +88,8 @@ export interface TurnLogProps {
   submitSignal?: number;
   /**
    * Answers the live decision block. Without it the live block is not
-   * answerable and renders as its settled line (the page withholds it while
-   * recovering a turn).
+   * answerable: unanswered, it renders a neutral waiting line (the page
+   * withholds it while recovering a turn); answered, its settled line.
    */
   onDecide?: (decisionId: string, choice: BeatDecisionChoice) => void;
   /** What the live decision panel needs besides its block. */
@@ -239,10 +241,15 @@ function settleDecisions(
       }
     }
     const explicit = choices?.[block.awaiting.decisionId];
-    settled.set(block.key, {
-      choice: explicit ?? (pushShown ? "commit" : undefined),
-      pushShown,
-    });
+    // A settled (not live) push the log shows no push for: the turn moved on
+    // without one, so the roll stood. The live block's missing answer stays
+    // missing — it is still open.
+    const inferred = pushShown
+      ? "commit"
+      : !block.live && block.awaiting.kind === "push"
+        ? "decline"
+        : undefined;
+    settled.set(block.key, { choice: explicit ?? inferred, pushShown });
   });
   return settled;
 }
@@ -323,15 +330,33 @@ function LiveDecision({
   );
 }
 
+/**
+ * An open decision the log can't answer here (the page withholds `onDecide`
+ * while recovering a turn): a neutral line, never a settled answer.
+ */
+function WaitingDecisionLine() {
+  return (
+    <p
+      data-decision-waiting
+      className="font-pixel text-[length:var(--typo-label)] uppercase tracking-widest text-[var(--foreground-muted)]"
+    >
+      Waiting on your call…
+    </p>
+  );
+}
+
 function DecisionRow({ block }: TurnLogRowProps<"decision">) {
   const { onDecide, state, settled } = React.useContext(DecisionContext);
   const actor = state?.party.find((c) => c.id === block.awaiting.actorId);
+  const answer = settled.get(block.key);
   if (block.live && onDecide && actor) {
     return (
       <LiveDecision awaiting={block.awaiting} actor={actor} state={state} onDecide={onDecide} />
     );
   }
-  return <SettledDecisionLine awaiting={block.awaiting} settled={settled.get(block.key)} />;
+  // Open and unanswered: wait, don't settle it.
+  if (block.live && !answer?.choice && !answer?.pushShown) return <WaitingDecisionLine />;
+  return <SettledDecisionLine awaiting={block.awaiting} settled={answer} />;
 }
 
 /** The picture card's box: fixed 4:3, at most 280px wide, so a pending slot holds its space. */

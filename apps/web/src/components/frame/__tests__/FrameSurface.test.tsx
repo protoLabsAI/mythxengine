@@ -577,9 +577,13 @@ describe("FrameSurface — decisions and locks", () => {
     expect(container.querySelector("[data-decision-line]")).toBeNull();
     expect(screen.queryByText("Accepted the roll")).toBeNull();
 
-    // Undocked (answered, or not offered here): the log draws the line.
+    // Undocked and unanswerable here: the log waits, it does not settle it.
     rerender(<FrameSurface frame={open} />);
-    expect(container.querySelector("[data-decision-line]")).not.toBeNull();
+    expect(container.querySelector("[data-decision-line]")).toBeNull();
+    expect(screen.getByText("Waiting on your call…")).toBeDefined();
+    // Answered: the log draws the line.
+    rerender(<FrameSurface frame={open} decisionChoices={{ "d-push": "decline" }} />);
+    expect(container.querySelector("[data-decision-line]")?.textContent).toBe("Accepted the roll");
   });
 
   it("answers the open decision in the log through onDecide, with the input held disabled", () => {
@@ -614,6 +618,14 @@ describe("FrameSurface — decisions and locks", () => {
 
     fireEvent.click(within(live!).getByRole("button", { name: /Accept/ }));
     expect(onDecide).toHaveBeenCalledWith("d-push", "decline");
+
+    // Withheld (recovering) and unanswered: a neutral waiting line, no settled
+    // "Accepted" line for a push the player has not answered (#1309).
+    rerender(<FrameSurface frame={open} controlsDisabled />);
+    expect(container.querySelector("[data-decision-live]")).toBeNull();
+    expect(container.querySelector("[data-decision-line]")).toBeNull();
+    expect(screen.queryByText("Accepted the roll")).toBeNull();
+    expect(screen.getByText("Waiting on your call…")).toBeDefined();
 
     // Withheld (recovering): the row reads as its settled line, with the answer given.
     rerender(<FrameSurface frame={open} decisionChoices={{ "d-push": "decline" }} />);
