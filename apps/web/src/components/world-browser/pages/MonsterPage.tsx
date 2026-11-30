@@ -11,6 +11,7 @@ import {
 } from "@mythxengine/glyphkit";
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
+import { abilityStatEntries, type AbilityScores } from "./ability-entries";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -32,12 +33,7 @@ interface MonsterData {
   hp?: number;
   armor?: number;
   threat?: string;
-  abilities?: {
-    STR?: number;
-    AGI?: number;
-    WIT?: number;
-    CON?: number;
-  };
+  abilities?: AbilityScores;
   attacks?: MonsterAttack[];
   specialAbilities?: string[];
   firstAction?: string;
@@ -103,20 +99,16 @@ export function MonsterPage({ entity }: MonsterPageProps) {
 
   const threatColor = THREAT_COLORS[threat] ?? THREAT_COLORS.standard;
 
-  // Render "—" instead of "0" when abilities are absent. The schema marks
-  // abilities optional precisely so minions and simple creatures can omit
-  // them — fabricating zeros makes "no stats" indistinguishable from "all
-  // zeros". This is the visibility-over-silent-failure pattern from Tier 1.
-  const fmtAbility = (n: number | undefined): string =>
-    n == null ? "—" : `${n >= 0 ? "+" : ""}${n}`;
+  // One entry per ability the monster actually carries, in the world's own
+  // ability set. The schema marks abilities optional so minions and simple
+  // creatures can omit them; an omitted ability gets no entry rather than a
+  // fabricated zero, so "no stats" stays distinguishable from "all zeros".
+  const fmtAbility = (n: number): string => `${n >= 0 ? "+" : ""}${n}`;
 
   const statEntries = [
     { label: "HP", value: String(hp) },
     { label: "Armor", value: String(armor) },
-    { label: "STR", value: fmtAbility(abilities?.STR) },
-    { label: "AGI", value: fmtAbility(abilities?.AGI) },
-    { label: "WIT", value: fmtAbility(abilities?.WIT) },
-    { label: "CON", value: fmtAbility(abilities?.CON) },
+    ...abilityStatEntries(abilities, fmtAbility),
   ];
 
   if (morale.threshold != null) {

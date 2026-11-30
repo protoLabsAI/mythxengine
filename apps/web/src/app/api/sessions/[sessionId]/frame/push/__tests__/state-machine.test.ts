@@ -130,6 +130,7 @@ describe("POST /frame/push durable lease", () => {
 
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ code: "FRAME_BUSY" });
+    expect(response.headers.get("cache-control")).toContain("no-store");
     expect(mocks.runFramePush).not.toHaveBeenCalled();
     expect(mocks.release).not.toHaveBeenCalled();
     expect(mocks.requireRecovery).not.toHaveBeenCalled();
@@ -142,6 +143,7 @@ describe("POST /frame/push durable lease", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ frame: FRAME });
+    expect(response.headers.get("cache-control")).toContain("no-store");
     expect(mocks.acquire).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId: SESSION_ID, operationType: "push" })
     );
@@ -280,6 +282,7 @@ describe("POST /frame/push durable lease", () => {
       code: "CLAIM_LOST",
       recoveryRequired: true,
     });
+    expect(response.headers.get("cache-control")).toContain("no-store");
     expect(mocks.release).not.toHaveBeenCalled();
   });
 
@@ -311,6 +314,21 @@ describe("POST /frame/push durable lease", () => {
     expect(mocks.requireRecovery).not.toHaveBeenCalled();
     expect(mocks.release).toHaveBeenCalledWith(operationId, ownerToken);
     expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({ error: "db gone" });
+    expect(await response.json()).toEqual({ error: "Frame push failed" });
+  });
+
+  it("answers an unexpected error with a fixed 500 message, logs it, and never leaks its detail", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const cause = new Error("secret detail");
+    mocks.runFramePush.mockRejectedValue(cause);
+
+    const response = await push();
+
+    expect(response.status).toBe(500);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    const text = await response.text();
+    expect(text).not.toContain("secret detail");
+    expect(JSON.parse(text)).toEqual({ error: "Frame push failed" });
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("push failed"), cause);
   });
 });

@@ -20,6 +20,7 @@ function actor(stress: number): CharacterSnapshot {
     maxHp: 7,
     conditions: [],
     isPlayer: true,
+    portraitUrl: null,
     stress: { current: stress, max: 9 },
   };
 }

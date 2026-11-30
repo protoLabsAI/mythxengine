@@ -424,6 +424,29 @@ describe("POST /frame/turn/decision", () => {
     expect(stored()).toEqual(after);
   });
 
+  it("a reused requestId with a different body is a no-store 409 ledger error (#1365)", async () => {
+    const pending = await pauseTurn([roll(), {}]);
+    scriptedModel([{ text: "Once." }]);
+    const requestId = randomUUID();
+    const first = await decide({
+      requestId,
+      decisionId: pending.awaiting.decisionId,
+      choice: "push",
+    });
+    expect(first.status).toBe(200);
+    const after = stored();
+
+    const conflict = await decide({
+      requestId,
+      decisionId: pending.awaiting.decisionId,
+      choice: "accept",
+    });
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toMatchObject({ code: "REQUEST_ID_CONFLICT" });
+    expect(conflict.headers.get("Cache-Control")).toContain("no-store");
+    expect(stored()).toEqual(after);
+  });
+
   describe("a NARRATE failure after the decision's tool ran (#1040)", () => {
     /** Push, with NARRATE failing; then clear the recovery hold as a reviewer would. */
     async function pushWithFailedNarrate() {

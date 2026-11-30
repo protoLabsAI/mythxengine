@@ -77,12 +77,24 @@ async function wizard(fault) {
             {
               id: "synthetic",
               name: "Synthetic",
-              provider: "openai",
+              kind: "openai-compatible",
               baseUrl: "http://127.0.0.1:1",
-              model: "synthetic",
+              apiKey: "synthetic",
+              availableModels: ["synthetic"],
+              modelCapabilities: {},
+              enabled: true,
             },
           ],
-          assignment: { tiers: {}, roles: {} },
+          // Every tier assigned: the New game / World Forge gate (#1351)
+          // stays up until each tier names a model on an enabled connection.
+          assignment: {
+            tiers: {
+              fast: { connectionId: "synthetic", modelId: "synthetic" },
+              smart: { connectionId: "synthetic", modelId: "synthetic" },
+              creative: { connectionId: "synthetic", modelId: "synthetic" },
+            },
+            roles: {},
+          },
         },
       })
     )
@@ -252,15 +264,18 @@ try {
     assert.equal(creates.length, 2);
     assert.notEqual(creates[1].owner, original.owner);
     assert.equal(creates[1].body.setupCharacters[1].name, "Brakka Stone");
-    assert.ok(
-      calls.some(
-        (call) =>
-          call.method === "DELETE" &&
-          call.path === `/api/sessions/${original.body.sessionId}/setup` &&
-          call.owner === original.owner
-      )
-    );
-    assert.ok(!(await sessions()).some((session) => session.id === original.body.sessionId));
+    // The old owner's setup DELETE is async; wait for it and its effect.
+    await eventually(async () => {
+      assert.ok(
+        calls.some(
+          (call) =>
+            call.method === "DELETE" &&
+            call.path === `/api/sessions/${original.body.sessionId}/setup` &&
+            call.owner === original.owner
+        )
+      );
+      assert.ok(!(await sessions()).some((session) => session.id === original.body.sessionId));
+    });
     await context.close();
     console.log("PASS actual changed companion selection cancels old owner and publishes once");
   }

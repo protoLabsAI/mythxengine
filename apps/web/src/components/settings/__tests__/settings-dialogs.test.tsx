@@ -131,7 +131,7 @@ describe("ConfigSetupGate", () => {
       </ConfigSetupGate>
     );
 
-    const dialog = screen.getByRole("dialog", { name: "Connect a language model" });
+    const dialog = screen.getByRole("dialog", { name: "Assign a model" });
     expect(dialog.getAttribute("style") ?? "").not.toMatch(/translate/);
     expect(dialog.className).not.toMatch(/#000/);
     expect(dialog.className).toMatch(/inset-0/);
@@ -145,12 +145,12 @@ describe("ConfigSetupGate", () => {
         <p>page</p>
       </ConfigSetupGate>
     );
-    const dialog = screen.getByRole("dialog", { name: "Connect a language model" });
+    const dialog = screen.getByRole("dialog", { name: "Assign a model" });
 
     pressEscape();
     fireEvent.click(dialog.previousElementSibling as Element);
 
-    expect(screen.getByRole("dialog", { name: "Connect a language model" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Assign a model" })).toBeInTheDocument();
     expect(router.back).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
   });

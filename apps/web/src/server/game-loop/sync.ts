@@ -45,6 +45,7 @@ interface RawCharacter {
   stress?: { current: number; max: number };
   trauma?: Array<{ id: string; name: string; description?: string; acquiredAt?: string } | string>;
   hidden?: boolean;
+  images?: { portrait?: { url: string } };
 }
 
 interface RawPlayer {
@@ -86,6 +87,35 @@ interface RawSessionState {
   gameTime?: { day?: number; hour?: number; minute?: number };
   deadlines?: RawDeadline[];
   activeClocks?: RawActiveClock[];
+  /**
+   * GM-only NPCs; their ids never reach a player snapshot (#1375). An entry
+   * can be the only record of a combatant, so it carries a name and HP for
+   * the GM snapshot (#1387).
+   */
+  hiddenNPCs?: Array<Pick<RawCharacter, "hp" | "maxHp"> & { id: string; name?: string }>;
+}
+
+/**
+ * The slice of persisted session state that decides whether a combatant
+ * is GM-only. Structural so the session GET route's own state type fits.
+ */
+export interface HiddenCombatantState {
+  characters?: Record<string, { hidden?: boolean }>;
+  enemies?: Record<string, { hidden?: boolean }>;
+  hiddenNPCs?: Array<{ id: string }>;
+}
+
+/**
+ * True when combatant `id` is GM-only: a character or enemy stored with
+ * `hidden: true`, or an id listed in `hiddenNPCs` (#1375, #1381). Players
+ * get no combatant entry for it and never see its id as the current turn.
+ */
+export function isHiddenCombatant(state: HiddenCombatantState, id: string): boolean {
+  return (
+    state.characters?.[id]?.hidden === true ||
+    state.enemies?.[id]?.hidden === true ||
+    (state.hiddenNPCs ?? []).some((npc) => npc.id === id)
+  );
 }
 
 // ============================================================================
@@ -232,6 +262,7 @@ function buildSnapshot(sessionId: string, includeHidden: boolean): GameSnapshot 
         maxHp,
         conditions: (char.conditions ?? []).map((c) => (typeof c === "string" ? c : c.name)),
         isPlayer: Object.values(state.players ?? {}).some((p) => p.characterId === char.id),
+        portraitUrl: char.images?.portrait?.url ?? null,
         ...(stress ? { stress } : {}),
         ...(trauma ? { trauma } : {}),
       };
@@ -239,23 +270,39 @@ function buildSnapshot(sessionId: string, includeHidden: boolean): GameSnapshot 
 
     // Build combat snapshot
     const sessionCombat = state.combat;
+    // Hidden characters, hidden enemies and hidden NPCs are GM-only in
+    // combat too: the player snapshot carries no combatant entry for them,
+    // and their id never surfaces as the current turn (#1375, #1381).
+    const isHiddenFromCaller = (id: string): boolean =>
+      !includeHidden && isHiddenCombatant(state, id);
+    const currentTurnId = sessionCombat?.currentTurnId ?? null;
     const combat = sessionCombat?.active
       ? {
           active: true,
           round: sessionCombat.round ?? 1,
-          currentTurnId: sessionCombat.currentTurnId ?? null,
-          combatants: (sessionCombat.turnOrder ?? []).map((id: string, index: number) => {
-            const char = state.characters?.[id] ?? state.enemies?.[id];
+          currentTurnId:
+            currentTurnId !== null && isHiddenFromCaller(currentTurnId) ? null : currentTurnId,
+          combatants: (sessionCombat.turnOrder ?? []).flatMap((id: string, index: number) => {
+            if (isHiddenFromCaller(id)) return [];
+            // A hidden NPC can live only in hiddenNPCs; resolve it there too
+            // so the GM snapshot shows its real name and HP (#1387). The
+            // player snapshot never reaches this line for it (filtered above).
+            const char =
+              state.characters?.[id] ??
+              state.enemies?.[id] ??
+              state.hiddenNPCs?.find((npc) => npc.id === id);
             const isEnemy = id in (state.enemies ?? {});
             const { hp, maxHp } = readHp(char);
-            return {
-              id,
-              name: char?.name ?? id,
-              hp,
-              maxHp,
-              initiative: (sessionCombat.turnOrder?.length ?? 0) - index,
-              isEnemy,
-            };
+            return [
+              {
+                id,
+                name: char?.name ?? id,
+                hp,
+                maxHp,
+                initiative: (sessionCombat.turnOrder?.length ?? 0) - index,
+                isEnemy,
+              },
+            ];
           }),
         }
       : null;

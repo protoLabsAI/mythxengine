@@ -1,19 +1,17 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { getDb, getSessionState, getSessionMeta } from "@mythxengine/storage";
 
 import { DB_PATH } from "@/lib/data-paths";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireHost } from "@/lib/session-auth";
+import { getSessionFromRequest } from "@/lib/session-token";
+import { isHiddenCombatant, readHp } from "@/server/game-loop/sync";
 
 // Role type for state filtering
 type StateRole = "gm" | "player" | "shared";
 
-// Query params validation schema
-const QueryParamsSchema = z.object({
-  role: z.enum(["gm", "player", "shared"]).optional().default("shared"),
-  actorId: z.string().optional(),
-});
+// The snapshot is filtered per caller, so it must never be cached.
+const NO_STORE = { "Cache-Control": "no-store" };
 
 // Types for session data parsing
 interface SessionCharacter {
@@ -23,6 +21,7 @@ interface SessionCharacter {
   maxHp?: number;
   conditions?: Array<{ name: string } | string>;
   hidden?: boolean; // GM-only flag
+  images?: { portrait?: { url?: string } };
 }
 
 interface SessionPlayer {
@@ -64,28 +63,15 @@ export async function GET(
 ) {
   const { sessionId } = await params;
 
-  // Parse and validate query params
-  const url = new URL(request.url);
-  const searchParams = Object.fromEntries(url.searchParams.entries());
-
-  const parseResult = QueryParamsSchema.safeParse(searchParams);
-  if (!parseResult.success) {
-    return NextResponse.json(
-      { error: "Invalid query parameters", details: parseResult.error.format() },
-      { status: 400 }
-    );
-  }
-
-  const { role: roleParam, actorId } = parseResult.data;
-
-  // TODO: SECURITY - Currently trusting client-supplied role/actorId
-  // This should be replaced with server-side authentication:
-  // 1. Get authenticated user from session
-  // 2. Look up user's membership in this session
-  // 3. Derive role from membership (host = gm, member = player)
-  // 4. Derive actorId from user's assigned character
-  // 5. Enforce ACL before including GM-only or player-private sections
-  const role: StateRole = roleParam;
+  // Role and actorId come from the signed session cookie, never the
+  // query string (#1360). The host sees the GM view; any other member of
+  // this session sees their own character's private state; no identity,
+  // or an identity for another session, gets the shared view (the lobby
+  // reads this route before the caller has joined).
+  const identity = await getSessionFromRequest(request);
+  const member = identity && identity.sessionId === sessionId ? identity : null;
+  const role: StateRole = member ? (member.isHost ? "gm" : "player") : "shared";
+  const actorId = member && !member.isHost ? member.characterId : undefined;
 
   try {
     const db = getDb(DB_PATH);
@@ -96,10 +82,13 @@ export async function GET(
 
     if (!meta || !stateJson) {
       // Session doesn't exist yet - return empty state
-      return NextResponse.json({
-        session: null,
-        gameSnapshot: null,
-      });
+      return NextResponse.json(
+        {
+          session: null,
+          gameSnapshot: null,
+        },
+        { headers: NO_STORE }
+      );
     }
 
     const state = JSON.parse(stateJson) as SessionState;
@@ -111,7 +100,7 @@ export async function GET(
     const visibleCharacters =
       role === "gm"
         ? allCharacters // GM sees all
-        : allCharacters.filter((char) => !char.hidden); // Others don't see hidden
+        : allCharacters.filter((char) => char.hidden !== true); // Others don't see hidden
 
     const characters = visibleCharacters.map((char) => {
       const hpValue = typeof char.hp === "object" ? char.hp : { current: char.hp, max: char.maxHp };
@@ -122,29 +111,44 @@ export async function GET(
         maxHp: hpValue?.max ?? char.maxHp ?? 10,
         conditions: (char.conditions ?? []).map((c) => (typeof c === "string" ? c : c.name)),
         isPlayer: Object.values(state.players ?? {}).some((p) => p.characterId === char.id),
+        portraitUrl: char.images?.portrait?.url ?? null,
       };
     });
 
     const sessionCombat = state.combat;
+    // A hidden character, hidden enemy or hidden NPC is GM-only in combat
+    // too: non-GM callers get no combatant entry for it, and its id never
+    // leaks as the current turn (#1369, #1375, #1381).
+    const isHiddenFromCaller = (id: string): boolean =>
+      role !== "gm" && isHiddenCombatant(state, id);
+    const currentTurnId = sessionCombat?.currentTurnId ?? null;
     const combat = sessionCombat?.active
       ? {
           active: true,
           round: sessionCombat.round ?? 1,
-          currentTurnId: sessionCombat.currentTurnId ?? null,
-          combatants: (sessionCombat.turnOrder ?? []).map((id: string, index: number) => {
-            const char = state.characters?.[id] ?? state.enemies?.[id];
+          currentTurnId:
+            currentTurnId !== null && isHiddenFromCaller(currentTurnId) ? null : currentTurnId,
+          combatants: (sessionCombat.turnOrder ?? []).flatMap((id: string, index: number) => {
+            if (isHiddenFromCaller(id)) return [];
+            // A hidden NPC can live only in hiddenNPCs; resolve it there too
+            // so the GM sees its real name and HP (#1385). Non-GM callers
+            // never reach this line for it (isHiddenFromCaller above).
+            const char: SessionCharacter | undefined =
+              state.characters?.[id] ??
+              state.enemies?.[id] ??
+              state.hiddenNPCs?.find((npc) => npc.id === id);
             const isEnemy = id in (state.enemies ?? {});
-            const hpValue = char?.hp;
-            const hp = typeof hpValue === "object" ? (hpValue?.current ?? 0) : (hpValue ?? 0);
-            const maxHp = typeof hpValue === "object" ? (hpValue?.max ?? 10) : (char?.maxHp ?? 10);
-            return {
-              id,
-              name: char?.name ?? id,
-              hp,
-              maxHp,
-              initiative: (sessionCombat.turnOrder?.length ?? 0) - index,
-              isEnemy,
-            };
+            const { hp, maxHp } = readHp(char);
+            return [
+              {
+                id,
+                name: char?.name ?? id,
+                hp,
+                maxHp,
+                initiative: (sessionCombat.turnOrder?.length ?? 0) - index,
+                isEnemy,
+              },
+            ];
           }),
         }
       : null;
@@ -179,6 +183,7 @@ export async function GET(
             maxHp: hpValue?.max ?? npc.maxHp ?? 10,
             conditions: (npc.conditions ?? []).map((c) => (typeof c === "string" ? c : c.name)),
             isPlayer: false,
+            portraitUrl: npc.images?.portrait?.url ?? null,
           };
         }),
         upcomingEvents: state.upcomingEvents ?? [],
@@ -191,22 +196,24 @@ export async function GET(
       gameSnapshot.playerPrivate = state.playerPrivate[actorId];
     }
 
-    return NextResponse.json({
-      session: {
-        id: meta.id,
-        name: meta.name ?? `Session ${meta.id.slice(0, 8)}`,
-        worldPackId: meta.world_pack_id ?? state.worldPackId,
+    return NextResponse.json(
+      {
+        session: {
+          id: meta.id,
+          name: meta.name ?? `Session ${meta.id.slice(0, 8)}`,
+          worldPackId: meta.world_pack_id ?? state.worldPackId,
+        },
+        gameSnapshot,
+        playMode: state.playMode ?? "interactive",
       },
-      gameSnapshot,
-      playMode: state.playMode ?? "interactive",
-    });
+      { headers: NO_STORE }
+    );
   } catch (err) {
     console.error(`[/api/sessions/${sessionId}] Error:`, err);
-    // Return empty state on error
-    return NextResponse.json({
-      session: null,
-      gameSnapshot: null,
-    });
+    return NextResponse.json(
+      { error: "Failed to load session" },
+      { status: 500, headers: NO_STORE }
+    );
   }
 }
 

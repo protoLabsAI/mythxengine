@@ -50,10 +50,10 @@ beforeEach(() => {
         dispatchEvent: () => false,
       }) as unknown as MediaQueryList) as unknown as typeof window.matchMedia;
   }
-  // Seed an LLM connection so `<ConfigSetupGate requires="llm">`
+  // Seed an LLM connection with every tier assigned so `<ConfigSetupGate requires="llm">`
   // lets the page render through to the chrome these tests assert
-  // on. The gate keeps the page unmounted until at least one
-  // connection is present.
+  // on. The gate keeps the page unmounted until every tier has a
+  // model assigned on an enabled connection.
   if (typeof window !== "undefined") {
     window.localStorage.setItem(
       "rpg-mcp-settings",
@@ -63,13 +63,21 @@ beforeEach(() => {
             {
               id: "test",
               name: "Test",
-              kind: "openai",
+              kind: "openai-compatible",
               baseUrl: "http://localhost",
               apiKey: "test",
-              models: [],
+              availableModels: ["test-model"],
+              enabled: true,
             },
           ],
-          assignment: { tiers: {}, roles: {} },
+          assignment: {
+            tiers: {
+              fast: { connectionId: "test", modelId: "test-model" },
+              smart: { connectionId: "test", modelId: "test-model" },
+              creative: { connectionId: "test", modelId: "test-model" },
+            },
+            roles: {},
+          },
         },
       })
     );

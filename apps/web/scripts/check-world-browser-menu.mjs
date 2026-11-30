@@ -26,12 +26,21 @@ try {
           kind: "openai-compatible",
           baseUrl: "http://127.0.0.1:9",
           apiKey: "fixture",
-          availableModels: [],
+          availableModels: ["fixture-model"],
           modelCapabilities: {},
           enabled: true,
         },
       ],
-      assignment: { tiers: {}, roles: {} },
+      // Every tier assigned: the New game / World Forge gate (#1351)
+      // stays up until each tier names a model on an enabled connection.
+      assignment: {
+        tiers: {
+          fast: { connectionId: "fixture", modelId: "fixture-model" },
+          smart: { connectionId: "fixture", modelId: "fixture-model" },
+          creative: { connectionId: "fixture", modelId: "fixture-model" },
+        },
+        roles: {},
+      },
     };
     await context.addInitScript((llm) => {
       localStorage.setItem(

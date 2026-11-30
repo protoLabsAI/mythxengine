@@ -6,7 +6,12 @@
 import { describe, expect, it } from "vitest";
 import { GameFrameSchema, type GameFrame } from "@mythxengine/types";
 import { pushTraumaText } from "../ConsequenceLines";
-import { TurnLogBlockSchema, pushBonusLabel, toLogBlocks } from "../turn-log";
+import {
+  TurnLogBlockSchema,
+  localPlayerCharacterId,
+  pushBonusLabel,
+  toLogBlocks,
+} from "../turn-log";
 
 function frame(input: Record<string, unknown>): GameFrame {
   return GameFrameSchema.parse({
@@ -236,6 +241,30 @@ describe("toLogBlocks", () => {
       [2, "dec-resist-3", false],
       [3, "dec-resist-4", true],
     ]);
+  });
+
+  it("puts the frame's playerCharacterId on the player block as actorId", () => {
+    const beats = [
+      frame({ id: "a", turn: 1, playerInput: "Listen", playerCharacterId: "pc-hero" }),
+      frame({ id: "b", turn: 2, playerInput: "Wait" }),
+    ];
+    const players = toLogBlocks(beats).filter((b) => b.kind === "player");
+    expect(players[0]).toMatchObject({ text: "Listen", actorId: "pc-hero" });
+    expect(players[1]).not.toHaveProperty("actorId");
+  });
+
+  it("puts the local player's character on the pending line", () => {
+    const beats = [
+      frame({ id: "a", turn: 1, playerInput: "Listen", playerCharacterId: "pc-hero" }),
+    ];
+    expect(localPlayerCharacterId(beats)).toBe("pc-hero");
+    expect(localPlayerCharacterId([])).toBeUndefined();
+    const blocks = toLogBlocks(beats, {
+      pendingPlayerLine: "Run",
+      pendingPlayerActorId: localPlayerCharacterId(beats),
+    });
+    expect(blocks.at(-1)).toMatchObject({ kind: "player", text: "Run", actorId: "pc-hero" });
+    expect(toLogBlocks([], { pendingPlayerLine: "Run" }).at(-1)).not.toHaveProperty("actorId");
   });
 
   it("adds a pending player line as the final block, and none for blank text", () => {

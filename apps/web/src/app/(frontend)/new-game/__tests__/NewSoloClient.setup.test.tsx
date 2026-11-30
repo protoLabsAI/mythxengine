@@ -94,7 +94,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", server.fetch);
   vi.spyOn(console, "error").mockImplementation(() => {});
   nav.push.mockReset();
-  // Seed an LLM connection so `<ConfigSetupGate requires="llm">` renders
+  // Seed an LLM connection with every tier assigned so `<ConfigSetupGate requires="llm">` renders
   // the wizard (see NewSoloClient.test.tsx).
   window.localStorage.setItem(
     "rpg-mcp-settings",
@@ -104,13 +104,21 @@ beforeEach(() => {
           {
             id: "test",
             name: "Test",
-            kind: "openai",
+            kind: "openai-compatible",
             baseUrl: "http://localhost",
             apiKey: "test",
-            models: [],
+            availableModels: ["test-model"],
+            enabled: true,
           },
         ],
-        assignment: { tiers: {}, roles: {} },
+        assignment: {
+          tiers: {
+            fast: { connectionId: "test", modelId: "test-model" },
+            smart: { connectionId: "test", modelId: "test-model" },
+            creative: { connectionId: "test", modelId: "test-model" },
+          },
+          roles: {},
+        },
       },
     })
   );

@@ -475,6 +475,19 @@ export function resolutionsOf(
   return resolutions;
 }
 
+/**
+ * The character the session's human player plays — whose intent a frame
+ * turn's `playerInput` is. The turn routes don't say who submitted a turn,
+ * so this is the first human-controlled player linked to a character that
+ * exists; undefined when there is none.
+ */
+export function humanPlayerCharacterIdOf(session: SessionState): string | undefined {
+  const characters = session.characters ?? {};
+  return Object.values(session.players ?? {}).find(
+    (p) => p.controlType === "human" && p.characterId !== undefined && p.characterId in characters
+  )?.characterId;
+}
+
 /** The ids of the session's clocks still hidden from the player. */
 export function hiddenClockIdsOf(session: SessionState): Set<string> {
   return new Set(
@@ -1564,6 +1577,10 @@ async function executeFrameTurn(
     // Stored alongside the frame so frameHistory replays as real
     // user/assistant conversation memory on later turns.
     frame.playerInput = input.text;
+    // A continuation credits the line to whoever the stakes beat named.
+    const playerCharacterId =
+      continuation?.stakesBeat.playerCharacterId ?? humanPlayerCharacterIdOf(session);
+    if (playerCharacterId !== undefined) frame.playerCharacterId = playerCharacterId;
     if (actNumber !== undefined) frame.actNumber = actNumber;
     applyActions(frame, frameResults, fitd);
 
@@ -2073,6 +2090,8 @@ export async function resumePendingTurn(
     if (lastResolution) frame.resolution = lastResolution;
     frame.narration = narration || "The moment passes in silence.";
     frame.playerInput = playerInput;
+    const playerCharacterId = firstBeat.playerCharacterId ?? humanPlayerCharacterIdOf(session);
+    if (playerCharacterId !== undefined) frame.playerCharacterId = playerCharacterId;
     if (firstBeat.actNumber !== undefined) frame.actNumber = firstBeat.actNumber;
     applyActions(frame, frameResults, fitd);
     // Turn-1 opening art, as an unpaused turn 1 hangs it (runFrameTurn).

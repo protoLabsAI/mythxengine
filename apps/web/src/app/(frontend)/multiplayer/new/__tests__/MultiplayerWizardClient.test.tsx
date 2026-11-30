@@ -2,7 +2,9 @@
  * MultiplayerWizardClient — the single world-pick step, session creation
  * and its error path (#989). The client has no loading state of its own
  * (world loading lives in WorldSelectionStep); its in-flight state is the
- * "Creating..." submit button.
+ * "Creating..." submit button. The wizard sits behind
+ * `<ConfigSetupGate requires="llm">` (#1351): no model assigned → the
+ * setup gate renders instead of the wizard.
  *
  * @vitest-environment jsdom
  */
@@ -15,6 +17,16 @@ import type { WorldSelectionStepProps } from "@/components/solo-wizard";
 import MultiplayerWizardClient from "../MultiplayerWizardClient";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }));
+const configReady = vi.hoisted(() => ({ llmReady: true, imagegenReady: false }));
+const openSettings = vi.hoisted(() => vi.fn());
+
+vi.mock("@/hooks/use-config-ready", () => ({
+  useConfigReady: () => configReady,
+}));
+
+vi.mock("@/components/settings/SettingsHotkeyProvider", () => ({
+  useSettingsHotkey: () => ({ openSettings, closeSettings: () => {}, isOpen: false }),
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
@@ -53,6 +65,8 @@ function createLobbyButton(): HTMLElement {
 
 beforeEach(() => {
   router.push.mockClear();
+  openSettings.mockClear();
+  configReady.llmReady = true;
 });
 
 afterEach(() => {
@@ -62,6 +76,20 @@ afterEach(() => {
 });
 
 describe("MultiplayerWizardClient", () => {
+  it("renders the setup gate, not the wizard, until every tier has a model assigned", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    configReady.llmReady = false;
+    render(<MultiplayerWizardClient />);
+
+    expect(screen.getByRole("dialog", { name: "Assign a model" })).toBeInTheDocument();
+    expect(screen.queryByText("NEW MULTIPLAYER GAME")).toBeNull();
+    expect(screen.queryByText("CHOOSE WORLD")).toBeNull();
+    expect(screen.queryByRole("button", { name: /create lobby/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+    expect(openSettings).toHaveBeenCalledWith("assignment");
+  });
+
   it("renders the choose-world step with Create Lobby disabled until a world is picked", () => {
     vi.stubGlobal("fetch", vi.fn());
     render(<MultiplayerWizardClient />);

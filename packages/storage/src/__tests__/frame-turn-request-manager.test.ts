@@ -169,6 +169,51 @@ describe("FrameTurnRequestManager", () => {
     });
   });
 
+  const requestRow = (requestId: string) =>
+    db
+      .prepare(
+        `SELECT status, heartbeat_at, updated_at FROM frame_turn_requests WHERE request_id = ?`
+      )
+      .get(requestId);
+
+  it("heartbeats an active request and its session lock", async () => {
+    await register("r1");
+    expect((await ledger.tryClaim("r1", "host")).kind).toBe("acquired");
+    const before = requestRow("r1");
+    now += 500;
+
+    expect(await ledger.heartbeat("r1", "host")).toBe(true);
+
+    const after = requestRow("r1");
+    expect(after).toMatchObject({ status: "active" });
+    expect(after).not.toEqual(before);
+    const lock = db
+      .prepare(`SELECT heartbeat_at FROM frame_session_locks WHERE operation_id = ?`)
+      .get("r1");
+    expect(lock).toEqual({ heartbeat_at: (after as { heartbeat_at: unknown }).heartbeat_at });
+    // The bumped lease keeps the claim alive past the original expiry.
+    now += 600;
+    await register("r2");
+    expect(await ledger.tryClaim("r2", "host")).toMatchObject({ kind: "queued", position: 2 });
+    // A different owner cannot heartbeat the claim.
+    expect(await ledger.heartbeat("r1", "intruder")).toBe(false);
+  });
+
+  it("does not heartbeat a queued request and leaves its row unchanged", async () => {
+    await register("r1");
+    await ledger.tryClaim("r1", "host");
+    now += 1;
+    await register("r2");
+    expect(await ledger.tryClaim("r2", "host")).toMatchObject({ kind: "queued", position: 2 });
+    const before = requestRow("r2");
+    now += 100;
+
+    expect(await ledger.heartbeat("r2", "host")).toBe(false);
+
+    expect(requestRow("r2")).toEqual(before);
+    expect(before).toMatchObject({ status: "queued" });
+  });
+
   it("heartbeats push leases and quarantines an abandoned push", async () => {
     expect(
       await ledger.tryAcquireSessionLock({

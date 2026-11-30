@@ -4,21 +4,25 @@
  * --foreground-secondary, the roll as the inline card with its consequence
  * lines under it, leads as one line, an image beat as a picture card that
  * holds its 4:3 box while it generates (#1291 M3.3), and dialogue, shop and
- * rest as scene cards after the turn's prose (#1291 M2.2). Shown at the 960×720 floor's log size
+ * rest as scene cards after the turn's prose (#1291 M2.2), and the speaker
+ * gutter — the actor's portrait and name on the player line, the roll card
+ * and the decision. Shown at the 960×720 floor's log size
  * in both presets.
  */
 
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { expect, within } from "storybook/test";
-import type { GameFrame } from "@mythxengine/types";
+import type { CharacterSnapshot, GameFrame } from "@mythxengine/types";
 import {
   TurnLog,
   toLogBlocks,
+  type BeatDecisionChoice,
   type TurnLogBlock,
   type TurnLogCardState,
 } from "../../apps/web/src/components/frame";
 import {
+  AWAITING_BARGAIN,
   BEAT_NARRATION,
   BEAT_OUTCOME_GRATE,
   BEAT_OUTCOME_LANTERN,
@@ -28,6 +32,7 @@ import {
   REST_FRAME,
   SHOP_FRAME,
   STREAMING_TEXT,
+  pixelPortrait,
   pixelScene,
 } from "./fixtures";
 
@@ -127,16 +132,71 @@ const SCENE_CARDS: TurnLogCardState = {
   onRestOption: noop,
 };
 
+/** Bram plays; Kez is the AI ally whose roll and call these turns are. */
+const SPEAKER_PARTY: CharacterSnapshot[] = [
+  {
+    id: "pc-1",
+    name: "Bram",
+    hp: 14,
+    maxHp: 20,
+    conditions: [],
+    isPlayer: true,
+    portraitUrl: pixelPortrait("BR", "#5a4632"),
+    stress: { current: 3, max: 9 },
+  },
+  {
+    id: "pc-3",
+    name: "Kez",
+    hp: 11,
+    maxHp: 14,
+    conditions: [],
+    isPlayer: false,
+    portraitUrl: pixelPortrait("KZ", "#2e4e6e"),
+    stress: { current: 1, max: 9 },
+  },
+];
+const SPEAKER_PARTY_BARE: CharacterSnapshot[] = SPEAKER_PARTY.map((c) => ({
+  ...c,
+  portraitUrl: null,
+}));
+
+/** Turn 30: Bram's line, Kez's roll, Kez's bargain (taken), then the prose. */
+const SPEAKER_FRAMES: GameFrame[] = [
+  beat(BEAT_OUTCOME_GRATE, 30, "f30-b1", {
+    playerInput: "Hold the light while Kez works the lock",
+    playerCharacterId: "pc-1",
+    party: SPEAKER_PARTY,
+    resolution: { ...BEAT_OUTCOME_GRATE.resolution!, actorId: "pc-3" },
+    awaiting: { ...AWAITING_BARGAIN, actorId: "pc-3" },
+  }),
+  beat(BEAT_NARRATION, 30, "f30", {
+    playerInput: "Hold the light while Kez works the lock",
+    playerCharacterId: "pc-1",
+    party: SPEAKER_PARTY,
+    awaiting: undefined,
+    narration:
+      "The tumblers give one by one under Kez's picks. Below, the bell stops — and something listens.",
+  }),
+];
+const SPEAKER_BLOCKS = toLogBlocks(SPEAKER_FRAMES);
+const SPEAKER_CHOICES: Record<string, BeatDecisionChoice> = {
+  [AWAITING_BARGAIN.decisionId]: "commit",
+};
+
 function TurnLogComp({
   blocks,
   streamingText,
   liveKeys,
   cards,
+  party,
+  choices,
 }: {
   blocks: TurnLogBlock[];
   streamingText?: string;
   liveKeys?: ReadonlySet<string>;
   cards?: TurnLogCardState;
+  party?: CharacterSnapshot[];
+  choices?: Record<string, BeatDecisionChoice>;
 }) {
   return (
     <div
@@ -149,6 +209,8 @@ function TurnLogComp({
         streamingText={streamingText}
         liveKeys={liveKeys}
         cards={cards}
+        party={party}
+        choices={choices}
         className="flex-1 border-pixel border-[var(--foreground-secondary)] bg-[var(--surface)] p-3"
       />
     </div>
@@ -339,4 +401,66 @@ export const SceneCardsDeadbandGrim = story(
   sceneCardsArgs,
   SCENE_CARDS_DOC,
   sceneCardsPlay
+);
+
+// Speakers — who said and rolled what: Bram's line, the ally Kez's roll and call.
+const SPEAKERS_DOC =
+  "The speaker gutter: the player line is Bram's, the roll card and the bargain are the AI " +
+  "ally Kez's — each with the actor's 24px portrait and their name once on top. Prose has no " +
+  "speaker. No YOU / ALLY label: the portrait and name are the whole cue.";
+const speakersPlay: Story["play"] = async ({ canvasElement }) => {
+  const row = (kind: string) =>
+    canvasElement.querySelector<HTMLElement>(`[data-log-kind="${kind}"]`);
+  await expect(
+    row("player")?.querySelector("[data-log-speaker]")?.getAttribute("data-log-speaker")
+  ).toBe("pc-1");
+  await expect(
+    row("outcome")?.querySelector("[data-log-speaker]")?.getAttribute("data-log-speaker")
+  ).toBe("pc-3");
+  await expect(
+    row("decision")?.querySelector("[data-log-speaker]")?.getAttribute("data-log-speaker")
+  ).toBe("pc-3");
+  await expect(row("prose")?.querySelector("[data-log-portrait]")).toBeNull();
+  await expect(canvasElement.querySelectorAll("[data-log-portrait] img").length).toBe(3);
+};
+
+export const SpeakersKingdomQuest = story(
+  "Speakers",
+  "kingdom-quest",
+  { blocks: SPEAKER_BLOCKS, party: SPEAKER_PARTY, choices: SPEAKER_CHOICES },
+  SPEAKERS_DOC,
+  speakersPlay
+);
+export const SpeakersDeadbandGrim = story(
+  "Speakers",
+  "deadband-grim",
+  { blocks: SPEAKER_BLOCKS, party: SPEAKER_PARTY, choices: SPEAKER_CHOICES },
+  SPEAKERS_DOC,
+  speakersPlay
+);
+
+// SpeakersNoPortraits — the same turn with no portrait art: initials in the gutter.
+const SPEAKERS_BARE_DOC =
+  "The same turn with no portrait art: each gutter falls back to the actor's initials on " +
+  "their hashed colour; the names still read on top.";
+const speakersBarePlay: Story["play"] = async ({ canvasElement }) => {
+  await expect(canvasElement.querySelectorAll("[data-log-portrait] img").length).toBe(0);
+  await expect(canvasElement.querySelectorAll("[data-log-portrait]").length).toBe(3);
+  const canvas = within(canvasElement);
+  await expect(canvas.getAllByText("Kez").length).toBeGreaterThanOrEqual(2);
+};
+
+export const SpeakersNoPortraitsKingdomQuest = story(
+  "SpeakersNoPortraits",
+  "kingdom-quest",
+  { blocks: SPEAKER_BLOCKS, party: SPEAKER_PARTY_BARE, choices: SPEAKER_CHOICES },
+  SPEAKERS_BARE_DOC,
+  speakersBarePlay
+);
+export const SpeakersNoPortraitsDeadbandGrim = story(
+  "SpeakersNoPortraits",
+  "deadband-grim",
+  { blocks: SPEAKER_BLOCKS, party: SPEAKER_PARTY_BARE, choices: SPEAKER_CHOICES },
+  SPEAKERS_BARE_DOC,
+  speakersBarePlay
 );

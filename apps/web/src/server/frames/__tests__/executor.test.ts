@@ -5,8 +5,10 @@ import {
   createEmptyPsychology,
   createEmptySession,
   PendingTurnSchema,
+  type GameFrame,
   type SessionState,
 } from "@mythxengine/types";
+import { seedPlayers } from "./helpers/players";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
 import { rmSync } from "node:fs";
 import type { HostGMTurnPort, HostGMTurnRequest, HostGMTurnStep } from "../../gm-turn/host-turn";
@@ -1154,6 +1156,25 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     expect(frame.beatKind).toBe("narration");
     expect(frame.resolution).toBeUndefined();
     expect(stored().worldState).toMatchObject({ turnBeats: { [frame.turn]: [frame] } });
+  });
+
+  it("stamps the human player's character on the committed frame", async () => {
+    await seedPlayers(createSqliteToolContext().sessions, sessionId);
+    scriptedModel([{}, { text: "The corridor is quiet." }]);
+    const { frame } = await runFrameTurn(sessionId, { text: "Listen" });
+
+    expect(frame).toMatchObject({ playerInput: "Listen", playerCharacterId: "hero" });
+    expect((stored().worldState.frameHistory as GameFrame[]).at(-1)?.playerCharacterId).toBe(
+      "hero"
+    );
+  });
+
+  it("leaves playerCharacterId off when no human player plays a character", async () => {
+    scriptedModel([{}, { text: "The corridor is quiet." }]);
+    const { frame } = await runFrameTurn(sessionId, { text: "Listen" });
+
+    expect(frame.playerInput).toBe("Listen");
+    expect(frame).not.toHaveProperty("playerCharacterId");
   });
 
   it("keeps turnBeats to exactly the turns still in frameHistory", async () => {

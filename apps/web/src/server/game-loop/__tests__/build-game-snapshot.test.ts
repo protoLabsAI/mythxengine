@@ -68,7 +68,36 @@ describe("buildGameSnapshot", () => {
     const snapshot = buildGameSnapshot(sessionId);
     expect(snapshot).not.toBeNull();
     expect(snapshot?.characters).toEqual([
-      { id: "rook", name: "Rook", hp: 6, maxHp: 7, conditions: [], isPlayer: false },
+      {
+        id: "rook",
+        name: "Rook",
+        hp: 6,
+        maxHp: 7,
+        conditions: [],
+        isPlayer: false,
+        portraitUrl: null,
+      },
+    ]);
+  });
+
+  it("carries each character's portrait url, null for one without", () => {
+    const db = getDb(fixture.dbPath);
+    const row = db.prepare("SELECT state FROM sessions WHERE id = ?").get(sessionId) as {
+      state: string;
+    };
+    const state = JSON.parse(row.state) as { characters: Record<string, Record<string, unknown>> };
+    state.characters.mira = {
+      id: "mira",
+      name: "Mira",
+      hp: { current: 5, max: 5 },
+      images: { portrait: { url: "/media/mira.png", alt: "Mira" } },
+    };
+    db.prepare("UPDATE sessions SET state = ? WHERE id = ?").run(JSON.stringify(state), sessionId);
+
+    const portraits = buildGameSnapshot(sessionId)?.characters.map((c) => [c.id, c.portraitUrl]);
+    expect(portraits).toEqual([
+      ["rook", null],
+      ["mira", "/media/mira.png"],
     ]);
   });
 });

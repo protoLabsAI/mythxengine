@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "npx tauri dev",
-    "build:desktop": "npx tauri build",
+    "build:desktop": "npx tauri build --config '{\"bundle\":{\"createUpdaterArtifacts\":false}}'",
     "tauri": "npx tauri"
   },
   "devDependencies": {

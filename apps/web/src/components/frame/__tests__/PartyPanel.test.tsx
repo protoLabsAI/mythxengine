@@ -22,6 +22,7 @@ const rook: CharacterSnapshot = {
   maxHp: 7,
   conditions: ["Bleeding"],
   isPlayer: true,
+  portraitUrl: null,
   stress: { current: 4, max: 9 },
   trauma: [
     { id: "t1", name: "Haunted", description: "Sees the drowned", acquiredAt: "" },

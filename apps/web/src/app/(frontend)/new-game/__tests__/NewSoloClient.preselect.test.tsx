@@ -119,13 +119,21 @@ beforeEach(() => {
           {
             id: "test",
             name: "Test",
-            kind: "openai",
+            kind: "openai-compatible",
             baseUrl: "http://localhost",
             apiKey: "test",
-            models: [],
+            availableModels: ["test-model"],
+            enabled: true,
           },
         ],
-        assignment: { tiers: {}, roles: {} },
+        assignment: {
+          tiers: {
+            fast: { connectionId: "test", modelId: "test-model" },
+            smart: { connectionId: "test", modelId: "test-model" },
+            creative: { connectionId: "test", modelId: "test-model" },
+          },
+          roles: {},
+        },
       },
     })
   );
@@ -189,7 +197,9 @@ describe("NewSoloClient — worldId pre-selection", () => {
     const view = await renderWizard();
     await screen.findAllByRole("button", { name: "Pick Ashen Reach" });
     const fetchMock = vi.mocked(fetch);
-    const preselectCall = fetchMock.mock.calls.find(([url]) => url === "/api/worlds/abc/archetypes");
+    const preselectCall = fetchMock.mock.calls.find(
+      ([url]) => url === "/api/worlds/abc/archetypes"
+    );
     expect(preselectCall?.[1]?.signal?.aborted).toBe(false);
 
     view.unmount();

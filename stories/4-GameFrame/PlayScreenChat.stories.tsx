@@ -94,7 +94,7 @@ function LocationPlate({ frame }: { frame: GameFrame }) {
 function ClocksPlate({ clocks }: { clocks: GameFrame["clocks"] }) {
   if (clocks.length === 0) return null;
   return (
-    <div data-hud="clocks" className={`${PLATE} flex flex-col items-end gap-1 p-1`}>
+    <div data-hud="clocks" className={`${PLATE} ml-auto flex flex-col items-end gap-1 p-1`}>
       {clocks.map((c) => (
         <SegmentClock
           key={c.id}
@@ -113,7 +113,7 @@ function ClocksPlate({ clocks }: { clocks: GameFrame["clocks"] }) {
 
 function StripMember({ m }: { m: CharacterSnapshot }) {
   return (
-    <div data-member={m.id} className="flex min-w-0 flex-1 items-center gap-2">
+    <div data-member={m.id} className="flex w-48 min-w-0 items-center gap-2">
       <InitialsAvatar name={m.name} size={22} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="truncate">{m.name}</span>
@@ -155,7 +155,7 @@ function PartyStrip({ party, inline = false }: { party: CharacterSnapshot[]; inl
   return (
     <div
       data-hud="party"
-      className={`${PLATE} flex items-center gap-3 px-2 py-1 ${inline ? "min-w-0 flex-1" : ""}`}
+      className={`${PLATE} flex min-w-0 max-w-full items-center gap-3 px-2 py-1 ${inline ? "" : "self-start"}`}
     >
       {shown.map((m) => (
         <StripMember key={m.id} m={m} />

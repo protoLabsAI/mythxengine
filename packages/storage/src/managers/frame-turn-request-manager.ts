@@ -551,6 +551,14 @@ export class FrameTurnRequestManager {
     return run();
   }
 
+  /**
+   * Extend the lease of a claimed (`active`) request and its session lock.
+   *
+   * Applies to an active request only: a queued request holds no
+   * `frame_session_locks` row until {@link tryClaim} acquires it, so there
+   * is no lease to extend. Returns `false` — and changes nothing — when the
+   * request is not active, is owned by another token, or its lock is gone.
+   */
   async heartbeat(requestId: string, ownerToken: string): Promise<boolean> {
     const run = this.#db.transaction(() => {
       const stamp = this.#stamp();
@@ -558,7 +566,7 @@ export class FrameTurnRequestManager {
         .prepare(
           `
         UPDATE frame_turn_requests SET heartbeat_at = ?, updated_at = ?
-        WHERE request_id = ? AND status IN ('queued', 'active') AND owner_token = ?
+        WHERE request_id = ? AND status = 'active' AND owner_token = ?
       `
         )
         .run(stamp, stamp, requestId, ownerToken);

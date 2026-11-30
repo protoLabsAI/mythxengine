@@ -11,6 +11,9 @@ import {
 } from "react";
 import type { ThemePresetId } from "@mythxengine/glyphkit";
 import type { Connection, ConnectionsConfig, TierRoleAssignment } from "@mythxengine/agents/config";
+// Schema-only subpath: the `config` barrel also carries the fs-backed resolver.
+import { ConnectionSchema, TierRoleAssignmentSchema } from "@mythxengine/agents/config/schema";
+import { autoAssignSoleConnection } from "@/lib/connections/auto-assign";
 
 // ============================================================================
 // Types
@@ -214,6 +217,50 @@ function readImageGenSettingsSlice(value: unknown): ImageGenSettings {
   };
 }
 
+/** The stored entry's `id` when it is a string, for naming it in a warning. */
+function describeStoredConnection(entry: unknown, index: number): string {
+  if (entry && typeof entry === "object" && "id" in entry && typeof entry.id === "string") {
+    return `"${entry.id}"`;
+  }
+  return `at index ${index} (no readable id)`;
+}
+
+/**
+ * Parses a stored/imported `llm` slice through the connections schemas so
+ * their defaults (`availableModels: []`, `enabled: true`) apply. A connection
+ * that fails its schema is dropped; an invalid assignment falls back to the
+ * default. Each drop, and a reset of a present-but-invalid assignment, is
+ * reported with `console.warn` so a vanished connection is diagnosable.
+ */
+export function readLLMSettingsSlice(value: unknown): LLMConnectionsSettings {
+  const candidate = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const rawConnections: unknown[] = Array.isArray(candidate.connections)
+    ? candidate.connections
+    : [];
+  const connections = rawConnections.flatMap((entry, index) => {
+    const result = ConnectionSchema.safeParse(entry);
+    if (result.success) return [result.data];
+    console.warn(
+      `[settings] Dropped stored LLM connection ${describeStoredConnection(entry, index)}: ` +
+        `it does not match the connection schema.`,
+      result.error.issues
+    );
+    return [];
+  });
+  const assignment = TierRoleAssignmentSchema.safeParse(candidate.assignment);
+  if (!assignment.success && candidate.assignment !== undefined) {
+    console.warn(
+      "[settings] Reset the stored LLM tier/role assignment to the default: " +
+        "it does not match the assignment schema.",
+      assignment.error.issues
+    );
+  }
+  return {
+    connections,
+    assignment: assignment.success ? assignment.data : defaultLLMSettings.assignment,
+  };
+}
+
 function loadFromStorage(): SettingsState | null {
   if (typeof window === "undefined") return null;
 
@@ -230,10 +277,7 @@ function loadFromStorage(): SettingsState | null {
       audio: { ...defaultAudioSettings, ...parsed.audio },
       imageGen: readImageGenSettingsSlice(parsed.imageGen),
       dev: { ...defaultDevSettings, ...parsed.dev },
-      llm: {
-        connections: parsed.llm?.connections ?? defaultLLMSettings.connections,
-        assignment: parsed.llm?.assignment ?? defaultLLMSettings.assignment,
-      },
+      llm: readLLMSettingsSlice(parsed.llm),
     };
   } catch {
     return null;
@@ -447,6 +491,20 @@ export function SettingsProvider({
     setSettings((prev) => ({ ...prev, llm: { ...prev.llm, assignment } }));
   }, []);
 
+  // One enabled connection + unassigned tiers → fill those tiers from it
+  // (#1351), so a fresh install's sole Claude Code connection actually
+  // serves every role instead of falling through to the keyless legacy
+  // config. Runs once hydration settles and whenever connections change —
+  // never before hydration, or it would race the GET above. The POST effect
+  // below mirrors the result to llm-connections.json. Only connections drive
+  // it, so a tier the player deliberately clears isn't instantly refilled.
+  useEffect(() => {
+    if (!isLoaded || !llmHydrated) return;
+    const next = autoAssignSoleConnection(settings.llm.connections, settings.llm.assignment);
+    if (next) setAssignment(next);
+    // Intentionally keyed on connections (and hydration), not assignment.
+  }, [isLoaded, llmHydrated, settings.llm.connections, setAssignment]);
+
   const updateSettings = useCallback((updates: Partial<SettingsState>) => {
     setSettings((prev) => ({
       display: { ...prev.display, ...updates.display },
@@ -476,10 +534,7 @@ export function SettingsProvider({
         audio: { ...defaultAudioSettings, ...parsed.audio },
         imageGen: readImageGenSettingsSlice(parsed.imageGen),
         dev: { ...defaultDevSettings, ...parsed.dev },
-        llm: {
-          connections: parsed.llm?.connections ?? defaultLLMSettings.connections,
-          assignment: parsed.llm?.assignment ?? defaultLLMSettings.assignment,
-        },
+        llm: readLLMSettingsSlice(parsed.llm),
       };
       setSettings(validated);
       return true;

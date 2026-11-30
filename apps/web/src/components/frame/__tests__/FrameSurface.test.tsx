@@ -63,6 +63,7 @@ const withStress = (frame: GameFrame): GameFrame => ({
       maxHp: 7,
       conditions: [],
       isPlayer: true,
+      portraitUrl: null,
       stress: { current: 0, max: 9 },
     },
   ],
@@ -562,6 +563,20 @@ describe("FrameSurface — thinking pips across the whole turn (#863 Phase 1)", 
     );
     expect(pips()).not.toBeNull();
     expect(screen.getByText("pick the lock")).toBeDefined();
+  });
+
+  it("renders the pips inside the log as its last row, never outside it (#b936)", () => {
+    const { container } = render(
+      <FrameSurface frame={baseFrame} busy busyLabel="THE GM WEIGHS IT" instantNarration />
+    );
+    const indicator = screen.getByText("THE GM WEIGHS IT");
+    expect(log().contains(indicator)).toBe(true);
+    const outside = Array.from(container.querySelectorAll('[role="status"]')).filter(
+      (el) => !log().contains(el) && el.textContent?.includes("THE GM WEIGHS IT")
+    );
+    expect(outside).toHaveLength(0);
+    const rows = log().querySelectorAll("ol > li");
+    expect(rows[rows.length - 1]?.getAttribute("data-log-kind")).toBe("thinking");
   });
 
   it("(b) hides the pips while prose is arriving", () => {

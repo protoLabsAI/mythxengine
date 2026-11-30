@@ -36,6 +36,14 @@
  *   Every other decision is one settled line (BeatReel's `decisionLine`):
  *   no buttons, nothing focusable. A taken push
  *   draws no line — the consequence row's push line already says it.
+ * - **Speakers.** The player line, the roll card and the decision carry a
+ *   speaker gutter: the actor's 24px portrait (initials when it has none)
+ *   left of the row, and the actor's name once at the top. The actor is the
+ *   frame's player character, `resolution.actorId`, or `awaiting.actorId`,
+ *   looked up in `party` — so an ally's roll and call read as the ally's. An
+ *   unknown or missing actor draws the row bare: no gutter, no stand-in
+ *   name. No "YOU"/"ALLY" label; the portrait is decorative and the name is
+ *   the accessible text. Prose rows have no speaker.
  * - **Rows.** Each row is `React.memo`, keyed by `block.key`, so a streaming
  *   delta re-renders only the live streaming row, never a settled one.
  * - **Effects** — the prose reveal, the die tumble — run only on blocks in
@@ -61,6 +69,7 @@ import type {
   FrameStressCosts,
   OutcomeTier,
 } from "@mythxengine/types";
+import { FramePortrait } from "./InitialsAvatar";
 import { decisionLine, type BeatDecisionChoice } from "./BeatReel";
 import { ConsequenceLines } from "./ConsequenceLines";
 import { DecisionPanel } from "./DecisionPanel";
@@ -69,6 +78,7 @@ import { CombatRoundCard } from "./bands/CombatBand";
 import { DialogueBand } from "./bands/DialogueBand";
 import { RestBand } from "./bands/RestBand";
 import { ShopBand } from "./bands/ShopBand";
+import { ThinkingIndicator } from "./ThinkingIndicator";
 import type { TurnLogBlock, TurnLogBlockKind } from "./turn-log";
 import { useProgressiveReveal } from "./useProgressiveReveal";
 import { useStickToBottom } from "./useStickToBottom";
@@ -78,6 +88,12 @@ export interface TurnLogProps {
   blocks: TurnLogBlock[];
   /** Prose of the beat still streaming in; renders last in the latest turn. */
   streamingText?: string;
+  /**
+   * The GM is working on the turn and no prose is arriving: the log's last
+   * row is the thinking indicator, where the next GM line will land. Inside
+   * the log, so toggling it never changes the height of anything outside.
+   */
+  thinking?: { label?: string };
   /**
    * Keys of the blocks that arrived live (this session, while watched). Only
    * these play effects — prose reveal, die tumble. Everything else is history
@@ -101,6 +117,11 @@ export interface TurnLogProps {
   choices?: Readonly<Record<string, BeatDecisionChoice>>;
   /** The newest turn's dialogue / shop / rest card: its selection and callbacks. */
   cards?: TurnLogCardState;
+  /**
+   * The party (frame.party), for each speaker row's portrait and name.
+   * Defaults to `decision.party`.
+   */
+  party?: readonly CharacterSnapshot[];
   className?: string;
 }
 
@@ -148,14 +169,61 @@ const LOG_PROSE =
 export const TURN_LOG_PAST = "text-[var(--foreground-secondary)]";
 const TURN_LOG_CURRENT = "text-[var(--foreground-primary)]";
 
+const SpeakerContext = React.createContext<readonly CharacterSnapshot[]>([]);
+
+/** The party member `actorId` names, or `undefined` when it is missing or unknown. */
+function useSpeaker(actorId: string | undefined): CharacterSnapshot | undefined {
+  const party = React.useContext(SpeakerContext);
+  return actorId ? party.find((c) => c.id === actorId) : undefined;
+}
+
+/**
+ * A speaker row: the actor's portrait in a 24px gutter, their name once on
+ * top, the row beneath. With no known actor, the row alone.
+ */
+function SpeakerRow({
+  actor,
+  children,
+}: {
+  actor: CharacterSnapshot | undefined;
+  children: React.ReactNode;
+}) {
+  if (!actor) return <>{children}</>;
+  return (
+    <div data-log-speaker={actor.id} className="flex items-start gap-2">
+      <span aria-hidden="true" data-log-portrait className="flex-shrink-0">
+        <FramePortrait url={actor.portraitUrl} name={actor.name} size={24} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span
+          data-log-speaker-name
+          className="font-pixel text-[length:var(--typo-label)] leading-none text-[var(--foreground-secondary)]"
+        >
+          {actor.name}
+        </span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function PlayerRow({ block }: TurnLogRowProps<"player">) {
+  const actor = useSpeaker(block.actorId);
+  return (
+    <SpeakerRow actor={actor}>
+      <PlayerLine text={block.text} />
+    </SpeakerRow>
+  );
+}
+
+function PlayerLine({ text }: { text: string }) {
   return (
     <p
       data-log-player
       className="font-pixel text-[length:var(--typo-label)] leading-relaxed text-[var(--primary)]"
     >
       <span aria-hidden="true">&gt; </span>
-      {block.text}
+      {text}
     </p>
   );
 }
@@ -182,7 +250,12 @@ function ProseRow({ block, live }: TurnLogRowProps<"prose">) {
 }
 
 function OutcomeRow({ block, live }: TurnLogRowProps<"outcome">) {
-  return <OutcomeCard resolution={block.resolution} animateRoll={live} />;
+  const actor = useSpeaker(block.resolution.actorId);
+  return (
+    <SpeakerRow actor={actor}>
+      <OutcomeCard resolution={block.resolution} animateRoll={live} />
+    </SpeakerRow>
+  );
 }
 
 function ConsequenceRow({ block }: TurnLogRowProps<"consequence">) {
@@ -362,15 +435,36 @@ function WaitingDecisionLine({ awaiting }: { awaiting: FrameAwaiting }) {
 function DecisionRow({ block }: TurnLogRowProps<"decision">) {
   const { onDecide, state, settled } = React.useContext(DecisionContext);
   const actor = state?.party.find((c) => c.id === block.awaiting.actorId);
+  const speaker = useSpeaker(block.awaiting.actorId);
   const answer = settled.get(block.key);
   if (block.live && onDecide && actor) {
     return (
-      <LiveDecision awaiting={block.awaiting} actor={actor} state={state} onDecide={onDecide} />
+      <SpeakerRow actor={speaker}>
+        <LiveDecision awaiting={block.awaiting} actor={actor} state={state} onDecide={onDecide} />
+      </SpeakerRow>
     );
   }
   // Open and unanswered: wait, don't settle it.
-  if (block.live && !answer?.choice && !answer?.pushShown) return <WaitingDecisionLine awaiting={block.awaiting} />;
-  return <SettledDecisionLine awaiting={block.awaiting} settled={answer} />;
+  if (block.live && !answer?.choice && !answer?.pushShown) {
+    return (
+      <SpeakerRow actor={speaker}>
+        <WaitingDecisionLine awaiting={block.awaiting} />
+      </SpeakerRow>
+    );
+  }
+  // A settled line that draws nothing (a taken push) draws no speaker either.
+  if (answer?.pushShown) return null;
+  if (
+    block.awaiting.kind !== "stakes_confirm" &&
+    !decisionLine(block.awaiting, [], answer?.choice)
+  ) {
+    return null;
+  }
+  return (
+    <SpeakerRow actor={speaker}>
+      <SettledDecisionLine awaiting={block.awaiting} settled={answer} />
+    </SpeakerRow>
+  );
 }
 
 /** The picture card's box: fixed 4:3, at most 280px wide, so a pending slot holds its space. */
@@ -528,6 +622,8 @@ function StreamingRow({ text }: { text: string }) {
   );
 }
 
+const EMPTY_PARTY: readonly CharacterSnapshot[] = [];
+
 interface TurnGroupData {
   turn: number;
   blocks: TurnLogBlock[];
@@ -547,14 +643,17 @@ function groupByTurn(blocks: readonly TurnLogBlock[]): TurnGroupData[] {
 export function TurnLog({
   blocks,
   streamingText,
+  thinking,
   liveKeys,
   submitSignal,
   onDecide,
   decision,
   choices,
   cards,
+  party,
   className,
 }: TurnLogProps) {
+  const speakers = party ?? decision?.party ?? EMPTY_PARTY;
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const contentRef = React.useRef<HTMLDivElement>(null);
   useStickToBottom({ scrollRef, contentRef, signal: submitSignal });
@@ -566,8 +665,10 @@ export function TurnLog({
     [onDecide, decision, settled]
   );
   const streaming = (streamingText ?? "").trim().length > 0;
-  // The stream belongs to the latest turn; with no turn yet it opens one.
-  const rendered = groups.length > 0 || !streaming ? groups : [{ turn: 0, blocks: [] }];
+  // The stream (and the thinking row) belongs to the latest turn; with no
+  // turn yet it opens one.
+  const rendered =
+    groups.length > 0 || (!streaming && !thinking) ? groups : [{ turn: 0, blocks: [] }];
   const newestTurn = rendered.at(-1)?.turn;
   const cardContext = React.useMemo<CardContextValue>(
     () => ({ state: cards, newestTurn }),
@@ -584,34 +685,41 @@ export function TurnLog({
       tabIndex={0}
       className={`min-h-0 font-mono ${className ?? ""}`}
     >
-      <DecisionContext.Provider value={decisionContext}>
-        <CardContext.Provider value={cardContext}>
-          <div ref={contentRef} className="flex flex-col gap-4">
-            {rendered.map((group, i) => {
-              const past = i < rendered.length - 1;
-              return (
-                <section
-                  key={group.turn}
-                  data-turn={group.turn}
-                  data-past={past ? "true" : "false"}
-                  className={past ? TURN_LOG_PAST : TURN_LOG_CURRENT}
-                >
-                  <ol className="flex flex-col gap-2">
-                    {group.blocks.map((block) => (
-                      <TurnLogRow
-                        key={block.key}
-                        block={block}
-                        live={liveKeys?.has(block.key) ?? false}
-                      />
-                    ))}
-                    {!past && streaming && <StreamingRow text={streamingText ?? ""} />}
-                  </ol>
-                </section>
-              );
-            })}
-          </div>
-        </CardContext.Provider>
-      </DecisionContext.Provider>
+      <SpeakerContext.Provider value={speakers}>
+        <DecisionContext.Provider value={decisionContext}>
+          <CardContext.Provider value={cardContext}>
+            <div ref={contentRef} className="flex flex-col gap-4">
+              {rendered.map((group, i) => {
+                const past = i < rendered.length - 1;
+                return (
+                  <section
+                    key={group.turn}
+                    data-turn={group.turn}
+                    data-past={past ? "true" : "false"}
+                    className={past ? TURN_LOG_PAST : TURN_LOG_CURRENT}
+                  >
+                    <ol className="flex flex-col gap-2">
+                      {group.blocks.map((block) => (
+                        <TurnLogRow
+                          key={block.key}
+                          block={block}
+                          live={liveKeys?.has(block.key) ?? false}
+                        />
+                      ))}
+                      {!past && streaming && <StreamingRow text={streamingText ?? ""} />}
+                      {!past && thinking && (
+                        <li data-log-kind="thinking">
+                          <ThinkingIndicator label={thinking.label} />
+                        </li>
+                      )}
+                    </ol>
+                  </section>
+                );
+              })}
+            </div>
+          </CardContext.Provider>
+        </DecisionContext.Provider>
+      </SpeakerContext.Provider>
     </ScrollArea>
   );
 }
