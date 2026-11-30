@@ -4,6 +4,8 @@
 # Mirrors .github/workflows/build-desktop.yml, minus signing/notarizing.
 # Produces an unsigned .app for personal testing — won't pass Gatekeeper
 # on other machines (right-click → Open the first time).
+# Skips the signed updater artifacts (bundle.createUpdaterArtifacts=false), so
+# no TAURI_SIGNING_PRIVATE_KEY is needed; CI release builds still emit them.
 #
 # Usage:
 #   ./scripts/build-desktop-local.sh           # release build
@@ -125,7 +127,7 @@ fi
 
 echo "=== [6/6] Run tauri build $DEBUG_FLAG ==="
 cd apps/desktop
-npx tauri build $DEBUG_FLAG
+npx tauri build $DEBUG_FLAG --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
 echo
 echo "Done. Output:"
