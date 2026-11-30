@@ -31,6 +31,8 @@ const fixture = await vi.hoisted(async () => {
     // silent model and never touches the scripted ones.
     bookkeepModel: undefined as unknown,
     modelRoles: [] as Array<string | undefined>,
+    // What getModel throws when set: a missing model credential.
+    modelError: undefined as Error | undefined,
     publish: vi.fn(),
     endSpan: vi.fn(),
     attributes: vi.fn(),
@@ -49,6 +51,7 @@ vi.mock("../../../lib/ai-provider", async () => {
   return {
     getModel: (_id: string | undefined, role?: string) => {
       fixture.modelRoles.push(role);
+      if (fixture.modelError) throw fixture.modelError;
       const model = (
         role === "gm-narrator" && fixture.narrateModel ? fixture.narrateModel : fixture.model
       ) as MockLanguageModelV3;
@@ -183,6 +186,7 @@ let counter = 0;
 beforeEach(async () => {
   vi.clearAllMocks();
   fixture.narrateModel = undefined;
+  fixture.modelError = undefined;
   fixture.bookkeepModel = undefined;
   fixture.modelRoles = [];
   sessionId = `executor-${++counter}`;
@@ -1319,6 +1323,24 @@ describe("a paused turn 1 resumes with the onSessionStart framing and opening ar
     expect(stored().worldState.lastFrame).toMatchObject({
       image: { url: openingArt, status: "ready" },
     });
+  });
+
+  it("a missing model credential throws before the hook commits, so a retry still frames turn 1", async () => {
+    await startInWorld();
+    fixture.modelError = new Error(
+      '[ai-provider] No API key for openai-compatible provider on role "orchestrator" (source: legacy-config).'
+    );
+    await expect(runFrameTurn(sessionId, { text: "Look around" })).rejects.toThrow("No API key");
+    expect(fixture.onSessionStart).not.toHaveBeenCalled();
+    expect(stored().worldState).not.toHaveProperty("frameTurn");
+
+    // The connection is set: the retry runs the hook and carries its framing.
+    fixture.modelError = undefined;
+    const model = scriptedModel([{}, { text: "The bell tolls." }]);
+    const { frame } = await runFrameTurn(sessionId, { text: "Look around" });
+    expect(fixture.onSessionStart).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain(framingBlock);
+    expect(frame.image).toEqual({ url: openingArt, status: "ready" });
   });
 
   it("a paused turn that did not run the hook saves no opening and resumes without framing", async () => {

@@ -847,6 +847,17 @@ export class FrameTurnRequestManager {
     return run();
   }
 
+  /**
+   * How many tool calls this request has recorded, in any status. A row is
+   * written before its tool starts, so zero means no tool ever began.
+   */
+  async countToolCalls(requestId: string): Promise<number> {
+    const row = this.#db
+      .prepare("SELECT COUNT(*) AS count FROM frame_turn_tool_calls WHERE request_id = ?")
+      .get(requestId) as { count: number };
+    return Number(row.count);
+  }
+
   /** Start once, reuse completed results, and stop on any uncertain call. */
   async runTool<T>(input: {
     requestId: string;
