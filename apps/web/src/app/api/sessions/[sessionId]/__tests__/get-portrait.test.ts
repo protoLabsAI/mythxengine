@@ -77,4 +77,35 @@ describe("GET /api/sessions/:sessionId portraitUrl", () => {
     expect(byId.get("hero")).toBe("/media/hero.png");
     expect(byId.get("ally")).toBeNull();
   });
+
+  it("returns hiddenNPCs[].portraitUrl for role=gm, and null for one without", async () => {
+    const { getDb, getSessionState } = await import("@mythxengine/storage");
+    const { DB_PATH } = await import("@/lib/data-paths");
+    const { getSessionManager } = await import("@/lib/sqlite-tool-context");
+    const session = createEmptySession(SESSION_ID, "Hidden portraits");
+    await getSessionManager().create(session);
+
+    // hiddenNPCs is GM-only data outside SessionState's schema; write it
+    // into the stored state JSON the route reads.
+    const db = getDb(DB_PATH);
+    const stored = JSON.parse(getSessionState(db, SESSION_ID) ?? "{}") as Record<string, unknown>;
+    stored.hiddenNPCs = [character("spy", "Vesk", "/media/spy.png"), character("lurker", "Nobody")];
+    db.prepare("UPDATE sessions SET state = ? WHERE id = ?").run(
+      JSON.stringify(stored),
+      SESSION_ID
+    );
+
+    const route = await import("@/app/api/sessions/[sessionId]/route");
+    const res = await route.GET(
+      new Request(`http://localhost/api/sessions/${SESSION_ID}?role=gm`),
+      { params: Promise.resolve({ sessionId: SESSION_ID }) }
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      gameSnapshot: { gm: { hiddenNPCs: Array<{ id: string; portraitUrl: string | null }> } };
+    };
+    const byId = new Map(body.gameSnapshot.gm.hiddenNPCs.map((n) => [n.id, n.portraitUrl]));
+    expect(byId.get("spy")).toBe("/media/spy.png");
+    expect(byId.get("lurker")).toBeNull();
+  });
 });

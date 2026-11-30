@@ -4,6 +4,7 @@ import { SourcebookPage } from "../SourcebookPage";
 import { EntityLink } from "../EntityLink";
 import type { ManifestLookup } from "../useWorldManifest";
 import type { EntityType } from "@/lib/world-entities";
+import { abilityStatEntries, type AbilityScores } from "./ability-entries";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -11,13 +12,6 @@ interface ArchetypeFeature {
   id?: string;
   name: string;
   description: string;
-}
-
-interface AbilityScores {
-  STR?: number;
-  AGI?: number;
-  WIT?: number;
-  CON?: number;
 }
 
 interface ArchetypeData {
@@ -74,22 +68,7 @@ export function ArchetypePage({ entity, lookup, onNavigate }: ArchetypePageProps
 
   const statEntries = [
     { label: "HP", value: `${hp} / ${maxHp}` },
-    {
-      label: "STR",
-      value: abilities.STR != null ? `${abilities.STR > 0 ? "+" : ""}${abilities.STR}` : "0",
-    },
-    {
-      label: "AGI",
-      value: abilities.AGI != null ? `${abilities.AGI > 0 ? "+" : ""}${abilities.AGI}` : "0",
-    },
-    {
-      label: "WIT",
-      value: abilities.WIT != null ? `${abilities.WIT > 0 ? "+" : ""}${abilities.WIT}` : "0",
-    },
-    {
-      label: "CON",
-      value: abilities.CON != null ? `${abilities.CON > 0 ? "+" : ""}${abilities.CON}` : "0",
-    },
+    ...abilityStatEntries(abilities, (n) => `${n > 0 ? "+" : ""}${n}`),
   ];
 
   return (

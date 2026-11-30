@@ -181,6 +181,7 @@ export async function GET(
             maxHp: hpValue?.max ?? npc.maxHp ?? 10,
             conditions: (npc.conditions ?? []).map((c) => (typeof c === "string" ? c : c.name)),
             isPlayer: false,
+            portraitUrl: npc.images?.portrait?.url ?? null,
           };
         }),
         upcomingEvents: state.upcomingEvents ?? [],
