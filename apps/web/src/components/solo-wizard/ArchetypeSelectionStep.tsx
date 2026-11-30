@@ -102,7 +102,7 @@ export function ArchetypeCard({ archetype, selected, onClick }: ArchetypeCardPro
 
         {/* Ability scores */}
         <div className="flex gap-2 mb-3 flex-wrap">
-          {(["STR", "AGI", "WIT", "CON"] as const).map((ability) => (
+          {Object.entries(starting.abilities).map(([ability, value]) => (
             <span
               key={ability}
               className={cn(
@@ -113,9 +113,7 @@ export function ArchetypeCard({ archetype, selected, onClick }: ArchetypeCardPro
               )}
             >
               <span className="text-(--foreground-muted)">{ability}</span>{" "}
-              <span className={getModifierColor(starting.abilities[ability])}>
-                {formatModifier(starting.abilities[ability])}
-              </span>
+              <span className={getModifierColor(value)}>{formatModifier(value)}</span>
             </span>
           ))}
         </div>
