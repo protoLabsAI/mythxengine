@@ -116,6 +116,9 @@ export const QUEUE_FULL_MAX_ATTEMPTS = 5;
 export const QUEUE_FULL_RETRY_BASE_MS = 2_000;
 export const QUEUE_FULL_RETRY_MAX_MS = 60_000;
 
+/** Every live-socket warning `runTurns` emits starts with this, so callers can tell them apart. */
+export const SOCKET_WARNING_PREFIX = "live event socket";
+
 /** How long the live-event socket may take to open before the run goes on without it. */
 export const SOCKET_CONNECT_TIMEOUT_MS = 5_000;
 
@@ -138,6 +141,14 @@ export const MAX_DECISIONS_PER_TURN = 4;
 /** `--decide` modes. */
 export const DecideModeSchema = z.enum(["push", "accept", "alternate"]);
 export type DecideMode = z.infer<typeof DecideModeSchema>;
+
+/**
+ * The turn route's stakes-confirm policy — mirrors `StakesConfirmPolicy`
+ * in apps/web/src/server/frames/stakes.ts. Omitted, the route defaults to
+ * "desperate".
+ */
+export const StakesConfirmSchema = z.enum(["always", "desperate", "off"]);
+export type StakesConfirm = z.infer<typeof StakesConfirmSchema>;
 
 // ─── CLI parsing ─────────────────────────────────────────────────────
 
@@ -894,6 +905,10 @@ export interface TurnLoopOptions {
   cookie: string | null;
   /** How paused push/resist offers are answered. Default "alternate". */
   decide?: DecideMode;
+  /** Sent as every turn's `stakesConfirm`; omitted, the route's default applies. */
+  stakesConfirm?: StakesConfirm;
+  /** Sent as every turn's `actionId` (a clicked suggested action); omitted when absent. */
+  actionId?: string;
   emitLine?: (line: string) => void;
   emitJson?: (record: TurnRecord) => void;
   /** One JSON line per answered (or failed) decision. */
@@ -910,7 +925,11 @@ export interface TurnLoopResult {
   endedAt: string;
 }
 
-async function getFrame(t: DriverTransport, opts: TurnLoopOptions): Promise<GameFrame> {
+/** GET the session's current frame, retrying a concurrent-write 409 briefly. */
+export async function getFrame(
+  t: DriverTransport,
+  opts: Pick<TurnLoopOptions, "baseUrl" | "sessionId" | "cookie">
+): Promise<GameFrame> {
   const url = `${opts.baseUrl}/api/sessions/${opts.sessionId}/frame`;
   // The projection route can 409 FRAME_CHANGED under concurrent writes;
   // it is read-only, so a short retry is always safe.
@@ -1135,7 +1154,13 @@ async function playTurn(
       response = await t.fetch(`${opts.baseUrl}/api/sessions/${opts.sessionId}/frame/turn`, {
         method: "POST",
         headers: jsonHeaders(opts.cookie),
-        body: JSON.stringify({ requestId, text, expectedTurn }),
+        body: JSON.stringify({
+          requestId,
+          text,
+          expectedTurn,
+          ...(opts.stakesConfirm === undefined ? {} : { stakesConfirm: opts.stakesConfirm }),
+          ...(opts.actionId === undefined ? {} : { actionId: opts.actionId }),
+        }),
       });
       body = await bodyOf(response);
     } catch {
@@ -1344,14 +1369,14 @@ export async function runTurns(t: DriverTransport, opts: TurnLoopOptions): Promi
       onDisconnect: () => {
         live.markDisconnected();
         opts.emitWarning?.(
-          `live event socket ${socketUrl} disconnected — firstBeatMs/firstNarrationMs/beatCount will be null from here on`
+          `${SOCKET_WARNING_PREFIX} ${socketUrl} disconnected — firstBeatMs/firstNarrationMs/beatCount will be null from here on`
         );
       },
     });
     live.markConnected();
   } catch (err) {
     opts.emitWarning?.(
-      `live event socket ${socketUrl} did not connect (${err instanceof Error ? err.message : String(err)}) — firstBeatMs/firstNarrationMs/beatCount will be null`
+      `${SOCKET_WARNING_PREFIX} ${socketUrl} did not connect (${err instanceof Error ? err.message : String(err)}) — firstBeatMs/firstNarrationMs/beatCount will be null`
     );
   }
 
@@ -1416,7 +1441,8 @@ export async function runTurns(t: DriverTransport, opts: TurnLoopOptions): Promi
 
 // ─── CLI entry ──────────────────────────────────────────────────────
 
-function realTransport(): DriverTransport {
+/** The real I/O: undici fetch with the 10-minute turn bounds, and the live socket. */
+export function realTransport(): DriverTransport {
   const dispatcher = new Agent({
     headersTimeout: TURN_TIMEOUT_MS,
     bodyTimeout: TURN_TIMEOUT_MS,

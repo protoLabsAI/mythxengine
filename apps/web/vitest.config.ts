@@ -21,6 +21,7 @@ export default defineConfig({
       "src/app/sw.test.ts",
       // Root-level script tests (scripts/ is in no package of its own).
       "../../scripts/__tests__/**/*.test.ts",
+      "../../scripts/gm-evals/__tests__/**/*.test.ts",
     ],
     // Per-file environment is set via the @vitest-environment comment at the
     // top of each test file (e.g. "// @vitest-environment jsdom"). The

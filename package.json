@@ -22,6 +22,7 @@
     "engine:stress": "tsx scripts/engine-stress.ts",
     "frame:drive": "tsx scripts/frame-turn-driver.ts",
     "frame:latency": "tsx scripts/frame-latency-report.ts",
+    "gm:evals": "tsx scripts/gm-evals/run.ts",
     "changeset": "changeset",
     "version-packages": "changeset version",
     "release": "turbo build --filter=@mythxengine/mcp-server... --filter=@mythxengine/glyphkit... && changeset publish"
