@@ -143,9 +143,19 @@ export function SettingsOverlay({
     llm: initialSettings?.llm ?? defaultLLMSettings,
   });
 
-  // Reset local state when settings prop changes
+  // Reset the buffered local state from the prop when the overlay opens
+  // (open false → true), not on every new prop reference: a live display
+  // preview hands the parent a new settings object while the overlay is
+  // open, and resetting then would throw away unsaved edits on the other
+  // tabs (#1328). The `llm` slice is not buffered — the Connections and
+  // Assignment tabs write it to the context directly — so it keeps
+  // following the prop, or Save would write a stale copy back over them.
+  const wasOpenRef = React.useRef(open);
   React.useEffect(() => {
-    if (initialSettings) {
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!initialSettings) return;
+    if (justOpened) {
       setLocalSettings({
         display: initialSettings.display ?? defaultDisplaySettings,
         audio: initialSettings.audio ?? defaultAudioSettings,
@@ -153,8 +163,11 @@ export function SettingsOverlay({
         dev: initialSettings.dev ?? defaultDevSettings,
         llm: initialSettings.llm ?? defaultLLMSettings,
       });
+    } else {
+      const llm = initialSettings.llm ?? defaultLLMSettings;
+      setLocalSettings((s) => (s.llm === llm ? s : { ...s, llm }));
     }
-  }, [initialSettings]);
+  }, [open, initialSettings]);
 
   // Reset to initial tab when opening
   React.useEffect(() => {
@@ -241,7 +254,12 @@ export function SettingsOverlay({
                   sessionInfo={sessionInfo}
                   onClearData={onClearData ?? (() => {})}
                   onExportData={onExportData ?? (() => {})}
-                  onResetDefaults={onResetDefaults ?? (() => {})}
+                  onResetDefaults={() => {
+                    // The prop no longer resets local state while open, so
+                    // mirror the reset into the buffer here.
+                    setLocalSettings(defaultSettings);
+                    onResetDefaults?.();
+                  }}
                 />
               </PixelTabPanel>
             )}
