@@ -91,6 +91,29 @@ interface RawSessionState {
   hiddenNPCs?: Array<{ id: string }>;
 }
 
+/**
+ * The slice of persisted session state that decides whether a combatant
+ * is GM-only. Structural so the session GET route's own state type fits.
+ */
+export interface HiddenCombatantState {
+  characters?: Record<string, { hidden?: boolean }>;
+  enemies?: Record<string, { hidden?: boolean }>;
+  hiddenNPCs?: Array<{ id: string }>;
+}
+
+/**
+ * True when combatant `id` is GM-only: a character or enemy stored with
+ * `hidden: true`, or an id listed in `hiddenNPCs` (#1375, #1381). Players
+ * get no combatant entry for it and never see its id as the current turn.
+ */
+export function isHiddenCombatant(state: HiddenCombatantState, id: string): boolean {
+  return (
+    state.characters?.[id]?.hidden === true ||
+    state.enemies?.[id]?.hidden === true ||
+    (state.hiddenNPCs ?? []).some((npc) => npc.id === id)
+  );
+}
+
 // ============================================================================
 // Build snapshot from persisted state
 // ============================================================================
@@ -243,21 +266,20 @@ function buildSnapshot(sessionId: string, includeHidden: boolean): GameSnapshot 
 
     // Build combat snapshot
     const sessionCombat = state.combat;
-    // Hidden characters and hidden NPCs are GM-only in combat too: the
-    // player snapshot carries no combatant entry for them, and their id
-    // never surfaces as the current turn (#1375).
-    const hiddenNpcIds = new Set((state.hiddenNPCs ?? []).map((npc) => npc.id));
-    const isHiddenCombatant = (id: string): boolean =>
-      !includeHidden && (state.characters?.[id]?.hidden === true || hiddenNpcIds.has(id));
+    // Hidden characters, hidden enemies and hidden NPCs are GM-only in
+    // combat too: the player snapshot carries no combatant entry for them,
+    // and their id never surfaces as the current turn (#1375, #1381).
+    const isHiddenFromCaller = (id: string): boolean =>
+      !includeHidden && isHiddenCombatant(state, id);
     const currentTurnId = sessionCombat?.currentTurnId ?? null;
     const combat = sessionCombat?.active
       ? {
           active: true,
           round: sessionCombat.round ?? 1,
           currentTurnId:
-            currentTurnId !== null && isHiddenCombatant(currentTurnId) ? null : currentTurnId,
+            currentTurnId !== null && isHiddenFromCaller(currentTurnId) ? null : currentTurnId,
           combatants: (sessionCombat.turnOrder ?? []).flatMap((id: string, index: number) => {
-            if (isHiddenCombatant(id)) return [];
+            if (isHiddenFromCaller(id)) return [];
             const char = state.characters?.[id] ?? state.enemies?.[id];
             const isEnemy = id in (state.enemies ?? {});
             const { hp, maxHp } = readHp(char);

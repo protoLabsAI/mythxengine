@@ -198,3 +198,48 @@ describe("GET /api/sessions/:sessionId hidden characters", () => {
     ]);
   });
 });
+
+describe("GET /api/sessions/:sessionId hidden enemies (#1381)", () => {
+  const LURKER_STATE = {
+    enemies: {
+      ...COMBAT_STATE.enemies,
+      lurker: {
+        id: "lurker",
+        name: "Ceiling Lurker",
+        hp: { current: 8, max: 8 },
+        hidden: true,
+      },
+    },
+  };
+
+  it("shows the GM a hidden enemy as a combatant and as the current turn", async () => {
+    const { cookie, get } = await setup(
+      { currentTurnId: "lurker", turnOrder: ["char-alice", "goblin-1", "lurker"] },
+      LURKER_STATE
+    );
+    const asGm = await get(await cookie(true));
+    expect(asGm.gameSnapshot?.combat?.currentTurnId).toBe("lurker");
+    expect(asGm.gameSnapshot?.combat?.combatants).toEqual([
+      { id: "char-alice", name: "Alice", hp: 8, maxHp: 10, initiative: 3, isEnemy: false },
+      { id: "goblin-1", name: "Goblin", hp: 4, maxHp: 6, initiative: 2, isEnemy: true },
+      { id: "lurker", name: "Ceiling Lurker", hp: 8, maxHp: 8, initiative: 1, isEnemy: true },
+    ]);
+  });
+
+  it("leaves a hidden enemy out of combatants and the current turn for non-GM callers", async () => {
+    const { cookie, get } = await setup(
+      { currentTurnId: "lurker", turnOrder: ["char-alice", "goblin-1", "lurker"] },
+      LURKER_STATE
+    );
+    for (const headers of [await cookie(false, "char-alice"), {}]) {
+      const body = await get(headers);
+      expect(body.gameSnapshot?.combat?.currentTurnId).toBeNull();
+      expect(body.gameSnapshot?.combat?.combatants).toEqual([
+        { id: "char-alice", name: "Alice", hp: 8, maxHp: 10, initiative: 3, isEnemy: false },
+        { id: "goblin-1", name: "Goblin", hp: 4, maxHp: 6, initiative: 2, isEnemy: true },
+      ]);
+      expect(JSON.stringify(body)).not.toContain("lurker");
+      expect(JSON.stringify(body)).not.toContain("Ceiling Lurker");
+    }
+  });
+});

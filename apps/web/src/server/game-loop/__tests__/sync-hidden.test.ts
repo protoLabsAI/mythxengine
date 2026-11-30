@@ -1,6 +1,6 @@
 /**
  * #1375: the player-safe snapshot (`buildGameSnapshot`, broadcast to every
- * client) leaves hidden characters and hidden NPCs out of
+ * client) leaves hidden characters, hidden enemies (#1381) and hidden NPCs out of
  * `combat.combatants`, and never names one as `currentTurnId`. The GM
  * snapshot (`buildGmGameSnapshot`) keeps every combatant.
  *
@@ -25,7 +25,7 @@ const fixture = await vi.hoisted(async () => {
 vi.mock("@/lib/data-paths", () => ({ DATA_DIR: fixture.directory, DB_PATH: fixture.dbPath }));
 
 const { getSessionManager } = await import("@/lib/sqlite-tool-context");
-const { buildGameSnapshot, buildGmGameSnapshot } = await import("../sync");
+const { buildGameSnapshot, buildGmGameSnapshot, isHiddenCombatant } = await import("../sync");
 
 let sessionId: string;
 let counter = 0;
@@ -44,13 +44,14 @@ async function seedSession(currentTurnId: string): Promise<void> {
   state.enemies = {
     goblin: { id: "goblin", name: "Goblin", hp: { current: 4, max: 6 } },
     cultist: { id: "cultist", name: "Hooded Cultist", hp: { current: 5, max: 5 } },
+    lurker: { id: "lurker", name: "Ceiling Lurker", hp: { current: 8, max: 8 }, hidden: true },
   };
   state.hiddenNPCs = [{ id: "cultist", name: "Hooded Cultist", hp: 5, maxHp: 5 }];
   state.combat = {
     active: true,
     round: 1,
     currentTurnId,
-    turnOrder: ["rook", "shade", "goblin", "cultist"],
+    turnOrder: ["rook", "shade", "goblin", "cultist", "lurker"],
   };
   db.prepare("UPDATE sessions SET state = ? WHERE id = ?").run(JSON.stringify(state), sessionId);
 }
@@ -65,22 +66,29 @@ afterAll(() => {
 });
 
 describe("buildSnapshot combat combatants", () => {
-  it("drops hidden characters and hidden NPCs from the player snapshot", async () => {
+  it("drops hidden characters, hidden enemies and hidden NPCs from the player snapshot", async () => {
     await seedSession("rook");
     const snapshot = buildGameSnapshot(sessionId);
     expect(snapshot?.combat?.currentTurnId).toBe("rook");
     // Remaining entries keep the initiative they had before filtering.
     expect(snapshot?.combat?.combatants).toEqual([
-      { id: "rook", name: "Rook", hp: 6, maxHp: 7, initiative: 4, isEnemy: false },
-      { id: "goblin", name: "Goblin", hp: 4, maxHp: 6, initiative: 2, isEnemy: true },
+      { id: "rook", name: "Rook", hp: 6, maxHp: 7, initiative: 5, isEnemy: false },
+      { id: "goblin", name: "Goblin", hp: 4, maxHp: 6, initiative: 3, isEnemy: true },
     ]);
     const serialized = JSON.stringify(snapshot);
-    for (const leaked of ["shade", "The Shade", "cultist", "Hooded Cultist"]) {
+    for (const leaked of [
+      "shade",
+      "The Shade",
+      "cultist",
+      "Hooded Cultist",
+      "lurker",
+      "Ceiling Lurker",
+    ]) {
       expect(serialized).not.toContain(leaked);
     }
   });
 
-  it.each(["shade", "cultist"])(
+  it.each(["shade", "cultist", "lurker"])(
     "sends a null current turn to players when it names hidden %s",
     async (hiddenId) => {
       await seedSession(hiddenId);
@@ -92,10 +100,34 @@ describe("buildSnapshot combat combatants", () => {
   it("keeps every combatant in the GM snapshot", async () => {
     await seedSession("shade");
     expect(buildGmGameSnapshot(sessionId)?.combat?.combatants).toEqual([
-      { id: "rook", name: "Rook", hp: 6, maxHp: 7, initiative: 4, isEnemy: false },
-      { id: "shade", name: "The Shade", hp: 9, maxHp: 9, initiative: 3, isEnemy: false },
-      { id: "goblin", name: "Goblin", hp: 4, maxHp: 6, initiative: 2, isEnemy: true },
-      { id: "cultist", name: "Hooded Cultist", hp: 5, maxHp: 5, initiative: 1, isEnemy: true },
+      { id: "rook", name: "Rook", hp: 6, maxHp: 7, initiative: 5, isEnemy: false },
+      { id: "shade", name: "The Shade", hp: 9, maxHp: 9, initiative: 4, isEnemy: false },
+      { id: "goblin", name: "Goblin", hp: 4, maxHp: 6, initiative: 3, isEnemy: true },
+      { id: "cultist", name: "Hooded Cultist", hp: 5, maxHp: 5, initiative: 2, isEnemy: true },
+      { id: "lurker", name: "Ceiling Lurker", hp: 8, maxHp: 8, initiative: 1, isEnemy: true },
     ]);
+  });
+});
+
+describe("isHiddenCombatant", () => {
+  const state = {
+    characters: { rook: {}, shade: { hidden: true } },
+    enemies: { goblin: { hidden: false }, lurker: { hidden: true } },
+    hiddenNPCs: [{ id: "cultist" }],
+  };
+
+  it.each([
+    ["rook", false],
+    ["shade", true],
+    ["goblin", false],
+    ["lurker", true],
+    ["cultist", true],
+    ["unknown", false],
+  ])("%s → %s", (id, expected) => {
+    expect(isHiddenCombatant(state, id)).toBe(expected);
+  });
+
+  it("treats every id as visible when the state has no hidden data", () => {
+    expect(isHiddenCombatant({}, "rook")).toBe(false);
   });
 });

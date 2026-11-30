@@ -5,6 +5,7 @@ import { DB_PATH } from "@/lib/data-paths";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireHost } from "@/lib/session-auth";
 import { getSessionFromRequest } from "@/lib/session-token";
+import { isHiddenCombatant } from "@/server/game-loop/sync";
 
 // Role type for state filtering
 type StateRole = "gm" | "player" | "shared";
@@ -115,12 +116,11 @@ export async function GET(
     });
 
     const sessionCombat = state.combat;
-    // A hidden character or hidden NPC is GM-only in combat too: non-GM
-    // callers get no combatant entry for it, and its id never leaks as the
-    // current turn (#1369, #1375). Enemies carry no hidden flag.
-    const hiddenNpcIds = new Set((state.hiddenNPCs ?? []).map((npc) => npc.id));
+    // A hidden character, hidden enemy or hidden NPC is GM-only in combat
+    // too: non-GM callers get no combatant entry for it, and its id never
+    // leaks as the current turn (#1369, #1375, #1381).
     const isHiddenFromCaller = (id: string): boolean =>
-      role !== "gm" && (state.characters?.[id]?.hidden === true || hiddenNpcIds.has(id));
+      role !== "gm" && isHiddenCombatant(state, id);
     const currentTurnId = sessionCombat?.currentTurnId ?? null;
     const combat = sessionCombat?.active
       ? {
