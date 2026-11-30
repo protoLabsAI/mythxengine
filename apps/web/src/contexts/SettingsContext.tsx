@@ -217,22 +217,44 @@ function readImageGenSettingsSlice(value: unknown): ImageGenSettings {
   };
 }
 
+/** The stored entry's `id` when it is a string, for naming it in a warning. */
+function describeStoredConnection(entry: unknown, index: number): string {
+  if (entry && typeof entry === "object" && "id" in entry && typeof entry.id === "string") {
+    return `"${entry.id}"`;
+  }
+  return `at index ${index} (no readable id)`;
+}
+
 /**
  * Parses a stored/imported `llm` slice through the connections schemas so
  * their defaults (`availableModels: []`, `enabled: true`) apply. A connection
  * that fails its schema is dropped; an invalid assignment falls back to the
- * default.
+ * default. Each drop, and a reset of a present-but-invalid assignment, is
+ * reported with `console.warn` so a vanished connection is diagnosable.
  */
 export function readLLMSettingsSlice(value: unknown): LLMConnectionsSettings {
   const candidate = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const rawConnections: unknown[] = Array.isArray(candidate.connections)
     ? candidate.connections
     : [];
-  const connections = rawConnections.flatMap((entry) => {
+  const connections = rawConnections.flatMap((entry, index) => {
     const result = ConnectionSchema.safeParse(entry);
-    return result.success ? [result.data] : [];
+    if (result.success) return [result.data];
+    console.warn(
+      `[settings] Dropped stored LLM connection ${describeStoredConnection(entry, index)}: ` +
+        `it does not match the connection schema.`,
+      result.error.issues
+    );
+    return [];
   });
   const assignment = TierRoleAssignmentSchema.safeParse(candidate.assignment);
+  if (!assignment.success && candidate.assignment !== undefined) {
+    console.warn(
+      "[settings] Reset the stored LLM tier/role assignment to the default: " +
+        "it does not match the assignment schema.",
+      assignment.error.issues
+    );
+  }
   return {
     connections,
     assignment: assignment.success ? assignment.data : defaultLLMSettings.assignment,

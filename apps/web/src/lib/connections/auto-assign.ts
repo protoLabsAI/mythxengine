@@ -15,7 +15,7 @@
  * - `roles` are never touched — roles follow their tier via ROLE_TO_TIER.
  * - Each tier picks from the connection's `availableModels`: fast prefers
  *   "haiku", then a "mini" or "flash" model ("mini" only as its own
- *   hyphen/dot-separated token, so "gemini-*" never counts); smart and
+ *   token, separated by `-`, `.`, `_`, `:` or `/`, so "gemini-*" never counts); smart and
  *   creative prefer "sonnet"; else the first model. No models → nothing to
  *   assign.
  */
@@ -24,10 +24,12 @@ import type { Connection, TierName, TierRoleAssignment } from "@mythxengine/agen
 import { TIER_NAMES } from "@mythxengine/types";
 
 /**
- * "mini" as a whole token ("gpt-4o-mini", "o4-mini", "gpt-4.1-mini-2025"),
- * never as a substring — "gemini" ends in "mini".
+ * "mini" as a whole token, delimited by `-`, `.`, `_`, `:` or `/` or the ends
+ * of the id ("gpt-4o-mini", "o4-mini", "gpt-4.1-mini-2025", "o3_mini",
+ * "gpt-4o-mini:free", "openai/gpt-4o-mini"), never as a substring — "gemini"
+ * ends in "mini".
  */
-const MINI_TOKEN = /(?:^|[-.])mini(?:[-.]|$)/;
+const MINI_TOKEN = /(?:^|[-._:/])mini(?:[-._:/]|$)/;
 
 /** Patterns tried in order, per tier, against lowercased model ids. */
 const TIER_MODEL_PREFERENCES: Readonly<Record<TierName, readonly (readonly RegExp[])[]>> = {
