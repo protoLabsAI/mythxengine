@@ -130,7 +130,13 @@ export async function GET(
             currentTurnId !== null && isHiddenFromCaller(currentTurnId) ? null : currentTurnId,
           combatants: (sessionCombat.turnOrder ?? []).flatMap((id: string, index: number) => {
             if (isHiddenFromCaller(id)) return [];
-            const char = state.characters?.[id] ?? state.enemies?.[id];
+            // A hidden NPC can live only in hiddenNPCs; resolve it there too
+            // so the GM sees its real name and HP (#1385). Non-GM callers
+            // never reach this line for it (isHiddenFromCaller above).
+            const char: SessionCharacter | undefined =
+              state.characters?.[id] ??
+              state.enemies?.[id] ??
+              state.hiddenNPCs?.find((npc) => npc.id === id);
             const isEnemy = id in (state.enemies ?? {});
             const hpValue = char?.hp;
             const hp = typeof hpValue === "object" ? (hpValue?.current ?? 0) : (hpValue ?? 0);
