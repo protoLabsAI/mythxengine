@@ -4,6 +4,7 @@
  * Type definitions and state management for the solo session creation wizard.
  */
 
+import type { Abilities } from "@mythxengine/types";
 import type { SoloSetupFailure } from "./setup";
 
 /**
@@ -17,12 +18,8 @@ export interface ArchetypeData {
   playstyle: string;
   imageUrl?: string;
   starting: {
-    abilities: {
-      STR: number;
-      AGI: number;
-      WIT: number;
-      CON: number;
-    };
+    /** The world's own abilities, in the world's order (#1245). */
+    abilities: Abilities;
     hp: number;
     maxHp: number;
   };
@@ -358,7 +355,9 @@ export function canNavigateToStep(state: WizardState, targetStep: WizardStep): b
     case 3:
       return !!state.worldId && !!state.archetypeId;
     case 4:
-      return !!state.worldId && !!state.archetypeId && !!state.characterName.trim();
+      // Name is optional (see canProceed case 3 and GO_TO_STEP) — blank names
+      // are auto-generated on submit.
+      return !!state.worldId && !!state.archetypeId;
     default:
       return false;
   }

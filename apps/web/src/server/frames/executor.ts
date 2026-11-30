@@ -1114,6 +1114,12 @@ async function executeFrameTurn(
     throw new Error(`Session not found: ${sessionId}`);
   }
 
+  // Resolve the models before anything below writes: a missing credential
+  // throws here, so a turn that cannot reach a model leaves no trace (no
+  // onSessionStart lifecycle flag, no opened act) and the route can settle it
+  // as a plain failure the player retries once a connection is set.
+  const turnPort = options.turnPort ?? defaultTurnPort();
+
   const worldPackId = session.worldPackId ?? undefined;
   // Which parts of the FitD layer this world uses: the prompt, the
   // resolution card and the fallback actions follow it
@@ -1188,8 +1194,6 @@ async function executeFrameTurn(
   const priorResults: ToolResultLike[] = continuation
     ? [...continuation.pending.toolResults, continuation.rollResult]
     : [];
-
-  const turnPort = options.turnPort ?? defaultTurnPort();
 
   // The clocks hidden before the GM acts: any of them on the projected
   // frame afterwards was revealed this turn (frame.revealedClockIds).

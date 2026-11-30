@@ -140,6 +140,37 @@ describe("SceneHud plates", () => {
     expect(hud().querySelector("[data-hud-more]")).toBeNull();
   });
 
+  it("sizes a solo member to a bounded width instead of stretching it across the art", () => {
+    render(<SceneHud location="Docks" time={TIME} clocks={[]} party={partyOf(1)} />);
+    const solo = hud().querySelector<HTMLElement>("[data-member]") as HTMLElement;
+    expect(solo.className).toContain("w-48");
+    expect(solo.className).not.toContain("flex-1");
+    const strip = plate("party") as HTMLElement;
+    expect(strip.className).not.toContain("flex-1");
+    // Over the art the strip sits at its own width, not the column's stretch.
+    expect(strip.className).toContain("self-start");
+  });
+
+  it("keeps a solo member bounded in the plate row too", () => {
+    render(
+      <SceneHud variant="row" location="Docks" time={TIME} clocks={[RITUAL]} party={partyOf(1)} />
+    );
+    const solo = hud().querySelector<HTMLElement>("[data-member]") as HTMLElement;
+    expect(solo.className).toContain("w-48");
+    expect(solo.className).not.toContain("flex-1");
+    expect(plate("party")?.className).not.toContain("flex-1");
+    // The clocks plate still pushes itself to the row's right edge.
+    expect(plate("clocks")?.className).toContain("ml-auto");
+  });
+
+  it("gives every member of a full strip the same bounded width", () => {
+    render(<SceneHud location="Docks" time={TIME} clocks={[]} party={partyOf(4)} />);
+    for (const el of hud().querySelectorAll<HTMLElement>("[data-member]")) {
+      expect(el.className).toContain("w-48");
+      expect(el.className).not.toContain("flex-1");
+    }
+  });
+
   it("leads with the PC and folds the rest into +N for a party of six", () => {
     render(<SceneHud location="Docks" time={TIME} clocks={[]} party={partyOf(6)} />);
     const shown = members();

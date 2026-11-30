@@ -3,8 +3,9 @@
  * 2026-11-30): a turn that throws an `auth-required` failure before any tool
  * call was recorded cannot have committed engine effects, so it settles as a
  * plain `failed` request with no recovery hold, and the route answers with
- * the provider-failure 503. The same failure after a recorded tool call still
- * settles as `recovery_required` behind a session hold.
+ * the provider-failure 503. The same failure after a recorded tool call, or
+ * after the onSessionStart hook committed its lifecycle flag, still settles
+ * as `recovery_required` behind a session hold.
  *
  * Real SQLite and the real request ledger; only runFrameTurn is scripted.
  */
@@ -163,6 +164,35 @@ describe("POST /frame/turn on a missing model credential", () => {
     });
     const hold = await getFrameTurnRequestManager().inspectSessionRecovery(sessionId);
     expect(hold?.operationId).toBe(requestId);
+  });
+
+  it("still requires recovery when the onSessionStart hook committed before the failure", async () => {
+    // The hook's lifecycle flag is a write outside the tool ledger that a
+    // retry would skip, losing the opening framing: hold for review.
+    fixture.runFrameTurn.mockImplementationOnce(async (id: string) => {
+      await getSessionManager().mutate(id, (state) => {
+        state.worldState = {
+          ...(state.worldState ?? {}),
+          lifecycle: { onSessionStart: { completedAt: "2026-11-30T00:00:00.000Z" } },
+        };
+      });
+      throw missingKey();
+    });
+    const requestId = randomUUID();
+
+    const response = await turn(requestId);
+
+    expect(response.status).toBe(500);
+    expect(((await response.json()) as Record<string, unknown>).code).toBe(
+      "FRAME_RECOVERY_REQUIRED"
+    );
+    expect(toolRows(requestId)).toBe(0);
+    expect(requestRow(requestId)).toEqual({
+      status: "recovery_required",
+      error_code: "TURN_FAILED",
+      effects_may_have_committed: 1,
+    });
+    expect(await getFrameTurnRequestManager().inspectSessionRecovery(sessionId)).not.toBeNull();
   });
 
   it("still requires recovery for a non-credential failure with no tool call", async () => {

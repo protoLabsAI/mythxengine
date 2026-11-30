@@ -109,21 +109,39 @@ function isCredentialFailure(error: unknown): boolean {
   return error instanceof Error && isCredentialResolutionError(error.message);
 }
 
+/** When the session's onSessionStart lifecycle hook committed, if it has. */
+function sessionStartCompletedAt(session: SessionState | null): string | undefined {
+  const world = session?.worldState as
+    | { lifecycle?: { onSessionStart?: { completedAt?: unknown } } }
+    | null
+    | undefined;
+  const completedAt = world?.lifecycle?.onSessionStart?.completedAt;
+  return typeof completedAt === "string" ? completedAt : undefined;
+}
+
 /**
  * Whether a turn whose execution began can be settled as a plain failure:
- * a credential failure with no tool call recorded in the ledger cannot have
- * committed engine effects. A failed ledger read keeps the recovery hold.
+ * a credential failure that committed nothing. Engine effects go through
+ * the tool ledger, so the request must have recorded no tool call. The one
+ * write a turn makes outside the ledger that a retry cannot redo is the
+ * onSessionStart hook (its lifecycle flag skips it next time, losing the
+ * opening framing and art), so that flag must read as it did before the
+ * turn ran. A failed read keeps the recovery hold.
  */
-async function failedBeforeAnyTool(
+async function failedBeforeAnyEffect(
   ledger: { countToolCalls(requestId: string): Promise<number> },
   requestId: string,
+  sessionId: string,
+  sessionStartBefore: string | undefined,
   error: unknown
 ): Promise<boolean> {
   if (!isCredentialFailure(error)) return false;
   try {
-    return (await ledger.countToolCalls(requestId)) === 0;
-  } catch (countError) {
-    console.warn(`[frame-turn] could not count tool calls for ${requestId}:`, countError);
+    if ((await ledger.countToolCalls(requestId)) !== 0) return false;
+    const after = await getSessionManager().get(sessionId);
+    return after !== null && sessionStartCompletedAt(after) === sessionStartBefore;
+  } catch (readError) {
+    console.warn(`[frame-turn] could not confirm ${requestId} committed nothing:`, readError);
     return false;
   }
 }
@@ -228,6 +246,8 @@ export async function POST(
 
     let active = false;
     let executionBegan = false;
+    // The onSessionStart flag as the turn found it (see failedBeforeAnyEffect).
+    let sessionStartBefore: string | undefined;
     let lastPosition = 0;
     try {
       turnAttempt: while (true) {
@@ -293,6 +313,7 @@ export async function POST(
               // Resolved against the frame the turn runs on, read under the
               // mutation lock: the last frame the player could have clicked.
               const staked = isStakedAction(session, actionId);
+              sessionStartBefore = sessionStartCompletedAt(session);
               executionBegan = true;
               return runFrameTurn(
                 sessionId,
@@ -338,7 +359,11 @@ export async function POST(
     } catch (error) {
       const aborted =
         request.signal.aborted || (error instanceof Error && error.name === "AbortError");
-      if (executionBegan && !aborted && (await failedBeforeAnyTool(ledger, requestId, error))) {
+      if (
+        executionBegan &&
+        !aborted &&
+        (await failedBeforeAnyEffect(ledger, requestId, sessionId, sessionStartBefore, error))
+      ) {
         await ledger.settle(requestId, ownerToken, "failed", {
           code: "TURN_FAILED",
           message: "The GM needs a working connection. No part of this turn ran.",
