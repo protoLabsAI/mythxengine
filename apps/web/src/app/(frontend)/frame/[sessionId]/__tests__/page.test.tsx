@@ -1569,7 +1569,25 @@ it("shows a past turn's beats from history in the log", async () => {
   await expectBeat("The gate was open.");
 });
 
-it("docks the push decision in place of the input and commits a push", async () => {
+/**
+ * The open decision is answered in the log (#1291 M2.1b): the input stays in
+ * the action bar, disabled, and no DecisionPanel docks there.
+ */
+function expectInputHeldForDecision() {
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  const bar = document.querySelector("[data-action-bar]");
+  expect(bar).not.toBeNull();
+  expect(bar?.querySelector("[data-decision]")).toBeNull();
+}
+
+/** The live DecisionPanel sits in the turn log, as the paused turn's last row. */
+function expectDecisionInLog(panel: HTMLElement) {
+  expect(panel.closest('[role="log"]')).not.toBeNull();
+  expect(panel.closest("[data-decision-live]")).not.toBeNull();
+  expect(panel.closest("[data-action-bar]")).toBeNull();
+}
+
+it("answers the push decision in the log, holding the input, and commits a push", async () => {
   const decision = deferred<Response>();
   const answer = vi.fn((_body: Record<string, unknown>) => decision.promise);
   mockServer(frame(2), () => pausedTurn(pushOffer), undefined, answer);
@@ -1577,7 +1595,8 @@ it("docks the push decision in place of the input and commits a push", async () 
   await playTurn();
 
   const panel = await screen.findByRole("region", { name: "Push yourself?" });
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expectDecisionInLog(panel);
+  expectInputHeldForDecision();
   expect(rollStrip("The rope frays.")).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Push · 2 stress" }));
@@ -1658,7 +1677,7 @@ it("keeps the decision open with the error when its POST fails", async () => {
     )
   );
   expect(within(panel).getByRole("button", { name: "Push · 2 stress" })).toBeEnabled();
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expectInputHeldForDecision();
 });
 
 it("reopens a failed decision and lets it be answered again", async () => {
@@ -1715,10 +1734,11 @@ it("keeps a stale decision open when the restored state still waits on it", asyn
 
   fireEvent.click(await screen.findByRole("button", { name: "Push · 2 stress" }));
   await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
-  expect(
-    await screen.findByText("THE DECISION WAS ALREADY ANSWERED — CURRENT STATE RESTORED")
-  ).toBeInTheDocument();
+  await waitFor(() => expect(reads).toBe(2));
   const panel = await screen.findByRole("region", { name: "Push yourself?" });
+  // Stale is not an error: the page re-synced and says nothing.
+  expect(screen.queryByText(/ALREADY ANSWERED/)).not.toBeInTheDocument();
+  expect(within(panel).queryByRole("alert")).not.toBeInTheDocument();
   expect(within(panel).getByRole("button", { name: "Push · 2 stress" })).toBeEnabled();
   expect(within(panel).getByRole("button", { name: "Accept" })).toBeEnabled();
   expect(document.querySelector("[data-decision-line]")).toBeNull();
@@ -1762,6 +1782,56 @@ it("collapses a decision answered elsewhere to what was actually chosen", async 
   expect(screen.queryByText("Pushed · +1d6 · 2 stress")).not.toBeInTheDocument();
 });
 
+it("re-syncs the frame on a FRAME_DECISION_STALE 409 and shows no error", async () => {
+  const outcome = outcomeBeat(3, 1, "The rope frays.", { awaiting: pushOffer });
+  const narration = frame(3, {
+    id: "frame-3-narration",
+    beatKind: "narration",
+    narration: "Someone else let the rope go.",
+    party: [MARA],
+  });
+  let answered = false;
+  const answer = vi.fn((_body: Record<string, unknown>) => {
+    answered = true;
+    return response({ error: "Decision already answered", code: "FRAME_DECISION_STALE" }, 409);
+  });
+  const fetcher = mockServer(frame(2), () => pausedTurn(pushOffer), undefined, answer);
+  const base = fetcher.getMockImplementation();
+  let frameReads = 0;
+  fetcher.mockImplementation((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/frame/history")) {
+      return Promise.resolve(
+        answered
+          ? response({ frames: [frame(2), narration], beats: { "3": [outcome, narration] } })
+          : response({ frames: [] })
+      );
+    }
+    if (url.endsWith("/frame") && init.method !== "POST") {
+      frameReads += 1;
+      if (answered) return Promise.resolve(response({ frame: narration }));
+    }
+    if (!base) throw new Error("mockServer has no implementation");
+    return base(url, init);
+  });
+  render(<FramePlayPage />);
+  await playTurn();
+
+  const panel = await screen.findByRole("region", { name: "Push yourself?" });
+  expectDecisionInLog(panel);
+  fireEvent.click(within(panel).getByRole("button", { name: "Push · 2 stress" }));
+  await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+  expect(answer.mock.calls[0][0]).toMatchObject({ decisionId: "decision-push", choice: "push" });
+
+  // The page re-read the authoritative frame and plays on from it.
+  await expectBeat("Someone else let the rope go.");
+  expect(frameReads).toBe(2);
+  expect(screen.queryByRole("region", { name: "Push yourself?" })).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
+  // Not an error: no alert anywhere, no "already answered" banner.
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.queryByText(/ALREADY ANSWERED/)).not.toBeInTheDocument();
+});
+
 it("lands a reload back on the paused turn's decision", async () => {
   const beat = outcomeBeat(3, 1, "The rope frays.", { awaiting: pushOffer });
   const submit = vi.fn(() => response({}));
@@ -1778,7 +1848,7 @@ it("lands a reload back on the paused turn's decision", async () => {
 
   expect(await screen.findByRole("region", { name: "Push yourself?" })).toBeInTheDocument();
   expect(rollStrip("The rope frays.")).toBeInTheDocument();
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expectInputHeldForDecision();
   expect(submit).not.toHaveBeenCalled();
 });
 
@@ -1873,7 +1943,7 @@ it("re-reads GET /frame and shows the panel when a turn answers FRAME_DECISION_P
   expect(submit).toHaveBeenCalledTimes(1);
   expect(frameReads).toBe(2);
   expect(rollStrip("The rope frays.")).toBeInTheDocument();
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expectInputHeldForDecision();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   // Nothing ran: no status inspection for the refused request.
   expect(
@@ -1920,13 +1990,14 @@ it("closes the stakes panel at once on Roll, then plays the turn and clears the 
   const answer = vi.fn((_body: Record<string, unknown>) => decision.promise);
   mockServer(frame(2, { party: [MARA] }), () => stakesPausedTurn(), undefined, answer);
   render(<FramePlayPage />);
-  await playStakesTurn();
+  const stakesPanel = await playStakesTurn();
 
-  expect(screen.getByRole("button", { name: "Roll" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Rethink" })).toBeInTheDocument();
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expectDecisionInLog(stakesPanel);
+  expect(within(stakesPanel).getByRole("button", { name: "Roll" })).toBeInTheDocument();
+  expect(within(stakesPanel).getByRole("button", { name: "Rethink" })).toBeInTheDocument();
+  expectInputHeldForDecision();
 
-  fireEvent.click(screen.getByRole("button", { name: "Roll" }));
+  fireEvent.click(within(stakesPanel).getByRole("button", { name: "Roll" }));
   expect(answer).toHaveBeenCalledTimes(1);
   expect(answer.mock.calls[0][0]).toEqual({
     requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
@@ -2036,7 +2107,9 @@ it("Rethink restores the draft with focus, commits nothing, and keeps the pre-pa
     choice: "rethink",
   });
 
-  const input = await screen.findByRole("textbox");
+  // The input stayed (disabled) through the pause; Rethink hands it back.
+  await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
+  const input = screen.getByRole("textbox");
   expect(screen.queryByRole("region", { name: "Leap the gap" })).not.toBeInTheDocument();
   expect(input).toHaveValue("Leap the gap blindly");
   await waitFor(() => expect(input).toHaveFocus());
@@ -2071,7 +2144,7 @@ it("reopens the stakes panel on reload while a stakes pause is open", async () =
 
   expect(await screen.findByRole("region", { name: "Leap the gap" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Roll" })).toBeInTheDocument();
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expectInputHeldForDecision();
   expect(submit).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole("button", { name: "Rethink" }));

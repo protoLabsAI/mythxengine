@@ -30,7 +30,8 @@
  * outcome cards, then narration — and the page stacks them in the
  * turn log (FrameSurface → TurnLog). A turn that ends on a push or
  * resist offer pauses there: its last beat carries `awaiting`, and the
- * DecisionPanel takes the parser's slot until the player answers. The
+ * log draws the DecisionPanel as that turn's last row (the input stays,
+ * disabled) until the player answers there (#1291 M2.1b). The
  * answer POSTs /frame/turn/decision, whose narration streams in under the
  * outcome beats and whose returned beats replace the paused ones. A
  * reload lands back on the decision (GET /frame `pending`); the log shows
@@ -53,7 +54,7 @@ import {
   type FrameAwaiting,
   type GameFrame,
 } from "@mythxengine/types";
-import { DecisionPanel, FrameSurface } from "@/components/frame";
+import { FrameSurface } from "@/components/frame";
 import type { BeatDecisionChoice, ParserSubmission } from "@/components/frame";
 import { EventBusProvider, useEventBusContext, useEventListener } from "@/contexts/EventBusContext";
 import type { BusEvent } from "@/server/eventBus/types";
@@ -441,9 +442,10 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // paused turn's from GET /frame), past turns' from GET /frame/history.
   const [beatsByTurn, setBeatsByTurn] = React.useState<Record<number, GameFrame[]>>({});
   // The player's answer per decisionId, so a settled decision collapses
-  // truthfully. Kept current for the turn log's decision card (#1291 M2);
-  // nothing renders it until that card lands.
-  const [, setDecisionChoices] = React.useState<Record<string, BeatDecisionChoice>>({});
+  // truthfully in the turn log's decision lines (#1291 M2).
+  const [decisionChoices, setDecisionChoices] = React.useState<Record<string, BeatDecisionChoice>>(
+    {}
+  );
   const [decisionBusy, setDecisionBusy] = React.useState(false);
   const [decisionError, setDecisionError] = React.useState<string | null>(null);
   // Roll on a stakes pause closes the panel at once: the stakes line stays in
@@ -1290,16 +1292,14 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
 
   // ── Decision (#863 Phase 1, W3b) ────────────────────────────────────
   // A turn paused on a push or resist offer (or, before its roll, on the
-  // stakes confirm) docks the DecisionPanel in the parser's slot. The answer POSTs /frame/turn/decision, which runs the
+  // stakes confirm) is answered in the turn log: its live decision row is the
+  // DecisionPanel (#1291 M2.1b). The answer POSTs /frame/turn/decision, which runs the
   // decision's tool, narrates and commits the turn; its narration streams
   // in under the outcome beats (keyed by the decision's requestId) and the
   // returned beats replace the paused ones. A failed answer keeps the panel
   // open with the error in it.
   const liveDecision = answerableAwaiting(frame);
   decisionOpenRef.current = liveDecision !== null;
-  const decisionActor = liveDecision
-    ? frame?.party.find((m) => m.id === liveDecision.actorId)
-    : undefined;
 
   const submitDecision = React.useCallback(
     async (choice: DecisionChoice) => {
@@ -1376,10 +1376,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
             return;
           }
           if (code === "FRAME_DECISION_STALE") {
-            // Answered elsewhere (another tab, a dropped response): the
-            // current state says what happened.
-            const loaded = await refreshAuthoritative();
-            if (loaded) setError("THE DECISION WAS ALREADY ANSWERED — CURRENT STATE RESTORED");
+            // Answered elsewhere (another tab, a dropped response): not an
+            // error — the current state says what happened, so re-sync to it.
+            await refreshAuthoritative();
             return;
           }
           setDecisionError(decisionErrorMessage(r.status, body));
@@ -1557,29 +1556,39 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     () => (frame ? logFramesFor(history, frame, beatsByTurn) : undefined),
     [history, frame, beatsByTurn]
   );
-  const decisionPanel =
-    liveDecision && decisionActor && !recoveryBlocksInput && !rollingStakes ? (
-      <DecisionPanel
-        awaiting={liveDecision}
-        actor={decisionActor}
-        currentTier={frame?.resolution?.tier}
-        newTracker={frame?.stressCosts?.newTracker}
-        submitting={decisionBusy}
-        error={decisionError ?? undefined}
-        onCommit={() =>
-          void submitDecision(
-            liveDecision.kind === "stakes_confirm"
-              ? "roll"
-              : liveDecision.kind === "push"
-                ? "push"
-                : "resist"
-          )
-        }
-        onDecline={() =>
-          void submitDecision(liveDecision.kind === "stakes_confirm" ? "rethink" : "accept")
-        }
-      />
-    ) : undefined;
+  // The log's live decision row answers through this. Withheld while a
+  // recovery blocks input or a Roll is already playing: the row then reads
+  // as its settled line. A click on a decision that is no longer the live
+  // one is dropped.
+  const liveDecisionKind = liveDecision?.kind;
+  const liveDecisionId = liveDecision?.decisionId;
+  const onDecide = React.useCallback(
+    (decisionId: string, choice: BeatDecisionChoice) => {
+      if (!liveDecisionKind || decisionId !== liveDecisionId) return;
+      void submitDecision(
+        liveDecisionKind === "stakes_confirm"
+          ? choice === "commit"
+            ? "roll"
+            : "rethink"
+          : choice === "commit"
+            ? liveDecisionKind === "push"
+              ? "push"
+              : "resist"
+            : "accept"
+      );
+    },
+    [liveDecisionId, liveDecisionKind, submitDecision]
+  );
+  const decisionAnswerable = liveDecision !== null && !recoveryBlocksInput && !rollingStakes;
+  const decisionState = React.useMemo(
+    () => ({
+      submitting: decisionBusy,
+      error: decisionError ?? undefined,
+      currentTier: frame?.resolution?.tier,
+      newTracker: frame?.stressCosts?.newTracker,
+    }),
+    [decisionBusy, decisionError, frame?.resolution?.tier, frame?.stressCosts?.newTracker]
+  );
 
   return (
     <main className="flex h-screen w-screen items-center justify-center bg-black">
@@ -1695,7 +1704,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
                 submitSignal={submitSignal}
                 frames={logFrames}
                 beats={liveBeats}
-                decision={decisionPanel}
+                onDecide={decisionAnswerable ? onDecide : undefined}
+                decisionState={decisionState}
+                decisionChoices={decisionChoices}
                 targetEnemyId={targetEnemyId}
                 selectedChoiceId={choiceId}
                 onTargetEnemy={setTargetEnemyId}

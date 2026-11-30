@@ -307,6 +307,12 @@ describe("when gate", () => {
     ).toBe("partial");
     expect(firstRollOutcome([tool("roll_test", { status: "denied" })])).toBeNull();
   });
+
+  it("skips a denied roll and reads the retry's outcome", () => {
+    expect(
+      firstRollOutcome([tool("roll_test", { status: "denied" }), roll("failure")])
+    ).toBe("failure");
+  });
 });
 
 describe("evaluateCase", () => {

@@ -64,12 +64,17 @@ const OUTCOMES: ReadonlySet<string> = new Set<OutcomeTier>([
   "critical_failure",
 ]);
 
-/** The outcome of the turn's first roll_test/attack, when it ran and reported one. */
+/**
+ * The outcome of the turn's first roll_test/attack that reported one. A
+ * roll the gate denied carries no outcome and is skipped, so a refused
+ * roll the GM retried still gates the outcome-dependent checks on the
+ * retry's result.
+ */
 export function firstRollOutcome(events: readonly TurnEvent[]): OutcomeTier | null {
   for (const event of events) {
     if (event.type !== "tool" || !ROLL_TOOLS.has(event.name)) continue;
     const outcome = isRecord(event.output) ? event.output.outcome : undefined;
-    return typeof outcome === "string" && OUTCOMES.has(outcome) ? (outcome as OutcomeTier) : null;
+    if (typeof outcome === "string" && OUTCOMES.has(outcome)) return outcome as OutcomeTier;
   }
   return null;
 }
