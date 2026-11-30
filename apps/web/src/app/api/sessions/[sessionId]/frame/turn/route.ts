@@ -86,6 +86,48 @@ class FrameTurnRecoveryRequiredError extends Error {
   }
 }
 
+/**
+ * A turn that stopped on a missing model credential before any tool call was
+ * recorded. It settled as a plain failure (nothing to review), so the route
+ * answers with the provider-failure response rather than a recovery hold.
+ */
+class FrameTurnCredentialFailureError extends Error {
+  constructor(public readonly cause: unknown) {
+    super("The GM needs a working connection before this turn can run.");
+    this.name = "FrameTurnCredentialFailureError";
+  }
+}
+
+/**
+ * Whether the error is a missing/invalid model credential: the provider
+ * classifier's `auth-required` (AI_LoadAPIKeyError, a 401/403 from the
+ * provider, a host auth probe), or the resolver's own "no credential"
+ * error, which is a plain Error the classifier cannot name.
+ */
+function isCredentialFailure(error: unknown): boolean {
+  if (classifyProviderFailure(error).diagnostic === "auth-required") return true;
+  return error instanceof Error && isCredentialResolutionError(error.message);
+}
+
+/**
+ * Whether a turn whose execution began can be settled as a plain failure:
+ * a credential failure with no tool call recorded in the ledger cannot have
+ * committed engine effects. A failed ledger read keeps the recovery hold.
+ */
+async function failedBeforeAnyTool(
+  ledger: { countToolCalls(requestId: string): Promise<number> },
+  requestId: string,
+  error: unknown
+): Promise<boolean> {
+  if (!isCredentialFailure(error)) return false;
+  try {
+    return (await ledger.countToolCalls(requestId)) === 0;
+  } catch (countError) {
+    console.warn(`[frame-turn] could not count tool calls for ${requestId}:`, countError);
+    return false;
+  }
+}
+
 function publicProviderMessage(failure: ProviderFailure): string {
   switch (failure.kind) {
     case "auth":
@@ -296,6 +338,14 @@ export async function POST(
     } catch (error) {
       const aborted =
         request.signal.aborted || (error instanceof Error && error.name === "AbortError");
+      if (executionBegan && !aborted && (await failedBeforeAnyTool(ledger, requestId, error))) {
+        await ledger.settle(requestId, ownerToken, "failed", {
+          code: "TURN_FAILED",
+          message: "The GM needs a working connection. No part of this turn ran.",
+          effectsMayHaveCommitted: false,
+        });
+        throw new FrameTurnCredentialFailureError(error);
+      }
       await ledger.settle(
         requestId,
         ownerToken,
@@ -326,6 +376,20 @@ export async function POST(
     }
     if (err instanceof FrameRequestError) {
       return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
+    }
+    if (err instanceof FrameTurnCredentialFailureError) {
+      console.error(`[/api/sessions/${sessionId}/frame/turn] credential unavailable:`, err.cause);
+      // The resolver's own "no credential" error is a plain Error the
+      // classifier cannot name; it is still a known missing credential.
+      const classified = classifyProviderFailure(err.cause);
+      const failure: ProviderFailure =
+        classified.diagnostic === "auth-required"
+          ? classified
+          : { kind: "auth", diagnostic: "auth-required" };
+      return NextResponse.json(
+        { error: publicProviderMessage(failure), requestId, providerFailure: failure },
+        { status: 503, headers: NO_STORE }
+      );
     }
     if (err instanceof FrameTurnRecoveryRequiredError) {
       const causeMessage = err.cause instanceof Error ? err.cause.message : String(err.cause);
