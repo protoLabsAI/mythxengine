@@ -64,4 +64,15 @@ describe("DialogueBand", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(onRespond).not.toHaveBeenCalled();
   });
+
+  it("marks the selected response pressed, not by colour alone (#1324)", () => {
+    const { rerender } = render(<DialogueBand dialogue={dialogue} reveal={false} />);
+    for (const b of screen.getAllByRole("button"))
+      expect(b).toHaveAttribute("aria-pressed", "false");
+
+    rerender(<DialogueBand dialogue={dialogue} reveal={false} selectedId="threaten" />);
+    expect(response(/Talk, or swim\./)).toHaveAttribute("aria-pressed", "true");
+    expect(response(/What else does it bring\?/)).toHaveAttribute("aria-pressed", "false");
+    expect(response(/Walk away\./)).toHaveAttribute("aria-pressed", "false");
+  });
 });
