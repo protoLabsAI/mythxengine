@@ -167,8 +167,8 @@ export const AwaitingDecision: Story = {
   },
 };
 
-export const HistoryPaging: Story = {
-  name: "History paging (first outcome focused, others dim)",
+export const FocusedOutcome: Story = {
+  name: "Focused outcome (first outcome focused, others dim)",
   args: { beats: STACKED_TURN_BEATS, choices: STACKED_TURN_CHOICES, focusedIndex: 1 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

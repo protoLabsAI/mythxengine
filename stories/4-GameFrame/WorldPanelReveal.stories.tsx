@@ -17,9 +17,9 @@
  * The row wears a `.border-pixel` border in `--warning` for steps 1–4.
  *
  * With reduced motion, or when the frame is shown without its live beat
- * (history paging, a reload, instant narration), the row renders settled at
+ * (an older turn in the log, a reload, instant narration), the row renders settled at
  * once. A reload carries `revealedClockIds: []` anyway (frames.ts), so the
- * replay guard is only for history paging.
+ * replay guard is only for older turns in the log.
  *
  * The set piece now lives in the app WorldPanel (#579 part 3); this file
  * renders it. A revealed row's text is sized at the `--typo-label` floor
@@ -226,9 +226,9 @@ export const Revealing: Story = {
   },
 };
 
-/** History paging: the frame still names the clock, but the live beat is past. */
+/** Settled: the frame still names the clock, but the live beat is past. */
 export const Settled: Story = {
-  name: "Settled (after the reveal / history paging)",
+  name: "Settled (after the reveal)",
   args: { frame: REVEAL_FRAME, replay: false },
   play: async ({ canvasElement }) => {
     const row = within(canvasElement).getByTestId(`clock-row-${RITUAL.id}`);
