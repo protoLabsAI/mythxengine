@@ -83,11 +83,23 @@ const TIER_LABEL: Record<OutcomeTier, string> = {
 /** One beat's dim state: the opacity step, and nothing else. */
 const DIMMED = "opacity-40";
 
-/** The collapsed one-liner for a decision the turn has moved past. */
+/** A push offer's bonus: the world's expression, else its dice count. */
+function pushBonusText(bonusDice: number, label: string | undefined): string {
+  if (label) return `+${label}`;
+  return `+${bonusDice} ${bonusDice === 1 ? "die" : "dice"}`;
+}
+
+/**
+ * The collapsed one-liner for a decision the turn has moved past.
+ * `bonusLabel` is the world's push-bonus expression (e.g. "1d4",
+ * "2d4+1"); a taken push shows `+<expression>`. Without it the line counts
+ * the offer's dice and names no die size.
+ */
 export function decisionLine(
   awaiting: FrameAwaiting,
   later: GameFrame[],
-  choice: BeatDecisionChoice | undefined
+  choice: BeatDecisionChoice | undefined,
+  bonusLabel?: string
 ): string | null {
   switch (awaiting.kind) {
     case "stakes_confirm":
@@ -95,7 +107,7 @@ export function decisionLine(
     case "push": {
       const pushed = choice ?? (later.some((b) => b.resolution?.pushed) ? "commit" : "decline");
       return pushed === "commit"
-        ? `Pushed · +${awaiting.bonusDice}d6 · ${stressLabel(awaiting.stressCost)}`
+        ? `Pushed · ${pushBonusText(awaiting.bonusDice, bonusLabel)} · ${stressLabel(awaiting.stressCost)}`
         : "Accepted the roll";
     }
     case "resist": {
@@ -199,7 +211,12 @@ export function BeatReel({
             [beat, ...later].some((b) => b.beatKind === "outcome" && b.resolution?.pushed);
           const line =
             resolved && beat.awaiting && !pushShown
-              ? decisionLine(beat.awaiting, later, choices?.[beat.awaiting.decisionId])
+              ? decisionLine(
+                  beat.awaiting,
+                  later,
+                  choices?.[beat.awaiting.decisionId],
+                  beat.awaiting.kind === "push" ? pushBonusLabel(beats, i) : undefined
+                )
               : null;
           const dim = paging && i !== focusedIndex;
           return (

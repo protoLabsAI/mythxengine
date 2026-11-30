@@ -475,6 +475,14 @@ export const AWAITING_BARGAIN: FrameAwaiting = {
 /** Shared envelope of turn 14's beats: same scene, same HUD, one beat each. */
 const beatBase = {
   ...base,
+  // The default rules' stress costs, as projection stamps them: +1d6 pushes.
+  stressCosts: {
+    push: 2,
+    pushBonus: { expression: "1d6", dice: { count: 1, sides: 6, modifier: 0 } },
+    flashback: 2,
+    resist: { min: 1, max: 3 },
+    newTracker: { current: 0, max: 9 },
+  },
   turn: 14,
   actNumber: 2,
   sceneType: "exploration" as const,

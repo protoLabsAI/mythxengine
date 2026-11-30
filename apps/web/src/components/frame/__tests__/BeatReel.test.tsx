@@ -262,6 +262,35 @@ function bargain(cost: Extract<FrameAwaiting, { kind: "bargain" }>["cost"]): Fra
   };
 }
 
+describe("BeatReel decision line: push", () => {
+  function pushLineIn(offer: GameFrame): string | null {
+    const { container } = render(
+      <BeatReel beats={[stakes, offer, prose]} choices={{ [PUSH.decisionId]: "commit" }} />
+    );
+    return container.querySelector("[data-decision-line]")?.textContent ?? null;
+  }
+
+  it("shows the world's push-bonus expression, not a hardcoded d6", () => {
+    const costs: FrameStressCosts = { ...DEFAULT_COSTS, pushBonus: { expression: "2d4+1" } };
+    expect(pushLineIn({ ...outcomeB, stressCosts: costs })).toBe("Pushed · +2d4+1 · 2 stress");
+  });
+
+  it("shows a 1d4 world's push as +1d4", () => {
+    const costs: FrameStressCosts = {
+      ...DEFAULT_COSTS,
+      pushBonus: { expression: "1d4", dice: { count: 1, sides: 4, modifier: 0 } },
+    };
+    expect(pushLineIn({ ...outcomeB, stressCosts: costs })).toBe("Pushed · +1d4 · 2 stress");
+  });
+
+  it("without stress costs, counts the offer's dice and names no die size", () => {
+    const bare: GameFrame = { ...outcomeB, stressCosts: undefined };
+    const line = pushLineIn(bare);
+    expect(line).toBe("Pushed · +1 die · 2 stress");
+    expect(line).not.toMatch(/d6/);
+  });
+});
+
 describe("BeatReel decision line: resist", () => {
   it.each<[string, FrameAwaiting, BeatDecisionChoice | undefined, string]>([
     ["single stress, commit", resist(2, 2), "commit", "Resisted · severe · 2 stress"],
