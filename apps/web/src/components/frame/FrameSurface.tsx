@@ -122,11 +122,13 @@ export interface FrameSurfaceProps {
    */
   submitSignal?: number;
   /**
-   * An open decision (the page passes a DecisionPanel). Docks in the
-   * action-bar slot in place of the parser input, and every control that
-   * would change state (scene bands, the input) is locked until it is
-   * answered. The log stays scrollable so the player can reread what they
-   * are deciding on.
+   * A caller-rendered decision node. The play page does not pass one: it
+   * passes `onDecide`, so the turn's open decision renders inline as the
+   * log's live decision row, and the page locks the parser input through
+   * `controlsDisabled` until the row is answered. When this node is passed
+   * it takes the input's slot instead, the log drops its live decision
+   * row, and the scene bands and cards lock. Either way the log stays
+   * scrollable, so the player can reread what they are deciding on.
    */
   decision?: React.ReactNode;
   /**
