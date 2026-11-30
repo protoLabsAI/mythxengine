@@ -152,7 +152,10 @@ function loadAllSkills(): Map<string, Skill> {
     return map;
   }
   for (const entry of readdirSync(skillsDir)) {
-    if (!entry.endsWith(".md")) continue;
+    // Dotfiles are never skills. macOS tar writes AppleDouble `._<name>.md`
+    // siblings into archives; the desktop server bundle shipped them and the
+    // loader crashed parsing one at startup.
+    if (entry.startsWith(".") || !entry.endsWith(".md")) continue;
     const fullPath = join(skillsDir, entry);
     const source = readFileSync(fullPath, "utf-8");
     try {

@@ -19,6 +19,7 @@ import {
   type PendingTurnToolResult,
   type SessionState,
 } from "@mythxengine/types";
+import { seedPlayers } from "./helpers/players";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
 import type {
   HostGMTurnPort,
@@ -103,35 +104,6 @@ afterAll(() => {
 
 function stored(): SessionState {
   return JSON.parse(getSessionState(getDb(fixture.dbPath), sessionId)!) as SessionState;
-}
-
-/** An AI ally listed first, then the human player who plays `hero`. */
-async function seedPlayers(): Promise<void> {
-  const at = new Date(0).toISOString();
-  await createSqliteToolContext().sessions.mutate(sessionId, (current) => {
-    current.players = {
-      "ai-1": {
-        id: "ai-1",
-        name: "Ally",
-        role: "pc",
-        controlType: "ai",
-        characterId: "ally",
-        status: "active",
-        joinedAt: at,
-        lastActiveAt: at,
-      },
-      "player-1": {
-        id: "player-1",
-        name: "Player",
-        role: "pc",
-        controlType: "human",
-        characterId: "hero",
-        status: "active",
-        joinedAt: at,
-        lastActiveAt: at,
-      },
-    };
-  });
 }
 
 function events(type: string) {
@@ -304,7 +276,7 @@ describe("continuePendingTurn", () => {
   });
 
   it("credits every beat of a Roll continuation to the human player's character", async () => {
-    await seedPlayers();
+    await seedPlayers(createSqliteToolContext().sessions, sessionId);
     const { paused, pending, rollResult } = await pauseAndRoll();
     expect(paused.frame.playerCharacterId).toBe("hero");
 
@@ -322,7 +294,7 @@ describe("continuePendingTurn", () => {
   });
 
   it("a DECIDE pause resumed after a Roll keeps the player's character on the frame", async () => {
-    await seedPlayers();
+    await seedPlayers(createSqliteToolContext().sessions, sessionId);
     const { pending, rollResult } = await pauseAndRoll();
     const { port } = continuingPort({ harm: false, narration: "unused" });
     await continuePendingTurn(stored(), pending, rollResult, { turnPort: port });

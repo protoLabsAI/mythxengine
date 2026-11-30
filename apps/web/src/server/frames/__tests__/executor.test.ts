@@ -8,6 +8,7 @@ import {
   type GameFrame,
   type SessionState,
 } from "@mythxengine/types";
+import { seedPlayers } from "./helpers/players";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
 import { rmSync } from "node:fs";
 import type { HostGMTurnPort, HostGMTurnRequest, HostGMTurnStep } from "../../gm-turn/host-turn";
@@ -214,35 +215,6 @@ afterAll(() => {
 
 function stored(): SessionState {
   return JSON.parse(getSessionState(getDb(fixture.dbPath), sessionId)!) as SessionState;
-}
-
-/** An AI ally listed first, then the human player who plays `hero`. */
-async function seedPlayers(): Promise<void> {
-  const at = new Date(0).toISOString();
-  await createSqliteToolContext().sessions.mutate(sessionId, (current) => {
-    current.players = {
-      "ai-1": {
-        id: "ai-1",
-        name: "Ally",
-        role: "pc",
-        controlType: "ai",
-        characterId: "ally",
-        status: "active",
-        joinedAt: at,
-        lastActiveAt: at,
-      },
-      "player-1": {
-        id: "player-1",
-        name: "Player",
-        role: "pc",
-        controlType: "human",
-        characterId: "hero",
-        status: "active",
-        joinedAt: at,
-        lastActiveAt: at,
-      },
-    };
-  });
 }
 
 function finished() {
@@ -1183,7 +1155,7 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
   });
 
   it("stamps the human player's character on the committed frame", async () => {
-    await seedPlayers();
+    await seedPlayers(createSqliteToolContext().sessions, sessionId);
     scriptedModel([{}, { text: "The corridor is quiet." }]);
     const { frame } = await runFrameTurn(sessionId, { text: "Listen" });
 

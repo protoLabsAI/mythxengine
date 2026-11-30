@@ -9,6 +9,7 @@
  *   - Tick: a clock that ticked this beat pulses while its new segment fills.
  *   - No clocks: nothing running, so no clocks plate.
  *   - Five members: the strip draws four (the PC first) and "+1".
+ *   - Solo: one character's plate sizes to the member, not the band width.
  *
  * Every story ships in kingdom-quest and deadband-grim. With reduced motion
  * the set pieces render their end state at once.
@@ -279,4 +280,36 @@ export const FivePartyMembersDeadbandGrim = story(
   fivePartyArgs,
   FIVE_PARTY_DOC,
   fivePartyPlay
+);
+
+// SoloParty — one character: the strip sizes to its member, the art stays clear.
+const SOLO_PARTY_DOC =
+  "A party of one: the member keeps its bounded width and the strip shrinks to fit, so the " +
+  "health bar does not span the scene art.";
+const soloPartyPlay: Story["play"] = async ({ canvasElement }) => {
+  await expectMinimalHud(canvasElement, ["location", "party"]);
+  await expectTypeFloor(canvasElement);
+  const strip = canvasElement.querySelector<HTMLElement>('[data-hud="party"]');
+  const members = Array.from(strip?.querySelectorAll<HTMLElement>("[data-member]") ?? []);
+  await expect(members).toHaveLength(1);
+  // Well under half the band: the plate is the only thing over the art.
+  await expect(strip?.getBoundingClientRect().width ?? BAND_WIDTH).toBeLessThan(BAND_WIDTH / 2);
+};
+const soloPartyArgs = {
+  frame: { ...PLAY_CHAT_FRAME_NO_CLOCKS, party: PLAY_CHAT_FRAME_NO_CLOCKS.party.slice(0, 1) },
+  live: false,
+};
+export const SoloPartyKingdomQuest = story(
+  "SoloParty",
+  "kingdom-quest",
+  soloPartyArgs,
+  SOLO_PARTY_DOC,
+  soloPartyPlay
+);
+export const SoloPartyDeadbandGrim = story(
+  "SoloParty",
+  "deadband-grim",
+  soloPartyArgs,
+  SOLO_PARTY_DOC,
+  soloPartyPlay
 );
