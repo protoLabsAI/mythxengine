@@ -11,7 +11,7 @@
  * GM's working-out, so the beat arrives close to the end of the turn;
  * until then the panel shows the thinking indicator. The beat types in
  * from the first streamed character and carries straight on into the
- * returned frame (FrameSurface's useProgressiveReveal), with no snap and
+ * returned frame (TurnLog's useProgressiveReveal), with no snap and
  * no retype. Scene bands (dialogue, shop, rest, combat targets) appear
  * once the reveal finishes — read, then choose — and a click on the
  * narration skips ahead. Dialogue responses and rest options submit

@@ -274,6 +274,53 @@ describe("FrameSurface — the scene band", () => {
     expect(within(log()).getByText(/The fog rolls in off the harbor/)).toBeDefined();
   });
 
+  it("shows no conjuring label on art that won't come", () => {
+    const pending: GameFrame = { ...baseFrame, image: { url: null, status: "pending" } };
+    const { container, rerender } = render(<FrameSurface frame={pending} />);
+    expect(screen.getByText("conjuring…")).toBeDefined();
+    // The slot settles to none: the still placeholder, unlabelled.
+    rerender(<FrameSurface frame={baseFrame} />);
+    const placeholder = container.querySelector('[data-art="failed"]') as HTMLElement;
+    expect(placeholder).not.toBeNull();
+    expect(placeholder.textContent).toBe("");
+    expect(screen.queryByText(/conjuring/)).toBeNull();
+  });
+
+  it("keeps the same SceneHud when art lands on the frame — no remount, no replayed set pieces", () => {
+    const leak = {
+      id: "clock:leak",
+      name: "The Leak Spreads",
+      segments: 3,
+      filled: 1,
+      type: "countdown" as const,
+      paused: false,
+      playerVisible: true,
+    };
+    const pending: GameFrame = {
+      ...baseFrame,
+      clocks: [leak],
+      revealedClockIds: [leak.id],
+      image: { url: null, status: "pending" },
+    };
+    const { container, rerender } = render(<FrameSurface frame={pending} />);
+    const hud = screen.getByTestId("scene-hud");
+    const clock = screen.getByTestId("hud-clock-clock:leak");
+    expect(clock.dataset.phase).toBe("slide");
+
+    rerender(
+      <FrameSurface
+        frame={{ ...pending, image: { url: "/api/media/scene.png", status: "ready" } }}
+      />
+    );
+    expect(container.querySelector('[data-art="ready"]')).not.toBeNull();
+    expect(screen.getByTestId("scene-hud")).toBe(hud);
+    expect(screen.getByTestId("hud-clock-clock:leak")).toBe(clock);
+
+    // A new frame is a new HUD.
+    rerender(<FrameSurface frame={{ ...pending, id: "frame-3-test", turn: 3 }} />);
+    expect(screen.getByTestId("scene-hud")).not.toBe(hud);
+  });
+
   it("gives a later frame with the same scene URL a fresh bounded attempt", () => {
     const broken: GameFrame = { ...baseFrame, image: { url: "/shared.png", status: "ready" } };
     const { rerender } = render(<FrameSurface frame={broken} />);
@@ -323,6 +370,15 @@ describe("FrameSurface — the turn log", () => {
     render(<FrameSurface frame={prose} beats={[outcome, prose]} />);
     expect(screen.getByRole("status", { name: /^FAIL/ })).toBeDefined();
     expect(within(log()).getByText("Water floods in.")).toBeDefined();
+  });
+
+  it("falls back to the beats, then the frame, when frames is empty", () => {
+    const prose: GameFrame = { ...baseFrame, id: "b2", beatKind: "narration", narration: "Gulls." };
+    const { rerender } = render(<FrameSurface frame={baseFrame} frames={[]} />);
+    expect(within(log()).getByText(/The fog rolls in off the harbor/)).toBeDefined();
+    rerender(<FrameSurface frame={prose} frames={[]} beats={[outcomeBeat(), prose]} />);
+    expect(within(log()).getByText("Gulls.")).toBeDefined();
+    expect(screen.getByRole("status", { name: /^FAIL/ })).toBeDefined();
   });
 
   it("adds the pending player line as the newest turn, with the stream under it", () => {
@@ -584,6 +640,42 @@ describe("FrameSurface — decisions and locks", () => {
     // Answered: the log draws the line.
     rerender(<FrameSurface frame={open} decisionChoices={{ "d-push": "decline" }} />);
     expect(container.querySelector("[data-decision-line]")?.textContent).toBe("Accepted the roll");
+  });
+
+  it("settles a resist line with the recorded answer and a bargain line with its cost", () => {
+    const resist: FrameAwaiting = {
+      kind: "resist",
+      decisionId: "d-resist",
+      actorId: "pc",
+      severity: "severe",
+      stressMin: 1,
+      stressMax: 3,
+      traumaCertain: false,
+    };
+    const bargain: FrameAwaiting = {
+      kind: "bargain",
+      decisionId: "d-bargain",
+      actorId: "pc",
+      offer: "The gate opens if the bell rings.",
+      cost: { stress: 2, clockTicks: 1 },
+    };
+    const t1: GameFrame = { ...baseFrame, id: "f-1", turn: 1, awaiting: resist };
+    const t2: GameFrame = { ...baseFrame, id: "f-2", turn: 2, awaiting: bargain };
+    const t3: GameFrame = { ...baseFrame, id: "f-3", turn: 3, narration: "The gate swings." };
+    const { container } = render(
+      <FrameSurface
+        frame={t3}
+        frames={[t1, t2, t3]}
+        decisionChoices={{ "d-resist": "commit", "d-bargain": "commit" }}
+      />
+    );
+    const lines = Array.from(container.querySelectorAll("[data-decision-line]")).map(
+      (l) => l.textContent
+    );
+    expect(lines).toEqual([
+      "Resisted · severe · 1–3 stress",
+      "Took the bargain · 2 stress · 1 tick",
+    ]);
   });
 
   it("answers the open decision in the log through onDecide, with the input held disabled", () => {
