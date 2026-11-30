@@ -158,7 +158,8 @@ Edit `apps/desktop/src-tauri/tauri.conf.json`:
   // ...existing fields...
   "bundle": {
     "active": true,
-    "targets": ["dmg", "app", "nsis", "appimage", "updater"],
+    "targets": ["dmg", "app", "nsis", "appimage"],
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -196,7 +197,7 @@ Edit `apps/desktop/src-tauri/tauri.conf.json`:
 
 > **`endpoints` is the direct URL to the manifest, not a templated path.** Tauri 2's templated `{{target}}/{{arch}}/{{current_version}}` form is for _server-rendered_ manifests; we publish a single static `latest.json`, so the endpoint must point at it directly.
 >
-> **`bundle.targets` must include `"updater"`** — that's what tells `tauri-action` to also emit the seekable `.app.tar.gz` (mac), `*-setup.nsis.zip` (win), and `*.AppImage.tar.gz` (linux) formats the updater pulls. Without it, the manifest builder will fail because the matching `.sig` files won't exist.
+> **Set `bundle.createUpdaterArtifacts: true`.** Tauri 2 (CLI 2.10.1) has no updater entry for `bundle.targets`; this flag is the setting that tells `tauri-action` to also emit the updater archives (`.app.tar.gz` on mac, plus the Windows and Linux equivalents) and their `.sig` files. Without it, the manifest builder will fail because the matching `.sig` files won't exist.
 
 Create `apps/desktop/src-tauri/entitlements.plist`:
 
@@ -262,6 +263,8 @@ jobs:
 
 That's it for this repo. The reusable workflow handles the matrix, signing, notarization, R2 upload, manifest generation, and draft GH Release. See [release-tools README](https://github.com/protoLabsAI/release-tools#tauri-release-workflow) for the full input list.
 
+> **Open item (KJ): tag pattern mismatch.** The shared release workflow, and the caller above, trigger on `v*` tags, but this repo cuts releases as `release-v*` tags (`prepare-release.yml` pushes `release-vX.Y.Z`, and the current `build-desktop.yml` and `release.yml` watch `release-v*.*.*`). A `v*` trigger would not fire on our release tags, and older ad-hoc `v*` tags exist in the repo. Which pattern the desktop build should use is KJ's call; nothing in CI has been changed for it yet. The `v0.1.1` / `v0.0.0-rc.1` tag names in §6 and §9 follow the shared workflow's `v*` convention and would change with that decision.
+
 If you need behavior the reusable workflow doesn't expose (e.g. a custom signing path, a different artifact glob), **add an input there** rather than forking the workflow into this repo.
 
 ---
@@ -326,7 +329,7 @@ Should launch without further setup. AppImage is unsigned by design.
 | `Error: failed to bundle project: error running bundle_dmg.sh`             | `productName` in `tauri.conf.json` has a special char. Stick to ASCII.                                                                                                   |
 | Mac app crashes on launch with `dyld: Symbol not found`                    | Built on macOS 14 but `minimumSystemVersion` set to 11.0; the cargo target wasn't pinned. Add `MACOSX_DEPLOYMENT_TARGET=11.0` to env.                                    |
 | Updater says "no updates" even after publish                               | Cloudflare cache or wrong endpoint. Confirm `tauri.conf.json` `endpoints` is the direct `latest.json` URL (not a templated path), and that R2 returned no-cache headers. |
-| `build-updater-manifest` exits with "binary file(s) have no matching .sig" | `bundle.targets` in `tauri.conf.json` is missing `"updater"`. Add it and rerun.                                                                                          |
+| `build-updater-manifest` exits with "binary file(s) have no matching .sig" | `bundle.createUpdaterArtifacts` in `tauri.conf.json` is not `true`. Set it and rerun.                                                                                    |
 | eSigner returns "TOTP invalid"                                             | Clock skew on the GH runner. Add an `actions/timezone-action` step before signing, or pad with a 30s sleep.                                                              |
 | Notarization log says "The signature of the binary is invalid"             | The Tauri sidecar binaries (Node, etc.) weren't signed. Check `bundle.macOS.signingIdentity` and that all bundled execs sign.                                            |
 
@@ -349,7 +352,7 @@ These are out of scope for the initial setup but worth queuing:
 Before declaring this work done:
 
 - [ ] Org-level secrets from §3 set on `protoLabsAI` (one-time, shared across all desktop repos)
-- [ ] `apps/desktop/src-tauri/tauri.conf.json` updated per §4 with the real updater pubkey, `bundle.targets` includes `"updater"`, `endpoints` is the direct `latest.json` URL
+- [ ] `apps/desktop/src-tauri/tauri.conf.json` updated per §4 with the real updater pubkey, `bundle.createUpdaterArtifacts: true`, `endpoints` is the direct `latest.json` URL
 - [ ] `entitlements.plist` committed
 - [ ] `tauri-plugin-updater` added to Cargo + registered in main.rs
 - [ ] `.github/workflows/build-desktop.yml` replaced with the §5 caller
