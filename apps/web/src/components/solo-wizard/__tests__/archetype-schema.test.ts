@@ -7,7 +7,7 @@ const archetype = {
   tagline: "Quick hands",
   description: "A sneak.",
   playstyle: "stealth",
-  starting: { abilities: { STR: 0, AGI: 2, WIT: 1, CON: 0 }, hp: 6, maxHp: 6 },
+  starting: { abilities: { STR: 0, DEX: 2, WIS: 1 }, hp: 6, maxHp: 6 },
   startingItems: ["dagger"],
   features: [{ id: "sneak", name: "Sneak", description: "Moves unseen." }],
 };
@@ -19,6 +19,22 @@ describe("ArchetypesResponseSchema", () => {
     });
     expect(result.archetypes[0].imageUrl).toBeUndefined();
     expect(result.archetypes[1].imageUrl).toBe("/img/b.png");
+  });
+
+  it("accepts a world's own non-default ability record, in order", () => {
+    const abilities = { STR: 48, SPD: 30, INT: 55, CMB: 40, SAN: 60, FEAR: 25, BODY: 50 };
+    const result = ArchetypesResponseSchema.parse({
+      archetypes: [{ ...archetype, starting: { ...archetype.starting, abilities } }],
+    });
+    expect(result.archetypes[0].starting.abilities).toEqual(abilities);
+    expect(Object.keys(result.archetypes[0].starting.abilities)).toEqual(Object.keys(abilities));
+  });
+
+  it("rejects a non-integer ability score", () => {
+    const result = ArchetypesResponseSchema.safeParse({
+      archetypes: [{ ...archetype, starting: { ...archetype.starting, abilities: { STR: 1.5 } } }],
+    });
+    expect(result.success).toBe(false);
   });
 
   it("rejects a non-string imageUrl", () => {
