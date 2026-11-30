@@ -17,7 +17,7 @@
  */
 
 import type { Connection, TierName, TierRoleAssignment } from "@mythxengine/agents/config";
-import { TIER_NAMES } from "@mythxengine/agents/config";
+import { TIER_NAMES } from "@mythxengine/types";
 
 /** Substrings tried in order, per tier, against lowercased model ids. */
 const TIER_MODEL_PREFERENCES: Readonly<Record<TierName, readonly (readonly string[])[]>> = {
