@@ -8,7 +8,8 @@
  * so half-broken state doesn't slip through.
  *
  * Required gates currently:
- *   - `/new-game`, `/frame/[sessionId]`, `/generate` → llm
+ *   - `/new-game`, `/multiplayer/new`, `/frame/[sessionId]`, `/generate` → llm
+ *     (every tier must have a model assigned — see `useConfigReady`)
  *   - `/image-gen` → imagegen
  *
  * Image gen failures inside play (frame_scene's auto-image, etc.)
@@ -33,12 +34,12 @@ export interface ConfigSetupGateProps {
 
 const COPY: Record<
   ConfigGateKind,
-  { title: string; body: string; settingsTab: "connections" | "imagegen" }
+  { title: string; body: string; settingsTab: "assignment" | "imagegen" }
 > = {
   llm: {
-    title: "Connect a language model",
-    body: "Solo play and world generation need an LLM connection. Add one (OpenAI, Anthropic, a local Ollama / LM Studio endpoint, etc.) to continue.",
-    settingsTab: "connections",
+    title: "Assign a model",
+    body: "A model must be assigned to every tier (fast, smart, creative) to play or generate a world. Open Settings → Assignment to pick one — add a connection first (OpenAI, Anthropic, a local Ollama / LM Studio endpoint, etc.) if you have none.",
+    settingsTab: "assignment",
   },
   imagegen: {
     title: "Connect an image-gen endpoint",

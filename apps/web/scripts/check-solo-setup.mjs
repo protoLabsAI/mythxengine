@@ -77,12 +77,24 @@ async function wizard(fault) {
             {
               id: "synthetic",
               name: "Synthetic",
-              provider: "openai",
+              kind: "openai-compatible",
               baseUrl: "http://127.0.0.1:1",
-              model: "synthetic",
+              apiKey: "synthetic",
+              availableModels: ["synthetic"],
+              modelCapabilities: {},
+              enabled: true,
             },
           ],
-          assignment: { tiers: {}, roles: {} },
+          // Every tier assigned: the New game / World Forge gate (#1351)
+          // stays up until each tier names a model on an enabled connection.
+          assignment: {
+            tiers: {
+              fast: { connectionId: "synthetic", modelId: "synthetic" },
+              smart: { connectionId: "synthetic", modelId: "synthetic" },
+              creative: { connectionId: "synthetic", modelId: "synthetic" },
+            },
+            roles: {},
+          },
         },
       })
     )

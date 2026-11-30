@@ -122,10 +122,18 @@ beforeEach(() => {
             kind: "openai-compatible",
             baseUrl: "http://localhost",
             apiKey: "test",
-            availableModels: [],
+            availableModels: ["test-model"],
+            enabled: true,
           },
         ],
-        assignment: { tiers: {}, roles: {} },
+        assignment: {
+          tiers: {
+            fast: { connectionId: "test", modelId: "test-model" },
+            smart: { connectionId: "test", modelId: "test-model" },
+            creative: { connectionId: "test", modelId: "test-model" },
+          },
+          roles: {},
+        },
       },
     })
   );
