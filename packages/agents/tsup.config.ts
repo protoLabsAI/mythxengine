@@ -5,6 +5,9 @@ export default defineConfig({
     "provider-failures": "src/provider-failures.ts",
     index: "src/index.ts",
     "config/index": "src/config/index.ts",
+    // Schema-only entry (zod + @mythxengine/types, no fs): safe to import
+    // from client components, unlike the config barrel's resolver.
+    "config/schema": "src/config/connections-schema.ts",
     "subagents/index": "src/subagents/index.ts",
     "system-prompt": "src/system-prompt.ts",
   },

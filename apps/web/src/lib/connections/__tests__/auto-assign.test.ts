@@ -113,4 +113,69 @@ describe("autoAssignSoleConnection", () => {
       creative: { connectionId: "gateway", modelId: "llama-3.3-70b" },
     });
   });
+
+  it("picks the flash model for fast over a gemini pro model (#1370: 'gemini' is not 'mini')", () => {
+    const out = autoAssignSoleConnection(
+      [makeOpenAI({ availableModels: ["gemini-2.5-pro", "gemini-2.5-flash"] })],
+      EMPTY
+    );
+    expect(out?.tiers.fast).toEqual({ connectionId: "gateway", modelId: "gemini-2.5-flash" });
+  });
+
+  it("still matches mini as a token", () => {
+    const out = autoAssignSoleConnection(
+      [makeOpenAI({ availableModels: ["gpt-4.1", "o4-mini"] })],
+      EMPTY
+    );
+    expect(out?.tiers.fast).toEqual({ connectionId: "gateway", modelId: "o4-mini" });
+  });
+
+  it("refills a tier that points at a deleted connection", () => {
+    const assignment: TierRoleAssignment = {
+      tiers: {
+        fast: { connectionId: "deleted", modelId: "old-model" },
+        smart: { connectionId: "claude-code", modelId: "claude-opus-4-7" },
+        creative: { connectionId: "claude-code", modelId: "claude-opus-4-7" },
+      },
+      roles: {},
+    };
+    expect(autoAssignSoleConnection([makeOAuth()], assignment)?.tiers).toEqual({
+      fast: { connectionId: "claude-code", modelId: "claude-haiku-4-5" },
+      smart: { connectionId: "claude-code", modelId: "claude-opus-4-7" },
+      creative: { connectionId: "claude-code", modelId: "claude-opus-4-7" },
+    });
+  });
+
+  it("refills a tier that points at a disabled connection", () => {
+    const assignment: TierRoleAssignment = {
+      tiers: {
+        fast: { connectionId: "claude-code", modelId: "claude-haiku-4-5" },
+        smart: { connectionId: "claude-code", modelId: "claude-sonnet-4-6" },
+        creative: { connectionId: "claude-code", modelId: "claude-opus-4-7" },
+      },
+      roles: {},
+    };
+    const out = autoAssignSoleConnection([makeOAuth({ enabled: false }), makeOpenAI()], assignment);
+    expect(out?.tiers).toEqual({
+      fast: { connectionId: "gateway", modelId: "gpt-4o-mini" },
+      smart: { connectionId: "gateway", modelId: "gpt-4o" },
+      creative: { connectionId: "gateway", modelId: "gpt-4o" },
+    });
+  });
+
+  it("keeps a tier on the enabled connection while refilling a stale one", () => {
+    const assignment: TierRoleAssignment = {
+      tiers: {
+        fast: { connectionId: "gateway", modelId: "gpt-4o" },
+        smart: { connectionId: "claude-code", modelId: "claude-sonnet-4-6" },
+      },
+      roles: {},
+    };
+    const out = autoAssignSoleConnection([makeOAuth({ enabled: false }), makeOpenAI()], assignment);
+    expect(out?.tiers).toEqual({
+      fast: { connectionId: "gateway", modelId: "gpt-4o" },
+      smart: { connectionId: "gateway", modelId: "gpt-4o" },
+      creative: { connectionId: "gateway", modelId: "gpt-4o" },
+    });
+  });
 });

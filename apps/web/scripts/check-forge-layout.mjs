@@ -30,10 +30,10 @@ try {
         {
           id: "layout-fixture",
           name: "Layout fixture",
-          kind: "openai",
+          kind: "openai-compatible",
           baseUrl: "http://127.0.0.1:9",
           apiKey: "fixture",
-          models: [],
+          availableModels: [],
         },
       ],
       assignment: { tiers: {}, roles: {} },
