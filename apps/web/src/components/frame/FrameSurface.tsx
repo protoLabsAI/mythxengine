@@ -62,7 +62,7 @@ export interface FrameSurfaceProps {
   frame: GameFrame;
   /**
    * The log's frames — every committed beat the page holds, oldest first,
-   * ending on `frame`'s turn. Omitted: the log shows `beats`, or `frame`
+   * ending on `frame`'s turn. Omitted or empty: the log shows `beats`, or `frame`
    * alone.
    */
   frames?: GameFrame[];
@@ -171,27 +171,23 @@ function ScenePlaceholder({ pending }: { pending: boolean }) {
           "repeating-linear-gradient(45deg, color-mix(in srgb, var(--foreground-secondary) 8%, transparent) 0 2px, transparent 2px 8px)",
       }}
     >
-      <span className="font-pixel text-[length:var(--typo-label)] text-[var(--foreground-secondary)]">
-        conjuring…
-      </span>
+      {/* Only art that is still coming says so; art that won't come is the
+          still, unlabelled placeholder. */}
+      {pending ? (
+        <span className="font-pixel text-[length:var(--typo-label)] text-[var(--foreground-secondary)]">
+          conjuring…
+        </span>
+      ) : null}
     </div>
   );
 }
 
 /**
- * The scene band: 40% of the surface's height (max 360px), always holding
- * its space. Ready art cover-crops from the centre; anything else is the
- * placeholder. The HUD is passed in and drawn over it.
+ * The art layer: ready art cover-cropped from the centre, else the
+ * placeholder. Its caller keys it on the frame and the image, so a new slot
+ * gets a fresh bounded retry without remounting anything drawn over it.
  */
-function SceneBand({
-  image,
-  location,
-  children,
-}: {
-  image: GameFrame["image"];
-  location: string | null;
-  children: React.ReactNode;
-}) {
+function SceneArt({ image, location }: { image: GameFrame["image"]; location: string | null }) {
   const [retryAttempt, setRetryAttempt] = React.useState(0);
   const [failed, setFailed] = React.useState(false);
   const ready = image.status === "ready" && !!image.url && !failed;
@@ -201,27 +197,51 @@ function SceneBand({
   const handleImageError = () => {
     // One automatic cache-busting retry covers stale browser/CDN failures.
     // A second failure settles into the still placeholder until a different
-    // frame or image remounts the band.
+    // frame or image remounts the art layer.
     if (retryAttempt === 0) setRetryAttempt(1);
     else setFailed(true);
   };
 
+  return ready && imageUrl ? (
+    <img
+      src={imageUrl}
+      alt={image.caption ?? location ?? "Scene"}
+      data-art="ready"
+      onError={handleImageError}
+      className="absolute inset-0 h-full w-full object-cover object-center [image-rendering:pixelated]"
+    />
+  ) : (
+    <ScenePlaceholder pending={image.status === "pending"} />
+  );
+}
+
+/**
+ * The scene band: 40% of the surface's height (max 360px), always holding
+ * its space. The art layer is keyed on the frame and its image; the HUD is
+ * passed in and drawn over it, so art landing never remounts the HUD (its
+ * clock reveal and tick set pieces would replay).
+ */
+function SceneBand({
+  frameId,
+  image,
+  location,
+  children,
+}: {
+  frameId: string;
+  image: GameFrame["image"];
+  location: string | null;
+  children: React.ReactNode;
+}) {
   return (
     <div
       data-band="scene"
       className="relative h-[40%] max-h-[360px] shrink-0 overflow-hidden border-pixel border-[var(--primary)] bg-[var(--surface)]"
     >
-      {ready && imageUrl ? (
-        <img
-          src={imageUrl}
-          alt={image.caption ?? location ?? "Scene"}
-          data-art="ready"
-          onError={handleImageError}
-          className="absolute inset-0 h-full w-full object-cover object-center [image-rendering:pixelated]"
-        />
-      ) : (
-        <ScenePlaceholder pending={image.status === "pending"} />
-      )}
+      <SceneArt
+        key={`${frameId}:${image.status}:${image.url ?? ""}`}
+        image={image}
+        location={location}
+      />
       {children}
     </div>
   );
@@ -354,7 +374,7 @@ export function FrameSurface({
   const roll = hasBeats ? rollOf(frame, beats) : streaming ? null : rollOf(frame, undefined);
 
   const logFrames = React.useMemo(
-    () => frames ?? (hasBeats && beats ? beats : [frame]),
+    () => (frames && frames.length > 0 ? frames : hasBeats && beats ? beats : [frame]),
     [frames, hasBeats, beats, frame]
   );
   const blocks = React.useMemo(
@@ -463,6 +483,8 @@ export function FrameSurface({
 
   const hud = (
     <SceneHud
+      // A new frame is a new HUD; art landing on the same frame is not.
+      key={frame.id}
       location={frame.location}
       time={frame.time}
       clocks={frame.clocks}
@@ -486,11 +508,7 @@ export function FrameSurface({
       className={`flex h-full min-h-0 w-full flex-col gap-2 overflow-hidden bg-[var(--background)] p-2 ${className ?? ""}`}
     >
       {showBand ? (
-        <SceneBand
-          key={`${frame.id}:${frame.image.status}:${frame.image.url ?? ""}`}
-          image={frame.image}
-          location={frame.location}
-        >
+        <SceneBand frameId={frame.id} image={frame.image} location={frame.location}>
           {hud}
         </SceneBand>
       ) : (

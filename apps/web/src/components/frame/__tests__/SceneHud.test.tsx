@@ -340,6 +340,23 @@ describe("SceneHud plate row (no art configured)", () => {
     expect(members()).toEqual(["m1", "m2"]);
   });
 
+  it("lays two or more clocks side by side in the row, scrolling sideways instead of clipping", () => {
+    const clocks = ["a", "b", "c"].map((id) => ({ ...RITUAL, id, name: `Clock ${id}` }));
+    render(<SceneHud variant="row" location="Docks" clocks={clocks} party={partyOf(2)} />);
+    const plateEl = plate("clocks") as HTMLElement;
+    // Stacked, a second clock would overflow the row's 40px and be cut off.
+    expect(plateEl.className).toContain("flex-row");
+    expect(plateEl.className).not.toContain("flex-col");
+    expect(plateEl.className).toContain("overflow-x-auto");
+    expect(plateEl.className).toContain("min-w-0");
+    for (const id of ["a", "b", "c"]) expect(clock(id)).toBeInTheDocument();
+  });
+
+  it("keeps the overlay's clocks stacked", () => {
+    render(<SceneHud location="Docks" clocks={[RITUAL, { ...RITUAL, id: "c2" }]} party={[]} />);
+    expect(plate("clocks")?.className).toContain("flex-col");
+  });
+
   it("is the overlay by default", () => {
     render(<SceneHud location="Docks" time={TIME} clocks={[]} party={partyOf(1)} />);
     expect(hud().className).toContain("absolute");

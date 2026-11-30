@@ -180,19 +180,29 @@ function ClocksPlate({
   ticked,
   animate,
   played,
+  inline = false,
 }: {
   clocks: ClockSnapshot[];
   revealed: ReadonlySet<string>;
   ticked: ReadonlySet<string>;
   animate: boolean;
   played: Set<string>;
+  /**
+   * The plate row: clocks side by side, scrolling sideways past the row's
+   * width — stacked, two would overflow its ~40px height and clip.
+   */
+  inline?: boolean;
 }) {
   if (clocks.length === 0) return null;
   return (
     // overflow-hidden: a reveal slides in from past the plate's right edge.
     <div
       data-hud="clocks"
-      className={`${PLATE} ml-auto flex flex-col items-end gap-1 overflow-hidden p-1`}
+      className={`${PLATE} ml-auto flex gap-1 p-1 ${
+        inline
+          ? "min-w-0 flex-row items-center overflow-x-auto overflow-y-hidden"
+          : "flex-col items-end overflow-hidden"
+      }`}
     >
       {clocks.map((c) => {
         const mode: RevealMode | null = revealed.has(c.id)
@@ -332,6 +342,7 @@ export function SceneHud({
       ticked={ticked}
       animate={animate}
       played={played}
+      inline={variant === "row"}
     />
   );
 
