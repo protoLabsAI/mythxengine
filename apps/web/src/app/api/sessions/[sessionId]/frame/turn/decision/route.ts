@@ -161,7 +161,7 @@ export async function POST(
           requestId,
           recoveryRequired,
         },
-        { status: 409 }
+        { status: 409, headers: NO_STORE }
       );
     }
 
@@ -179,7 +179,7 @@ export async function POST(
             });
             return NextResponse.json(
               { error: "Frame decision cancelled", code: "FRAME_CANCELLED" },
-              { status: 499 }
+              { status: 499, headers: NO_STORE }
             );
           }
           const claim = await ledger.tryClaim(requestId, ownerToken);
@@ -310,11 +310,14 @@ export async function POST(
           code: err.code,
           recoveryRequired: err.code === "SESSION_RECOVERY_REQUIRED",
         },
-        { status: err.code === "QUEUE_FULL" ? 429 : 409 }
+        { status: err.code === "QUEUE_FULL" ? 429 : 409, headers: NO_STORE }
       );
     }
     if (err instanceof FrameRequestError) {
-      return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
+      return NextResponse.json(
+        { error: err.message, code: err.code },
+        { status: err.status, headers: NO_STORE }
+      );
     }
     if (err instanceof FrameDecisionRecoveryRequiredError) {
       const causeMessage = err.cause instanceof Error ? err.cause.message : String(err.cause);
@@ -331,16 +334,19 @@ export async function POST(
           recoveryRequired: true,
           providerFailure: failure,
         },
-        { status: isCredentialResolutionError(causeMessage) ? 503 : 500 }
+        { status: isCredentialResolutionError(causeMessage) ? 503 : 500, headers: NO_STORE }
       );
     }
     if (request.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
       return NextResponse.json(
         { error: "Frame decision cancelled", code: "FRAME_CANCELLED" },
-        { status: 499 }
+        { status: 499, headers: NO_STORE }
       );
     }
     console.error(`[/api/sessions/${sessionId}/frame/turn/decision] decision failed:`, err);
-    return NextResponse.json({ error: "Frame decision failed" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Frame decision failed" },
+      { status: 500, headers: NO_STORE }
+    );
   }
 }

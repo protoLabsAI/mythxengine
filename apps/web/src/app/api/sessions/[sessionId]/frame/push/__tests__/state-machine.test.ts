@@ -130,6 +130,7 @@ describe("POST /frame/push durable lease", () => {
 
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ code: "FRAME_BUSY" });
+    expect(response.headers.get("cache-control")).toContain("no-store");
     expect(mocks.runFramePush).not.toHaveBeenCalled();
     expect(mocks.release).not.toHaveBeenCalled();
     expect(mocks.requireRecovery).not.toHaveBeenCalled();
@@ -142,6 +143,7 @@ describe("POST /frame/push durable lease", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ frame: FRAME });
+    expect(response.headers.get("cache-control")).toContain("no-store");
     expect(mocks.acquire).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId: SESSION_ID, operationType: "push" })
     );
@@ -280,6 +282,7 @@ describe("POST /frame/push durable lease", () => {
       code: "CLAIM_LOST",
       recoveryRequired: true,
     });
+    expect(response.headers.get("cache-control")).toContain("no-store");
     expect(mocks.release).not.toHaveBeenCalled();
   });
 
