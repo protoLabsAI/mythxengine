@@ -1,19 +1,16 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { getDb, getSessionState, getSessionMeta } from "@mythxengine/storage";
 
 import { DB_PATH } from "@/lib/data-paths";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireHost } from "@/lib/session-auth";
+import { getSessionFromRequest } from "@/lib/session-token";
 
 // Role type for state filtering
 type StateRole = "gm" | "player" | "shared";
 
-// Query params validation schema
-const QueryParamsSchema = z.object({
-  role: z.enum(["gm", "player", "shared"]).optional().default("shared"),
-  actorId: z.string().optional(),
-});
+// The snapshot is filtered per caller, so it must never be cached.
+const NO_STORE = { "Cache-Control": "no-store" };
 
 // Types for session data parsing
 interface SessionCharacter {
@@ -64,28 +61,15 @@ export async function GET(
 ) {
   const { sessionId } = await params;
 
-  // Parse and validate query params
-  const url = new URL(request.url);
-  const searchParams = Object.fromEntries(url.searchParams.entries());
-
-  const parseResult = QueryParamsSchema.safeParse(searchParams);
-  if (!parseResult.success) {
-    return NextResponse.json(
-      { error: "Invalid query parameters", details: parseResult.error.format() },
-      { status: 400 }
-    );
-  }
-
-  const { role: roleParam, actorId } = parseResult.data;
-
-  // TODO: SECURITY - Currently trusting client-supplied role/actorId
-  // This should be replaced with server-side authentication:
-  // 1. Get authenticated user from session
-  // 2. Look up user's membership in this session
-  // 3. Derive role from membership (host = gm, member = player)
-  // 4. Derive actorId from user's assigned character
-  // 5. Enforce ACL before including GM-only or player-private sections
-  const role: StateRole = roleParam;
+  // Role and actorId come from the signed session cookie, never the
+  // query string (#1360). The host sees the GM view; any other member of
+  // this session sees their own character's private state; no identity,
+  // or an identity for another session, gets the shared view (the lobby
+  // reads this route before the caller has joined).
+  const identity = await getSessionFromRequest(request);
+  const member = identity && identity.sessionId === sessionId ? identity : null;
+  const role: StateRole = member ? (member.isHost ? "gm" : "player") : "shared";
+  const actorId = member && !member.isHost ? member.characterId : undefined;
 
   try {
     const db = getDb(DB_PATH);
@@ -96,10 +80,13 @@ export async function GET(
 
     if (!meta || !stateJson) {
       // Session doesn't exist yet - return empty state
-      return NextResponse.json({
-        session: null,
-        gameSnapshot: null,
-      });
+      return NextResponse.json(
+        {
+          session: null,
+          gameSnapshot: null,
+        },
+        { headers: NO_STORE }
+      );
     }
 
     const state = JSON.parse(stateJson) as SessionState;
@@ -191,22 +178,24 @@ export async function GET(
       gameSnapshot.playerPrivate = state.playerPrivate[actorId];
     }
 
-    return NextResponse.json({
-      session: {
-        id: meta.id,
-        name: meta.name ?? `Session ${meta.id.slice(0, 8)}`,
-        worldPackId: meta.world_pack_id ?? state.worldPackId,
+    return NextResponse.json(
+      {
+        session: {
+          id: meta.id,
+          name: meta.name ?? `Session ${meta.id.slice(0, 8)}`,
+          worldPackId: meta.world_pack_id ?? state.worldPackId,
+        },
+        gameSnapshot,
+        playMode: state.playMode ?? "interactive",
       },
-      gameSnapshot,
-      playMode: state.playMode ?? "interactive",
-    });
+      { headers: NO_STORE }
+    );
   } catch (err) {
     console.error(`[/api/sessions/${sessionId}] Error:`, err);
-    // Return empty state on error
-    return NextResponse.json({
-      session: null,
-      gameSnapshot: null,
-    });
+    return NextResponse.json(
+      { error: "Failed to load session" },
+      { status: 500, headers: NO_STORE }
+    );
   }
 }
 
