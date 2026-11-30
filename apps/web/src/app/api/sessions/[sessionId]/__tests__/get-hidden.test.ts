@@ -199,6 +199,41 @@ describe("GET /api/sessions/:sessionId hidden characters", () => {
   });
 });
 
+describe("GET /api/sessions/:sessionId hidden NPC only in hiddenNPCs (#1385)", () => {
+  const WATCHER_STATE = {
+    hiddenNPCs: [{ id: "watcher", name: "Silent Watcher", hp: 7, maxHp: 9 }],
+  };
+  const WATCHER_COMBAT = {
+    currentTurnId: "watcher",
+    turnOrder: ["char-alice", "goblin-1", "watcher"],
+  };
+
+  it("shows the GM the hidden NPC's real name and HP", async () => {
+    const { cookie, get } = await setup(WATCHER_COMBAT, WATCHER_STATE);
+    const asGm = await get(await cookie(true));
+    expect(asGm.gameSnapshot?.combat?.currentTurnId).toBe("watcher");
+    expect(asGm.gameSnapshot?.combat?.combatants).toEqual([
+      { id: "char-alice", name: "Alice", hp: 8, maxHp: 10, initiative: 3, isEnemy: false },
+      { id: "goblin-1", name: "Goblin", hp: 4, maxHp: 6, initiative: 2, isEnemy: true },
+      { id: "watcher", name: "Silent Watcher", hp: 7, maxHp: 9, initiative: 1, isEnemy: false },
+    ]);
+  });
+
+  it("gives non-GM callers no entry for it", async () => {
+    const { cookie, get } = await setup(WATCHER_COMBAT, WATCHER_STATE);
+    for (const headers of [await cookie(false, "char-alice"), {}]) {
+      const body = await get(headers);
+      expect(body.gameSnapshot?.combat?.currentTurnId).toBeNull();
+      expect(body.gameSnapshot?.combat?.combatants).toEqual([
+        { id: "char-alice", name: "Alice", hp: 8, maxHp: 10, initiative: 3, isEnemy: false },
+        { id: "goblin-1", name: "Goblin", hp: 4, maxHp: 6, initiative: 2, isEnemy: true },
+      ]);
+      expect(JSON.stringify(body)).not.toContain("watcher");
+      expect(JSON.stringify(body)).not.toContain("Silent Watcher");
+    }
+  });
+});
+
 describe("GET /api/sessions/:sessionId hidden enemies (#1381)", () => {
   const LURKER_STATE = {
     enemies: {
