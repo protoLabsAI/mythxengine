@@ -30,13 +30,24 @@ try {
         {
           id: "layout-fixture",
           name: "Layout fixture",
-          kind: "openai",
+          kind: "openai-compatible",
           baseUrl: "http://127.0.0.1:9",
           apiKey: "fixture",
-          models: [],
+          availableModels: ["fixture-model"],
+          modelCapabilities: {},
+          enabled: true,
         },
       ],
-      assignment: { tiers: {}, roles: {} },
+      // Every tier assigned: the New game / World Forge gate (#1351)
+      // stays up until each tier names a model on an enabled connection.
+      assignment: {
+        tiers: {
+          fast: { connectionId: "layout-fixture", modelId: "fixture-model" },
+          smart: { connectionId: "layout-fixture", modelId: "fixture-model" },
+          creative: { connectionId: "layout-fixture", modelId: "fixture-model" },
+        },
+        roles: {},
+      },
     };
     await context.addInitScript(
       ({ llm, viewport }) => {

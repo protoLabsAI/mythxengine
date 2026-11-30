@@ -35,7 +35,8 @@ export interface ConfigReadyState {
 /**
  * True when every tier resolves to a model on an existing, enabled
  * connection. Mirrors the connections resolver, which drops a tier whose
- * connection is missing or disabled.
+ * connection is missing or disabled (and, via `ConnectionSchema`, treats a
+ * connection without an `enabled` field as enabled).
  */
 export function everyTierAssigned(
   connections: readonly Connection[],
@@ -45,7 +46,10 @@ export function everyTierAssigned(
     const ref = assignment.tiers[tier];
     if (!ref || ref.modelId.trim().length === 0) return false;
     const conn = connections.find((c) => c.id === ref.connectionId);
-    return conn !== undefined && conn.enabled;
+    // `enabled` defaults to true in ConnectionSchema, and the client loads
+    // connections from localStorage without that parse — so only an
+    // explicit `false` disables, exactly as the server resolver reads it.
+    return conn !== undefined && conn.enabled !== false;
   });
 }
 

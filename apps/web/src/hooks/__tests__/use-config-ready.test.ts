@@ -101,6 +101,15 @@ describe("useConfigReady — llmReady", () => {
     expect(llmReady()).toBe(false);
   });
 
+  it("treats a persisted connection without an `enabled` field as enabled, like ConnectionSchema", () => {
+    // localStorage is read without the schema parse, so `enabled` can be
+    // absent; the server resolver defaults it to true and resolves models.
+    const { enabled: _omitted, ...rest } = connection("local");
+    void _omitted;
+    state.connections = [rest as Connection];
+    expect(llmReady()).toBe(true);
+  });
+
   it("ignores role overrides — every tier still needs its own assignment", () => {
     state.assignment = {
       tiers: {},
