@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { SourcebookPage } from "../SourcebookPage";
+import { abilityStatEntries, type AbilityScores } from "./ability-entries";
 import { EntityLink } from "../EntityLink";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -22,7 +23,7 @@ interface NPCData {
   combatStats?: {
     hp?: number;
     armor?: number;
-    abilities?: { STR?: number; AGI?: number; WIT?: number; CON?: number };
+    abilities?: AbilityScores;
     attacks?: Array<{ name?: string; damage?: string; ability?: string; properties?: string[] }>;
   };
   images?: {
@@ -247,18 +248,7 @@ export function NPCPage({ entity, lookup, onNavigate }: NPCPageProps) {
                 ...(combatStats.armor != null
                   ? [{ label: "Armor", value: String(combatStats.armor) }]
                   : []),
-                ...(combatStats.abilities?.STR != null
-                  ? [{ label: "STR", value: combatStats.abilities.STR }]
-                  : []),
-                ...(combatStats.abilities?.AGI != null
-                  ? [{ label: "AGI", value: combatStats.abilities.AGI }]
-                  : []),
-                ...(combatStats.abilities?.WIT != null
-                  ? [{ label: "WIT", value: combatStats.abilities.WIT }]
-                  : []),
-                ...(combatStats.abilities?.CON != null
-                  ? [{ label: "CON", value: combatStats.abilities.CON }]
-                  : []),
+                ...abilityStatEntries(combatStats.abilities, (n) => n),
               ]}
             />
             {combatStats.attacks && combatStats.attacks.length > 0 && (
