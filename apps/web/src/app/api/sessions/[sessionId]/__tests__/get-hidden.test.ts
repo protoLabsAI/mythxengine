@@ -71,7 +71,10 @@ interface GetBody {
   } | null;
 }
 
-async function setup(overrides: { currentTurnId?: string } = {}) {
+async function setup(
+  overrides: { currentTurnId?: string; turnOrder?: string[] } = {},
+  extraState: Record<string, unknown> = {}
+) {
   const sessions = await import("@/app/api/sessions/route");
   const session = await import("@/app/api/sessions/[sessionId]/route");
   const tokens = await import("@/lib/session-token");
@@ -93,6 +96,7 @@ async function setup(overrides: { currentTurnId?: string } = {}) {
   const state = {
     ...(JSON.parse(stateJson ?? "{}") as object),
     ...COMBAT_STATE,
+    ...extraState,
     combat: { ...COMBAT_STATE.combat, ...overrides },
   };
   db.prepare("UPDATE sessions SET state = ? WHERE id = ?").run(JSON.stringify(state), SESSION_ID);
@@ -163,5 +167,34 @@ describe("GET /api/sessions/:sessionId hidden characters", () => {
     expect(anonymous.gameSnapshot?.combat?.currentTurnId).toBeNull();
     const asGm = await get(await cookie(true));
     expect(asGm.gameSnapshot?.combat?.currentTurnId).toBe("char-shade");
+  });
+
+  it("leaves hidden NPCs out of combatants and the current turn for non-GM callers", async () => {
+    const { cookie, get } = await setup(
+      { currentTurnId: "cultist", turnOrder: ["char-alice", "goblin-1", "cultist"] },
+      {
+        enemies: {
+          ...COMBAT_STATE.enemies,
+          cultist: { id: "cultist", name: "Hooded Cultist", hp: { current: 5, max: 5 } },
+        },
+        hiddenNPCs: [{ id: "cultist", name: "Hooded Cultist", hp: 5, maxHp: 5 }],
+      }
+    );
+    for (const headers of [await cookie(false, "char-alice"), {}]) {
+      const body = await get(headers);
+      expect(body.gameSnapshot?.combat?.currentTurnId).toBeNull();
+      expect(body.gameSnapshot?.combat?.combatants).toEqual([
+        { id: "char-alice", name: "Alice", hp: 8, maxHp: 10, initiative: 3, isEnemy: false },
+        { id: "goblin-1", name: "Goblin", hp: 4, maxHp: 6, initiative: 2, isEnemy: true },
+      ]);
+      expect(JSON.stringify(body)).not.toContain("cultist");
+    }
+    const asGm = await get(await cookie(true));
+    expect(asGm.gameSnapshot?.combat?.currentTurnId).toBe("cultist");
+    expect(ids(asGm.gameSnapshot?.combat?.combatants)).toEqual([
+      "char-alice",
+      "goblin-1",
+      "cultist",
+    ]);
   });
 });

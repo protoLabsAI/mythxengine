@@ -99,7 +99,7 @@ export async function GET(
     const visibleCharacters =
       role === "gm"
         ? allCharacters // GM sees all
-        : allCharacters.filter((char) => !char.hidden); // Others don't see hidden
+        : allCharacters.filter((char) => char.hidden !== true); // Others don't see hidden
 
     const characters = visibleCharacters.map((char) => {
       const hpValue = typeof char.hp === "object" ? char.hp : { current: char.hp, max: char.maxHp };
@@ -115,11 +115,12 @@ export async function GET(
     });
 
     const sessionCombat = state.combat;
-    // A hidden character is GM-only in combat too: non-GM callers get no
-    // combatant entry for it, and its id never leaks as the current turn
-    // (#1369). Enemies carry no hidden flag.
+    // A hidden character or hidden NPC is GM-only in combat too: non-GM
+    // callers get no combatant entry for it, and its id never leaks as the
+    // current turn (#1369, #1375). Enemies carry no hidden flag.
+    const hiddenNpcIds = new Set((state.hiddenNPCs ?? []).map((npc) => npc.id));
     const isHiddenFromCaller = (id: string): boolean =>
-      role !== "gm" && state.characters?.[id]?.hidden === true;
+      role !== "gm" && (state.characters?.[id]?.hidden === true || hiddenNpcIds.has(id));
     const currentTurnId = sessionCombat?.currentTurnId ?? null;
     const combat = sessionCombat?.active
       ? {

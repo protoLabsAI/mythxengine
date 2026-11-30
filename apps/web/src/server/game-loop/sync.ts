@@ -87,6 +87,8 @@ interface RawSessionState {
   gameTime?: { day?: number; hour?: number; minute?: number };
   deadlines?: RawDeadline[];
   activeClocks?: RawActiveClock[];
+  /** GM-only NPCs; their ids never reach a player snapshot (#1375). */
+  hiddenNPCs?: Array<{ id: string }>;
 }
 
 // ============================================================================
@@ -241,23 +243,34 @@ function buildSnapshot(sessionId: string, includeHidden: boolean): GameSnapshot 
 
     // Build combat snapshot
     const sessionCombat = state.combat;
+    // Hidden characters and hidden NPCs are GM-only in combat too: the
+    // player snapshot carries no combatant entry for them, and their id
+    // never surfaces as the current turn (#1375).
+    const hiddenNpcIds = new Set((state.hiddenNPCs ?? []).map((npc) => npc.id));
+    const isHiddenCombatant = (id: string): boolean =>
+      !includeHidden && (state.characters?.[id]?.hidden === true || hiddenNpcIds.has(id));
+    const currentTurnId = sessionCombat?.currentTurnId ?? null;
     const combat = sessionCombat?.active
       ? {
           active: true,
           round: sessionCombat.round ?? 1,
-          currentTurnId: sessionCombat.currentTurnId ?? null,
-          combatants: (sessionCombat.turnOrder ?? []).map((id: string, index: number) => {
+          currentTurnId:
+            currentTurnId !== null && isHiddenCombatant(currentTurnId) ? null : currentTurnId,
+          combatants: (sessionCombat.turnOrder ?? []).flatMap((id: string, index: number) => {
+            if (isHiddenCombatant(id)) return [];
             const char = state.characters?.[id] ?? state.enemies?.[id];
             const isEnemy = id in (state.enemies ?? {});
             const { hp, maxHp } = readHp(char);
-            return {
-              id,
-              name: char?.name ?? id,
-              hp,
-              maxHp,
-              initiative: (sessionCombat.turnOrder?.length ?? 0) - index,
-              isEnemy,
-            };
+            return [
+              {
+                id,
+                name: char?.name ?? id,
+                hp,
+                maxHp,
+                initiative: (sessionCombat.turnOrder?.length ?? 0) - index,
+                isEnemy,
+              },
+            ];
           }),
         }
       : null;
