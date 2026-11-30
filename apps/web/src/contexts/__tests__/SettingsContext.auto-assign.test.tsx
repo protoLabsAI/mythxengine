@@ -128,4 +128,49 @@ describe("SettingsProvider sole-connection auto-assign", () => {
       expect(llmPosts(fetchMock).at(-1)?.assignment).toEqual({ tiers: FILLED_TIERS, roles: {} });
     });
   });
+
+  it("loads a stored connection without availableModels/enabled with the schema defaults (#1370)", async () => {
+    // Raw localStorage shape: neither `availableModels` nor `enabled`, plus
+    // an entry that fails ConnectionSchema and an invalid assignment.
+    localStorage.setItem(
+      "rpg-mcp-settings",
+      JSON.stringify({
+        llm: {
+          connections: [
+            { id: "claude-code", kind: "anthropic-oauth", name: "Claude Code" },
+            { id: "broken", kind: "openai-compatible", name: "No baseUrl" },
+          ],
+          assignment: { tiers: { fast: { connectionId: "" } } },
+        },
+      })
+    );
+    const fetchMock = vi.fn<(...args: FetchArgs) => Promise<Response>>(
+      async () => new Response("{}", { status: 200 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(() =>
+      render(
+        <SettingsProvider>
+          <div />
+        </SettingsProvider>
+      )
+    ).not.toThrow();
+
+    await waitFor(() => {
+      expect(llmPosts(fetchMock).at(-1)).toEqual({
+        version: 1,
+        connections: [
+          {
+            id: "claude-code",
+            kind: "anthropic-oauth",
+            name: "Claude Code",
+            availableModels: [],
+            enabled: true,
+          },
+        ],
+        assignment: { tiers: {}, roles: {} },
+      });
+    });
+  });
 });

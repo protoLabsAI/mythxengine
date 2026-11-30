@@ -9,28 +9,38 @@
  *
  * Rules:
  * - Exactly one ENABLED connection, otherwise nothing happens.
- * - Only unassigned tiers are filled; existing tier assignments are kept.
+ * - Only unassigned or stale tiers are filled. A tier is stale when its
+ *   `connectionId` names a connection that is missing or disabled; a tier on
+ *   an enabled connection is kept.
  * - `roles` are never touched — roles follow their tier via ROLE_TO_TIER.
  * - Each tier picks from the connection's `availableModels`: fast prefers
- *   "haiku", then "mini"/"flash"; smart and creative prefer "sonnet"; else
- *   the first model. No models → nothing to assign.
+ *   "haiku", then a "mini" or "flash" model ("mini" only as its own
+ *   hyphen/dot-separated token, so "gemini-*" never counts); smart and
+ *   creative prefer "sonnet"; else the first model. No models → nothing to
+ *   assign.
  */
 
 import type { Connection, TierName, TierRoleAssignment } from "@mythxengine/agents/config";
 import { TIER_NAMES } from "@mythxengine/types";
 
-/** Substrings tried in order, per tier, against lowercased model ids. */
-const TIER_MODEL_PREFERENCES: Readonly<Record<TierName, readonly (readonly string[])[]>> = {
-  fast: [["haiku"], ["mini", "flash"]],
-  smart: [["sonnet"]],
-  creative: [["sonnet"]],
+/**
+ * "mini" as a whole token ("gpt-4o-mini", "o4-mini", "gpt-4.1-mini-2025"),
+ * never as a substring — "gemini" ends in "mini".
+ */
+const MINI_TOKEN = /(?:^|[-.])mini(?:[-.]|$)/;
+
+/** Patterns tried in order, per tier, against lowercased model ids. */
+const TIER_MODEL_PREFERENCES: Readonly<Record<TierName, readonly (readonly RegExp[])[]>> = {
+  fast: [[/haiku/], [MINI_TOKEN, /flash/]],
+  smart: [[/sonnet/]],
+  creative: [[/sonnet/]],
 };
 
 function pickModelForTier(tier: TierName, models: readonly string[]): string | undefined {
-  for (const needles of TIER_MODEL_PREFERENCES[tier]) {
+  for (const patterns of TIER_MODEL_PREFERENCES[tier]) {
     const match = models.find((id) => {
       const lower = id.toLowerCase();
-      return needles.some((needle) => lower.includes(needle));
+      return patterns.some((pattern) => pattern.test(lower));
     });
     if (match) return match;
   }
@@ -38,8 +48,9 @@ function pickModelForTier(tier: TierName, models: readonly string[]): string | u
 }
 
 /**
- * Returns an assignment with every unassigned tier filled from the sole
- * enabled connection, or `null` when there is nothing to change.
+ * Returns an assignment with every unassigned or stale tier (pointing at a
+ * missing or disabled connection) filled from the sole enabled connection,
+ * or `null` when there is nothing to change.
  */
 export function autoAssignSoleConnection(
   connections: readonly Connection[],
@@ -53,7 +64,8 @@ export function autoAssignSoleConnection(
   const tiers: TierRoleAssignment["tiers"] = { ...assignment.tiers };
   let changed = false;
   for (const tier of TIER_NAMES) {
-    if (tiers[tier]) continue;
+    // Kept only while it points at the (sole) enabled connection.
+    if (tiers[tier]?.connectionId === sole.id) continue;
     const modelId = pickModelForTier(tier, sole.availableModels);
     if (!modelId) continue;
     tiers[tier] = { connectionId: sole.id, modelId };

@@ -21,6 +21,11 @@
       "import": "./dist/config/index.js",
       "default": "./dist/config/index.js"
     },
+    "./config/schema": {
+      "types": "./dist/config/connections-schema.d.ts",
+      "import": "./dist/config/schema.js",
+      "default": "./dist/config/schema.js"
+    },
     "./subagents": {
       "types": "./dist/subagents/index.d.ts",
       "import": "./dist/subagents/index.js",

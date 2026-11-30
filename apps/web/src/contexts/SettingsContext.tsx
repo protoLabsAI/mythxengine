@@ -11,6 +11,8 @@ import {
 } from "react";
 import type { ThemePresetId } from "@mythxengine/glyphkit";
 import type { Connection, ConnectionsConfig, TierRoleAssignment } from "@mythxengine/agents/config";
+// Schema-only subpath: the `config` barrel also carries the fs-backed resolver.
+import { ConnectionSchema, TierRoleAssignmentSchema } from "@mythxengine/agents/config/schema";
 import { autoAssignSoleConnection } from "@/lib/connections/auto-assign";
 
 // ============================================================================
@@ -215,6 +217,28 @@ function readImageGenSettingsSlice(value: unknown): ImageGenSettings {
   };
 }
 
+/**
+ * Parses a stored/imported `llm` slice through the connections schemas so
+ * their defaults (`availableModels: []`, `enabled: true`) apply. A connection
+ * that fails its schema is dropped; an invalid assignment falls back to the
+ * default.
+ */
+export function readLLMSettingsSlice(value: unknown): LLMConnectionsSettings {
+  const candidate = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const rawConnections: unknown[] = Array.isArray(candidate.connections)
+    ? candidate.connections
+    : [];
+  const connections = rawConnections.flatMap((entry) => {
+    const result = ConnectionSchema.safeParse(entry);
+    return result.success ? [result.data] : [];
+  });
+  const assignment = TierRoleAssignmentSchema.safeParse(candidate.assignment);
+  return {
+    connections,
+    assignment: assignment.success ? assignment.data : defaultLLMSettings.assignment,
+  };
+}
+
 function loadFromStorage(): SettingsState | null {
   if (typeof window === "undefined") return null;
 
@@ -231,10 +255,7 @@ function loadFromStorage(): SettingsState | null {
       audio: { ...defaultAudioSettings, ...parsed.audio },
       imageGen: readImageGenSettingsSlice(parsed.imageGen),
       dev: { ...defaultDevSettings, ...parsed.dev },
-      llm: {
-        connections: parsed.llm?.connections ?? defaultLLMSettings.connections,
-        assignment: parsed.llm?.assignment ?? defaultLLMSettings.assignment,
-      },
+      llm: readLLMSettingsSlice(parsed.llm),
     };
   } catch {
     return null;
@@ -491,10 +512,7 @@ export function SettingsProvider({
         audio: { ...defaultAudioSettings, ...parsed.audio },
         imageGen: readImageGenSettingsSlice(parsed.imageGen),
         dev: { ...defaultDevSettings, ...parsed.dev },
-        llm: {
-          connections: parsed.llm?.connections ?? defaultLLMSettings.connections,
-          assignment: parsed.llm?.assignment ?? defaultLLMSettings.assignment,
-        },
+        llm: readLLMSettingsSlice(parsed.llm),
       };
       setSettings(validated);
       return true;
