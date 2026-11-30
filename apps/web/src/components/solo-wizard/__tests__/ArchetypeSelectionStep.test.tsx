@@ -8,10 +8,10 @@
  * @vitest-environment jsdom
  */
 
-import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { afterEach, describe, it, expect, beforeEach, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import { ArchetypeCard } from "../ArchetypeSelectionStep";
+import { ArchetypeCard, ArchetypeSelectionStep } from "../ArchetypeSelectionStep";
 import type { ArchetypeData } from "../types";
 
 beforeEach(() => {
@@ -28,6 +28,11 @@ beforeEach(() => {
         dispatchEvent: () => false,
       }) as unknown as MediaQueryList) as unknown as typeof window.matchMedia;
   }
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
 });
 
 const hauler: ArchetypeData = {
@@ -58,5 +63,51 @@ describe("ArchetypeCard abilities", () => {
     const negative = screen.getByText("-2");
     expect(negative).toHaveClass("text-(--foreground)");
     expect(negative).not.toHaveClass("text-(--destructive)");
+  });
+});
+
+describe("ArchetypeSelectionStep renders the world's own abilities", () => {
+  const sevenAbilities = { STR: 48, SPD: 31, INT: 55, CMB: 42, SAN: 60, FEAR: 27, BODY: 50 };
+  const investigator = {
+    id: "investigator",
+    name: "Investigator",
+    tagline: "Asks the wrong questions",
+    description: "A d100 occult investigator.",
+    playstyle: "investigation",
+    starting: { abilities: sevenAbilities, hp: 10, maxHp: 10 },
+    startingItems: [],
+    features: [],
+  };
+
+  it("shows all seven abilities as plain scores in route order, no default four", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ archetypes: [investigator] }) })
+    );
+    render(<ArchetypeSelectionStep worldId="w1" selectedArchetypeId={null} onSelect={() => {}} />);
+
+    const button = await screen.findByRole("button", { name: /Investigator/ });
+    const card = within(button);
+
+    const labels: string[] = [];
+    for (const [ability, value] of Object.entries(sevenAbilities)) {
+      const label = card.getByText(ability);
+      labels.push(label.textContent ?? "");
+      const chip = label.parentElement;
+      expect(chip).not.toBeNull();
+      expect(within(chip as HTMLElement).getByText(String(value))).toBeInTheDocument();
+    }
+    // Rendered in the order the route returned them.
+    const rendered = Array.from(button.querySelectorAll("span > span:first-child"))
+      .map((el) => el.textContent)
+      .filter((t): t is string => !!t && t in sevenAbilities);
+    expect(rendered).toEqual(Object.keys(sevenAbilities));
+
+    expect(card.getByText("48")).toBeInTheDocument();
+    expect(card.queryByText("+48")).not.toBeInTheDocument();
+    expect(button.textContent).not.toMatch(/\+\d/);
+    for (const legacy of ["AGI", "WIT", "CON"]) {
+      expect(card.queryByText(legacy)).not.toBeInTheDocument();
+    }
   });
 });

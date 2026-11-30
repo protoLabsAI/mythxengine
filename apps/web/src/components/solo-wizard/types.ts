@@ -355,7 +355,9 @@ export function canNavigateToStep(state: WizardState, targetStep: WizardStep): b
     case 3:
       return !!state.worldId && !!state.archetypeId;
     case 4:
-      return !!state.worldId && !!state.archetypeId && !!state.characterName.trim();
+      // Name is optional (see canProceed case 3 and GO_TO_STEP) — blank names
+      // are auto-generated on submit.
+      return !!state.worldId && !!state.archetypeId;
     default:
       return false;
   }
