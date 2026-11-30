@@ -197,7 +197,9 @@ describe("NewSoloClient — worldId pre-selection", () => {
     const view = await renderWizard();
     await screen.findAllByRole("button", { name: "Pick Ashen Reach" });
     const fetchMock = vi.mocked(fetch);
-    const preselectCall = fetchMock.mock.calls.find(([url]) => url === "/api/worlds/abc/archetypes");
+    const preselectCall = fetchMock.mock.calls.find(
+      ([url]) => url === "/api/worlds/abc/archetypes"
+    );
     expect(preselectCall?.[1]?.signal?.aborted).toBe(false);
 
     view.unmount();
