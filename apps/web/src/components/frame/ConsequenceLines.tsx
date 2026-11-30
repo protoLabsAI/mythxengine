@@ -85,20 +85,28 @@ export function ClockTickLine({
 }
 
 /**
- * The push line, with the trauma the push cost appended. `bonusDice` is the
- * push offer's dice count; without it the line shows the bonus rolled
- * (`pushed.bonus` is the rolled amount, not a dice count).
+ * The push line, with the trauma the push cost appended. `bonusLabel` is the
+ * world's push-bonus expression (`stressCosts.pushBonus.expression`, e.g.
+ * "1d4" or "2d4+1"); without it the line shows the bonus rolled
+ * (`pushed.bonus` is the rolled amount, not an expression).
  */
-export function pushTraumaText(pushed: FramePushed, bonusDice?: number): string {
-  const bonus = bonusDice !== undefined ? `+${bonusDice}d6` : `+${pushed.bonus}`;
+export function pushTraumaText(pushed: FramePushed, bonusLabel?: string): string {
+  const bonus = bonusLabel ? `+${bonusLabel}` : `+${pushed.bonus}`;
   const base = `Pushed · ${bonus} · ${stressLabel(pushed.stressCost)}`;
   return pushed.traumaGained ? `${base} · Trauma — ${pushed.traumaGained}` : base;
 }
 
-export function PushTraumaLine({ pushed, bonusDice }: { pushed: FramePushed; bonusDice?: number }) {
+export function PushTraumaLine({
+  pushed,
+  bonusLabel,
+}: {
+  pushed: FramePushed;
+  /** The world's push-bonus expression, for the line's `+<expression>`. */
+  bonusLabel?: string;
+}) {
   return (
     <p data-reel-line="push-trauma" className={`${REEL_LINE} ${CONSEQUENCE_TONE_TEXT.error}`}>
-      {pushTraumaText(pushed, bonusDice)}
+      {pushTraumaText(pushed, bonusLabel)}
     </p>
   );
 }
@@ -110,12 +118,14 @@ export function ConsequenceLines({
 }: {
   /** The resolution's push and clock ticks (a full `FrameResolution` fits). */
   resolution: Pick<FrameResolution, "pushed" | "clocksTicked">;
-  /** The push offer's dice count, for the push line's `+Nd6`. */
-  pushBonusDice?: number;
+  /** The world's push-bonus expression, for the push line's `+<expression>`. */
+  pushBonusDice?: string;
 }) {
   return (
     <>
-      {resolution.pushed && <PushTraumaLine pushed={resolution.pushed} bonusDice={pushBonusDice} />}
+      {resolution.pushed && (
+        <PushTraumaLine pushed={resolution.pushed} bonusLabel={pushBonusDice} />
+      )}
       {resolution.clocksTicked.map((tick) => (
         <ClockTickLine key={tick.clockId} tick={tick} />
       ))}

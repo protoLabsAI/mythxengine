@@ -9,7 +9,7 @@ import React from "react";
 import { render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import type { FrameAwaiting, GameFrame } from "@mythxengine/types";
+import type { FrameAwaiting, FrameStressCosts, GameFrame } from "@mythxengine/types";
 import { BeatReel, type BeatDecisionChoice } from "../BeatReel";
 
 const PUSH: FrameAwaiting = {
@@ -21,6 +21,15 @@ const PUSH: FrameAwaiting = {
   bestReachableTier: "success",
   bestReachOdds: 0.5,
   traumaCertain: false,
+};
+
+/** The default rules' stress costs, as projection stamps them. */
+const DEFAULT_COSTS: FrameStressCosts = {
+  push: 2,
+  pushBonus: { expression: "1d6", dice: { count: 1, sides: 6, modifier: 0 } },
+  flashback: 2,
+  resist: { min: 1, max: 3 },
+  newTracker: { current: 0, max: 9 },
 };
 
 const base: GameFrame = {
@@ -38,6 +47,7 @@ const base: GameFrame = {
   actions: [],
   allowFreeText: true,
   hints: [],
+  stressCosts: DEFAULT_COSTS,
 };
 
 const stakes: GameFrame = {
@@ -252,6 +262,35 @@ function bargain(cost: Extract<FrameAwaiting, { kind: "bargain" }>["cost"]): Fra
   };
 }
 
+describe("BeatReel decision line: push", () => {
+  function pushLineIn(offer: GameFrame): string | null {
+    const { container } = render(
+      <BeatReel beats={[stakes, offer, prose]} choices={{ [PUSH.decisionId]: "commit" }} />
+    );
+    return container.querySelector("[data-decision-line]")?.textContent ?? null;
+  }
+
+  it("shows the world's push-bonus expression, not a hardcoded d6", () => {
+    const costs: FrameStressCosts = { ...DEFAULT_COSTS, pushBonus: { expression: "2d4+1" } };
+    expect(pushLineIn({ ...outcomeB, stressCosts: costs })).toBe("Pushed · +2d4+1 · 2 stress");
+  });
+
+  it("shows a 1d4 world's push as +1d4", () => {
+    const costs: FrameStressCosts = {
+      ...DEFAULT_COSTS,
+      pushBonus: { expression: "1d4", dice: { count: 1, sides: 4, modifier: 0 } },
+    };
+    expect(pushLineIn({ ...outcomeB, stressCosts: costs })).toBe("Pushed · +1d4 · 2 stress");
+  });
+
+  it("without stress costs, counts the offer's dice and names no die size", () => {
+    const bare: GameFrame = { ...outcomeB, stressCosts: undefined };
+    const line = pushLineIn(bare);
+    expect(line).toBe("Pushed · +1 die · 2 stress");
+    expect(line).not.toMatch(/d6/);
+  });
+});
+
 describe("BeatReel decision line: resist", () => {
   it.each<[string, FrameAwaiting, BeatDecisionChoice | undefined, string]>([
     ["single stress, commit", resist(2, 2), "commit", "Resisted · severe · 2 stress"],
@@ -380,6 +419,20 @@ describe("BeatReel consequence lines (#1259)", () => {
       "clock-tick",
       "clock-hidden",
     ]);
+  });
+
+  it("the push line shows the world's push-bonus expression, not a hardcoded d6", () => {
+    const costs = { ...DEFAULT_COSTS, pushBonus: { expression: "2d4+1" } };
+    const offer: GameFrame = { ...outcomeB, stressCosts: costs };
+    const pushed: GameFrame = {
+      ...base,
+      id: "b3b",
+      stressCosts: costs,
+      beatKind: "outcome",
+      resolution: { ...RES_B, tier: "success", pushed: { bonus: 6, stressCost: 2 } },
+    };
+    render(<BeatReel beats={[stakes, offer, pushed]} />);
+    expect(screen.getByText("Pushed · +2d4+1 · 2 stress")).toBeInTheDocument();
   });
 
   it("a push that cost trauma shows one Pushed line, with the trauma, in --error-text", () => {
