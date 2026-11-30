@@ -139,8 +139,9 @@ export async function POST(
     if (err instanceof FramePushError) {
       return NextResponse.json({ error: err.message }, { status: err.status, headers: NO_STORE });
     }
-    const message = err instanceof Error ? err.message : String(err);
+    // The full error goes to the server log only; the body is a fixed
+    // message so internal details never reach the client (#1377).
     console.error(`[/api/sessions/${sessionId}/frame/push] push failed:`, err);
-    return NextResponse.json({ error: message }, { status: 500, headers: NO_STORE });
+    return NextResponse.json({ error: "Frame push failed" }, { status: 500, headers: NO_STORE });
   }
 }
