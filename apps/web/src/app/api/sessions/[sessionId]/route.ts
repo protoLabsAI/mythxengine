@@ -115,25 +115,35 @@ export async function GET(
     });
 
     const sessionCombat = state.combat;
+    // A hidden character is GM-only in combat too: non-GM callers get no
+    // combatant entry for it, and its id never leaks as the current turn
+    // (#1369). Enemies carry no hidden flag.
+    const isHiddenFromCaller = (id: string): boolean =>
+      role !== "gm" && state.characters?.[id]?.hidden === true;
+    const currentTurnId = sessionCombat?.currentTurnId ?? null;
     const combat = sessionCombat?.active
       ? {
           active: true,
           round: sessionCombat.round ?? 1,
-          currentTurnId: sessionCombat.currentTurnId ?? null,
-          combatants: (sessionCombat.turnOrder ?? []).map((id: string, index: number) => {
+          currentTurnId:
+            currentTurnId !== null && isHiddenFromCaller(currentTurnId) ? null : currentTurnId,
+          combatants: (sessionCombat.turnOrder ?? []).flatMap((id: string, index: number) => {
+            if (isHiddenFromCaller(id)) return [];
             const char = state.characters?.[id] ?? state.enemies?.[id];
             const isEnemy = id in (state.enemies ?? {});
             const hpValue = char?.hp;
             const hp = typeof hpValue === "object" ? (hpValue?.current ?? 0) : (hpValue ?? 0);
             const maxHp = typeof hpValue === "object" ? (hpValue?.max ?? 10) : (char?.maxHp ?? 10);
-            return {
-              id,
-              name: char?.name ?? id,
-              hp,
-              maxHp,
-              initiative: (sessionCombat.turnOrder?.length ?? 0) - index,
-              isEnemy,
-            };
+            return [
+              {
+                id,
+                name: char?.name ?? id,
+                hp,
+                maxHp,
+                initiative: (sessionCombat.turnOrder?.length ?? 0) - index,
+                isEnemy,
+              },
+            ];
           }),
         }
       : null;
