@@ -32,23 +32,6 @@ export interface ArchetypeCardProps {
 }
 
 /**
- * Format ability modifier for display
- */
-function formatModifier(value: number): string {
-  if (value > 0) return `+${value}`;
-  return `${value}`;
-}
-
-/**
- * Get color class for ability modifier
- */
-function getModifierColor(value: number): string {
-  if (value > 0) return "text-(--success)";
-  if (value < 0) return "text-(--destructive)";
-  return "text-(--foreground-muted)";
-}
-
-/**
  * ArchetypeCard - Card displaying archetype details with selection state
  */
 export function ArchetypeCard({ archetype, selected, onClick }: ArchetypeCardProps) {
@@ -113,7 +96,7 @@ export function ArchetypeCard({ archetype, selected, onClick }: ArchetypeCardPro
               )}
             >
               <span className="text-(--foreground-muted)">{ability}</span>{" "}
-              <span className={getModifierColor(value)}>{formatModifier(value)}</span>
+              <span className="text-(--foreground)">{value}</span>
             </span>
           ))}
         </div>
