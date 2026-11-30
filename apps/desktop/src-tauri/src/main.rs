@@ -46,6 +46,9 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_shell::init())
+        // Registration only: no check runs at startup, so a missing or
+        // unreachable update feed cannot block launch.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Arc::new(Mutex::new(SidecarState { child: None })))
         .manage(native_control::NavigationAuthority::default())
         .on_page_load(|webview, payload| {
