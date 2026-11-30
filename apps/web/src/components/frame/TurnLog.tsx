@@ -334,7 +334,21 @@ function LiveDecision({
  * An open decision the log can't answer here (the page withholds `onDecide`
  * while recovering a turn): a neutral line, never a settled answer.
  */
-function WaitingDecisionLine() {
+function WaitingDecisionLine({ awaiting }: { awaiting: FrameAwaiting }) {
+  // A stakes confirm keeps its stakes line in view while it waits: the
+  // attempt and the chips, the same as its settled form.
+  if (awaiting.kind === "stakes_confirm") {
+    return (
+      <div
+        data-decision-waiting
+        className="flex flex-wrap items-center gap-2 font-pixel text-[length:var(--typo-label)] uppercase tracking-widest text-[var(--foreground-muted)]"
+      >
+        <span>{awaiting.attempt}</span>
+        <StakesChips variant="chips" stakes={awaiting.stakes} />
+        <span>Waiting on your call…</span>
+      </div>
+    );
+  }
   return (
     <p
       data-decision-waiting
@@ -355,7 +369,7 @@ function DecisionRow({ block }: TurnLogRowProps<"decision">) {
     );
   }
   // Open and unanswered: wait, don't settle it.
-  if (block.live && !answer?.choice && !answer?.pushShown) return <WaitingDecisionLine />;
+  if (block.live && !answer?.choice && !answer?.pushShown) return <WaitingDecisionLine awaiting={block.awaiting} />;
   return <SettledDecisionLine awaiting={block.awaiting} settled={answer} />;
 }
 
