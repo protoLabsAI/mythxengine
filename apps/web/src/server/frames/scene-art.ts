@@ -41,8 +41,8 @@ import { SCENE_ART_GENERATION_TIMEOUT_MS } from "@/lib/frame-art";
  *   still running. A prefetch that failed is remembered for the turn, so
  *   that turn's frame settles `none` instead of failing a second time.
  * - **Late art is addressed by frame id, not turn number.** By the time a
- *   generation lands the player may have paged back through history, or
- *   taken another turn. The outcome resolves the frames it belongs to in
+ *   generation lands the player may have taken another turn, and the
+ *   frame now sits further up the chat log. The outcome resolves the frames it belongs to in
  *   `lastFrame`/`frameHistory` and leaves everything else alone — and
  *   only a slot that is still `pending`, so a stale outcome can never
  *   overwrite one that has already settled.

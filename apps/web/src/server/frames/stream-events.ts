@@ -104,9 +104,10 @@ export interface FrameTurnFinishedPayload {
  * This is the half that makes "narration never waits on art" true rather
  * than aspirational: the turn returns immediately, generation runs
  * detached, and the viewport swaps the image in when it lands. Addressed
- * by `frameId` — NOT by turn number — because the player may have paged
- * back through history by the time art arrives, and a late image must
- * patch the frame it belongs to instead of whatever is on screen.
+ * by `frameId` — NOT by turn number — because the player may have taken
+ * more turns by the time art arrives, and a late image must patch the
+ * frame it belongs to (wherever it sits in the chat log) instead of the
+ * live one.
  */
 export interface FrameImageReadyPayload {
   /** GameFrame.id the art belongs to. */

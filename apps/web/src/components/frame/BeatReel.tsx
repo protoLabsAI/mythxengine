@@ -24,13 +24,15 @@
  *   DecisionPanel docks in the action-bar slot. A stakes confirm needs no
  *   line of its own; the stakes line already is its collapsed form.
  *
- * History paging: with `focusedIndex` set, every other beat dims one opacity
- * step. No banner, no new colour, no per-mechanic chip or label.
+ * Focus: with `focusedIndex` set, every other beat dims one opacity step.
+ * No banner, no new colour, no per-mechanic chip or label. (No app caller
+ * sets it since turn paging was removed in #1316; the chat log shows every
+ * held turn in full.)
  *
  * Accessibility: one polite live region announces each committed beat (the
  * last one). Streaming text is not in it, so it is not read token by token.
  *
- * Presentational only: the page owns beats, paging and the decision panel.
+ * Presentational only: the page owns beats and the decision panel.
  */
 
 import React from "react";
@@ -57,7 +59,7 @@ export type BeatDecisionChoice = "commit" | "decline";
 export interface BeatReelProps {
   /** The turn's committed beats, in commit order. */
   beats: GameFrame[];
-  /** History paging: the beat being looked at. The others dim. */
+  /** The beat being looked at. The others dim. */
   focusedIndex?: number;
   /** Prose of the narration beat still streaming in. */
   streamingText?: string;
