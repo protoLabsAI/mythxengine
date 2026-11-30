@@ -154,7 +154,7 @@ describe("autoAssignSoleConnection", () => {
     expect(out?.tiers.fast).toEqual({ connectionId: "gateway", modelId: "llama-3.3-70b" });
   });
 
-  it("picks gemini-2.0-flash for fast via flash, not mini, alongside a mini model", () => {
+  it("picks the mini model (openai/gpt-4o-mini) for fast over gemini-2.0-flash", () => {
     const out = autoAssignSoleConnection(
       [
         makeOpenAI({
