@@ -123,9 +123,17 @@ beforeEach(() => {
             baseUrl: "http://localhost",
             apiKey: "test",
             models: [],
+            enabled: true,
           },
         ],
-        assignment: { tiers: {}, roles: {} },
+        assignment: {
+          tiers: {
+            fast: { connectionId: "test", modelId: "test-model" },
+            smart: { connectionId: "test", modelId: "test-model" },
+            creative: { connectionId: "test", modelId: "test-model" },
+          },
+          roles: {},
+        },
       },
     })
   );

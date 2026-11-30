@@ -12,10 +12,17 @@
  * the same values).
  */
 
+import type { Connection, TierRoleAssignment } from "@mythxengine/agents/config";
+import { TIER_NAMES } from "@mythxengine/types";
 import { useSettings } from "@/contexts/SettingsContext";
 
 export interface ConfigReadyState {
-  /** At least one LLM connection exists. */
+  /**
+   * Every tier (`TIER_NAMES`) has a model assigned: its assignment names
+   * a connection that exists and is enabled, and carries a non-empty
+   * modelId. A connection with no tier assignment is NOT ready — the
+   * first GM turn would fail to resolve a model (#1351).
+   */
   llmReady: boolean;
   /**
    * Image-gen has a non-empty pixelgen URL. Image gen is opt-in;
@@ -25,10 +32,27 @@ export interface ConfigReadyState {
   imagegenReady: boolean;
 }
 
+/**
+ * True when every tier resolves to a model on an existing, enabled
+ * connection. Mirrors the connections resolver, which drops a tier whose
+ * connection is missing or disabled.
+ */
+export function everyTierAssigned(
+  connections: readonly Connection[],
+  assignment: TierRoleAssignment
+): boolean {
+  return TIER_NAMES.every((tier) => {
+    const ref = assignment.tiers[tier];
+    if (!ref || ref.modelId.trim().length === 0) return false;
+    const conn = connections.find((c) => c.id === ref.connectionId);
+    return conn !== undefined && conn.enabled;
+  });
+}
+
 export function useConfigReady(): ConfigReadyState {
   const { settings } = useSettings();
   return {
-    llmReady: settings.llm.connections.length > 0,
+    llmReady: everyTierAssigned(settings.llm.connections, settings.llm.assignment),
     imagegenReady: settings.imageGen.pixelgenUrl.trim().length > 0,
   };
 }
