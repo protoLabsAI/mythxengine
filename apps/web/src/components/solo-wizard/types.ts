@@ -4,6 +4,7 @@
  * Type definitions and state management for the solo session creation wizard.
  */
 
+import type { Abilities } from "@mythxengine/types";
 import type { SoloSetupFailure } from "./setup";
 
 /**
@@ -17,12 +18,8 @@ export interface ArchetypeData {
   playstyle: string;
   imageUrl?: string;
   starting: {
-    abilities: {
-      STR: number;
-      AGI: number;
-      WIT: number;
-      CON: number;
-    };
+    /** The world's own abilities, in the world's order (#1245). */
+    abilities: Abilities;
     hp: number;
     maxHp: number;
   };

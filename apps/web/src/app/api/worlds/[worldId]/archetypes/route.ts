@@ -1,8 +1,13 @@
 import { resolveWorldImage } from "@mythxengine/worlds";
 import { NextResponse } from "next/server";
 import { getDb, getWorldCompiled, WorldMediaManager } from "@mythxengine/storage";
+import type { Abilities, WorldRulesConfig } from "@mythxengine/types";
 
 import { DB_PATH, DATA_DIR } from "@/lib/data-paths";
+import {
+  ArchetypeAbilitiesSchema,
+  buildCharacterAbilities,
+} from "@/server/sessions/archetype-abilities";
 
 const worldMedia = new WorldMediaManager(DATA_DIR);
 
@@ -17,12 +22,8 @@ interface ArchetypeResponse {
   playstyle: string;
   imageUrl?: string;
   starting: {
-    abilities: {
-      STR: number;
-      AGI: number;
-      WIT: number;
-      CON: number;
-    };
+    /** One entry per ability the world defines, in the world's order (#1245). */
+    abilities: Abilities;
     hp: number;
     maxHp: number;
   };
@@ -63,7 +64,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
           background?: string;
           images?: unknown;
           starting?: {
-            abilities?: { STR?: number; AGI?: number; WIT?: number; CON?: number };
+            abilities?: unknown;
             hp?: number;
             maxHp?: number;
           };
@@ -71,6 +72,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
           features?: Array<{ id?: string; name?: string; description?: string }>;
         }
       >;
+      rules?: WorldRulesConfig;
     };
 
     try {
@@ -92,7 +94,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
       }
 
       const starting = archetype.starting ?? {};
-      const abilities = starting.abilities ?? {};
+      const abilities = buildCharacterAbilities(
+        ArchetypeAbilitiesSchema.parse(starting.abilities),
+        compiled.rules
+      );
 
       archetypes.push({
         id: archetype.id ?? id,
@@ -102,12 +107,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ worl
         playstyle: archetype.playstyle ?? "",
         imageUrl: resolveWorldImage({ images: archetype.images, role: "portrait" })?.image.url,
         starting: {
-          abilities: {
-            STR: abilities.STR ?? 0,
-            AGI: abilities.AGI ?? 0,
-            WIT: abilities.WIT ?? 0,
-            CON: abilities.CON ?? 0,
-          },
+          abilities,
           hp: starting.hp ?? 10,
           maxHp: starting.maxHp ?? starting.hp ?? 10,
         },

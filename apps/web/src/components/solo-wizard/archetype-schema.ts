@@ -1,3 +1,4 @@
+import { AbilitiesSchema } from "@mythxengine/types";
 import { z } from "zod";
 
 /**
@@ -13,12 +14,8 @@ export const ArchetypeApiSchema = z.object({
   playstyle: z.string(),
   imageUrl: z.string().optional(),
   starting: z.object({
-    abilities: z.object({
-      STR: z.number(),
-      AGI: z.number(),
-      WIT: z.number(),
-      CON: z.number(),
-    }),
+    /** The world's own abilities, in the world's order (#1245). */
+    abilities: AbilitiesSchema,
     hp: z.number(),
     maxHp: z.number(),
   }),
