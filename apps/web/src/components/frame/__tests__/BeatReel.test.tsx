@@ -162,7 +162,7 @@ describe("BeatReel", () => {
     expect(screen.queryByText(/VIEWING/i)).not.toBeInTheDocument();
   });
 
-  it("dims nothing when not paging", () => {
+  it("dims nothing when no beat is focused", () => {
     const { container } = render(<BeatReel beats={TURN} />);
     for (const li of beatItems(container)) expect(li).not.toHaveClass("opacity-40");
   });

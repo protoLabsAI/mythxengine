@@ -251,7 +251,7 @@ describe("SceneHud clock reveal", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders a revealed clock settled without the live beat (history paging)", () => {
+  it("renders a revealed clock settled when it is not the live beat", () => {
     stubReducedMotion(false);
     render(
       <SceneHud

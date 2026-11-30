@@ -1036,9 +1036,10 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       const art = artOutcomeOf(event);
       if (art) {
         // Art can land long after its turn — the player may have taken
-        // another turn or paged back into history — or before its frame
-        // has arrived at all. Remember the outcome, and patch by frame id
-        // everywhere the frame is held; never assume it is the live frame.
+        // another turn and that frame is now further up the chat log — or
+        // before its frame has arrived at all. Remember the outcome, and
+        // patch by frame id everywhere the frame is held; never assume it
+        // is the live frame.
         const outcomes = artOutcomesRef.current;
         outcomes.set(art.frameId, art.image);
         const patch = (f: GameFrame) => (f.id === art.frameId ? settleArt(f, outcomes) : f);

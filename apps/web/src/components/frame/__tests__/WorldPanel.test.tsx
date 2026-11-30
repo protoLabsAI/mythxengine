@@ -166,7 +166,7 @@ describe("WorldPanel", () => {
     expect(r.className).not.toContain("--warning");
   });
 
-  it("settles a reveal in progress when the live beat goes away (history paging)", () => {
+  it("settles a reveal in progress when it stops being the live beat", () => {
     vi.useFakeTimers();
     const { rerender } = render(
       <WorldPanel clocks={CLOCKS} location={null} revealedClockIds={[RITUAL.id]} animateReveal />
@@ -190,7 +190,7 @@ describe("WorldPanel", () => {
     expect(row(RITUAL.id).dataset.phase).toBe("settled");
   });
 
-  it("does not replay a reveal after paging to a past turn and back", () => {
+  it("does not replay a reveal after showing a past turn and back", () => {
     vi.useFakeTimers();
     const { rerender } = render(
       <WorldPanel clocks={CLOCKS} location={null} revealedClockIds={[RITUAL.id]} animateReveal />
@@ -306,7 +306,7 @@ describe("WorldPanel", () => {
       expect(row(RITUAL.id).dataset.phase).toBe("settled");
     });
 
-    it("does not replay a tick on re-render, or after paging away and back", () => {
+    it("does not replay a tick on re-render, or after leaving the live beat and returning", () => {
       vi.useFakeTimers();
       const { rerender } = render(
         <WorldPanel clocks={CLOCKS} location={null} tickedClockIds={[RITUAL.id]} animateReveal />
@@ -389,7 +389,7 @@ describe("WorldPanel", () => {
       expect(screen.queryByTestId("clock-tick-segment")).not.toBeInTheDocument();
       expect(screen.getByText(RITUAL.name).className).not.toContain("animate-pulse");
 
-      // Ticks to 2 and plays, then paging back to a stage already watched stays settled.
+      // Ticks to 2 and plays, then returning to a stage already watched stays settled.
       const second = { ...RITUAL, filled: 2 };
       rerender(
         <WorldPanel clocks={[second]} location={null} tickedClockIds={[second.id]} animateReveal />
