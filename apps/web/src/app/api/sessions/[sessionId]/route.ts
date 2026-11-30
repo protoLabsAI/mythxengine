@@ -5,7 +5,7 @@ import { DB_PATH } from "@/lib/data-paths";
 import { getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireHost } from "@/lib/session-auth";
 import { getSessionFromRequest } from "@/lib/session-token";
-import { isHiddenCombatant } from "@/server/game-loop/sync";
+import { isHiddenCombatant, readHp } from "@/server/game-loop/sync";
 
 // Role type for state filtering
 type StateRole = "gm" | "player" | "shared";
@@ -138,9 +138,7 @@ export async function GET(
               state.enemies?.[id] ??
               state.hiddenNPCs?.find((npc) => npc.id === id);
             const isEnemy = id in (state.enemies ?? {});
-            const hpValue = char?.hp;
-            const hp = typeof hpValue === "object" ? (hpValue?.current ?? 0) : (hpValue ?? 0);
-            const maxHp = typeof hpValue === "object" ? (hpValue?.max ?? 10) : (char?.maxHp ?? 10);
+            const { hp, maxHp } = readHp(char);
             return [
               {
                 id,

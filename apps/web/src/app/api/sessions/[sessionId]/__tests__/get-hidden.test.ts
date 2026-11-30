@@ -234,6 +234,20 @@ describe("GET /api/sessions/:sessionId hidden NPC only in hiddenNPCs (#1385)", (
   });
 });
 
+describe("GET /api/sessions/:sessionId combatant HP (#1387)", () => {
+  it("reads a stored maxHp beside an hp object with no max", async () => {
+    const { cookie, get } = await setup(
+      { currentTurnId: "char-alice", turnOrder: ["char-alice", "ogre"] },
+      { enemies: { ogre: { id: "ogre", name: "Ogre", hp: { current: 5 }, maxHp: 20 } } }
+    );
+    const asGm = await get(await cookie(true));
+    expect(asGm.gameSnapshot?.combat?.combatants).toEqual([
+      { id: "char-alice", name: "Alice", hp: 8, maxHp: 10, initiative: 2, isEnemy: false },
+      { id: "ogre", name: "Ogre", hp: 5, maxHp: 20, initiative: 1, isEnemy: true },
+    ]);
+  });
+});
+
 describe("GET /api/sessions/:sessionId hidden enemies (#1381)", () => {
   const LURKER_STATE = {
     enemies: {

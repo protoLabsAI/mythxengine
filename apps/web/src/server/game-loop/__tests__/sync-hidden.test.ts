@@ -109,6 +109,51 @@ describe("buildSnapshot combat combatants", () => {
   });
 });
 
+describe("buildSnapshot hidden NPC only in hiddenNPCs (#1387)", () => {
+  async function seedWatcher(): Promise<void> {
+    await getSessionManager().create(createEmptySession(sessionId, "Hidden NPC fixture"));
+    const db = getDb(fixture.dbPath);
+    const row = db.prepare("SELECT state FROM sessions WHERE id = ?").get(sessionId) as {
+      state: string;
+    };
+    const state = JSON.parse(row.state) as Record<string, unknown>;
+    state.characters = { rook: { id: "rook", name: "Rook", hp: { current: 6, max: 7 } } };
+    state.enemies = { goblin: { id: "goblin", name: "Goblin", hp: { current: 4, max: 6 } } };
+    state.hiddenNPCs = [{ id: "watcher", name: "Silent Watcher", hp: 7, maxHp: 9 }];
+    state.combat = {
+      active: true,
+      round: 1,
+      currentTurnId: "watcher",
+      turnOrder: ["rook", "goblin", "watcher"],
+    };
+    db.prepare("UPDATE sessions SET state = ? WHERE id = ?").run(JSON.stringify(state), sessionId);
+  }
+
+  it("shows the GM the hidden NPC's real name and HP", async () => {
+    await seedWatcher();
+    const snapshot = buildGmGameSnapshot(sessionId);
+    expect(snapshot?.combat?.currentTurnId).toBe("watcher");
+    expect(snapshot?.combat?.combatants).toEqual([
+      { id: "rook", name: "Rook", hp: 6, maxHp: 7, initiative: 3, isEnemy: false },
+      { id: "goblin", name: "Goblin", hp: 4, maxHp: 6, initiative: 2, isEnemy: true },
+      { id: "watcher", name: "Silent Watcher", hp: 7, maxHp: 9, initiative: 1, isEnemy: false },
+    ]);
+  });
+
+  it("leaves it out of the player snapshot", async () => {
+    await seedWatcher();
+    const snapshot = buildGameSnapshot(sessionId);
+    expect(snapshot?.combat?.currentTurnId).toBeNull();
+    expect(snapshot?.combat?.combatants).toEqual([
+      { id: "rook", name: "Rook", hp: 6, maxHp: 7, initiative: 3, isEnemy: false },
+      { id: "goblin", name: "Goblin", hp: 4, maxHp: 6, initiative: 2, isEnemy: true },
+    ]);
+    const serialized = JSON.stringify(snapshot);
+    expect(serialized).not.toContain("watcher");
+    expect(serialized).not.toContain("Silent Watcher");
+  });
+});
+
 describe("isHiddenCombatant", () => {
   const state = {
     characters: { rook: {}, shade: { hidden: true } },
