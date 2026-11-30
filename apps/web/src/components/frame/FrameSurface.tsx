@@ -52,7 +52,6 @@ import type { FrameResolution, GameFrame } from "@mythxengine/types";
 import { CombatBand } from "./bands/CombatBand";
 import { ParserInput, type ParserSubmit } from "./ParserInput";
 import { SceneHud } from "./SceneHud";
-import { ThinkingIndicator } from "./ThinkingIndicator";
 import type { BeatDecisionChoice } from "./BeatReel";
 import { TurnLog, type TurnLogCardState, type TurnLogDecisionState } from "./TurnLog";
 import { localPlayerCharacterId, toLogBlocks, type TurnLogBlock } from "./turn-log";
@@ -537,6 +536,7 @@ export function FrameSurface({
       <TurnLog
         blocks={logBlocks}
         streamingText={streaming ? streamingText : undefined}
+        thinking={busy && !proseArriving ? { label: busyLabel } : undefined}
         liveKeys={liveKeys}
         submitSignal={submitSignal}
         onDecide={showDecision ? undefined : onDecide}
@@ -546,8 +546,6 @@ export function FrameSurface({
         cards={cards}
         className="flex-1 border-pixel border-[var(--foreground-secondary)] bg-[var(--surface)] p-3"
       />
-
-      {busy && !proseArriving && <ThinkingIndicator label={busyLabel} />}
 
       {docked && (
         <div className="flex max-h-[40%] flex-shrink-0 flex-col gap-2 overflow-y-auto">

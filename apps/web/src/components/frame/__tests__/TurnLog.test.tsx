@@ -114,6 +114,31 @@ describe("TurnLog", () => {
     expect(container.querySelector('[data-log-kind="streaming"]')).toBeNull();
   });
 
+  it("the thinking indicator is the log's last row, after the last block", () => {
+    const { container } = render(
+      <TurnLog blocks={BLOCKS} thinking={{ label: "THE GM WEIGHS IT" }} />
+    );
+    const log = screen.getByRole("log");
+    const status = within(log).getByText("THE GM WEIGHS IT").closest('[role="status"]')!;
+    expect(status).not.toBeNull();
+    const rows = Array.from(groups(container).at(-1)!.querySelectorAll("ol > li"));
+    expect(rows.at(-1)?.getAttribute("data-log-kind")).toBe("thinking");
+    expect(rows.at(-1)?.contains(status)).toBe(true);
+    const lastBlock = container.querySelector(`[data-log-key="${BLOCKS.at(-1)!.key}"]`)!;
+    expect(
+      lastBlock.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it("the thinking row opens a turn in an empty log, and goes when unset", () => {
+    const { container, rerender } = render(<TurnLog blocks={[]} thinking={{}} />);
+    expect(container.querySelector('[data-log-kind="thinking"]')).not.toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("THE GM CONSIDERS YOUR MOVE");
+    rerender(<TurnLog blocks={[]} streamingText="The tumblers give" />);
+    expect(container.querySelector('[data-log-kind="thinking"]')).toBeNull();
+    expect(container.querySelector('[data-log-kind="streaming"]')).not.toBeNull();
+  });
+
   it("a streaming delta does not re-render a settled row", () => {
     const prose = TURN_LOG_RENDERERS.prose;
     const spy = vi.spyOn(TURN_LOG_RENDERERS, "prose").mockImplementation((p) => prose(p));

@@ -78,6 +78,7 @@ import { CombatRoundCard } from "./bands/CombatBand";
 import { DialogueBand } from "./bands/DialogueBand";
 import { RestBand } from "./bands/RestBand";
 import { ShopBand } from "./bands/ShopBand";
+import { ThinkingIndicator } from "./ThinkingIndicator";
 import type { TurnLogBlock, TurnLogBlockKind } from "./turn-log";
 import { useProgressiveReveal } from "./useProgressiveReveal";
 import { useStickToBottom } from "./useStickToBottom";
@@ -87,6 +88,12 @@ export interface TurnLogProps {
   blocks: TurnLogBlock[];
   /** Prose of the beat still streaming in; renders last in the latest turn. */
   streamingText?: string;
+  /**
+   * The GM is working on the turn and no prose is arriving: the log's last
+   * row is the thinking indicator, where the next GM line will land. Inside
+   * the log, so toggling it never changes the height of anything outside.
+   */
+  thinking?: { label?: string };
   /**
    * Keys of the blocks that arrived live (this session, while watched). Only
    * these play effects — prose reveal, die tumble. Everything else is history
@@ -636,6 +643,7 @@ function groupByTurn(blocks: readonly TurnLogBlock[]): TurnGroupData[] {
 export function TurnLog({
   blocks,
   streamingText,
+  thinking,
   liveKeys,
   submitSignal,
   onDecide,
@@ -657,8 +665,10 @@ export function TurnLog({
     [onDecide, decision, settled]
   );
   const streaming = (streamingText ?? "").trim().length > 0;
-  // The stream belongs to the latest turn; with no turn yet it opens one.
-  const rendered = groups.length > 0 || !streaming ? groups : [{ turn: 0, blocks: [] }];
+  // The stream (and the thinking row) belongs to the latest turn; with no
+  // turn yet it opens one.
+  const rendered =
+    groups.length > 0 || (!streaming && !thinking) ? groups : [{ turn: 0, blocks: [] }];
   const newestTurn = rendered.at(-1)?.turn;
   const cardContext = React.useMemo<CardContextValue>(
     () => ({ state: cards, newestTurn }),
@@ -697,6 +707,11 @@ export function TurnLog({
                         />
                       ))}
                       {!past && streaming && <StreamingRow text={streamingText ?? ""} />}
+                      {!past && thinking && (
+                        <li data-log-kind="thinking">
+                          <ThinkingIndicator label={thinking.label} />
+                        </li>
+                      )}
                     </ol>
                   </section>
                 );
