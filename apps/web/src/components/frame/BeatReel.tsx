@@ -90,7 +90,9 @@ function pushBonusText(bonusDice: number, label: string | undefined): string {
 }
 
 /**
- * The collapsed one-liner for a decision the turn has moved past.
+ * The collapsed one-liner for a decision the turn has moved past. A push
+ * with no answer and no later beat is still open: null, never "Accepted the
+ * roll".
  * `bonusLabel` is the world's push-bonus expression (e.g. "1d4",
  * "2d4+1"); a taken push shows `+<expression>`. Without it the line counts
  * the offer's dice and names no die size.
@@ -105,7 +107,17 @@ export function decisionLine(
     case "stakes_confirm":
       return null;
     case "push": {
-      const pushed = choice ?? (later.some((b) => b.resolution?.pushed) ? "commit" : "decline");
+      // No recorded answer: a later pushed outcome says it was taken, a later
+      // beat without one says the roll stood. With neither the push is still
+      // open, and an open decision has no settled line.
+      const pushed =
+        choice ??
+        (later.some((b) => b.resolution?.pushed)
+          ? "commit"
+          : later.length > 0
+            ? "decline"
+            : undefined);
+      if (!pushed) return null;
       return pushed === "commit"
         ? `Pushed · ${pushBonusText(awaiting.bonusDice, bonusLabel)} · ${stressLabel(awaiting.stressCost)}`
         : "Accepted the roll";
@@ -214,7 +226,10 @@ export function BeatReel({
               ? decisionLine(
                   beat.awaiting,
                   later,
-                  choices?.[beat.awaiting.decisionId],
+                  // Prose streaming past the last beat means the turn moved
+                  // on: an unanswered push there stood.
+                  choices?.[beat.awaiting.decisionId] ??
+                    (later.length === 0 && beat.awaiting.kind === "push" ? "decline" : undefined),
                   beat.awaiting.kind === "push" ? pushBonusLabel(beats, i) : undefined
                 )
               : null;

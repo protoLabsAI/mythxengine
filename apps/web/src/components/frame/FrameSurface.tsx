@@ -134,8 +134,8 @@ export interface FrameSurfaceProps {
   /**
    * Answers the turn's open decision where it stands in the log (#1291
    * M2.1b): the log's live decision row is the DecisionPanel. Omitted (the
-   * page withholds it while recovering a turn), the row reads as its
-   * settled line. Ignored while a docked `decision` is passed.
+   * page withholds it while recovering a turn), an unanswered row reads as
+   * a neutral waiting line, never a settled answer. Ignored while a docked `decision` is passed.
    */
   onDecide?: (decisionId: string, choice: BeatDecisionChoice) => void;
   /** The live decision panel's state besides the party (taken from `frame`). */
