@@ -157,4 +157,36 @@ describe("SettingsOverlay local state", () => {
     expect(onSave.mock.calls[0][0].llm).toBe(llm);
     expect(onSave.mock.calls[0][0].audio.masterVolume).toBe(13);
   });
+
+  it("resets the local buffer to the defaults and calls onResetDefaults once", () => {
+    const onResetDefaults = vi.fn();
+    const onSave = vi.fn();
+    render(
+      <SettingsOverlay
+        open
+        onClose={() => {}}
+        settings={baseSettings}
+        onSave={onSave}
+        onResetDefaults={onResetDefaults}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "master-volume:50" }));
+    expect(screen.getByRole("button", { name: "master-volume:13" })).toBeInTheDocument();
+
+    // The Session tab asks for a confirming second click.
+    fireEvent.click(screen.getByRole("button", { name: /Reset Defaults/ }));
+    expect(onResetDefaults).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Confirm Reset/ }));
+
+    expect(onResetDefaults).toHaveBeenCalledTimes(1);
+    const defaultVolume = defaultSettings.audio.masterVolume;
+    expect(
+      screen.getByRole("button", { name: `master-volume:${defaultVolume}` })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "master-volume:13" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave.mock.calls[0][0].audio).toEqual(defaultSettings.audio);
+  });
 });
