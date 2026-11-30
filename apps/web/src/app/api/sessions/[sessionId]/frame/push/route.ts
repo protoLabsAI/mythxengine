@@ -96,7 +96,7 @@ export async function POST(
       if (!(await ledger.releaseSessionLock(operationId, ownerToken))) {
         throw new Error("The push lost its durable lease before completion.");
       }
-      return NextResponse.json({ frame });
+      return NextResponse.json({ frame }, { headers: NO_STORE });
     } catch (error) {
       if (executionBegan) {
         await ledger.requireSessionRecovery({
@@ -117,24 +117,30 @@ export async function POST(
     if (err instanceof FrameTurnLedgerError) {
       return NextResponse.json(
         { error: err.message, code: err.code, recoveryRequired: true },
-        { status: 409 }
+        { status: 409, headers: NO_STORE }
       );
     }
     if (err instanceof FramePushRecoveryRequiredError) {
       console.error(`[/api/sessions/${sessionId}/frame/push] recovery required:`, err.cause);
       return NextResponse.json(
         { error: err.message, code: "FRAME_RECOVERY_REQUIRED", recoveryRequired: true },
-        { status: 500 }
+        { status: 500, headers: NO_STORE }
       );
     }
     if (err instanceof FrameRequestError) {
-      return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
+      return NextResponse.json(
+        { error: err.message, code: err.code },
+        {
+          status: err.status,
+          headers: NO_STORE,
+        }
+      );
     }
     if (err instanceof FramePushError) {
-      return NextResponse.json({ error: err.message }, { status: err.status });
+      return NextResponse.json({ error: err.message }, { status: err.status, headers: NO_STORE });
     }
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[/api/sessions/${sessionId}/frame/push] push failed:`, err);
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: message }, { status: 500, headers: NO_STORE });
   }
 }
