@@ -57,7 +57,8 @@
       "minimumSystemVersion": "11.0",
       "entitlements": "entitlements.plist",
       "signingIdentity": null
-    }
+    },
+    "createUpdaterArtifacts": true
   },
   "plugins": {
     "deep-link": {
@@ -66,6 +67,12 @@
           "mythxengine"
         ]
       }
+    },
+    "updater": {
+      "endpoints": [
+        "https://dl.mythxengine.com/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEVEQ0M0QzI4RjBDNTNCMjcKUldRbk84WHdLRXpNN1Y4NXRxeXVjNmhRaW1vcDI0TkRvUTdOZ3kzbTJwckdRTlV4MHVjcCtDWEgK"
     }
   }
 }
