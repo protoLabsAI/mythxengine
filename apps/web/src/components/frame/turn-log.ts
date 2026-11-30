@@ -40,7 +40,15 @@ const base = {
 };
 
 export const TurnLogBlockSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("player"), ...base, text: z.string().min(1) }).strict(),
+  z
+    .object({
+      kind: z.literal("player"),
+      ...base,
+      text: z.string().min(1),
+      /** The character who spoke the line (the frame's `playerCharacterId`), when known. */
+      actorId: z.string().optional(),
+    })
+    .strict(),
   z.object({ kind: z.literal("prose"), ...base, beatId: z.string(), text: z.string() }).strict(),
   z.object({ kind: z.literal("outcome"), ...base, resolution: FrameResolutionSchema }).strict(),
   /**
@@ -99,6 +107,25 @@ type Unkeyed<B> = B extends TurnLogBlock ? Omit<B, "key" | "turn"> : never;
 export interface ToLogBlocksOptions {
   /** The line the player submitted whose frame has not come back yet. */
   pendingPlayerLine?: string | null;
+  /** The local player's character, for the pending line's speaker. */
+  pendingPlayerActorId?: string;
+}
+
+/**
+ * The character the local player plays, from the newest frame that records
+ * it — the pending line's speaker. `undefined` when no frame does.
+ */
+export function localPlayerCharacterId(frames: readonly GameFrame[]): string | undefined {
+  for (let i = frames.length - 1; i >= 0; i--) {
+    const id = frames[i]?.playerCharacterId;
+    if (id) return id;
+  }
+  return undefined;
+}
+
+/** A player block, with `actorId` only when it is known. */
+function playerBlock(text: string, actorId: string | undefined): Unkeyed<TurnLogBlock> {
+  return actorId ? { kind: "player", text, actorId } : { kind: "player", text };
 }
 
 /** Consecutive frames sharing a `turn`, in order. */
@@ -188,8 +215,13 @@ function turnBlocks(
   const last = beats.at(-1);
   if (!last) return blocks;
 
-  const playerLine = beats.map((b) => b.playerInput?.trim()).find((t) => !!t);
-  if (playerLine) blocks.push({ kind: "player", text: playerLine });
+  const spoken = beats.find((b) => !!b.playerInput?.trim());
+  const playerLine = spoken?.playerInput?.trim();
+  if (spoken && playerLine) {
+    const actorId =
+      spoken.playerCharacterId ?? beats.find((b) => b.playerCharacterId)?.playerCharacterId;
+    blocks.push(playerBlock(playerLine, actorId));
+  }
 
   beats.forEach((beat, i) => {
     blocks.push(...beatBlocks(beat, beats, i));
@@ -257,7 +289,10 @@ export function toLogBlocks(
   const pending = opts.pendingPlayerLine?.trim();
   if (pending) {
     const lastTurn = frames.at(-1)?.turn;
-    stamp(lastTurn === undefined ? 0 : lastTurn + 1, { kind: "player", text: pending });
+    stamp(
+      lastTurn === undefined ? 0 : lastTurn + 1,
+      playerBlock(pending, opts.pendingPlayerActorId)
+    );
   }
   return out;
 }

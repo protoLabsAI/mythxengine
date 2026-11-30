@@ -55,7 +55,7 @@ import { SceneHud } from "./SceneHud";
 import { ThinkingIndicator } from "./ThinkingIndicator";
 import type { BeatDecisionChoice } from "./BeatReel";
 import { TurnLog, type TurnLogCardState, type TurnLogDecisionState } from "./TurnLog";
-import { toLogBlocks, type TurnLogBlock } from "./turn-log";
+import { localPlayerCharacterId, toLogBlocks, type TurnLogBlock } from "./turn-log";
 
 export interface FrameSurfaceProps {
   /** The live frame: the scene band, HUD and action bar show it. */
@@ -378,7 +378,11 @@ export function FrameSurface({
     [frames, hasBeats, beats, frame]
   );
   const blocks = React.useMemo(
-    () => toLogBlocks(logFrames, { pendingPlayerLine }),
+    () =>
+      toLogBlocks(logFrames, {
+        pendingPlayerLine,
+        pendingPlayerActorId: localPlayerCharacterId(logFrames),
+      }),
     [logFrames, pendingPlayerLine]
   );
   const liveKeys = useLiveKeys(blocks, instantNarration, streamingText ?? "");
@@ -537,6 +541,7 @@ export function FrameSurface({
         submitSignal={submitSignal}
         onDecide={showDecision ? undefined : onDecide}
         decision={logDecision}
+        party={party}
         choices={decisionChoices}
         cards={cards}
         className="flex-1 border-pixel border-[var(--foreground-secondary)] bg-[var(--surface)] p-3"

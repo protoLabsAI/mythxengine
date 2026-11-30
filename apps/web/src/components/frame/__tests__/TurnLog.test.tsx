@@ -736,3 +736,163 @@ describe("TurnLog combat cards (#1291 M2.3)", () => {
     expect(second.querySelector("button")).toBeNull();
   });
 });
+
+describe("speaker gutter", () => {
+  const HERO: CharacterSnapshot = {
+    id: "pc-hero",
+    name: "Marlowe Quill",
+    hp: 7,
+    maxHp: 7,
+    conditions: [],
+    isPlayer: true,
+    portraitUrl: "/portraits/marlowe.png",
+  };
+  const ALLY: CharacterSnapshot = {
+    id: "pc-ally",
+    name: "Kez Varro",
+    hp: 6,
+    maxHp: 6,
+    conditions: [],
+    isPlayer: false,
+    portraitUrl: "/portraits/kez.png",
+  };
+  const RESOLUTION = {
+    tier: "partial" as const,
+    summary: "Kez wedges the grate.",
+    testLabel: "GRIT · DC 12",
+    position: "risky" as const,
+    effect: "standard" as const,
+    roll: { natural: 9, total: 10, margin: -2 },
+    clocksTicked: [],
+  };
+
+  function allyTurn(party: CharacterSnapshot[], resolutionActor = "pc-ally"): GameFrame[] {
+    return [
+      frame({
+        id: "t1-b0",
+        turn: 1,
+        playerInput: "Hold the grate",
+        playerCharacterId: "pc-hero",
+        party,
+        beatKind: "outcome",
+        resolution: { ...RESOLUTION, actorId: resolutionActor },
+      }),
+      frame({
+        id: "t1",
+        turn: 1,
+        playerInput: "Hold the grate",
+        playerCharacterId: "pc-hero",
+        party,
+        narration: "The iron groans.",
+        awaiting: { ...BARGAIN, actorId: "pc-ally" },
+      }),
+    ];
+  }
+
+  function row(container: HTMLElement, kind: string): HTMLElement {
+    return container.querySelector<HTMLElement>(`[data-log-kind='${kind}']`)!;
+  }
+
+  it("draws the player's, and an ally's roll and decision, portrait and name", () => {
+    const { container } = render(
+      <TurnLog blocks={toLogBlocks(allyTurn([HERO, ALLY]))} party={[HERO, ALLY]} />
+    );
+
+    const player = row(container, "player");
+    expect(player.querySelector("[data-log-speaker]")).toHaveAttribute(
+      "data-log-speaker",
+      "pc-hero"
+    );
+    expect(player.querySelector("img")).toHaveAttribute("src", "/portraits/marlowe.png");
+    expect(player.querySelector("img")).toHaveAttribute("alt", "");
+    expect(within(player).getByText("Marlowe Quill")).toHaveAttribute("data-log-speaker-name");
+
+    const outcome = row(container, "outcome");
+    expect(outcome.querySelector("img")).toHaveAttribute("src", "/portraits/kez.png");
+    expect(within(outcome).getByText("Kez Varro")).toBeInTheDocument();
+
+    const decided = row(container, "decision");
+    expect(decided.querySelector("img")).toHaveAttribute("src", "/portraits/kez.png");
+    expect(within(decided).getByText("Kez Varro")).toBeInTheDocument();
+  });
+
+  it("the portrait is decorative: the name is the accessible text, with no YOU/ALLY label", () => {
+    const { container } = render(
+      <TurnLog blocks={toLogBlocks(allyTurn([HERO, ALLY]))} party={[HERO, ALLY]} />
+    );
+    for (const portrait of container.querySelectorAll("[data-log-portrait]")) {
+      expect(portrait).toHaveAttribute("aria-hidden", "true");
+    }
+    expect(screen.queryByText(/^(you|ally)$/i)).toBeNull();
+  });
+
+  it("draws the live decision's speaker too", () => {
+    const { container } = render(
+      <TurnLog
+        blocks={toLogBlocks(allyTurn([HERO, ALLY]))}
+        onDecide={vi.fn()}
+        decision={{ party: [HERO, ALLY] }}
+      />
+    );
+    const live = row(container, "decision");
+    expect(live.querySelector("[data-decision-live]")).not.toBeNull();
+    expect(live.querySelector("[data-log-speaker]")).toHaveAttribute("data-log-speaker", "pc-ally");
+  });
+
+  it("falls back to initials when the actor has no portrait", () => {
+    const bare = [
+      { ...HERO, portraitUrl: null },
+      { ...ALLY, portraitUrl: null },
+    ];
+    const { container } = render(<TurnLog blocks={toLogBlocks(allyTurn(bare))} party={bare} />);
+    const player = row(container, "player");
+    expect(player.querySelector("img")).toBeNull();
+    expect(within(player).getByText("MQ")).toBeInTheDocument();
+    expect(within(player).getByText("Marlowe Quill")).toBeInTheDocument();
+    expect(within(row(container, "outcome")).getByText("KV")).toBeInTheDocument();
+  });
+
+  it("draws a row with an unknown or missing actor bare: no gutter, no name", () => {
+    const blocks = toLogBlocks(allyTurn([HERO], "pc-stranger"));
+    const { container } = render(
+      <TurnLog
+        blocks={[{ kind: "player", turn: 0, key: "0:player:0", text: "Hi" }, ...blocks]}
+        party={[HERO]}
+      />
+    );
+    const outcome = row(container, "outcome");
+    expect(outcome.querySelector("[data-log-speaker]")).toBeNull();
+    expect(outcome.querySelector("[data-log-speaker-name]")).toBeNull();
+    // The decision's actor (pc-ally) is not in this party either.
+    const decided = container.querySelector<HTMLElement>(
+      "section[data-turn='1'] [data-log-kind='decision']"
+    )!;
+    expect(decided.querySelector("[data-log-speaker]")).toBeNull();
+    // A player block with no actorId.
+    const first = container.querySelector<HTMLElement>(
+      "section[data-turn='0'] [data-log-kind='player']"
+    )!;
+    expect(first.querySelector("[data-log-speaker]")).toBeNull();
+    expect(within(first).getByText("Hi")).toBeInTheDocument();
+  });
+
+  it("draws no portrait on prose rows", () => {
+    const { container } = render(
+      <TurnLog blocks={toLogBlocks(allyTurn([HERO, ALLY]))} party={[HERO, ALLY]} />
+    );
+    const prose = row(container, "prose");
+    expect(prose).toHaveTextContent("The iron groans.");
+    expect(prose.querySelector("[data-log-portrait]")).toBeNull();
+    expect(prose.querySelector("[data-log-speaker-name]")).toBeNull();
+  });
+
+  it("reads the party from the decision state when no party is passed", () => {
+    const { container } = render(
+      <TurnLog blocks={toLogBlocks(allyTurn([HERO, ALLY]))} decision={{ party: [HERO, ALLY] }} />
+    );
+    expect(row(container, "player").querySelector("img")).toHaveAttribute(
+      "src",
+      "/portraits/marlowe.png"
+    );
+  });
+});
