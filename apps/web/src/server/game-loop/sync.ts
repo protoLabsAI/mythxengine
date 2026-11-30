@@ -87,8 +87,12 @@ interface RawSessionState {
   gameTime?: { day?: number; hour?: number; minute?: number };
   deadlines?: RawDeadline[];
   activeClocks?: RawActiveClock[];
-  /** GM-only NPCs; their ids never reach a player snapshot (#1375). */
-  hiddenNPCs?: Array<{ id: string }>;
+  /**
+   * GM-only NPCs; their ids never reach a player snapshot (#1375). An entry
+   * can be the only record of a combatant, so it carries a name and HP for
+   * the GM snapshot (#1387).
+   */
+  hiddenNPCs?: Array<Pick<RawCharacter, "hp" | "maxHp"> & { id: string; name?: string }>;
 }
 
 /**
@@ -280,7 +284,13 @@ function buildSnapshot(sessionId: string, includeHidden: boolean): GameSnapshot 
             currentTurnId !== null && isHiddenFromCaller(currentTurnId) ? null : currentTurnId,
           combatants: (sessionCombat.turnOrder ?? []).flatMap((id: string, index: number) => {
             if (isHiddenFromCaller(id)) return [];
-            const char = state.characters?.[id] ?? state.enemies?.[id];
+            // A hidden NPC can live only in hiddenNPCs; resolve it there too
+            // so the GM snapshot shows its real name and HP (#1387). The
+            // player snapshot never reaches this line for it (filtered above).
+            const char =
+              state.characters?.[id] ??
+              state.enemies?.[id] ??
+              state.hiddenNPCs?.find((npc) => npc.id === id);
             const isEnemy = id in (state.enemies ?? {});
             const { hp, maxHp } = readHp(char);
             return [
