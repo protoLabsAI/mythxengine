@@ -52,6 +52,7 @@ export function DialogueBand({
             <button
               key={r.id}
               disabled={disabled}
+              aria-pressed={selectedId === r.id}
               onClick={(e) => {
                 e.stopPropagation();
                 onRespond?.(r.id);

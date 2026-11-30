@@ -481,6 +481,21 @@ export function FrameSurface({
       ]
     : frame.actions;
 
+  // The HUD stages its reveal / tick set pieces only for a live frame — one
+  // that lands while the surface is mounted, the same rule the log uses.
+  // The frame the surface mounts with is settled history (a load, a reload,
+  // a remount), and so is one the page lands as already read
+  // (`instantNarration`: a refresh or a rethink). Decided once per frame id,
+  // so a later prop change never restages a HUD the player already watched.
+  const hudLiveRef = React.useRef<{ frameId: string; live: boolean } | null>(null);
+  if (hudLiveRef.current?.frameId !== frame.id) {
+    hudLiveRef.current = {
+      frameId: frame.id,
+      live: hudLiveRef.current !== null && !instantNarration,
+    };
+  }
+  const animateHud = hudLiveRef.current.live;
+
   const hud = (
     <SceneHud
       // A new frame is a new HUD; art landing on the same frame is not.
@@ -493,7 +508,7 @@ export function FrameSurface({
       // Visible clocks the turn's roll ticked — hidden ticks are not in
       // frame.clocks, so they never reach the HUD.
       tickedClockIds={roll?.clocksTicked.filter((t) => !t.hidden).map((t) => t.clockId)}
-      animateReveal
+      animateReveal={animateHud}
       variant={showBand ? "overlay" : "row"}
     />
   );

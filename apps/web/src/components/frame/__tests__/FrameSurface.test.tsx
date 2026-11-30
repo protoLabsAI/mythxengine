@@ -302,7 +302,11 @@ describe("FrameSurface — the scene band", () => {
       revealedClockIds: [leak.id],
       image: { url: null, status: "pending" },
     };
-    const { container, rerender } = render(<FrameSurface frame={pending} />);
+    // The mounted frame is settled history; the pending one lands live.
+    const { container, rerender } = render(
+      <FrameSurface frame={{ ...baseFrame, id: "frame-1-test", turn: 1 }} />
+    );
+    rerender(<FrameSurface frame={pending} />);
     const hud = screen.getByTestId("scene-hud");
     const clock = screen.getByTestId("hud-clock-clock:leak");
     expect(clock.dataset.phase).toBe("slide");
@@ -319,6 +323,53 @@ describe("FrameSurface — the scene band", () => {
     // A new frame is a new HUD.
     rerender(<FrameSurface frame={{ ...pending, id: "frame-3-test", turn: 3 }} />);
     expect(screen.getByTestId("scene-hud")).not.toBe(hud);
+  });
+
+  describe("the HUD's set pieces (#1324)", () => {
+    const leak = {
+      id: "clock:leak",
+      name: "The Leak Spreads",
+      segments: 4,
+      filled: 2,
+      type: "countdown" as const,
+      paused: false,
+      playerVisible: true,
+    };
+    const revealing: GameFrame = {
+      ...baseFrame,
+      id: "frame-3-test",
+      turn: 3,
+      clocks: [leak],
+      revealedClockIds: [leak.id],
+    };
+    const ticking: GameFrame = {
+      ...baseFrame,
+      id: "frame-3-test",
+      turn: 3,
+      clocks: [leak],
+      resolution: {
+        ...resolution,
+        clocksTicked: [{ clockId: leak.id, name: leak.name, hidden: false, reachedDoom: false }],
+      },
+    };
+    const phase = () => screen.getByTestId("hud-clock-clock:leak").dataset.phase;
+
+    it("mounts a settled frame with its reveal and tick shown at once", () => {
+      render(<FrameSurface frame={revealing} />);
+      expect(phase()).toBe("settled");
+      cleanup();
+      render(<FrameSurface frame={ticking} />);
+      expect(phase()).toBe("settled");
+    });
+
+    it("lands a frame the page marks already read (instantNarration) settled", () => {
+      const { rerender } = render(<FrameSurface frame={baseFrame} instantNarration />);
+      rerender(<FrameSurface frame={revealing} instantNarration />);
+      expect(phase()).toBe("settled");
+      // Clearing the flag for the next turn does not restage this frame's HUD.
+      rerender(<FrameSurface frame={revealing} />);
+      expect(phase()).toBe("settled");
+    });
   });
 
   it("gives a later frame with the same scene URL a fresh bounded attempt", () => {
@@ -934,15 +985,20 @@ describe("FrameSurface — HUD clocks", () => {
     ],
   };
 
+  const previous: GameFrame = { ...baseFrame, id: "frame-1-test", turn: 1 };
+
   it("stages the visible clocks the turn's roll ticked, and leaks nothing of a hidden one", () => {
-    render(<FrameSurface frame={{ ...baseFrame, clocks: [leak], resolution: ticked }} />);
+    // The mounted frame is settled history; the ticking one lands live.
+    const { rerender } = render(<FrameSurface frame={previous} />);
+    rerender(<FrameSurface frame={{ ...baseFrame, clocks: [leak], resolution: ticked }} />);
     expect(screen.getByTestId("hud-clock-clock:leak").dataset.phase).not.toBe("settled");
     expect(screen.queryByText(/▓▓▓▓▓/)).toBeNull();
   });
 
   it("stages a revealed clock on the live frame", () => {
     const reveal: GameFrame = { ...baseFrame, clocks: [leak], revealedClockIds: [leak.id] };
-    render(<FrameSurface frame={reveal} />);
+    const { rerender } = render(<FrameSurface frame={previous} />);
+    rerender(<FrameSurface frame={reveal} />);
     expect(screen.getByTestId("hud-clock-clock:leak").dataset.phase).toBe("slide");
   });
 });
