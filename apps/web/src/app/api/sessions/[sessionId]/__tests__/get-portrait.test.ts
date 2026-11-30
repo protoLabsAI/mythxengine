@@ -78,7 +78,7 @@ describe("GET /api/sessions/:sessionId portraitUrl", () => {
     expect(byId.get("ally")).toBeNull();
   });
 
-  it("returns hiddenNPCs[].portraitUrl for role=gm, and null for one without", async () => {
+  it("returns hiddenNPCs[].portraitUrl to the host, and null for one without", async () => {
     const { getDb, getSessionState } = await import("@mythxengine/storage");
     const { DB_PATH } = await import("@/lib/data-paths");
     const { getSessionManager } = await import("@/lib/sqlite-tool-context");
@@ -95,9 +95,19 @@ describe("GET /api/sessions/:sessionId portraitUrl", () => {
       SESSION_ID
     );
 
+    // The GM view comes from the host's signed session cookie (#1360).
+    const tokens = await import("@/lib/session-token");
+    const token = await tokens.issueSessionToken({
+      sessionId: SESSION_ID,
+      playerId: "host-player",
+      isHost: true,
+      role: "pc",
+    });
     const route = await import("@/app/api/sessions/[sessionId]/route");
     const res = await route.GET(
-      new Request(`http://localhost/api/sessions/${SESSION_ID}?role=gm`),
+      new Request(`http://localhost/api/sessions/${SESSION_ID}`, {
+        headers: { cookie: `${tokens.SESSION_COOKIE_NAME}=${token}` },
+      }),
       { params: Promise.resolve({ sessionId: SESSION_ID }) }
     );
     expect(res.status).toBe(200);

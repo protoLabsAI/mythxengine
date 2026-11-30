@@ -488,12 +488,8 @@ export function GameStateProvider({
   const refreshState = useCallback(async () => {
     dispatch({ type: "SET_LOADING", payload: true });
     try {
-      // Include role and actorId in the request for server-side filtering
-      const params = new URLSearchParams({ role });
-      if (actorId) {
-        params.set("actorId", actorId);
-      }
-      const response = await fetch(`/api/sessions/${sessionId}?${params.toString()}`);
+      // The server derives role and actorId from the session cookie.
+      const response = await fetch(`/api/sessions/${sessionId}`);
       if (!response.ok) {
         throw new Error(`Failed to fetch session: ${response.statusText}`);
       }
@@ -509,7 +505,7 @@ export function GameStateProvider({
       dispatch({ type: "SET_ERROR", payload: message });
       console.error("[GameStateContext] Failed to refresh state:", error);
     }
-  }, [sessionId, role, actorId]);
+  }, [sessionId]);
 
   /**
    * Auto-load session data on mount if no initialSnapshot provided
