@@ -1,6 +1,6 @@
 /**
  * A new character's ability scores come from its world's rules (#1245),
- * not the default STR/AGI/WIT/CON set.
+ * not the engine's default ability set.
  */
 import {
   AbilitiesSchema,
