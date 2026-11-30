@@ -45,6 +45,7 @@ interface RawCharacter {
   stress?: { current: number; max: number };
   trauma?: Array<{ id: string; name: string; description?: string; acquiredAt?: string } | string>;
   hidden?: boolean;
+  images?: { portrait?: { url: string } };
 }
 
 interface RawPlayer {
@@ -232,6 +233,7 @@ function buildSnapshot(sessionId: string, includeHidden: boolean): GameSnapshot 
         maxHp,
         conditions: (char.conditions ?? []).map((c) => (typeof c === "string" ? c : c.name)),
         isPlayer: Object.values(state.players ?? {}).some((p) => p.characterId === char.id),
+        portraitUrl: char.images?.portrait?.url ?? null,
         ...(stress ? { stress } : {}),
         ...(trauma ? { trauma } : {}),
       };

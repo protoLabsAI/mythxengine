@@ -521,6 +521,12 @@ export const GameFrameSchema = z
      */
     playerInput: z.string().optional(),
     /**
+     * The id of the character whose intent `playerInput` is — the party
+     * member the turn log credits the line to. Stamped wherever the turn
+     * executor stamps `playerInput`; absent on state-only projections.
+     */
+    playerCharacterId: z.string().optional(),
+    /**
      * The narrative act this beat was committed in. Stamped by the turn
      * executor on every frame it commits, so frame memory can page beats
      * without ever folding two acts into one story page. Absent on

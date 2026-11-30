@@ -31,6 +31,7 @@ const hero: CharacterSnapshot = {
   maxHp: 7,
   conditions: [],
   isPlayer: true,
+  portraitUrl: null,
   stress: { current: 2, max: 9 },
 };
 

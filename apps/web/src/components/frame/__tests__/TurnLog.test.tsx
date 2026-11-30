@@ -180,6 +180,7 @@ const ACTOR: CharacterSnapshot = {
   maxHp: 7,
   conditions: [],
   isPlayer: true,
+  portraitUrl: null,
   stress: { current: 3, max: 9 },
 };
 const DECISION_STATE: TurnLogDecisionState = { party: [ACTOR] };

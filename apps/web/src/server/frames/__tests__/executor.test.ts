@@ -5,6 +5,7 @@ import {
   createEmptyPsychology,
   createEmptySession,
   PendingTurnSchema,
+  type GameFrame,
   type SessionState,
 } from "@mythxengine/types";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
@@ -213,6 +214,35 @@ afterAll(() => {
 
 function stored(): SessionState {
   return JSON.parse(getSessionState(getDb(fixture.dbPath), sessionId)!) as SessionState;
+}
+
+/** An AI ally listed first, then the human player who plays `hero`. */
+async function seedPlayers(): Promise<void> {
+  const at = new Date(0).toISOString();
+  await createSqliteToolContext().sessions.mutate(sessionId, (current) => {
+    current.players = {
+      "ai-1": {
+        id: "ai-1",
+        name: "Ally",
+        role: "pc",
+        controlType: "ai",
+        characterId: "ally",
+        status: "active",
+        joinedAt: at,
+        lastActiveAt: at,
+      },
+      "player-1": {
+        id: "player-1",
+        name: "Player",
+        role: "pc",
+        controlType: "human",
+        characterId: "hero",
+        status: "active",
+        joinedAt: at,
+        lastActiveAt: at,
+      },
+    };
+  });
 }
 
 function finished() {
@@ -1150,6 +1180,25 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
     expect(frame.beatKind).toBe("narration");
     expect(frame.resolution).toBeUndefined();
     expect(stored().worldState).toMatchObject({ turnBeats: { [frame.turn]: [frame] } });
+  });
+
+  it("stamps the human player's character on the committed frame", async () => {
+    await seedPlayers();
+    scriptedModel([{}, { text: "The corridor is quiet." }]);
+    const { frame } = await runFrameTurn(sessionId, { text: "Listen" });
+
+    expect(frame).toMatchObject({ playerInput: "Listen", playerCharacterId: "hero" });
+    expect((stored().worldState.frameHistory as GameFrame[]).at(-1)?.playerCharacterId).toBe(
+      "hero"
+    );
+  });
+
+  it("leaves playerCharacterId off when no human player plays a character", async () => {
+    scriptedModel([{}, { text: "The corridor is quiet." }]);
+    const { frame } = await runFrameTurn(sessionId, { text: "Listen" });
+
+    expect(frame.playerInput).toBe("Listen");
+    expect(frame).not.toHaveProperty("playerCharacterId");
   });
 
   it("keeps turnBeats to exactly the turns still in frameHistory", async () => {
