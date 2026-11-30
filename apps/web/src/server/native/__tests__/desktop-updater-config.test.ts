@@ -42,3 +42,30 @@ describe("desktop Tauri updater wiring (#1347)", () => {
       );
   });
 });
+
+// The local unsigned build paths must not sign updater archives: with
+// createUpdaterArtifacts on, `tauri build` fails without
+// TAURI_SIGNING_PRIVATE_KEY. CI keeps the tauri.conf.json value (above).
+const configOverride = (command: string): unknown => {
+  const match = /\btauri build\b.*--config '([^']+)'/.exec(command);
+  expect(match, `no --config override in: ${command}`).not.toBeNull();
+  return JSON.parse(match![1]) as unknown;
+};
+
+describe("local desktop builds skip updater artifacts (#1356 follow-up)", () => {
+  it("scripts/build-desktop-local.sh overrides createUpdaterArtifacts to false", () => {
+    const script = readFileSync("../../scripts/build-desktop-local.sh", "utf8");
+    const builds = script.split("\n").filter((line) => /^\s*npx tauri build\b/.test(line));
+    expect(builds).toHaveLength(1);
+    expect(configOverride(builds[0])).toEqual({ bundle: { createUpdaterArtifacts: false } });
+  });
+
+  it("apps/desktop build:desktop overrides createUpdaterArtifacts to false", () => {
+    const pkg = JSON.parse(readFileSync("../desktop/package.json", "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    expect(configOverride(pkg.scripts["build:desktop"])).toEqual({
+      bundle: { createUpdaterArtifacts: false },
+    });
+  });
+});
