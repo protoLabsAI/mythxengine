@@ -228,7 +228,10 @@ function ClocksPlate({
 
 function StripMember({ m }: { m: CharacterSnapshot }) {
   return (
-    <div data-member={m.id} className="flex min-w-0 flex-1 items-center gap-2">
+    // A bounded 12rem (w-48), not flex-1: a solo character would otherwise
+    // stretch its plate and HP bar across the whole scene art. min-w-0 still
+    // lets four members shrink to fit a narrow band.
+    <div data-member={m.id} className="flex w-48 min-w-0 items-center gap-2">
       <InitialsAvatar name={m.name} size={22} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="truncate">{m.name}</span>
@@ -272,7 +275,10 @@ function PartyStrip({ party, inline = false }: { party: CharacterSnapshot[]; inl
   return (
     <div
       data-hud="party"
-      className={`${PLATE} flex items-center gap-3 px-2 py-1 ${inline ? "min-w-0 flex-1" : ""}`}
+      // Sized to its members, never stretched: in the row it sits beside the
+      // location plate (the clocks plate keeps ml-auto), and over the art
+      // self-start stops the column's stretch from spanning the band.
+      className={`${PLATE} flex min-w-0 max-w-full items-center gap-3 px-2 py-1 ${inline ? "" : "self-start"}`}
     >
       {shown.map((m) => (
         <StripMember key={m.id} m={m} />
