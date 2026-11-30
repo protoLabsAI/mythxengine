@@ -565,7 +565,7 @@ export function TurnLog({
     () => ({ onDecide, state: decision, settled }),
     [onDecide, decision, settled]
   );
-  const streaming = streamingText !== undefined && streamingText.length > 0;
+  const streaming = (streamingText ?? "").trim().length > 0;
   // The stream belongs to the latest turn; with no turn yet it opens one.
   const rendered = groups.length > 0 || !streaming ? groups : [{ turn: 0, blocks: [] }];
   const newestTurn = rendered.at(-1)?.turn;

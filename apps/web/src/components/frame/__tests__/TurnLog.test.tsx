@@ -109,6 +109,11 @@ describe("TurnLog", () => {
     expect(groups(container).at(-1)?.contains(streaming)).toBe(true);
   });
 
+  it("whitespace-only streaming text draws no streaming row", () => {
+    const { container } = render(<TurnLog blocks={BLOCKS} streamingText={"  \n "} />);
+    expect(container.querySelector('[data-log-kind="streaming"]')).toBeNull();
+  });
+
   it("a streaming delta does not re-render a settled row", () => {
     const prose = TURN_LOG_RENDERERS.prose;
     const spy = vi.spyOn(TURN_LOG_RENDERERS, "prose").mockImplementation((p) => prose(p));
