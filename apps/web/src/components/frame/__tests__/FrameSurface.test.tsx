@@ -12,6 +12,7 @@
  * - Kept from the old surface: whitespace-only streams stay out, the
  *   thinking pips, the standing Flashback chip, decisions docking in the
  *   action bar, read-only frames.
+ * - The open decision answers in the log through `onDecide` (#1291 M2.1b).
  */
 import React from "react";
 import { render, screen, cleanup, act, fireEvent, within } from "@testing-library/react";
@@ -578,6 +579,45 @@ describe("FrameSurface — decisions and locks", () => {
 
     // Undocked (answered, or not offered here): the log draws the line.
     rerender(<FrameSurface frame={open} />);
+    expect(container.querySelector("[data-decision-line]")).not.toBeNull();
+  });
+
+  it("answers the open decision in the log through onDecide, with the input held disabled", () => {
+    const push: FrameAwaiting = {
+      kind: "push",
+      decisionId: "d-push",
+      actorId: "pc",
+      bonusDice: 1,
+      stressCost: 2,
+      bestReachableTier: "success",
+      bestReachOdds: 0.5,
+      traumaCertain: false,
+    };
+    const open: GameFrame = { ...withStress(baseFrame), awaiting: push };
+    const onDecide = vi.fn();
+    const { container, rerender } = render(
+      <FrameSurface
+        frame={open}
+        controlsDisabled
+        onDecide={onDecide}
+        decisionState={{ error: "THE DECISION COULD NOT BE SENT — TRY AGAIN" }}
+      />
+    );
+    const live = container.querySelector("[data-decision-live]") as HTMLElement | null;
+    expect(live).not.toBeNull();
+    expect(live?.closest('[role="log"]')).not.toBeNull();
+    expect(container.querySelector("[data-action-bar] [data-decision]")).toBeNull();
+    expect((screen.getByPlaceholderText("what do you do?") as HTMLInputElement).disabled).toBe(
+      true
+    );
+    expect(within(live!).getByRole("alert").textContent).toContain("COULD NOT BE SENT");
+
+    fireEvent.click(within(live!).getByRole("button", { name: /Accept/ }));
+    expect(onDecide).toHaveBeenCalledWith("d-push", "decline");
+
+    // Withheld (recovering): the row reads as its settled line, with the answer given.
+    rerender(<FrameSurface frame={open} decisionChoices={{ "d-push": "decline" }} />);
+    expect(container.querySelector("[data-decision-live]")).toBeNull();
     expect(container.querySelector("[data-decision-line]")).not.toBeNull();
   });
 
