@@ -709,6 +709,70 @@ it("an unknown turn outcome under a hold shows the Try again line; it clears the
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 
+it("Try again never re-sends a turn once the current state has moved past its expected turn", async () => {
+  // The held turn's effects landed: the live frame is turn 3, past the
+  // pending turn's expectedTurn 2. Re-sending would apply it twice.
+  const pending = {
+    requestId: "landed-request",
+    text: "Take the idol",
+    draft: "Take the idol",
+    expectedTurn: 2,
+    opening: false,
+  };
+  window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
+  let held = true;
+  let recoveryPosts = 0;
+  const turnPosts: Record<string, unknown>[] = [];
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) {
+      if (init.method === "POST") {
+        recoveryPosts++;
+        held = false;
+        return Promise.resolve(response({ recoveryRequired: false, resolved: true }));
+      }
+      return Promise.resolve(
+        response(
+          held
+            ? {
+                recoveryRequired: true,
+                recoveryId: "landed-request",
+                operationType: "turn",
+                effectsMayHaveCommitted: true,
+              }
+            : { recoveryRequired: false }
+        )
+      );
+    }
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(2), frame(3)] }));
+    if (url.endsWith("/frame/turn") && init.method === "POST") {
+      turnPosts.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return Promise.resolve(response({ frame: frame(4) }));
+    }
+    if (url.includes("/frame/turn/")) {
+      return Promise.resolve(
+        response({
+          requestId: pending.requestId,
+          status: "recovery_required",
+          outcome: "unknown",
+          expectedTurn: 2,
+          effectsMayHaveCommitted: true,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        })
+      );
+    }
+    return Promise.resolve(response({ frame: frame(3) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull());
+  expect(recoveryPosts).toBe(1);
+  await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
+  expect(turnPosts).toHaveLength(0);
+  expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).toBeNull();
+});
+
 it("unblocks another tab after a reviewed turn reconciles and authoritative refresh succeeds", async () => {
   const pending = {
     requestId: "reviewed-in-other-tab",

@@ -1475,7 +1475,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   // state; settle a pending turn whose outcome is unknown (it may have landed
   // after all); clear any recovery hold against what was just read (a failed
   // opening turn has no frame to name: `frameId: null`, turn 0); then queue
-  // the failed turn — or the opening turn — to send again, draft restored.
+  // the failed turn — or the opening turn — to send again, draft restored,
+  // but only while the re-read state is still at the failed turn's
+  // `expectedTurn` (a moved turn means it may have committed).
   const tryAgain = React.useCallback(async () => {
     const lifetime = lifetimeRef.current;
     if (!lifetime || lifetime.signal.aborted || retryingRef.current || requestRef.current) return;
@@ -1526,7 +1528,13 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       requestIdRef.current = null;
       setRecovery(null);
       const live = reviewRef.current?.frame;
-      if (failed?.opening || (!failed && live && isOpeningFrame(live))) {
+      if (failed && (!live || live.turn !== failed.expectedTurn)) {
+        // The state moved past the failed turn's expected turn: it (or
+        // another turn) committed after all. Sending it again would apply
+        // the action twice under the new turn, so nothing is re-sent — the
+        // page shows the current state and the draft stays the player's.
+        setFocusDraft(true);
+      } else if (failed?.opening || (!failed && live && isOpeningFrame(live))) {
         setQueuedRetry({ opening: true });
       } else if (failed) {
         if (!draftRef.current) updateDraft(failed.draft);

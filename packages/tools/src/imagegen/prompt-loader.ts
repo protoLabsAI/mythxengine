@@ -6,12 +6,38 @@
  * medium/style → subject type → subject → composition → mood → quality.
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const TEMPLATES_DIR = resolve(__dirname, "templates");
+
+/**
+ * Where the image prompt templates live, in order:
+ *
+ * 1. `MYTHX_IMAGEGEN_TEMPLATES_DIR` env var — explicit override. Packaged
+ *    hosts must set it: when this module is bundled (e.g. webpack's Next
+ *    standalone server in the desktop app), `import.meta.url` — and so
+ *    `__dirname` — is baked in as the BUILD machine's path, so the fallback
+ *    only resolves while the build tree still exists. The desktop launcher
+ *    passes `<server_root>/packages/tools/dist/templates` (#1350).
+ * 2. `<__dirname>/templates` — tsup copies `src/imagegen/templates/` to
+ *    `dist/templates/`, and dev runs from `src/imagegen/`.
+ *
+ * Resolved per load (not at import) so the env var is read when it is used.
+ */
+function resolveTemplatesDir(): string {
+  const override = process.env.MYTHX_IMAGEGEN_TEMPLATES_DIR;
+  if (override) {
+    // Trusted, not fixed up — but a typo'd path would otherwise surface only
+    // as an ENOENT per image, so say what we looked at (mirrors skills.ts).
+    if (!existsSync(override)) {
+      console.warn(`[imagegen] MYTHX_IMAGEGEN_TEMPLATES_DIR is set but no directory at ${override}`);
+    }
+    return override;
+  }
+  return resolve(__dirname, "templates");
+}
 
 export type ImageType = "portrait" | "scene" | "item";
 
@@ -20,10 +46,12 @@ export type ImageType = "portrait" | "scene" | "item";
 const templateCache = new Map<string, string>();
 
 function loadTemplate(filename: string): string {
-  if (templateCache.has(filename)) return templateCache.get(filename)!;
+  const path = resolve(resolveTemplatesDir(), filename);
+  const cached = templateCache.get(path);
+  if (cached !== undefined) return cached;
 
-  const content = readFileSync(resolve(TEMPLATES_DIR, filename), "utf-8").trim();
-  templateCache.set(filename, content);
+  const content = readFileSync(path, "utf-8").trim();
+  templateCache.set(path, content);
   return content;
 }
 
