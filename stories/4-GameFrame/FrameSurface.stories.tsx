@@ -5,8 +5,8 @@
  *
  *   - the scene band — 40% of the height, max 360px, art cover-cropped from
  *     the centre — always holds its space; pending and failed art show the
- *     same quiet placeholder (it pulses only while pending);
- *   - with no art configured, the band collapses to a ~40px plate row;
+ *     same quiet placeholder (it pulses only while pending) — and so does a
+ *     session with no image provider at all: the band never collapses;
  *   - SceneHud is the only thing on the art (KJ: "keep the HUD minimal and
  *     clean") — no turn counter, no paging arrows;
  *   - TurnLog below, fed by `toLogBlocks(frames, { pendingPlayerLine })`;
@@ -82,7 +82,7 @@ function Harness({
   beats,
   streamingText,
   pendingPlayerLine,
-  artConfigured,
+  noArt,
   decision,
 }: {
   frame: GameFrame;
@@ -91,14 +91,20 @@ function Harness({
   beats?: GameFrame[];
   streamingText?: string;
   pendingPlayerLine?: string;
-  artConfigured?: boolean;
+  /** No frame in the session ever carried art (no image provider configured). */
+  noArt?: boolean;
   decision?: React.ReactNode;
 }) {
   const [targetEnemyId, setTargetEnemyId] = React.useState<string | null>(null);
   const [selectedChoiceId, setSelectedChoiceId] = React.useState<string | null>(null);
   const frames = React.useMemo(
-    () => [...historyFor(frame), ...(beats && beats.length > 0 ? beats : [frame])],
-    [frame, beats]
+    () => [
+      ...historyFor(frame).map((f) =>
+        noArt ? { ...f, image: { url: null, status: "none" as const } } : f
+      ),
+      ...(beats && beats.length > 0 ? beats : [frame]),
+    ],
+    [frame, beats, noArt]
   );
 
   return (
@@ -107,7 +113,6 @@ function Harness({
         frame={frame}
         frames={frames}
         beats={beats}
-        artConfigured={artConfigured}
         targetEnemyId={targetEnemyId}
         selectedChoiceId={selectedChoiceId}
         onTargetEnemy={setTargetEnemyId}
@@ -196,7 +201,7 @@ export const ImagePending: Story = {
 
 export const ImageFailed: Story = {
   name: "Image failed (still placeholder, never an error)",
-  args: { frame: FAILED_ART_FRAME, artConfigured: true },
+  args: { frame: FAILED_ART_FRAME },
   play: async ({ canvasElement }) => {
     const placeholder = canvasElement.querySelector('[data-art="failed"]') as HTMLElement;
     await expect(placeholder).not.toBeNull();
@@ -206,23 +211,26 @@ export const ImageFailed: Story = {
 };
 
 export const NoArtConfigured: Story = {
-  name: "No art configured (the band collapses to a plate row)",
-  args: { frame: FAILED_ART_FRAME, artConfigured: false },
+  name: "No art configured (the band holds its space with the placeholder)",
+  args: { frame: FAILED_ART_FRAME, noArt: true },
   parameters: {
     docs: {
       description: {
         story:
-          "With no image generation configured there is nothing to wait for: the scene band " +
-          "shrinks to one ~40px row of the same HUD plates — location and time, the party " +
-          "strip, running clocks — and the log takes the height.",
+          "With no image generation configured, no frame ever carries art — the scene band " +
+          "still keeps its full height (40%, max 360px) and shows the still placeholder, " +
+          "with the SceneHud on it as usual. It never collapses to a plate row.",
       },
     },
   },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-band="scene"]')).toBeNull();
-    const row = canvasElement.querySelector('[data-band="plates"]') as HTMLElement;
-    await expect(row).not.toBeNull();
-    await expect(row.getBoundingClientRect().height).toBeLessThanOrEqual(40);
+    await expectSceneOverChat(canvasElement);
+    const band = canvasElement.querySelector('[data-band="scene"]') as HTMLElement;
+    await expect(band.getBoundingClientRect().height).toBeGreaterThan(40);
+    const placeholder = band.querySelector('[data-art="failed"]') as HTMLElement;
+    await expect(placeholder).not.toBeNull();
+    await expect(placeholder.dataset.pulse).toBe("false");
+    await expect(canvasElement.querySelector('[data-band="plates"]')).toBeNull();
   },
 };
 

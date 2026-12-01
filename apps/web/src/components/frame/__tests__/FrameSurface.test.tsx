@@ -2,11 +2,11 @@
 /**
  * FrameSurface — the scene band over the turn log (#1291 M1.3).
  *
- * - Layout: SceneHud on the scene band (or the plate row with no art
- *   configured), TurnLog below, the action bar at the bottom; no
- *   Party/World column, no docked roll strip, no turn paging.
- * - The band always holds its space: pending and failed art show the quiet
- *   placeholder, never an error.
+ * - Layout: SceneHud on the scene band, TurnLog below, the action bar at
+ *   the bottom; no Party/World column, no docked roll strip, no turn paging.
+ * - The band always holds its space: pending, failed and absent art (no
+ *   image provider at all) show the quiet placeholder, never an error and
+ *   never a collapsed plate row.
  * - The log is `toLogBlocks(frames, { pendingPlayerLine })`, with effects
  *   only on blocks that land while the surface is mounted.
  * - Kept from the old surface: whitespace-only streams stay out, the
@@ -224,34 +224,30 @@ describe("FrameSurface — the scene band", () => {
     expect(plateRow(container)).toBeNull();
   });
 
-  it("keeps the band when the page says art is configured, even with no art yet", () => {
-    const { container } = render(<FrameSurface frame={baseFrame} artConfigured />);
-    expect(sceneBand(container)).not.toBeNull();
-    expect(container.querySelector('[data-art="failed"]')).not.toBeNull();
-  });
-
-  it("collapses to the slim plate row in a world with no art configured", () => {
-    const { container } = render(
-      <FrameSurface frame={{ ...withStress(baseFrame), time: withArt.time }} />
-    );
-    expect(sceneBand(container)).toBeNull();
-    const row = plateRow(container)!;
-    expect(row.className).toContain("h-10");
-    expect(row.dataset.testid).toBe("scene-hud");
-    // The same plates, laid out in the row: location, time, party.
-    expect(within(row).getByText("Port Miriam")).toBeDefined();
-    expect(within(row).getByText("Day 3, 22:30")).toBeDefined();
-    expect(within(row).getByText("Marlowe")).toBeDefined();
+  it("holds the full band with the still placeholder and the HUD when no art exists anywhere (no image provider)", () => {
+    // KJ playtest: with no image provider configured every frame ships
+    // `none` and nothing in history ever carried art — the scene section
+    // must still be there, never collapsed to a plate row.
+    stubReducedMotion(true);
+    const noArt: GameFrame = { ...withStress(baseFrame), time: withArt.time };
+    const { container } = render(<FrameSurface frame={noArt} frames={[noArt]} />);
+    const band = sceneBand(container)!;
+    expect(band).not.toBeNull();
+    expect(band.className).toContain("h-[40%]");
+    expect(band.className).toContain("max-h-[360px]");
+    const placeholder = band.querySelector('[data-art="failed"]') as HTMLElement;
+    expect(placeholder).not.toBeNull();
+    expect(placeholder.dataset.pulse).toBe("false");
+    expect(placeholder.className).not.toContain("animate-pulse");
     expect(screen.queryByText(/conjuring/)).toBeNull();
     expect(screen.queryByRole("img")).toBeNull();
-  });
-
-  it("artConfigured={false} collapses the band even after earlier art", () => {
-    const { container } = render(
-      <FrameSurface frame={baseFrame} frames={[withArt, baseFrame]} artConfigured={false} />
-    );
-    expect(sceneBand(container)).toBeNull();
-    expect(plateRow(container)).not.toBeNull();
+    // The SceneHud sits on the band as usual: location, time, party.
+    const hud = within(band).getByTestId("scene-hud");
+    expect(within(hud).getByText("Port Miriam")).toBeDefined();
+    expect(within(hud).getByText("Day 3, 22:30")).toBeDefined();
+    expect(within(hud).getByText("Marlowe")).toBeDefined();
+    expect(plateRow(container)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("retries a broken image once, then settles to the quiet placeholder — never an error", () => {
