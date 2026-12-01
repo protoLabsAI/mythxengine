@@ -412,7 +412,7 @@ describe("fatal handling", () => {
 // ─── r5: request bodies — opening prompt and expectedTurn chaining ───
 
 describe("request bodies", () => {
-  it("sends the opening prompt at expectedTurn 0, then chains the returned frame.turn", async () => {
+  it("sends the opening turn at expectedTurn 0, then chains the returned frame.turn", async () => {
     const { transport, posts } = frameServer({
       frames: [frameFixture(0, "")],
       onPost: (_post, n) => jsonResponse(200, { frame: frameFixture(n, `beat ${n}`) }),
@@ -421,7 +421,8 @@ describe("request bodies", () => {
     const result = await runTurns(transport, loopOptions(3, ["alpha", "beta"]));
 
     expect(posts).toHaveLength(3);
-    expect(posts[0]).toMatchObject({ text: OPENING_PROMPT, expectedTurn: 0 });
+    expect(posts[0]).toMatchObject({ opening: true, expectedTurn: 0 });
+    expect(posts[0]).not.toHaveProperty("text");
     expect(posts[1]).toMatchObject({ text: "alpha", expectedTurn: 1 });
     expect(posts[2]).toMatchObject({ text: "beta", expectedTurn: 2 });
     expect(new Set(posts.map((p) => p.requestId)).size).toBe(3);

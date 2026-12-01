@@ -117,9 +117,37 @@ const FRAME_HISTORY_CAP = 100;
 /** Minimum gap between FRAME_NARRATION_DELTA publishes (≤10 events/sec). */
 const DELTA_FLUSH_INTERVAL_MS = 100;
 
-export interface FrameTurnInput {
-  /** Player intent — free text, or a suggested-action label. */
-  text: string;
+/**
+ * What a turn runs on: the player's intent, or the session's opening turn.
+ * The opening turn is server-driven — the GM frames the first scene
+ * unprompted — so it carries no player line: the model reads
+ * OPENING_TURN_PROMPT, and the committed frame has no `playerInput` or
+ * `playerCharacterId` (the turn log draws no player row for it).
+ */
+export type FrameTurnInput =
+  | {
+      /** Player intent — free text, or a suggested-action label. */
+      text: string;
+      opening?: never;
+    }
+  | { opening: true; text?: never };
+
+/** The user message the GM reads on the opening turn. Never shown to the player. */
+export const OPENING_TURN_PROMPT =
+  "Begin the session. Frame the opening scene: where the party is, what is happening around them, and end on a concrete hook they can act on.";
+
+/**
+ * Whether a stored beat belongs to the opening turn: turn 1 committed
+ * without a player line. A turn-1 frame played from player text keeps it.
+ */
+function isOpeningBeat(beat: Pick<GameFrame, "turn" | "playerInput">): boolean {
+  return beat.turn === 1 && beat.playerInput === undefined;
+}
+
+/** The user message a stored frame replays as in conversation memory. */
+function replayInputOf(past: GameFrame): string {
+  if (past.playerInput !== undefined) return past.playerInput;
+  return isOpeningBeat(past) ? OPENING_TURN_PROMPT : "(the player acts)";
 }
 
 export interface FrameTurnOptions {
@@ -1042,7 +1070,7 @@ function frameMemoryMessages(worldState: Record<string, unknown>): HostGMTurnMes
   const messages: HostGMTurnMessage[] = [];
   for (const past of priorFrames) {
     if (!past.narration) continue;
-    messages.push({ role: "user", content: past.playerInput ?? "(the player acts)" });
+    messages.push({ role: "user", content: replayInputOf(past) });
     // The resolution summary rides along so the GM remembers the
     // mechanical beat (including post-narration pushes, which upgrade
     // the tier after the turn already resolved).
@@ -1222,8 +1250,11 @@ async function executeFrameTurn(
     framingContext,
   });
 
+  // The opening turn has no player line: the GM reads the opening prompt.
+  const isOpening = input.opening === true;
+  const userText = isOpening ? OPENING_TURN_PROMPT : input.text;
   const messages = frameMemoryMessages(worldState);
-  messages.push({ role: "user", content: input.text });
+  messages.push({ role: "user", content: userText });
   if (continuation) {
     // The paused RESOLVE transcript is gone (host-turn.ts): restate what
     // ran, the roll included, and have RESOLVE apply the roll's
@@ -1455,8 +1486,8 @@ async function executeFrameTurn(
     // list shows them instead of `Input: undefined`. The input lands at
     // open so a turn that dies mid-flight still shows what the player
     // asked; the output waits for the committed narration below.
-    setSpanIO(turnSpan.span, { input: input.text });
-    setTraceIO(turnSpan.span, { input: input.text });
+    setSpanIO(turnSpan.span, { input: userText });
+    setTraceIO(turnSpan.span, { input: userText });
 
     // This is the only active turn transport. The fixed API adapter preserves
     // current behavior while exposing the host-owned port that #666 can later
@@ -1575,12 +1606,15 @@ async function executeFrameTurn(
 
     frame.narration = narration || "The moment passes in silence.";
     // Stored alongside the frame so frameHistory replays as real
-    // user/assistant conversation memory on later turns.
-    frame.playerInput = input.text;
-    // A continuation credits the line to whoever the stakes beat named.
-    const playerCharacterId =
-      continuation?.stakesBeat.playerCharacterId ?? humanPlayerCharacterIdOf(session);
-    if (playerCharacterId !== undefined) frame.playerCharacterId = playerCharacterId;
+    // user/assistant conversation memory on later turns. The opening turn
+    // has no player line: it replays as OPENING_TURN_PROMPT instead.
+    if (!isOpening) {
+      frame.playerInput = userText;
+      // A continuation credits the line to whoever the stakes beat named.
+      const playerCharacterId =
+        continuation?.stakesBeat.playerCharacterId ?? humanPlayerCharacterIdOf(session);
+      if (playerCharacterId !== undefined) frame.playerCharacterId = playerCharacterId;
+    }
     if (actNumber !== undefined) frame.actNumber = actNumber;
     applyActions(frame, frameResults, fitd);
 
@@ -1637,7 +1671,7 @@ async function executeFrameTurn(
       const awaiting = buildStakesAwaiting(
         held,
         rollActorOf(held.toolName, held.input, frame.party),
-        input.text
+        isOpening ? "The opening scene" : userText
       );
       frame.narration = "";
       const stakesBeat: GameFrame = {
@@ -1998,7 +2032,9 @@ export async function resumePendingTurn(
   });
 
   const firstBeat = paused.beats[0];
-  const playerInput = firstBeat.playerInput ?? "(the player acts)";
+  // A paused opening turn has no player line; it resumes on the opening prompt.
+  const isOpening = isOpeningBeat(firstBeat);
+  const playerInput = replayInputOf(firstBeat);
   // The turn began before the pause: what it revealed then rides on the
   // paused beats, and what was still hidden now may yet be revealed by the
   // resumed BOOKKEEP.
@@ -2089,9 +2125,11 @@ export async function resumePendingTurn(
     const lastResolution = paused.beats.at(-1)?.resolution;
     if (lastResolution) frame.resolution = lastResolution;
     frame.narration = narration || "The moment passes in silence.";
-    frame.playerInput = playerInput;
-    const playerCharacterId = firstBeat.playerCharacterId ?? humanPlayerCharacterIdOf(session);
-    if (playerCharacterId !== undefined) frame.playerCharacterId = playerCharacterId;
+    if (!isOpening) {
+      frame.playerInput = playerInput;
+      const playerCharacterId = firstBeat.playerCharacterId ?? humanPlayerCharacterIdOf(session);
+      if (playerCharacterId !== undefined) frame.playerCharacterId = playerCharacterId;
+    }
     if (firstBeat.actNumber !== undefined) frame.actNumber = firstBeat.actNumber;
     applyActions(frame, frameResults, fitd);
     // Turn-1 opening art, as an unpaused turn 1 hangs it (runFrameTurn).
@@ -2216,10 +2254,13 @@ export async function continuePendingTurn(
     throw new Error(`Turn ${paused.turn} held ${paused.held.toolName}, not ${roll.toolName}`);
   }
   const stakesBeat = paused.beats[0];
-  const playerInput = stakesBeat.playerInput ?? paused.awaiting.attempt;
+  // A paused opening turn continues as the opening turn: no player line.
+  const input: FrameTurnInput = isOpeningBeat(stakesBeat)
+    ? { opening: true }
+    : { text: stakesBeat.playerInput ?? paused.awaiting.attempt };
   return executeFrameTurn(
     session.metadata.id,
-    { text: playerInput },
+    input,
     {
       ...options,
       pauseForDecisions: options.pauseForDecisions ?? true,
