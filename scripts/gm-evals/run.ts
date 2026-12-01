@@ -487,7 +487,9 @@ export async function playRun(ctx: RunContext, evalCase: GmEvalCase): Promise<Ru
       actionId = evalCase.actionId;
     } else if (evalCase.actionId !== undefined) {
       const frame = await getFrame(ctx.t, loop);
-      const staked = frame.actions.find((a) => !a.disabled && a.stakes?.position !== undefined);
+      // A chip that will be rolled carries stakes: always with a position in
+      // a world that uses position and effect, just its test line elsewhere.
+      const staked = frame.actions.find((a) => !a.disabled && a.stakes !== undefined);
       if (staked === undefined) {
         // The GM offered no staked chip to click — the case's premise failed.
         throw new RunError(

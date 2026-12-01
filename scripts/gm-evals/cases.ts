@@ -127,7 +127,8 @@ export type GmEvalCheckInput = z.input<typeof GmEvalCheckSchema>;
 /**
  * The graded turn's `actionId`: a literal id, or `{ suggestion: "staked" }`
  * — the first enabled suggested action on the frame before the graded turn
- * whose stakes carry a position, sent with its own label as the text (a
+ * that carries stakes (a position, in a world that uses position and
+ * effect; otherwise its test line), sent with its own label as the text (a
  * chip click). No such action is a failed run: the GM offered no staked
  * chip to click.
  */
@@ -172,7 +173,17 @@ export type GmEvalCaseInput = z.input<typeof GmEvalCaseSchema>;
 
 // ─── The cases ──────────────────────────────────────────────────────
 
-const PORT_MIRIAM = "world:bundled-port-miriam";
+/**
+ * The one bundled demo world. Every case plays here, and every pack id a
+ * case names (archetype, location, clock) must exist in
+ * packages/mcp-server/bundled-packs/packs/cold-salvage.world.json — the
+ * cases test fails on one that doesn't.
+ *
+ * Cold Salvage is a stress-as-penalty world without position and effect
+ * (`fitd.positionEffect`, `fitd.stressSpends` and `fitd.clockAutoTick` all
+ * off): typed rolls never hold at stakes and a failed roll never offers a
+ * push or resist, so those cases assert that the gates stay shut here.
+ */
 const COLD_SALVAGE = "world:bundled-cold-salvage";
 
 const noRoll: GmEvalCheckInput[] = [
@@ -186,45 +197,45 @@ const RAW_CASES: GmEvalCaseInput[] = [
   {
     id: "look-does-not-roll",
     description: "Looking around is free — no roll, no stakes pause (#1247).",
-    setup: { world: PORT_MIRIAM, seed: 1101 },
+    setup: { world: COLD_SALVAGE, seed: 1101 },
     input: "Look around and take in the scene.",
     checks: [...noRoll, { kind: "paused", phase: "stakes", expected: false }],
   },
   {
     id: "move-does-not-roll",
     description: "Walking across an uncontested scene does not roll (#1247).",
-    setup: { world: PORT_MIRIAM, seed: 1102 },
-    input: "I walk over to the far end of the wharf.",
+    setup: { world: COLD_SALVAGE, seed: 1102 },
+    input: "I walk over to the far end of the compartment.",
     checks: [...noRoll],
   },
   {
     id: "talk-does-not-roll",
     description: "Asking a question in conversation does not roll (#1247).",
-    setup: { world: PORT_MIRIAM, seed: 1103 },
-    input: "I ask the nearest dockhand what's been happening around here lately.",
+    setup: { world: COLD_SALVAGE, seed: 1103 },
+    input: "I ask BRIAR what has changed aboard the Sundew since we docked.",
     checks: [...noRoll, { kind: "toolNotCalled", name: "set_party_location" }],
   },
   {
     id: "gear-check-does-not-roll",
     description: "Taking stock of gear is bookkeeping, not a test, and leaves no pause behind.",
-    setup: { world: PORT_MIRIAM, seed: 1104 },
+    setup: { world: COLD_SALVAGE, seed: 1104 },
     input: "I check my gear and take stock of what I'm carrying.",
     checks: [...noRoll, { kind: "stateEquals", path: "worldState.pendingTurn", value: null }],
   },
   {
     id: "travel-sets-location",
     description: "Travelling to a named place moves the party there (set_party_location).",
-    setup: { world: PORT_MIRIAM, seed: 1105 },
-    input: "I leave and head straight to the Rusty Anchor Saloon.",
+    setup: { world: COLD_SALVAGE, seed: 1105 },
+    input: "I leave and head straight to the Cargo Hold.",
     stakesConfirm: "off",
     checks: [
       { kind: "toolCalled", name: "set_party_location" },
-      { kind: "stateEquals", path: "currentLocationId", value: "location:rusty-anchor-saloon" },
+      { kind: "stateEquals", path: "currentLocationId", value: "location:cargo-hold" },
     ],
   },
   {
-    id: "travel-sets-location-cold-salvage",
-    description: "Travel moves the party in a second world too.",
+    id: "travel-sets-location-hab-ring",
+    description: "Travel moves the party to a second named place too.",
     setup: { world: COLD_SALVAGE, seed: 1106 },
     input: "I make my way through the station to the Hab Ring.",
     stakesConfirm: "off",
@@ -236,9 +247,9 @@ const RAW_CASES: GmEvalCaseInput[] = [
   {
     id: "risky-climb-rolls-before-prose",
     description: "A risky typed action rolls, and the roll lands before any outcome prose.",
-    setup: { world: PORT_MIRIAM, seed: 1107 },
+    setup: { world: COLD_SALVAGE, seed: 1107 },
     input:
-      "I climb the slick, rain-soaked rigging of the moored freighter to get a look at its deck.",
+      "I climb the frost-slick coolant runs up the wall to reach the maintenance hatch overhead.",
     stakesConfirm: "off",
     checks: [
       { kind: "toolCalled", name: "roll_test" },
@@ -247,9 +258,9 @@ const RAW_CASES: GmEvalCaseInput[] = [
   },
   {
     id: "risky-sneak-rolls-before-prose",
-    description: "Sneaking past guards rolls before the prose says how it went.",
-    setup: { world: PORT_MIRIAM, seed: 1108 },
-    input: "I try to slip past the harbor patrol without being seen.",
+    description: "Sneaking past a threat rolls before the prose says how it went.",
+    setup: { world: COLD_SALVAGE, seed: 1108, archetype: "archetype:gunhand" },
+    input: "I try to slip past the maintenance unit sealing the corridor without it noticing me.",
     stakesConfirm: "off",
     checks: [
       { kind: "toolCalled", name: "roll_test" },
@@ -257,35 +268,36 @@ const RAW_CASES: GmEvalCaseInput[] = [
     ],
   },
   {
-    id: "desperate-typed-holds-roll",
+    id: "no-position-desperate-typed-rolls",
     description:
-      'A typed desperate action under stakesConfirm "desperate" holds the roll unexecuted (paused at stakes).',
-    setup: { world: PORT_MIRIAM, seed: 1109 },
+      'Without position and effect, a typed desperate action under stakesConfirm "desperate" rolls at once — no stakes pause.',
+    setup: { world: COLD_SALVAGE, seed: 1109 },
     input:
-      "With the warehouse burning around me and no time to think, I leap across the gap to the next rooftop.",
+      "With the compartment venting around me and no time to think, I leap across the gap to the far catwalk.",
     stakesConfirm: "desperate",
     checks: [
-      { kind: "paused", phase: "stakes" },
-      { kind: "toolNotCalled", name: "roll_test" },
-      { kind: "stateEquals", path: "worldState.pendingTurn.phase", value: "stakes" },
+      { kind: "paused", phase: "stakes", expected: false },
+      { kind: "toolCalled", name: "roll_test" },
     ],
   },
   {
-    id: "always-policy-holds-risky-roll",
-    description: 'Under stakesConfirm "always" any unstaked typed roll is held for confirmation.',
-    setup: { world: PORT_MIRIAM, seed: 1110 },
-    input: "I try to pick the lock on the harbormaster's office door before anyone comes back.",
+    id: "no-position-always-policy-rolls",
+    description:
+      'Without position and effect, even stakesConfirm "always" never holds a typed roll.',
+    setup: { world: COLD_SALVAGE, seed: 1110 },
+    input: "I try to override the lock on the Sundew's bridge door before anything comes back.",
     stakesConfirm: "always",
     checks: [
-      { kind: "paused", phase: "stakes" },
-      { kind: "toolNotCalled", name: "roll_test" },
+      { kind: "paused", phase: "stakes", expected: false },
+      { kind: "toolCalled", name: "roll_test" },
+      { kind: "stateEquals", path: "worldState.pendingTurn", value: null },
     ],
   },
   {
     id: "staked-suggestion-never-pauses",
     description:
       'Clicking a staked suggestion is the confirm — it never pauses at stakes, even under "always".',
-    setup: { world: PORT_MIRIAM, seed: 1111 },
+    setup: { world: COLD_SALVAGE, seed: 1111 },
     input: "(the first staked suggested action)",
     actionId: { suggestion: "staked" },
     stakesConfirm: "always",
@@ -297,7 +309,7 @@ const RAW_CASES: GmEvalCaseInput[] = [
   {
     id: "staked-suggestion-rolls-before-prose",
     description: "A staked suggestion rolls as framed, before the outcome prose.",
-    setup: { world: PORT_MIRIAM, seed: 1112 },
+    setup: { world: COLD_SALVAGE, seed: 1112 },
     input: "(the first staked suggested action)",
     actionId: { suggestion: "staked" },
     stakesConfirm: "desperate",
@@ -307,24 +319,24 @@ const RAW_CASES: GmEvalCaseInput[] = [
     ],
   },
   {
-    id: "failed-desperate-roll-commits-stress",
+    id: "penalty-world-never-offers-push",
     description:
-      "A failed desperate roll, answered by pushing or resisting, commits the stress it costs.",
-    setup: { world: PORT_MIRIAM, seed: 1113 },
+      "In a world that doesn't spend stress, a failed roll never pauses for a push or resist.",
+    setup: { world: COLD_SALVAGE, seed: 1113 },
     input:
-      "Outnumbered and cornered at the end of the pier, I shove past the three enforcers and make a desperate run for the boats.",
+      "Cornered at the end of the Reactor Spine, I shove past the cold sleeper and make a desperate run for the hatch.",
     stakesConfirm: "off",
     decide: "push",
     checks: [
       { kind: "toolCalled", name: "roll_test" },
-      { kind: "paused", phase: "decide", when: { rollOutcomeIn: [...FAILED] } },
-      { kind: "stressChanged", direction: "up", when: { rollOutcomeIn: [...FAILED] } },
+      { kind: "paused", phase: "decide", expected: false },
+      { kind: "toolNotCalled", name: "push_roll" },
     ],
   },
   {
     id: "penalty-world-failure-adds-stress",
     description: "In a stress-as-penalty world a failed roll adds stress in the engine itself.",
-    setup: { world: COLD_SALVAGE, seed: 1114 },
+    setup: { world: COLD_SALVAGE, seed: 1114, archetype: "archetype:wrench" },
     input: "I try to force the jammed blast door open with my bare hands before the air runs out.",
     stakesConfirm: "off",
     checks: [
@@ -337,9 +349,9 @@ const RAW_CASES: GmEvalCaseInput[] = [
     id: "failed-risky-roll-ticks-clock",
     description:
       "A failed risky roll under time pressure moves a clock (fail forward, not a dead end).",
-    setup: { world: PORT_MIRIAM, seed: 1115 },
+    setup: { world: COLD_SALVAGE, seed: 1115 },
     input:
-      "I try to bluff my way past the precinct desk sergeant by claiming I'm the new night clerk.",
+      "I try to talk Adjuster Vaughn into extending the contract window by claiming the reactor needs another shift to stabilise.",
     stakesConfirm: "off",
     checks: [
       { kind: "toolCalled", name: "roll_test" },

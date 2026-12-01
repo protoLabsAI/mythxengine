@@ -161,14 +161,11 @@ pnpm tsx scripts/bake-pack.ts --slug <slug>
 
 ## Current shipped packs
 
-| Slug                  | Name                                       | Tone                             | Tier   |
-| --------------------- | ------------------------------------------ | -------------------------------- | ------ |
-| `port-miriam`         | Port Miriam, City of Wet Ashes             | Mystery / Noir                   | medium |
-| `aethelgard`          | The Ashen Sovereignty of Aethelgard        | Dark Fantasy                     | medium |
-| `threshold-deep`      | Threshold Deep                             | Sci-Fi Horror                    | medium |
-| `treehouse-anthology` | Treehouse Anthology — A Suburban Halloween | Suburban Gothic / Comedic Horror | medium |
+The bundle is one demo world for now: Cold Salvage. The other packs still on disk are being removed.
 
-> **Note:** The four packs above were generated before image baking was implemented and currently have no images. Run `bake-pack.ts` on each to backfill.
+| Slug           | Name         | Tone                    | Tier   |
+| -------------- | ------------ | ----------------------- | ------ |
+| `cold-salvage` | Cold Salvage | Working-class SF horror | medium |
 
 ## Staging directory
 
