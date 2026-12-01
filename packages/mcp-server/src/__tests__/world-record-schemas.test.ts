@@ -8,6 +8,10 @@
  * record would accept the garbage and fail the test). They run on zod 3.25,
  * where both forms behave identically, and would catch a regression to the
  * one-argument form the moment the repo moves to zod 4.
+ *
+ * Entities come from the Cold Salvage demo world. It has no factions or
+ * arcs, so those two records are checked on the field's own schema rather
+ * than on an invented entity.
  */
 
 import { readFileSync } from "node:fs";
@@ -26,9 +30,9 @@ const PACKS_DIR = join(__dirname, "..", "..", "bundled-packs", "packs");
 
 type Pack = {
   npcs: Record<string, Record<string, unknown>>;
-  factions: Record<string, Record<string, unknown>>;
+  factions?: Record<string, unknown>;
   situations: Record<string, Record<string, unknown>>;
-  arcs: Record<string, Record<string, unknown>>;
+  arcs?: Record<string, unknown>;
   monsters: Record<string, Record<string, unknown>>;
   conditions: Record<string, unknown>;
   locations: Record<string, unknown>;
@@ -36,41 +40,28 @@ type Pack = {
 
 /** Fresh deep clone so one test's mutation can't leak into another. */
 function loadPack(): Pack {
-  return JSON.parse(
-    readFileSync(join(PACKS_DIR, "port-miriam.world.json"), "utf8")
-  ) as Pack;
-}
-
-function firstWith(
-  map: Record<string, Record<string, unknown>>,
-  key: string
-): [string, Record<string, unknown>] {
-  const entry = Object.entries(map).find(([, v]) => {
-    const value = v[key];
-    return value != null && typeof value === "object" && Object.keys(value).length > 0;
-  });
-  if (!entry) throw new Error(`no entity with a populated "${key}" in the fixture`);
-  return entry;
+  return JSON.parse(readFileSync(join(PACKS_DIR, "cold-salvage.world.json"), "utf8")) as Pack;
 }
 
 describe("worlds record schemas keep their value type (zod-4 F2)", () => {
   it("WorldNPCSchema.relationships stays Record<string, string>", () => {
-    const [, npc] = firstWith(loadPack().npcs, "relationships");
-    expect(WorldNPCSchema.safeParse(npc).success).toBe(true);
+    // Cold Salvage's NPCs carry no relationships, so give Vaughn one to BRIAR.
+    const npc = loadPack().npcs["npc:vaughn"];
+    const ok = { ...npc, relationships: { "npc:briar": "reads every hull-risk report it files" } };
+    expect(WorldNPCSchema.safeParse(ok).success).toBe(true);
 
     // A non-string value must be rejected; a collapsed `unknown` would accept it.
-    const key = Object.keys(npc.relationships as Record<string, unknown>)[0];
-    const broken = { ...npc, relationships: { [key]: 123 } };
+    const broken = { ...npc, relationships: { "npc:briar": 123 } };
     expect(WorldNPCSchema.safeParse(broken).success).toBe(false);
   });
 
   it("WorldFactionSchema.relationships stays Record<string, {attitude, reason}>", () => {
-    const [, faction] = firstWith(loadPack().factions, "relationships");
-    expect(WorldFactionSchema.safeParse(faction).success).toBe(true);
+    const relationships = WorldFactionSchema.shape.relationships;
+    expect(
+      relationships.safeParse({ "faction:x": { attitude: "hostile", reason: "a feud" } }).success
+    ).toBe(true);
 
-    const key = Object.keys(faction.relationships as Record<string, unknown>)[0];
-    const broken = { ...faction, relationships: { [key]: "not-an-object" } };
-    expect(WorldFactionSchema.safeParse(broken).success).toBe(false);
+    expect(relationships.safeParse({ "faction:x": "not-an-object" }).success).toBe(false);
   });
 
   it("WorldSituationSchema.locations.details stays Record<string, string>", () => {
@@ -91,17 +82,16 @@ describe("worlds record schemas keep their value type (zod-4 F2)", () => {
   });
 
   it("WorldArcSchema.structure.layers stays Record<string, number>", () => {
-    const [, arc] = Object.entries(loadPack().arcs)[0];
-    const structure = arc.structure as Record<string, unknown>;
-
-    const ok = { ...arc, structure: { ...structure, layers: { "situation:x": 1 } } };
-    expect(WorldArcSchema.safeParse(ok).success).toBe(true);
-
-    const broken = {
-      ...arc,
-      structure: { ...structure, layers: { "situation:x": "not-a-number" } },
+    // Layers map Cold Salvage's real situations to their unlock order.
+    const structure = WorldArcSchema.shape.structure;
+    const layers = {
+      "situation:the-lights-came-back": 1,
+      "situation:the-loop-runs-warm": 2,
     };
-    expect(WorldArcSchema.safeParse(broken).success).toBe(false);
+    expect(structure.safeParse({ type: "layer_cake", layers }).success).toBe(true);
+
+    const broken = { ...layers, "situation:the-loop-runs-warm": "not-a-number" };
+    expect(structure.safeParse({ type: "layer_cake", layers: broken }).success).toBe(false);
   });
 
   it("ExpandedMonsterSchema.variants[].modifications stays a record", () => {
@@ -133,7 +123,8 @@ describe("worlds record schemas keep their value type (zod-4 F2)", () => {
     for (const map of ["conditions", "locations", "factions", "arcs"] as const) {
       it(`rejects a non-object value under "${map}"`, () => {
         const pack = loadPack();
-        (pack[map] as Record<string, unknown>)["__garbage__"] = 42;
+        // Cold Salvage has no factions or arcs; the garbage starts the map.
+        pack[map] = { ...(pack[map] as Record<string, unknown> | undefined), __garbage__: 42 };
         const result = WorldContentPackSchema.safeParse(pack);
         expect(result.success).toBe(false);
         if (!result.success) {

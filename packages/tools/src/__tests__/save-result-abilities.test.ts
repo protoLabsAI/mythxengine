@@ -22,14 +22,19 @@ const PACK = join(
   "mcp-server",
   "bundled-packs",
   "packs",
-  "port-miriam.world.json"
+  "cold-salvage.world.json"
 );
 
+/** The Cold Salvage demo world: its own 0..100 ability set and its monsters. */
+function coldSalvage(): {
+  rules: { abilities: { replace: Array<Record<string, unknown>> } } & Record<string, unknown>;
+  monsters: Record<string, Record<string, unknown>>;
+} {
+  return JSON.parse(readFileSync(PACK, "utf8"));
+}
+
 function aMonster(): Record<string, unknown> {
-  const pack = JSON.parse(readFileSync(PACK, "utf8")) as {
-    monsters: Record<string, Record<string, unknown>>;
-  };
-  return Object.values(pack.monsters)[0];
+  return coldSalvage().monsters["monster:hull-crawler"];
 }
 
 function setup(seedRules?: unknown) {
@@ -71,20 +76,17 @@ function setup(seedRules?: unknown) {
 
 describe("save_generation_result ability checks", () => {
   it("fails the step when a generated monster doesn't fit the world's abilities", async () => {
-    const { ctx } = setup({
-      abilities: {
-        add: [
-          {
-            id: "SAN",
-            name: "Sanity",
-            description: "",
-            minValue: 0,
-            maxValue: 100,
-            defaultValue: 30,
-          },
-        ],
-      },
+    // Cold Salvage's rules plus one ability its monsters don't score.
+    const rules = coldSalvage().rules;
+    rules.abilities.replace.push({
+      id: "RAD",
+      name: "Radiation",
+      description: "",
+      minValue: 0,
+      maxValue: 100,
+      defaultValue: 0,
     });
+    const { ctx } = setup(rules);
     const monster = aMonster();
 
     await expect(
@@ -94,13 +96,13 @@ describe("save_generation_result ability checks", () => {
       )
     ).rejects.toThrow(
       new RegExp(
-        `Generated monsters don't fit this world's abilities:\\n- ${monster.id as string}\\.abilities: Missing SAN score`
+        `Generated monsters don't fit this world's abilities:\\n- ${monster.id as string}\\.abilities: Missing RAD score`
       )
     );
   });
 
-  it("accepts the same monster in a default-ability world", async () => {
-    const { ctx } = setup();
+  it("accepts the same monster in its own world", async () => {
+    const { ctx } = setup(coldSalvage().rules);
     const output = await saveGenerationResultTool.handler(
       { sessionId: "gen", stepId: "step-1", result: { monsters: [aMonster()] } },
       ctx
