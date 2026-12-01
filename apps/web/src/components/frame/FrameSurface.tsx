@@ -19,15 +19,13 @@
  * (stories/4-GameFrame/PlayScreenChat.stories.tsx). Decisions worth keeping,
  * each with a reason:
  *
- * - **The band always holds its space.** Pending art and art that won't come
- *   (a failed generation, a broken URL after its one retry) show the same
- *   quiet placeholder — it pulses only while art is pending, and not at all
- *   under reduced motion. A failure is never an error, and narration never
- *   waits on art.
- * - **No art configured → a plate row.** When nothing in the session has
- *   ever carried art (or the page says image generation is off), there is
- *   nothing to wait for: the band collapses to one ~40px row of the same
- *   HUD plates and the log takes the height.
+ * - **The band always holds its space.** Whatever the image status — ready,
+ *   pending, or `none` (a failed generation, a broken URL after its one
+ *   retry, or no image provider configured at all) — the scene band keeps
+ *   its full height with the SceneHud on it. Without art it shows the same
+ *   quiet placeholder, which pulses only while art is pending and not at
+ *   all under reduced motion. A failure is never an error, and narration
+ *   never waits on art.
  * - **The HUD is minimal.** SceneHud is the only thing on the art: no turn
  *   counter, paging arrows or labels (#863 play-surface rule; KJ: "keep the
  *   HUD minimal and clean"). There is no turn paging: the log is the
@@ -71,13 +69,6 @@ export interface FrameSurfaceProps {
    * fallback when `frames` is omitted.
    */
   beats?: GameFrame[];
-  /**
-   * Whether the session can get scene art at all. Omitted: art counts as
-   * configured once any frame the surface holds has carried art or a
-   * pending slot. False with no art on the frame collapses the scene band
-   * to the plate row.
-   */
-  artConfigured?: boolean;
   /** Target/selection state is page-owned so it can ride on the next turn submission. */
   targetEnemyId?: string | null;
   selectedChoiceId?: string | null;
@@ -332,7 +323,6 @@ export function FrameSurface({
   frame,
   frames,
   beats,
-  artConfigured,
   targetEnemyId,
   selectedChoiceId,
   onTargetEnemy,
@@ -398,18 +388,6 @@ export function FrameSurface({
     () => ({ ...decisionState, party }),
     [decisionState, party]
   );
-
-  // Art is configured once anything the surface has held carried it. Sticky:
-  // a pending slot that settles to `none` is patched in place, and must not
-  // take the band's space away with it.
-  const sawArtRef = React.useRef(false);
-  if (
-    !sawArtRef.current &&
-    [frame, ...logFrames].some((f) => f.image.status === "pending" || f.image.status === "ready")
-  ) {
-    sawArtRef.current = true;
-  }
-  const showBand = frame.image.status !== "none" || (artConfigured ?? sawArtRef.current);
 
   // Bumped on every submit: the log re-pins to the bottom. The page owns
   // the counter when it passes one; otherwise parser submits bump our own.
@@ -512,7 +490,6 @@ export function FrameSurface({
       // frame.clocks, so they never reach the HUD.
       tickedClockIds={roll?.clocksTicked.filter((t) => !t.hidden).map((t) => t.clockId)}
       animateReveal={animateHud}
-      variant={showBand ? "overlay" : "row"}
     />
   );
 
@@ -525,13 +502,9 @@ export function FrameSurface({
       data-testid="frame-surface"
       className={`flex h-full min-h-0 w-full flex-col gap-2 overflow-hidden bg-[var(--background)] p-2 ${className ?? ""}`}
     >
-      {showBand ? (
-        <SceneBand frameId={frame.id} image={frame.image} location={frame.location}>
-          {hud}
-        </SceneBand>
-      ) : (
-        hud
-      )}
+      <SceneBand frameId={frame.id} image={frame.image} location={frame.location}>
+        {hud}
+      </SceneBand>
 
       <TurnLog
         blocks={logBlocks}

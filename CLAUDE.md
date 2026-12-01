@@ -125,8 +125,9 @@ Pipeline:
    generation is never an error.
 5. **Page** — `/frame/[sessionId]` renders `FrameSurface`
    (`apps/web/src/components/frame/`, #1291 "scene over chat" — a scene
-   band at 40% height with the minimal SceneHud on the art, or a ~40px
-   plate row when no art is configured; the TurnLog chat log of every held
+   band at 40% height with the minimal SceneHud on the art — it always
+   holds its space, showing a quiet placeholder when there is no art, even
+   with no image provider configured; the TurnLog chat log of every held
    turn beneath, from `GET .../frame/history` (last 100 frames); the action
    bar across the bottom). There is no turn paging.
 
