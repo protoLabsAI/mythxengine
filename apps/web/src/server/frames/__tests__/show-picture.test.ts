@@ -67,8 +67,14 @@ vi.mock("../../eventBus", async (original) => ({
   getEventBus: () => ({ publish: fixture.publish }),
 }));
 
+// The real continuation, spied so a test can read what it was handed.
+vi.mock("../executor", async (original) => {
+  const actual = await original<typeof import("../executor")>();
+  return { ...actual, continuePendingTurn: vi.fn(actual.continuePendingTurn) };
+});
+
 const { getSessionManager } = await import("../../../lib/sqlite-tool-context");
-const { runFrameTurn, resumePendingTurn } = await import("../executor");
+const { runFrameTurn, resumePendingTurn, continuePendingTurn } = await import("../executor");
 const { runFrameDecision } = await import("../decision");
 const { generatePortraitTool, generateItemArtTool } = await import("@mythxengine/tools");
 const { withoutPendingArt } = await import("../../../lib/frame-art");
@@ -504,6 +510,176 @@ describe("show_picture before a held roll (#577 S4)", () => {
     art.resolve(portrait("/api/media/fixture/ledge.png"));
     await new Promise((r) => setTimeout(r, 20));
     expect(events().map((e) => e.type)).not.toContain("FRAME_IMAGE_READY");
+  });
+});
+
+/** Set the stored pause's picture on beat `beatId`. */
+function setStoredPicture(
+  beatId: string,
+  image: { url: string | null; status: "pending" | "ready" }
+) {
+  return getSessionManager().mutate(sessionId, (current) => {
+    const pending = PendingTurnSchema.parse(current.worldState?.pendingTurn);
+    const beats = pending.beats.map((b) =>
+      b.id === beatId && b.picture ? { ...b, picture: { ...b.picture, image } } : b
+    );
+    current.worldState = {
+      ...(current.worldState ?? {}),
+      pendingTurn: PendingTurnSchema.parse({ ...pending, beats }),
+    };
+  });
+}
+
+describe("a picture settling while a STAKES pause waits (#1398)", () => {
+  it("Roll keeps the settled picture in the stored pause and continues over it", async () => {
+    scriptedModel([
+      {
+        call: {
+          name: "roll_test",
+          input: {
+            sessionId,
+            characterId: "hero",
+            ability: "WIT",
+            difficulty: "hard",
+            position: "desperate",
+          },
+        },
+      },
+    ]);
+    const paused = await runFrameTurn(
+      sessionId,
+      { text: "Leap the chasm" },
+      { stakesConfirm: "desperate" }
+    );
+    const decisionId = paused.frame.awaiting?.decisionId;
+    expect(paused.frame.beatKind).toBe("stakes");
+    expect(decisionId).toBeDefined();
+
+    // The pause holds an image beat whose picture still waits…
+    const stakesBeat = PendingTurnSchema.parse(stored().worldState?.pendingTurn).beats[0];
+    const { awaiting: _awaiting, ...beat } = stakesBeat;
+    const pictureId = `${paused.frame.id}-picture`;
+    const imageBeat: GameFrame = {
+      ...beat,
+      id: pictureId,
+      beatKind: "image",
+      narration: "",
+      picture: { image: { url: null, status: "pending" }, subject: "a crumbling ledge" },
+    };
+    const setPicture = (image: { url: string | null; status: "pending" | "ready" }) =>
+      getSessionManager().mutate(sessionId, (current) => {
+        const pending = PendingTurnSchema.parse(current.worldState?.pendingTurn);
+        const beats = pending.beats.some((b) => b.id === pictureId)
+          ? pending.beats.map((b) =>
+              b.id === pictureId && b.picture ? { ...b, picture: { ...b.picture, image } } : b
+            )
+          : [...pending.beats, { ...imageBeat, picture: { ...imageBeat.picture!, image } }];
+        current.worldState = {
+          ...(current.worldState ?? {}),
+          pendingTurn: PendingTurnSchema.parse({ ...pending, beats }),
+        };
+      });
+    await setPicture({ url: null, status: "pending" });
+
+    // …and settles after the Roll read the pause, while the held roll runs.
+    const ready = { url: "/api/media/fixture/ledge.png", status: "ready" as const };
+    let storedAtContinue: unknown;
+    vi.mocked(continuePendingTurn).mockImplementationOnce(async (...args) => {
+      storedAtContinue = stored().worldState?.pendingTurn;
+      const actual = await vi.importActual<typeof import("../executor")>("../executor");
+      return actual.continuePendingTurn(...args);
+    });
+    scriptedModel([{ text: "You leap." }, {}]);
+    await runFrameDecision(
+      sessionId,
+      { decisionId: decisionId!, choice: "roll" },
+      {
+        executeTool: async ({ execute }) => {
+          await setPicture(ready);
+          return execute();
+        },
+      }
+    );
+
+    // The recorded roll did not revert the stored picture to `pending`…
+    const recorded = PendingTurnSchema.parse(storedAtContinue);
+    expect(recorded.answer?.choice).toBe("roll");
+    expect(recorded.beats.find((b) => b.id === pictureId)?.picture?.image).toEqual(ready);
+    // …and the continuation was handed the settled picture, not the stale read.
+    const continued = vi.mocked(continuePendingTurn).mock.calls[0][1];
+    expect(continued.beats.find((b) => b.id === pictureId)?.picture?.image).toEqual(ready);
+  });
+
+  it("a reused roll continues over the picture stored on the pause", async () => {
+    scriptedModel([
+      {
+        call: {
+          name: "roll_test",
+          input: {
+            sessionId,
+            characterId: "hero",
+            ability: "WIT",
+            difficulty: "hard",
+            position: "desperate",
+          },
+        },
+      },
+    ]);
+    const paused = await runFrameTurn(
+      sessionId,
+      { text: "Leap the chasm" },
+      { stakesConfirm: "desperate" }
+    );
+    const decisionId = paused.frame.awaiting!.decisionId;
+    const pictureId = `${paused.frame.id}-picture`;
+    const ready = { url: "/api/media/fixture/ledge.png", status: "ready" as const };
+
+    // A Roll whose continuation failed: the roll is recorded, the turn still
+    // paused, and its picture settled in storage since.
+    vi.mocked(continuePendingTurn).mockRejectedValueOnce(new Error("narration failed"));
+    scriptedModel([]);
+    await expect(runFrameDecision(sessionId, { decisionId, choice: "roll" })).rejects.toThrow(
+      "narration failed"
+    );
+    await getSessionManager().mutate(sessionId, (current) => {
+      const pending = PendingTurnSchema.parse(current.worldState?.pendingTurn);
+      const { awaiting: _awaiting, ...beat } = pending.beats[0];
+      const imageBeat: GameFrame = {
+        ...beat,
+        id: pictureId,
+        beatKind: "image",
+        narration: "",
+        picture: { image: ready, subject: "a crumbling ledge" },
+      };
+      current.worldState = {
+        ...(current.worldState ?? {}),
+        pendingTurn: PendingTurnSchema.parse({ ...pending, beats: [...pending.beats, imageBeat] }),
+      };
+    });
+
+    // The request runs again: it reads the pause with the picture still
+    // waiting, and the art lands once the decision is under way.
+    await setStoredPicture(pictureId, { url: null, status: "pending" });
+    const manager = getSessionManager();
+    const read = manager.get.bind(manager);
+    let underway = false;
+    vi.spyOn(manager, "get").mockImplementation(async (id) => {
+      if (underway) {
+        underway = false;
+        await setStoredPicture(pictureId, ready);
+      }
+      return read(id);
+    });
+    vi.mocked(continuePendingTurn).mockResolvedValueOnce(paused);
+    await runFrameDecision(
+      sessionId,
+      { decisionId, choice: "roll" },
+      { onExecutionStart: () => (underway = true) }
+    );
+
+    const continued = vi.mocked(continuePendingTurn).mock.calls.at(-1)![1];
+    expect(continued.answer?.choice).toBe("roll");
+    expect(continued.beats.find((b) => b.id === pictureId)?.picture?.image).toEqual(ready);
   });
 });
 
