@@ -52,7 +52,12 @@ function findConsumingPackageRoot(startDir: string): string | null {
 /**
  * Where to look for skill .md files, first existing candidate wins:
  *
- * 1. `MYTHX_SKILLS_DIR` env var — explicit override.
+ * 1. `MYTHX_SKILLS_DIR` env var — explicit override. Packaged hosts must
+ *    set it: when this module is bundled (e.g. webpack's Next standalone
+ *    server in the desktop app), `import.meta.url` — and so `__dirname` —
+ *    is baked in as the BUILD machine's path, so candidates 2 and 3 only
+ *    resolve while the build tree still exists. The desktop launcher
+ *    passes `<server_root>/apps/web/skills` (#1350).
  * 2. `<__dirname>/skills` — prompts' own layout: tsup copies
  *    `src/skills/` to `dist/skills/` at build time, so this resolves
  *    in both dev (running from src via tsx) and prod (running from dist).
