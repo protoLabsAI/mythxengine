@@ -386,12 +386,17 @@ export class FrameTurnRequestManager {
    * reviewed is still current. The revision check, turn terminalization, and
    * hold deletion share one write transaction, so another connection cannot
    * change state between review validation and release.
+   *
+   * `frameId: null` is the opening turn's review: no frame was ever
+   * committed, so there is nothing to name. It is accepted only while the
+   * session still has no committed frame (no last frame, no frame history,
+   * frame turn 0) and `turn` is 0; otherwise the result is `frame_changed`.
    */
   async resolveSessionRecovery(input: {
     sessionId: string;
     recoveryId: string;
     reviewToken: string;
-    frameId: string;
+    frameId: string | null;
     turn: number;
   }): Promise<FrameSessionRecoveryResolution> {
     const run = this.#db.transaction((): FrameSessionRecoveryResolution => {
@@ -417,18 +422,25 @@ export class FrameTurnRequestManager {
       }
 
       const state = JSON.parse(session.state) as {
-        worldState?: { frameTurn?: unknown; lastFrame?: unknown };
+        worldState?: { frameTurn?: unknown; lastFrame?: unknown; frameHistory?: unknown };
       };
       const lastFrame = state.worldState?.lastFrame;
-      const persisted =
-        lastFrame && typeof lastFrame === "object"
-          ? (lastFrame as { id?: unknown; turn?: unknown })
-          : null;
       const matchesOpeningState =
         lastFrame == null && (state.worldState?.frameTurn ?? 0) === 0 && input.turn === 0;
-      const matchesPersistedFrame =
-        persisted?.id === input.frameId && persisted.turn === input.turn;
-      if (!matchesOpeningState && !matchesPersistedFrame) return "frame_changed";
+      if (input.frameId === null) {
+        const history = state.worldState?.frameHistory;
+        const noCommittedFrames =
+          matchesOpeningState && (!Array.isArray(history) || history.length === 0);
+        if (!noCommittedFrames) return "frame_changed";
+      } else {
+        const persisted =
+          lastFrame && typeof lastFrame === "object"
+            ? (lastFrame as { id?: unknown; turn?: unknown })
+            : null;
+        const matchesPersistedFrame =
+          persisted?.id === input.frameId && persisted.turn === input.turn;
+        if (!matchesOpeningState && !matchesPersistedFrame) return "frame_changed";
+      }
 
       if (hold.operation_type === "turn") {
         const recoverable = this.#db

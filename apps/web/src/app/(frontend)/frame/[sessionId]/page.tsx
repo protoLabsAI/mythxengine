@@ -299,15 +299,18 @@ type RequestStatus = {
   frame?: GameFrame;
 };
 
-type RecoveryNotice = {
-  kind: "in_progress" | "committed" | "failed" | "unknown";
-  message: string;
-  retryText?: string;
-  /** The failed turn was the opening turn: retry re-sends `{ opening: true }`. */
-  retryOpening?: boolean;
-  /** The suggestion the failed turn was played from, re-sent on retry. */
-  retryActionId?: string;
-};
+/**
+ * A turn that has not landed. `in_progress` is polled quietly under the
+ * thinking indicator; `failed` (nothing committed) and `unknown` (the outcome
+ * could not be confirmed) end the chat log on the "The GM lost the thread.
+ * Try again" line. There is no banner: recovery is not a player concept.
+ */
+type RecoveryNotice = { kind: "in_progress" | "failed" | "unknown" };
+
+/** What Try again re-sends once any recovery hold is cleared. */
+type RetryIntent =
+  | { opening: true }
+  | { opening: false; text: string; draft: string; actionId?: string };
 
 type SessionRecoveryHold = {
   recoveryId: string;
@@ -317,6 +320,15 @@ type SessionRecoveryHold = {
 
 /** submitTurn's intent for the server-driven opening turn (no player text). */
 const OPENING_TURN = { opening: true } as const;
+
+/**
+ * The projection of a session whose opening turn has not committed: turn 0,
+ * no narration. It names no committed frame, so a recovery review of it
+ * sends `frameId: null`.
+ */
+function isOpeningFrame(frame: GameFrame): boolean {
+  return frame.turn === 0 && frame.narration === "";
+}
 
 const pendingKey = (sessionId: string) => `mythxengine:frame-pending:${sessionId}`;
 const draftKey = (sessionId: string) => `mythxengine:frame-draft:${sessionId}`;
@@ -403,6 +415,33 @@ function responseMessage(status: number, body: unknown): string {
   return "THE TURN COULD NOT BE COMPLETED";
 }
 
+/** A failed read of the current state, carrying the HTTP status (0: no response). */
+class FrameReadError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
+}
+
+/** A re-read of the current state failed: what the Try again line says. */
+type RefreshFailure = { message: string; home: boolean };
+
+/**
+ * The failed re-read in plain player wording. A game that is gone or another
+ * player's (401, 404) cannot be retried: the line links home instead.
+ */
+function refreshFailure(cause: unknown): RefreshFailure {
+  const status = cause instanceof FrameReadError ? cause.status : 0;
+  if (status === 401)
+    return { message: "This game belongs to another player, or it no longer exists.", home: true };
+  if (status === 404) return { message: "This game is no longer available.", home: true };
+  if (status === 503)
+    return { message: "The GM can't be reached right now — check Settings.", home: false };
+  return { message: "The game couldn't be loaded just now.", home: false };
+}
+
 /** Why the identity claim (POST /token) failed, when it wasn't an ownership refusal. */
 function claimFailureMessage(status: number): string {
   // The token route answers 404 for a missing session and for one still in
@@ -434,16 +473,18 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const [historyError, setHistoryError] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [queuePosition, setQueuePosition] = React.useState<number | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  // A failed re-read of the current state: the Try again line names it.
+  const [error, setError] = React.useState<RefreshFailure | null>(null);
   const [targetEnemyId, setTargetEnemyId] = React.useState<string | null>(null);
   const [choiceId, setChoiceId] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState("");
-  const [pendingTurn, setPendingTurn] = React.useState<PendingTurn | null>(null);
   const [recovery, setRecovery] = React.useState<RecoveryNotice | null>(null);
   const [recoveryHold, setRecoveryHold] = React.useState<SessionRecoveryHold | null>(null);
   const [recoveryChecked, setRecoveryChecked] = React.useState(false);
-  const [resolvingRecovery, setResolvingRecovery] = React.useState(false);
-  const [reviewToken, setReviewToken] = React.useState<string | null>(null);
+  // Try again is running: its line is disabled and input stays locked.
+  const [retrying, setRetrying] = React.useState(false);
+  // The turn Try again re-sends once nothing blocks a new turn.
+  const [queuedRetry, setQueuedRetry] = React.useState<RetryIntent | null>(null);
 
   // Turn history: played frames oldest→newest (server-capped at 100).
   const [history, setHistory] = React.useState<GameFrame[]>([]);
@@ -490,7 +531,16 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const recoveryRequestRef = React.useRef<AbortController | null>(null);
   const pendingTurnRef = React.useRef<PendingTurn | null>(null);
   const recoveryHoldRef = React.useRef<SessionRecoveryHold | null>(null);
-  const inspectPendingRef = React.useRef<(pending: PendingTurn) => Promise<void>>(async () => {});
+  // The last authoritative read: the frame and the revision token a recovery
+  // review names. A ref, so Try again reads it fresh after its own refresh.
+  const reviewRef = React.useRef<{ frame: GameFrame; token: string } | null>(null);
+  // A turn that ended failed after its pending record was dropped (a confirmed
+  // failure, or a turn refused for a recovery hold): Try again re-sends it.
+  const failedTurnRef = React.useRef<PendingTurn | null>(null);
+  const retryingRef = React.useRef(false);
+  const inspectPendingRef = React.useRef<
+    (pending: PendingTurn) => Promise<RequestStatus["outcome"] | null>
+  >(async () => null);
   const connectedOnceRef = React.useRef(false);
   const connectionLostRef = React.useRef(false);
   const draftRef = React.useRef("");
@@ -563,7 +613,6 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         statusTimerRef.current = null;
       }
       pendingTurnRef.current = next;
-      setPendingTurn(next);
       try {
         if (next) window.sessionStorage.setItem(pendingKey(sessionId), JSON.stringify(next));
         else window.sessionStorage.removeItem(pendingKey(sessionId));
@@ -632,7 +681,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         if (claimStatus >= 200 && claimStatus < 300) return read();
         // Refused for ownership: the original 401 names the foreign run.
         if (claimStatus === 401 || claimStatus === 403) return response;
-        throw new Error(claimFailureMessage(claimStatus));
+        throw new FrameReadError(claimFailureMessage(claimStatus), claimStatus);
       };
 
       type LiveRead = { frame: GameFrame; reviewToken: string; beats?: GameFrame[] };
@@ -644,7 +693,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           })
         );
         const body = (await response.json().catch(() => null)) as unknown;
-        if (!response.ok) throw new Error(responseMessage(response.status, body));
+        if (!response.ok)
+          throw new FrameReadError(responseMessage(response.status, body), response.status);
         const candidate =
           body && typeof body === "object"
             ? (body as { frame?: unknown; reviewToken?: unknown; pending?: unknown })
@@ -729,7 +779,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           if (initialBeats) {
             setBeatsByTurn((all) => withTurnBeats(all, [[initialFrame.turn, initialBeats]]));
           }
-          setReviewToken(frameResult.value.reviewToken);
+          reviewRef.current = { frame: initialFrame, token: frameResult.value.reviewToken };
           setLoading(false);
           setLoadError(null);
         }
@@ -750,14 +800,14 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
             ? frameResult.reason.message
             : "THE SAVED FRAME COULD NOT BE READ";
         if (reason === "initial") setLoadError(message);
-        else setError(message);
+        else setError(refreshFailure(frameResult.reason));
         setLoading(false);
         return false;
       }
 
       const live = settleArt(frameResult.value.frame, artOutcomesRef.current);
       const liveBeats = frameResult.value.beats;
-      setReviewToken(frameResult.value.reviewToken);
+      reviewRef.current = { frame: live, token: frameResult.value.reviewToken };
       setFrame((current) =>
         reason === "initial" && current && current.turn > live.turn ? current : live
       );
@@ -819,13 +869,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       setRecoveryHold(hold);
       setRecoveryChecked(true);
       if (hold) {
-        setRecovery({
-          kind: "unknown",
-          message:
-            hold.operationType === "push"
-              ? "PUSH OUTCOME REQUIRES REVIEW — CHECK THE CURRENT FRAME BEFORE CONTINUING"
-              : "TURN OUTCOME REQUIRES REVIEW — CHECK THE CURRENT FRAME BEFORE CONTINUING",
-        });
+        setRecovery({ kind: "unknown" });
       } else if (!pendingTurnRef.current) {
         setRecovery((current) => (current?.kind === "unknown" ? null : current));
       }
@@ -836,18 +880,17 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       recoveryHoldRef.current = null;
       setRecoveryHold(null);
       setRecoveryChecked(true);
-      setRecovery({
-        kind: "unknown",
-        message: "RECOVERY STATUS COULD NOT BE CONFIRMED — REFRESH THE CURRENT STATE",
-      });
+      setRecovery({ kind: "unknown" });
       return undefined;
     }
   }, [sessionId]);
 
+  // Resolves to the turn's outcome, or null when it was superseded or its
+  // status could not be read.
   const inspectPending = React.useCallback(
-    async (pending: PendingTurn): Promise<void> => {
+    async (pending: PendingTurn): Promise<RequestStatus["outcome"] | null> => {
       const lifetime = lifetimeRef.current;
-      if (!lifetime || lifetime.signal.aborted) return;
+      if (!lifetime || lifetime.signal.aborted) return null;
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
       statusTimerRef.current = null;
       statusRequestRef.current?.abort();
@@ -868,7 +911,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           statusRequestRef.current !== statusRequest ||
           pendingTurnRef.current?.requestId !== pending.requestId
         )
-          return;
+          return null;
         statusRequestRef.current = null;
 
         if (status.outcome === "in_progress") {
@@ -877,15 +920,9 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           setBusy(true);
           setQueuePosition(status.queuePosition ?? null);
           setPendingPlayerLine(pending.opening ? null : pending.text);
-          setRecovery({
-            kind: "in_progress",
-            message:
-              status.status === "queued"
-                ? `TURN QUEUED — POSITION ${status.queuePosition}`
-                : "TURN IN PROGRESS — WAITING FOR THE GM",
-          });
+          setRecovery({ kind: "in_progress" });
           statusTimerRef.current = setTimeout(() => void inspectPendingRef.current(pending), 750);
-          return;
+          return "in_progress";
         }
 
         busyRef.current = false;
@@ -895,65 +932,53 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         if (status.outcome === "committed") {
           if (status.frame) setFrame(settleArt(status.frame, artOutcomesRef.current));
           await refreshAuthoritative();
-          if (pendingTurnRef.current?.requestId !== pending.requestId) return;
+          if (pendingTurnRef.current?.requestId !== pending.requestId) return null;
           persistPendingTurn(null);
+          failedTurnRef.current = null;
           // A turn held on the stakes confirm committed nothing yet; Rethink
           // hands the draft back, so it stays.
           if (draftRef.current === pending.draft && !pausedOnStakes(status.frame)) updateDraft("");
           requestIdRef.current = null;
-          setRecovery({ kind: "committed", message: "TURN COMMITTED — CURRENT STATE RESTORED" });
-          return;
+          setRecovery(null);
+          return "committed";
         }
 
         if (status.outcome === "reconciled") {
           const refreshed = await refreshAuthoritative();
-          if (pendingTurnRef.current?.requestId !== pending.requestId) return;
+          if (pendingTurnRef.current?.requestId !== pending.requestId) return null;
           if (!refreshed) {
-            setRecovery({
-              kind: "unknown",
-              message: "RECOVERY WAS REVIEWED ELSEWHERE — REFRESH CURRENT STATE TO CONTINUE",
-            });
-            return;
+            setRecovery({ kind: "unknown" });
+            return null;
           }
           persistPendingTurn(null);
           requestIdRef.current = null;
           await inspectSessionRecovery();
-          setRecovery({
-            kind: "committed",
-            message: "RECOVERY REVIEWED ELSEWHERE — CURRENT STATE RESTORED",
-          });
-          return;
+          if (!recoveryHoldRef.current) setRecovery(null);
+          return "reconciled";
         }
 
         await refreshAuthoritative();
-        if (pendingTurnRef.current?.requestId !== pending.requestId) return;
+        if (pendingTurnRef.current?.requestId !== pending.requestId) return null;
         const hold = await inspectSessionRecovery();
-        if (pendingTurnRef.current?.requestId !== pending.requestId) return;
+        if (pendingTurnRef.current?.requestId !== pending.requestId) return null;
         if (status.outcome === "unknown") {
-          if (hold === null)
-            setRecovery({
-              kind: "unknown",
-              message: "TURN OUTCOME IS UNCERTAIN — REVIEW THE CURRENT FRAME BEFORE CONTINUING",
-            });
-          return;
+          if (hold === null) setRecovery({ kind: "unknown" });
+          return "unknown";
         }
 
         persistPendingTurn(null);
+        failedTurnRef.current = pending;
         requestIdRef.current = null;
-        if (hold !== null) return;
-        setRecovery({
-          kind: "failed",
-          message: "TURN DID NOT COMMIT — YOUR ACTION IS READY TO RETRY",
-          ...(pending.opening ? { retryOpening: true } : { retryText: pending.text }),
-          retryActionId: pending.actionId,
-        });
+        if (hold !== null) return status.outcome;
+        setRecovery({ kind: "failed" });
+        return status.outcome;
       } catch {
         if (
           lifetime.signal.aborted ||
           statusRequest.signal.aborted ||
           statusRequestRef.current !== statusRequest
         )
-          return;
+          return null;
         statusRequestRef.current = null;
         busyRef.current = false;
         setBusy(false);
@@ -961,11 +986,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         resetStream();
         await refreshAuthoritative();
         const hold = await inspectSessionRecovery();
-        if (hold === null)
-          setRecovery({
-            kind: "unknown",
-            message: "TURN STATUS COULD NOT BE CONFIRMED — RETRY THE STATUS CHECK",
-          });
+        if (hold === null) setRecovery({ kind: "unknown" });
+        return null;
       }
     },
     [
@@ -1161,6 +1183,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           setPendingPlayerLine(null);
           resetStream();
           persistPendingTurn(null);
+          // Refused before it ran: Try again clears the hold and re-sends it.
+          failedTurnRef.current = pending;
           requestIdRef.current = null;
           await refreshAuthoritative();
           await inspectSessionRecovery();
@@ -1217,6 +1241,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         setTargetEnemyId(null);
         setChoiceId(null);
         persistPendingTurn(null);
+        failedTurnRef.current = null;
         // A turn held on "Roll or Rethink?" has not rolled or committed;
         // Rethink returns the draft to the input, so it is kept until the
         // roll goes through. Push/resist pauses come after the roll and
@@ -1265,7 +1290,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       introStartedRef.current
     )
       return;
-    if (frame.turn === 0 && frame.narration === "") {
+    if (isOpeningFrame(frame)) {
       introStartedRef.current = true;
       void submitTurn(OPENING_TURN, { draft: "" });
     }
@@ -1475,107 +1500,148 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
     ]
   );
 
-  const resolveRecoveryHold = React.useCallback(async () => {
+  // Try again — the one way forward from a failed turn. Re-read the current
+  // state; settle a pending turn whose outcome is unknown (it may have landed
+  // after all); clear any recovery hold against what was just read (a failed
+  // opening turn has no frame to name: `frameId: null`, turn 0); then queue
+  // the failed turn — or the opening turn — to send again, draft restored,
+  // but only while the re-read state is still at the failed turn's
+  // `expectedTurn` (a moved turn means it may have committed).
+  const tryAgain = React.useCallback(async () => {
     const lifetime = lifetimeRef.current;
-    const hold = recoveryHoldRef.current;
-    if (!lifetime || lifetime.signal.aborted || !hold || !frame || resolvingRecovery) return;
-    if (reviewToken === null) {
-      const loaded = await refreshAuthoritative();
-      if (loaded) setError("CURRENT STATE REFRESHED — REVIEW IT BEFORE CONTINUING");
-      return;
-    }
-    setResolvingRecovery(true);
+    if (!lifetime || lifetime.signal.aborted || retryingRef.current || requestRef.current) return;
+    retryingRef.current = true;
+    setRetrying(true);
     setError(null);
     try {
-      const response = await fetch(`/api/sessions/${sessionId}/frame/recovery`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          recoveryId: hold.recoveryId,
-          frameId: frame.id,
-          turn: frame.turn,
-          reviewToken,
-          reviewed: true,
-        }),
-      });
-      if (lifetime.signal.aborted) return;
-      if (!response.ok) {
-        await refreshAuthoritative();
-        const currentHold = await inspectSessionRecovery();
-        if (currentHold) setError("RECOVERY STATE CHANGED — REVIEW THE CURRENT FRAME AGAIN");
-        else if (currentHold === null)
-          setRecovery({
-            kind: "committed",
-            message: "RECOVERY WAS ALREADY CLEARED — CURRENT STATE RESTORED",
-          });
-        return;
+      const pending = pendingTurnRef.current;
+      const failed = pending ?? failedTurnRef.current;
+      if (!(await refreshAuthoritative()) || lifetime.signal.aborted) return;
+      let hold = await inspectSessionRecovery();
+      if (hold === undefined || lifetime.signal.aborted) return;
+      if (!hold && pending) {
+        const outcome = await inspectPending(pending);
+        // It landed, is still running, or its status is unreadable: the
+        // page already shows that — nothing to send again.
+        if (outcome !== "failed" && outcome !== "unknown") return;
+        hold = recoveryHoldRef.current;
       }
-      recoveryHoldRef.current = null;
-      setRecoveryHold(null);
-      setRecoveryChecked(true);
+      if (hold) {
+        const review = reviewRef.current;
+        if (!review) return;
+        const opening = isOpeningFrame(review.frame);
+        const response = await fetch(`/api/sessions/${sessionId}/frame/recovery`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            recoveryId: hold.recoveryId,
+            frameId: opening ? null : review.frame.id,
+            turn: opening ? 0 : review.frame.turn,
+            reviewToken: review.token,
+            reviewed: true,
+          }),
+        });
+        if (lifetime.signal.aborted) return;
+        if (!response.ok) {
+          // The state moved under the review: re-read it. While a hold
+          // remains, the line stays for another try.
+          await refreshAuthoritative();
+          if ((await inspectSessionRecovery()) !== null) return;
+        }
+        recoveryHoldRef.current = null;
+        setRecoveryHold(null);
+        setRecoveryChecked(true);
+      }
       persistPendingTurn(null);
+      failedTurnRef.current = null;
       requestIdRef.current = null;
-      setRecovery({
-        kind: "committed",
-        message: "RECOVERY REVIEW COMPLETE — YOU CAN CHOOSE YOUR NEXT ACTION",
-      });
+      setRecovery(null);
+      const live = reviewRef.current?.frame;
+      if (failed && (!live || live.turn !== failed.expectedTurn)) {
+        // The state moved past the failed turn's expected turn: it (or
+        // another turn) committed after all. Sending it again would apply
+        // the action twice under the new turn, so nothing is re-sent — the
+        // page shows the current state and the draft stays the player's.
+        setFocusDraft(true);
+      } else if (failed?.opening || (!failed && live && isOpeningFrame(live))) {
+        setQueuedRetry({ opening: true });
+      } else if (failed) {
+        if (!draftRef.current) updateDraft(failed.draft);
+        setQueuedRetry({
+          opening: false,
+          text: failed.text,
+          draft: failed.draft,
+          ...(failed.actionId ? { actionId: failed.actionId } : {}),
+        });
+      } else {
+        // Nothing to send again (a push's hold): the draft is the player's.
+        setFocusDraft(true);
+      }
     } catch {
       if (!lifetime.signal.aborted) {
         await refreshAuthoritative();
-        const currentHold = await inspectSessionRecovery();
-        if (currentHold)
-          setError("RECOVERY COULD NOT BE CLEARED — REVIEW THE CURRENT FRAME AND TRY AGAIN");
-        else if (currentHold === null)
-          setRecovery({
-            kind: "committed",
-            message: "RECOVERY CLEARED — CURRENT STATE RESTORED",
-          });
+        await inspectSessionRecovery();
       }
     } finally {
-      if (!lifetime.signal.aborted) setResolvingRecovery(false);
+      retryingRef.current = false;
+      if (!lifetime.signal.aborted) setRetrying(false);
     }
   }, [
-    frame,
+    inspectPending,
     inspectSessionRecovery,
     persistPendingTurn,
     refreshAuthoritative,
-    reviewToken,
-    resolvingRecovery,
     sessionId,
+    updateDraft,
   ]);
 
-  const retryRecoveredTurn = React.useCallback(async () => {
-    const text = recovery?.retryText;
-    const opening = recovery?.retryOpening === true;
-    if (!text && !opening) return;
-    const actionId = recovery?.retryActionId;
-    const prior = pendingTurnRef.current;
-    if (prior) persistPendingTurn(null);
-    setRecovery(null);
-    if (opening) {
-      await submitTurn(OPENING_TURN, { draft: "" });
+  // Send the queued retry once nothing blocks a new turn (submitTurn reads
+  // the cleared hold only after the render that clears it).
+  React.useEffect(() => {
+    if (!queuedRetry || !frame || busy || !recoveryChecked || recoveryHoldRef.current || recovery)
+      return;
+    // Cleared even if submitTurn drops it: a turn already in flight (the
+    // opening turn's auto-run) is the retry.
+    setQueuedRetry(null);
+    if (queuedRetry.opening) {
+      introStartedRef.current = true;
+      void submitTurn(OPENING_TURN, { draft: "" });
       return;
     }
-    await submitTurn(text ?? "", { draft: prior?.draft ?? draft, actionId });
-  }, [
-    draft,
-    persistPendingTurn,
-    recovery?.retryActionId,
-    recovery?.retryOpening,
-    recovery?.retryText,
-    submitTurn,
-  ]);
-
-  const dismissRecovery = React.useCallback(() => {
-    persistPendingTurn(null);
-    requestIdRef.current = null;
-    setRecovery(null);
-  }, [persistPendingTurn]);
+    void submitTurn(queuedRetry.text, {
+      draft: queuedRetry.draft,
+      actionId: queuedRetry.actionId,
+    });
+  }, [busy, frame, queuedRetry, recovery, recoveryChecked, recoveryHold, submitTurn]);
 
   const connectionProblem =
     connectionState === "error" || (connectionState === "disconnected" && !loading);
   const recoveryBlocksInput =
     !recoveryChecked || Boolean(recoveryHold) || recovery?.kind === "unknown";
+  // Every failure state ends the chat log on the Try again line — a failed
+  // or unconfirmed turn, a recovery hold, or a current state that could not
+  // be re-read. Never a banner, and never no way forward.
+  const turnFailed =
+    !busy &&
+    (Boolean(recoveryHold) ||
+      recovery?.kind === "failed" ||
+      recovery?.kind === "unknown" ||
+      error !== null);
+  const onTryAgain = React.useCallback(() => void tryAgain(), [tryAgain]);
+  // A failed re-read names what went wrong; a game that is gone or another
+  // player's links home, since no retry can fix it.
+  const turnFailure = React.useMemo(
+    () =>
+      turnFailed
+        ? {
+            onRetry: onTryAgain,
+            retrying,
+            ...(error ? { message: error.message } : {}),
+            ...(error?.home ? { homeHref: "/" } : {}),
+          }
+        : undefined,
+    [error, onTryAgain, retrying, turnFailed]
+  );
   // A new turn in flight types its prose over the previous frame, as a
   // single beat; the previous turn's reel would stack it under old beats.
   const turnInFlight = busy && !decisionBusy;
@@ -1649,72 +1715,6 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
             </button>
           </div>
         )}
-        {recovery && frame && (
-          <div
-            role={
-              recovery.kind === "committed" || recovery.kind === "in_progress" ? "status" : "alert"
-            }
-            className="mx-2 mt-2 flex flex-shrink-0 flex-wrap items-center justify-between gap-2 break-words border-pixel border-[var(--accent)] bg-black px-3 py-1 font-pixel text-[9px] text-[var(--accent)] [overflow-wrap:anywhere]"
-          >
-            <span>{recovery.message}</span>
-            <span className="flex gap-3">
-              {pendingTurn && recovery.kind === "unknown" && (
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => void inspectPending(pendingTurn)}
-                >
-                  CHECK STATUS
-                </button>
-              )}
-              {recoveryHold && recovery.kind === "unknown" && (
-                <button
-                  type="button"
-                  className="underline"
-                  disabled={resolvingRecovery}
-                  onClick={() => void resolveRecoveryHold()}
-                >
-                  {resolvingRecovery ? "CLEARING..." : "CURRENT STATE REVIEWED — CONTINUE"}
-                </button>
-              )}
-              {!recoveryHold && !pendingTurn && recovery.kind === "unknown" && (
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() =>
-                    void refreshAuthoritative().then((loaded) => {
-                      if (loaded) void inspectSessionRecovery();
-                    })
-                  }
-                >
-                  REFRESH CURRENT STATE
-                </button>
-              )}
-              {(recovery.retryText || recovery.retryOpening) && recovery.kind === "failed" && (
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => void retryRecoveredTurn()}
-                >
-                  RETRY ACTION
-                </button>
-              )}
-              {recovery.kind === "committed" && (
-                <button type="button" className="underline" onClick={dismissRecovery}>
-                  DISMISS
-                </button>
-              )}
-            </span>
-          </div>
-        )}
-        {error && frame && (
-          <div
-            role="alert"
-            className="mx-2 mt-2 flex-shrink-0 break-words border-pixel border-[var(--error)] bg-black px-3 py-1 font-pixel text-[9px] text-[var(--error)] [overflow-wrap:anywhere]"
-          >
-            {error}
-          </div>
-        )}
         <div className="relative min-h-0 flex-1">
           {frame ? (
             <div className="h-full">
@@ -1727,7 +1727,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
                 draft={draft}
                 onDraftChange={updateDraft}
                 focusInput={focusDraft}
-                controlsDisabled={resolvingRecovery || recoveryBlocksInput || liveDecision !== null}
+                controlsDisabled={retrying || recoveryBlocksInput || liveDecision !== null}
+                turnFailure={turnFailure}
                 streamingText={busy ? streamingText : undefined}
                 pendingPlayerLine={busy ? pendingPlayerLine : null}
                 instantNarration={instantNarration}

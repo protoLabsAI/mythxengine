@@ -147,10 +147,12 @@ try {
     const input = page.getByRole("textbox");
     await input.fill("Keep my careful plan");
     await input.press("Enter");
-    const alert = page
-      .getByRole("alert")
-      .filter({ hasText: "TURN DID NOT COMMIT — YOUR ACTION IS READY TO RETRY" });
+    // A failed turn ends the chat log on one plain line — never a banner.
+    const alert = page.locator('[data-log-kind="failure"]').filter({
+      has: page.getByRole("button", { name: "Try again", exact: true }),
+    });
     await alert.waitFor();
+    assert.equal((await alert.textContent()).includes("The GM lost the thread."), true);
     assert.equal((await alert.textContent()).includes(turnError), false);
     assert.equal(await input.inputValue(), "Keep my careful plan");
     assert.equal(await input.isEnabled(), true);

@@ -377,7 +377,7 @@ it("retains the player's draft after a rejected turn", async () => {
   const input = await screen.findByRole("textbox");
   fireEvent.change(input, { target: { value: "My careful plan" } });
   fireEvent.keyDown(input, { key: "Enter" });
-  await screen.findByText("TURN DID NOT COMMIT — YOUR ACTION IS READY TO RETRY");
+  await screen.findByRole("button", { name: "Try again" });
   expect(input).toHaveValue("My careful plan");
   expect(input).toBeEnabled();
 });
@@ -573,8 +573,8 @@ it("restores a committed turn after its POST response is dropped", async () => {
   fireEvent.keyDown(input, { key: "Enter" });
 
   expect(await screen.findByText("Committed despite the dropped response.")).toBeInTheDocument();
-  expect(await screen.findByText("TURN COMMITTED — CURRENT STATE RESTORED")).toBeInTheDocument();
-  expect(screen.getByRole("textbox")).toHaveValue("");
+  await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue(""));
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   expect(posts).toBe(1);
   expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).toBeNull();
 });
@@ -616,8 +616,11 @@ it("recovers a per-tab pending turn after reload without replaying it", async ()
   vi.stubGlobal("fetch", fetcher);
   render(<FramePlayPage />);
 
-  expect(await screen.findByText("TURN COMMITTED — CURRENT STATE RESTORED")).toBeInTheDocument();
+  await waitFor(() =>
+    expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).toBeNull()
+  );
   expect(latestLogTurn()).toBe("3");
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   expect(fetcher.mock.calls.some(([url]) => url.endsWith("/frame/turn/pending-tab-request"))).toBe(
     true
@@ -625,7 +628,7 @@ it("recovers a per-tab pending turn after reload without replaying it", async ()
   expect(fetcher.mock.calls.some(([url]) => url.endsWith("/frame/turn/other-tab"))).toBe(false);
 });
 
-it("blocks mutation and offers no replay when a turn outcome is unknown", async () => {
+it("an unknown turn outcome under a hold shows the Try again line; it clears the hold and re-sends the draft", async () => {
   const pending = {
     requestId: "uncertain-request",
     text: "Take the idol",
@@ -634,25 +637,36 @@ it("blocks mutation and offers no replay when a turn outcome is unknown", async 
     opening: false,
   };
   window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
+  let held = true;
   let recoveryPosts = 0;
   let recoveryBody: Record<string, unknown> | null = null;
+  const turnPosts: Record<string, unknown>[] = [];
   const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
     if (url.endsWith("/recovery")) {
       if (init.method === "POST") {
         recoveryPosts++;
+        held = false;
         recoveryBody = JSON.parse(String(init.body)) as Record<string, unknown>;
         return Promise.resolve(response({ recoveryRequired: false, resolved: true }));
       }
       return Promise.resolve(
-        response({
-          recoveryRequired: true,
-          recoveryId: "uncertain-request",
-          operationType: "turn",
-          effectsMayHaveCommitted: true,
-        })
+        response(
+          held
+            ? {
+                recoveryRequired: true,
+                recoveryId: "uncertain-request",
+                operationType: "turn",
+                effectsMayHaveCommitted: true,
+              }
+            : { recoveryRequired: false }
+        )
       );
     }
     if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(2)] }));
+    if (url.endsWith("/frame/turn") && init.method === "POST") {
+      turnPosts.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return Promise.resolve(response({ frame: frame(3, { narration: "The idol is yours." }) }));
+    }
     if (url.includes("/frame/turn/")) {
       return Promise.resolve(
         response({
@@ -670,15 +684,18 @@ it("blocks mutation and offers no replay when a turn outcome is unknown", async 
   vi.stubGlobal("fetch", fetcher);
   render(<FramePlayPage />);
 
-  expect(await screen.findByText(/TURN OUTCOME REQUIRES REVIEW/)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "RETRY ACTION" })).not.toBeInTheDocument();
+  const retry = await screen.findByRole("button", { name: "Try again" });
+  expect(retry.closest('[data-log-kind="failure"]')).toHaveTextContent(
+    "The GM lost the thread. Try again"
+  );
+  expect(screen.queryByText(/REQUIRES\sREVIEW|STATE\sREVIEWED/)).toBeNull();
   expect(screen.getByRole("textbox")).toHaveValue("Take the idol");
   expect(screen.getByRole("textbox")).toBeDisabled();
-  expect(screen.getByRole("button", { name: "CHECK STATUS" })).toBeInTheDocument();
   expect(recoveryPosts).toBe(0);
+  expect(turnPosts).toHaveLength(0);
 
-  fireEvent.click(screen.getByRole("button", { name: "CURRENT STATE REVIEWED — CONTINUE" }));
-  expect(await screen.findByText(/RECOVERY REVIEW COMPLETE/)).toBeInTheDocument();
+  fireEvent.click(retry);
+  await expectLatestTurn(3);
   expect(recoveryPosts).toBe(1);
   expect(recoveryBody).toEqual({
     recoveryId: "uncertain-request",
@@ -687,13 +704,74 @@ it("blocks mutation and offers no replay when a turn outcome is unknown", async 
     reviewToken: "session-revision:1",
     reviewed: true,
   });
-  expect(screen.getByRole("textbox")).toBeEnabled();
-  expect(screen.getByRole("textbox")).toHaveValue("Take the idol");
-  expect(
-    fetcher.mock.calls.filter(
-      ([url, init]) => url.endsWith("/frame/turn") && init?.method === "POST"
-    )
-  ).toHaveLength(0);
+  expect(turnPosts).toHaveLength(1);
+  expect(turnPosts[0]).toMatchObject({ text: "Take the idol", expectedTurn: 2 });
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+it("Try again never re-sends a turn once the current state has moved past its expected turn", async () => {
+  // The held turn's effects landed: the live frame is turn 3, past the
+  // pending turn's expectedTurn 2. Re-sending would apply it twice.
+  const pending = {
+    requestId: "landed-request",
+    text: "Take the idol",
+    draft: "Take the idol",
+    expectedTurn: 2,
+    opening: false,
+  };
+  window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
+  let held = true;
+  let recoveryPosts = 0;
+  const turnPosts: Record<string, unknown>[] = [];
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) {
+      if (init.method === "POST") {
+        recoveryPosts++;
+        held = false;
+        return Promise.resolve(response({ recoveryRequired: false, resolved: true }));
+      }
+      return Promise.resolve(
+        response(
+          held
+            ? {
+                recoveryRequired: true,
+                recoveryId: "landed-request",
+                operationType: "turn",
+                effectsMayHaveCommitted: true,
+              }
+            : { recoveryRequired: false }
+        )
+      );
+    }
+    if (url.endsWith("/history"))
+      return Promise.resolve(response({ frames: [frame(2), frame(3)] }));
+    if (url.endsWith("/frame/turn") && init.method === "POST") {
+      turnPosts.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return Promise.resolve(response({ frame: frame(4) }));
+    }
+    if (url.includes("/frame/turn/")) {
+      return Promise.resolve(
+        response({
+          requestId: pending.requestId,
+          status: "recovery_required",
+          outcome: "unknown",
+          expectedTurn: 2,
+          effectsMayHaveCommitted: true,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        })
+      );
+    }
+    return Promise.resolve(response({ frame: frame(3) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull());
+  expect(recoveryPosts).toBe(1);
+  await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
+  expect(turnPosts).toHaveLength(0);
+  expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).toBeNull();
 });
 
 it("unblocks another tab after a reviewed turn reconciles and authoritative refresh succeeds", async () => {
@@ -726,9 +804,11 @@ it("unblocks another tab after a reviewed turn reconciles and authoritative refr
   vi.stubGlobal("fetch", fetcher);
   render(<FramePlayPage />);
 
-  expect(await screen.findByText(/RECOVERY REVIEWED ELSEWHERE/)).toBeInTheDocument();
-  expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).toBeNull();
-  expect(screen.getByRole("textbox")).toBeEnabled();
+  await waitFor(() =>
+    expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).toBeNull()
+  );
+  await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   expect(screen.getByRole("textbox")).toHaveValue("Open the vault");
   expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
 });
@@ -772,10 +852,9 @@ it("keeps another tab blocked when reconciled status cannot refresh authoritativ
       })
     )
   );
-  expect(await screen.findByText(/RECOVERY WAS REVIEWED ELSEWHERE/)).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
   expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).not.toBeNull();
   expect(screen.getByRole("textbox")).toBeDisabled();
-  expect(screen.getByRole("button", { name: "CHECK STATUS" })).toBeInTheDocument();
   expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
 });
 
@@ -810,7 +889,7 @@ it("surfaces a persisted push hold and never clears it during reconciliation", a
   vi.stubGlobal("fetch", fetcher);
   const view = render(<FramePlayPage />);
 
-  expect(await screen.findByText(/PUSH OUTCOME REQUIRES REVIEW/)).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
   expect(screen.getByRole("textbox")).toBeDisabled();
   bus.connectionState = "disconnected";
   view.rerender(<FramePlayPage />);
@@ -823,11 +902,11 @@ it("surfaces a persisted push hold and never clears it during reconciliation", a
   );
   expect(recoveryPosts).toBe(0);
 
-  fireEvent.click(screen.getByRole("button", { name: "CURRENT STATE REVIEWED — CONTINUE" }));
-  expect(await screen.findByText(/RECOVERY REVIEW COMPLETE/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
   expect(recoveryPosts).toBe(1);
-  expect(screen.getByRole("textbox")).toBeEnabled();
   expect(screen.getByRole("textbox")).toHaveValue("Keep this plan");
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 
 it.each(["FRAME_BUSY", "FRAME_STALE"])(
@@ -869,7 +948,7 @@ it.each(["FRAME_BUSY", "FRAME_STALE"])(
     fireEvent.change(input, { target: { value: "Careful action" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    expect(await screen.findByRole("button", { name: "RETRY ACTION" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(posts).toBe(1);
     expect(frameReads).toBeGreaterThanOrEqual(2);
     expect(historyReads).toBeGreaterThanOrEqual(2);
@@ -916,7 +995,7 @@ it("surfaces a session hold rejected before request registration without polling
   fireEvent.change(input, { target: { value: "Do not replay this" } });
   fireEvent.keyDown(input, { key: "Enter" });
 
-  expect(await screen.findByText(/TURN OUTCOME REQUIRES REVIEW/)).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
   expect(turnPosts).toBe(1);
   expect(statusReads).toBe(0);
   expect(input).toHaveValue("Do not replay this");
@@ -977,7 +1056,7 @@ it("keeps only one status inspection active for concurrent recovery signals", as
   await waitFor(() => expect(statusReads).toBe(2));
   expect(statusSignals[0].aborted).toBe(true);
   expect(statusSignals[1].aborted).toBe(false);
-  expect(await screen.findByText(/TURN OUTCOME REQUIRES REVIEW/)).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
 });
 
 it("retries a confirmed uncommitted turn only after the player asks", async () => {
@@ -1017,7 +1096,7 @@ it("retries a confirmed uncommitted turn only after the player asks", async () =
   vi.stubGlobal("fetch", fetcher);
   render(<FramePlayPage />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "RETRY ACTION" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
   await expectLatestTurn(3);
   expect(posts).toBe(1);
   // The retry is the same suggestion, so it keeps its actionId.
@@ -1059,7 +1138,7 @@ it("retries a failed opening turn as { opening: true }, never as player text", a
   render(<FramePlayPage />);
 
   // The failed opening waits on the player: no turn is posted until they ask.
-  fireEvent.click(await screen.findByRole("button", { name: "RETRY ACTION" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
   await expectLatestTurn(1);
   expect(retried).toHaveLength(1);
   expect(retried[0]).toMatchObject({ opening: true, expectedTurn: 0 });
@@ -1067,6 +1146,231 @@ it("retries a failed opening turn as { opening: true }, never as player text", a
   expect(retried[0]).not.toHaveProperty("actionId");
   expect(surface.pendingPlayerLine ?? null).toBeNull();
 });
+
+/**
+ * A server where the session holds a turn recovery after `failTurn` answers
+ * the first turn POST: the turn's status reads recovery_required/unknown,
+ * GET /recovery reports the hold until POST /recovery clears it, and every
+ * later turn POST commits `next`.
+ */
+function heldAfterFailedTurn(live: GameFrame, next: GameFrame) {
+  const log = {
+    held: false,
+    recoveryBodies: [] as Record<string, unknown>[],
+    turnPosts: [] as Record<string, unknown>[],
+  };
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/frame/recovery")) {
+      if (init.method === "POST") {
+        log.recoveryBodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        log.held = false;
+        return Promise.resolve(response({ recoveryRequired: false, resolved: true }));
+      }
+      return Promise.resolve(
+        response(
+          log.held
+            ? {
+                recoveryRequired: true,
+                recoveryId: "lost-thread",
+                operationType: "turn",
+                effectsMayHaveCommitted: true,
+              }
+            : { recoveryRequired: false }
+        )
+      );
+    }
+    if (url.endsWith("/frame/history"))
+      return Promise.resolve(response({ frames: live.turn === 0 ? [] : [live] }));
+    if (url.endsWith("/frame/turn") && init.method === "POST") {
+      log.turnPosts.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      if (log.turnPosts.length === 1) {
+        log.held = true;
+        return Promise.resolve(response({ error: "The GM failed" }, 500));
+      }
+      return Promise.resolve(response({ frame: next }));
+    }
+    if (url.includes("/frame/turn/")) {
+      return Promise.resolve(
+        response({
+          requestId: url.split("/").at(-1),
+          status: "recovery_required",
+          outcome: "unknown",
+          expectedTurn: live.turn,
+          effectsMayHaveCommitted: true,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        })
+      );
+    }
+    return Promise.resolve(response({ frame: live }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return log;
+}
+
+it("a failed opening turn with no frame shows the inline Try again line, never a banner; Try again clears the hold and re-sends { opening: true }", async () => {
+  const log = heldAfterFailedTurn(
+    frame(0, { id: "projected-0", narration: "" }),
+    frame(1, { narration: "Fog on the wharf." })
+  );
+  render(<FramePlayPage />);
+
+  const retry = await screen.findByRole("button", { name: "Try again" });
+  expect(log.turnPosts).toHaveLength(1);
+  expect(log.turnPosts[0]).toMatchObject({ opening: true, expectedTurn: 0 });
+  const line = retry.closest('[data-log-kind="failure"]');
+  expect(line).toHaveTextContent("The GM lost the thread. Try again");
+  // The line is the chat log's last row.
+  expect(line?.parentElement?.lastElementChild).toBe(line);
+  expect(screen.getByRole("log").contains(line)).toBe(true);
+  expect(screen.queryByText(/REQUIRES\sREVIEW|STATE\sREVIEWED|RECOVERY/)).toBeNull();
+
+  fireEvent.click(retry);
+  await expectLatestTurn(1);
+  expect(log.recoveryBodies).toEqual([
+    {
+      recoveryId: "lost-thread",
+      frameId: null,
+      turn: 0,
+      reviewToken: "session-revision:1",
+      reviewed: true,
+    },
+  ]);
+  expect(log.turnPosts).toHaveLength(2);
+  expect(log.turnPosts[1]).toMatchObject({ opening: true, expectedTurn: 0 });
+  expect(log.turnPosts[1]).not.toHaveProperty("text");
+  expect(await screen.findByText("Fog on the wharf.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+it("a later failed turn shows the same line; Try again clears the hold and re-sends the draft", async () => {
+  const log = heldAfterFailedTurn(frame(2), frame(3, { narration: "The lock gives." }));
+  render(<FramePlayPage />);
+  const input = await screen.findByRole("textbox");
+  await waitFor(() => expect(input).toBeEnabled());
+  fireEvent.change(input, { target: { value: "Pick the lock" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+
+  const retry = await screen.findByRole("button", { name: "Try again" });
+  expect(retry.closest('[data-log-kind="failure"]')).toHaveTextContent(
+    "The GM lost the thread. Try again"
+  );
+  expect(screen.queryByText(/REQUIRES\sREVIEW|STATE\sREVIEWED/)).toBeNull();
+  expect(screen.getByRole("textbox")).toHaveValue("Pick the lock");
+
+  fireEvent.click(retry);
+  await expectLatestTurn(3);
+  expect(log.recoveryBodies).toEqual([
+    {
+      recoveryId: "lost-thread",
+      frameId: "frame-2",
+      turn: 2,
+      reviewToken: "session-revision:1",
+      reviewed: true,
+    },
+  ]);
+  expect(log.turnPosts).toHaveLength(2);
+  expect(log.turnPosts[1]).toMatchObject({ text: "Pick the lock", expectedTurn: 2 });
+  expect(await screen.findByText("The lock gives.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+/** A turn that fails outright (nothing committed); GET /frame answers `read.status`. */
+function failedTurnThenFrameReads(read: { status: number }) {
+  const log = { turnPosts: [] as Record<string, unknown>[], frameReads: 0 };
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/frame/recovery"))
+      return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/frame/history")) return Promise.resolve(response({ frames: [frame(2)] }));
+    if (url.endsWith("/frame/turn") && init.method === "POST") {
+      log.turnPosts.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      if (log.turnPosts.length === 1) return Promise.resolve(response({ error: "boom" }, 500));
+      return Promise.resolve(response({ frame: frame(3, { narration: "The lock gives." }) }));
+    }
+    if (url.includes("/frame/turn/")) {
+      return Promise.resolve(
+        response({
+          requestId: url.split("/").at(-1),
+          status: "failed",
+          outcome: "failed",
+          expectedTurn: 2,
+          effectsMayHaveCommitted: false,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        })
+      );
+    }
+    if (url.endsWith("/token")) return Promise.resolve(response({ error: "Forbidden" }, 403));
+    log.frameReads++;
+    if (read.status !== 200) {
+      return Promise.resolve(response({ error: "raw details" }, read.status));
+    }
+    return Promise.resolve(response({ frame: frame(2) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return log;
+}
+
+async function failTurn(text: string) {
+  const input = await screen.findByRole("textbox");
+  await waitFor(() => expect(input).toBeEnabled());
+  fireEvent.change(input, { target: { value: text } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  return screen.findByRole("button", { name: "Try again" });
+}
+
+it("names a failed re-read in the Try again line, keeps the line when it fails again, and re-sends once it reads", async () => {
+  const read = { status: 200 };
+  const log = failedTurnThenFrameReads(read);
+  render(<FramePlayPage />);
+  const retry = await failTurn("Pick the lock");
+
+  read.status = 500;
+  fireEvent.click(retry);
+  const line = await screen.findByText(/The game couldn't be loaded just now\./);
+  expect(line.closest('[data-log-kind="failure"]')).toHaveTextContent(
+    "The game couldn't be loaded just now. Try again"
+  );
+  await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled());
+  expect(log.turnPosts).toHaveLength(1);
+  expect(screen.getByRole("textbox")).toHaveValue("Pick the lock");
+  expect(screen.queryByText(/RECOVERY|REQUIRES\sREVIEW/)).toBeNull();
+
+  // It fails again: the line stays, still naming the failure.
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(log.frameReads).toBeGreaterThanOrEqual(3));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled());
+  expect(screen.getByText(/The game couldn't be loaded just now\./)).toBeInTheDocument();
+  expect(log.turnPosts).toHaveLength(1);
+
+  read.status = 200;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await expectLatestTurn(3);
+  expect(log.turnPosts).toHaveLength(2);
+  expect(log.turnPosts[1]).toMatchObject({ text: "Pick the lock", expectedTurn: 2 });
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+it.each([
+  [404, "This game is no longer available."],
+  [401, "This game belongs to another player, or it no longer exists."],
+])(
+  "a re-read answering %i names it in plain words and links home instead of Try again",
+  async (status, message) => {
+    const read = { status: 200 };
+    const log = failedTurnThenFrameReads(read);
+    render(<FramePlayPage />);
+    const retry = await failTurn("Pick the lock");
+
+    read.status = status;
+    fireEvent.click(retry);
+    const home = await screen.findByRole("link", { name: "Back to the title screen" });
+    expect(home).toHaveAttribute("href", "/");
+    expect(home.closest('[data-log-kind="failure"]')).toHaveTextContent(
+      `${message} Back to the title screen`
+    );
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(log.turnPosts).toHaveLength(1);
+  }
+);
 
 it("surfaces disconnect, reconnects intentionally, and orders reconciliation history before live", async () => {
   bus.connectionState = "disconnected";
@@ -2289,6 +2593,6 @@ it("re-reads the live frame, with no retry offer, when another tab already opene
       fetcher.mock.calls.filter(([url]) => String(url).endsWith("/frame")).length
     ).toBeGreaterThan(1)
   );
-  expect(screen.queryByRole("button", { name: "RETRY ACTION" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).toBeNull();
 });

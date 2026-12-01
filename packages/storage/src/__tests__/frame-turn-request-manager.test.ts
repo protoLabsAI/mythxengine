@@ -361,6 +361,53 @@ describe("FrameTurnRequestManager", () => {
     expect(await ledger.inspectSessionRecovery("s1")).toBeNull();
   });
 
+  it("resolves an opening-turn hold with no frame only while no frame is committed", async () => {
+    const holdPush = async (operationId: string) => {
+      await ledger.tryAcquireSessionLock({
+        sessionId: "s1",
+        operationId,
+        ownerToken: "push-host",
+        operationType: "push",
+      });
+      now += 1_001;
+    };
+    const revision = () =>
+      (db.prepare("SELECT revision FROM sessions WHERE id = 's1'").get() as { revision: number })
+        .revision;
+    const opening = (recoveryId: string) => ({
+      sessionId: "s1",
+      recoveryId,
+      reviewToken: `session-revision:${revision()}`,
+      frameId: null,
+      turn: 0,
+    });
+
+    await holdPush("opening-hold");
+    await expect(
+      ledger.resolveSessionRecovery({ ...opening("opening-hold"), turn: 1 })
+    ).resolves.toBe("frame_changed");
+    await expect(ledger.resolveSessionRecovery(opening("opening-hold"))).resolves.toBe("resolved");
+    expect(await ledger.inspectSessionRecovery("s1")).toBeNull();
+
+    db.prepare("UPDATE sessions SET state = ? WHERE id = 's1'").run(
+      JSON.stringify({ worldState: { frameTurn: 0, frameHistory: [{ id: "frame-1", turn: 1 }] } })
+    );
+    await holdPush("committed-hold");
+    await expect(ledger.resolveSessionRecovery(opening("committed-hold"))).resolves.toBe(
+      "frame_changed"
+    );
+
+    db.prepare("UPDATE sessions SET state = ? WHERE id = 's1'").run(
+      JSON.stringify({ worldState: { frameTurn: 1, lastFrame: { id: "frame-1", turn: 1 } } })
+    );
+    await expect(ledger.resolveSessionRecovery(opening("committed-hold"))).resolves.toBe(
+      "frame_changed"
+    );
+    expect(await ledger.inspectSessionRecovery("s1")).toMatchObject({
+      operationId: "committed-hold",
+    });
+  });
+
   it("removes an orphaned queued request without claiming mutation effects", async () => {
     await register("orphan", "s1", "hash-orphan", "dead-host");
     now += 1_001;
