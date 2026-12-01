@@ -19,8 +19,9 @@
  *
  *   --base-url <url>    Web app origin (required).
  *   --world <id>        World pack id (required).
- *   --turns <N>         Turns to play, 1..10000. Default 20. Turn 1 is
- *                       the opening turn (the client's fixed prompt).
+ *   --turns <N>         Turns to play, 1..10000. Default 20. On a fresh
+ *                       session turn 1 is the server-driven opening turn
+ *                       (the POST sends `{ opening: true }`, no text).
  *   --inputs <file>     One player input per line; cycled to N. Default:
  *                       a built-in list of generic varied inputs.
  *   --archetype <id>    Player archetype. Default: the world's first.
@@ -71,11 +72,10 @@ import { GameFrameSchema, type FrameAwaiting, type GameFrame } from "@mythxengin
 /**
  * The label the run records for the opening turn. A fresh session (turn 0,
  * no narration) opens the way the frame page does: the POST sends
- * `{ opening: true }` and the server owns the prompt the GM reads — keep
- * this in sync with OPENING_TURN_PROMPT in apps/web/src/server/frames/executor.ts.
+ * `{ opening: true }` and the server owns the prompt the GM reads, so the
+ * driver keeps no copy of it.
  */
-export const OPENING_PROMPT =
-  "Begin the session. Frame the opening scene: where the party is, what is happening around them, and end on a concrete hook they can act on.";
+export const OPENING_TURN_LABEL = "(opening turn)";
 
 /** Generic varied inputs, cycled to N when no --inputs file is given. */
 export const DEFAULT_INPUTS: readonly string[] = [
@@ -263,15 +263,17 @@ export function cycleInputs(inputs: readonly string[], count: number): string[] 
 
 /**
  * The texts for all N turns. A fresh session (turn 0, no narration)
- * opens with the opening turn (OPENING_PROMPT, sent as `{ opening: true }`),
- * counted as turn 1.
+ * opens with the opening turn (sent as `{ opening: true }` and recorded as
+ * OPENING_TURN_LABEL), counted as turn 1.
  */
 export function planTurnTexts(
   opening: boolean,
   inputs: readonly string[],
   turns: number
 ): string[] {
-  return opening ? [OPENING_PROMPT, ...cycleInputs(inputs, turns - 1)] : cycleInputs(inputs, turns);
+  return opening
+    ? [OPENING_TURN_LABEL, ...cycleInputs(inputs, turns - 1)]
+    : cycleInputs(inputs, turns);
 }
 
 // ─── Response classification (pure) ─────────────────────────────────

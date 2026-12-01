@@ -3,13 +3,19 @@
 Both frame mutation endpoints identify the state the player acted on:
 
 - `POST /api/sessions/:id/frame/turn` takes
-  `{ "requestId": "<uuid>", "text": "Look around", "expectedTurn": 3 }`.
+  `{ "requestId": "<uuid>", "text": "Look around", "expectedTurn": 3 }` for a
+  player turn, or `{ "requestId": "<uuid>", "opening": true, "expectedTurn": 0 }`
+  for the session's opening turn. The opening turn is server-driven: the GM
+  reads the server's own opening prompt, and the committed frame carries no
+  player line.
 - `POST /api/sessions/:id/frame/push` takes `{ "frameId": "the-displayed-frame-id" }`.
 
 The turn number is the current displayed frame's `turn`, including zero for a
 new session. The client sends the current frame ID when pushing. Missing or
 invalid fields return 400; unknown sessions return 404. Whitespace-only intent
-is invalid. Unknown request fields are rejected.
+is invalid. Unknown request fields are rejected. A turn body carries exactly
+one of `text` or `opening: true` (neither, or both, is a 400), and the opening
+turn takes no `actionId` (400).
 
 Turns first enter the durable SQLite request ledger described in
 [Frame Request Ledger](./frame-request-ledger.md). It supplies a bounded FIFO
@@ -24,7 +30,10 @@ cancels queued successors and rejects new frame mutations with
 `SESSION_RECOVERY_REQUIRED`; it is never treated as an available queue slot.
 
 After admission, a turn whose expected number differs from persisted `frameTurn`
-returns 409 with `code: "FRAME_STALE"`. A push whose frame ID no longer matches
+returns 409 with `code: "FRAME_STALE"`. An opening turn for a session that has
+already opened (persisted `frameTurn` past 0, or a last frame that already has
+narration) returns 409 with `code: "FRAME_ALREADY_OPENED"`; the client should
+reload rather than open again. A push whose frame ID no longer matches
 the latest resolution returns 409 before spending stress or consuming RNG.
 The client should refresh obsolete state before another action. It must not
 automatically replay a failed mutating request.

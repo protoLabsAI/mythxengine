@@ -1024,6 +1024,50 @@ it("retries a confirmed uncommitted turn only after the player asks", async () =
   expect(retried).toMatchObject({ text: "Search the desk", actionId: "search" });
 });
 
+it("retries a failed opening turn as { opening: true }, never as player text", async () => {
+  const pending = {
+    requestId: "failed-opening",
+    text: "",
+    draft: "",
+    expectedTurn: 0,
+    opening: true,
+  };
+  window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
+  const retried: Record<string, unknown>[] = [];
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/recovery")) return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [] }));
+    if (url.includes("/frame/turn/") && init.method !== "POST") {
+      return Promise.resolve(
+        response({
+          requestId: pending.requestId,
+          status: "failed",
+          outcome: "failed",
+          expectedTurn: 0,
+          effectsMayHaveCommitted: false,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        })
+      );
+    }
+    if (url.endsWith("/turn") && init.method === "POST") {
+      retried.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return Promise.resolve(response({ frame: frame(1, { narration: "Fog on the wharf." }) }));
+    }
+    return Promise.resolve(response({ frame: frame(0, { narration: "" }) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<FramePlayPage />);
+
+  // The failed opening waits on the player: no turn is posted until they ask.
+  fireEvent.click(await screen.findByRole("button", { name: "RETRY ACTION" }));
+  await expectLatestTurn(1);
+  expect(retried).toHaveLength(1);
+  expect(retried[0]).toMatchObject({ opening: true, expectedTurn: 0 });
+  expect(retried[0]).not.toHaveProperty("text");
+  expect(retried[0]).not.toHaveProperty("actionId");
+  expect(surface.pendingPlayerLine ?? null).toBeNull();
+});
+
 it("surfaces disconnect, reconnects intentionally, and orders reconciliation history before live", async () => {
   bus.connectionState = "disconnected";
   let live = frame(2);

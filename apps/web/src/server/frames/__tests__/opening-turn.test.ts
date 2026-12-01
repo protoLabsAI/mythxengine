@@ -15,12 +15,18 @@ import {
   CharacterInventorySchema,
   createEmptyPsychology,
   createEmptySession,
+  PendingTurnSchema,
   type GameFrame,
+  type PendingTurnToolResult,
   type SessionState,
 } from "@mythxengine/types";
 import { closeSqliteConnections, getDb, getSessionState } from "@mythxengine/storage";
 import { seedPlayers } from "./helpers/players";
-import type { HostGMTurnPort, HostGMTurnRequest } from "../../gm-turn/host-turn";
+import type {
+  HostGMTurnPort,
+  HostGMTurnRequest,
+  HostGMNarrateRequest,
+} from "../../gm-turn/host-turn";
 
 const fixture = await vi.hoisted(async () => {
   const { mkdtempSync } = await import("node:fs");
@@ -61,7 +67,14 @@ vi.mock("../../eventBus", async (original) => ({
 
 const { getSessionManager, createSqliteToolContext } =
   await import("../../../lib/sqlite-tool-context");
-const { runFrameTurn, OPENING_TURN_PROMPT } = await import("../executor");
+const {
+  runFrameTurn,
+  continuePendingTurn,
+  resumePendingTurn,
+  CONTINUATION_PROMPT,
+  OPENING_TURN_PROMPT,
+} = await import("../executor");
+const { rollTestTool } = await import("@mythxengine/tools");
 
 let sessionId: string;
 let counter = 0;
@@ -69,6 +82,8 @@ beforeEach(async () => {
   vi.clearAllMocks();
   sessionId = `opening-${++counter}`;
   const session = createEmptySession(sessionId, "Opening fixture");
+  // Fixed seed so the held extreme roll fails, and offers a push, every run.
+  session.rng = { seed: 1, cursor: 0 };
   session.characters.hero = {
     id: "hero",
     name: "Marlowe",
@@ -199,5 +214,183 @@ describe("the opening turn", () => {
       { role: "assistant", content: "Later." },
       { role: "user", content: "Go on" },
     ]);
+  });
+});
+
+/** RESOLVE holds the turn's first roll — a desperate one — and stops. */
+function holdingPort() {
+  const seen: { request?: HostGMTurnRequest } = {};
+  const port: HostGMTurnPort = {
+    transport: "native",
+    async run(request) {
+      seen.request = request;
+      const input = {
+        sessionId,
+        characterId: "hero",
+        ability: "WIT",
+        difficulty: "extreme",
+        position: "desperate",
+      };
+      expect(request.holdToolCall?.({ toolName: "roll_test", input, priorToolNames: [] })).toBe(
+        true
+      );
+      return {
+        steps: [
+          {
+            text: "",
+            toolCalls: [{ toolCallId: "roll-1", toolName: "roll_test", input }],
+            toolResults: [{ toolCallId: "roll-1", toolName: "roll_test", output: { held: true } }],
+          },
+        ],
+        narration: "",
+        finishReason: "tool-calls",
+        outcome: "ok",
+        toolsUsed: ["roll_test"],
+        paused: true,
+        held: { toolCallId: "roll-1", toolName: "roll_test", input },
+      };
+    },
+  };
+  return { port, seen };
+}
+
+/** The continued RESOLVE: applies nothing, asks DECIDE, narrates unless it pauses. */
+function continuingPort(narration: string) {
+  const seen: { request?: HostGMTurnRequest } = {};
+  const port: HostGMTurnPort = {
+    transport: "native",
+    async run(request) {
+      seen.request = request;
+      const steps = [{ text: "", toolCalls: [], toolResults: [] }];
+      if (request.pauseAfterResolve?.(steps)) {
+        return {
+          steps,
+          narration: "",
+          finishReason: "stop",
+          outcome: "ok",
+          toolsUsed: [],
+          paused: true,
+        };
+      }
+      request.stream.delta(narration);
+      request.stream.flush();
+      return {
+        steps,
+        narration,
+        finishReason: "stop",
+        outcome: "ok",
+        toolsUsed: [],
+        bookkeeping: [],
+      };
+    },
+  };
+  return { port, seen };
+}
+
+/** Open the session on a held roll, then press Roll: the held call runs, for real. */
+async function pauseOpeningAndRoll() {
+  const holding = holdingPort();
+  const paused = await runFrameTurn(
+    sessionId,
+    { opening: true },
+    { turnPort: holding.port, stakesConfirm: "desperate", staked: false, pauseForDecisions: true }
+  );
+  const pending = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+  if (pending.phase !== "stakes") throw new Error("expected a STAKES pause");
+  const output = await rollTestTool.handler(rollTestTool.inputSchema.parse(pending.held.input), {
+    ...createSqliteToolContext(),
+    sessionId,
+  });
+  const rollResult: PendingTurnToolResult = {
+    toolCallId: pending.held.toolCallId,
+    toolName: "roll_test",
+    output,
+  };
+  return { paused, pending, rollResult, resolveRequest: holding.seen.request };
+}
+
+describe("a paused opening turn", () => {
+  it("pauses on stakes with the card reading as the opening scene, not the prompt", async () => {
+    const { paused, pending, resolveRequest } = await pauseOpeningAndRoll();
+
+    expect(resolveRequest?.messages.at(-1)).toEqual({ role: "user", content: OPENING_TURN_PROMPT });
+    expect(paused.beats.map((b) => b.beatKind)).toEqual(["stakes"]);
+    const [stakes] = paused.beats;
+    expect(stakes.awaiting).toMatchObject({ kind: "stakes_confirm", attempt: "The opening scene" });
+    expect(JSON.stringify(stakes.awaiting)).not.toContain(OPENING_TURN_PROMPT);
+    expect(stakes).not.toHaveProperty("playerInput");
+    expect(stakes).not.toHaveProperty("playerCharacterId");
+    expect(pending.awaiting).toEqual(stakes.awaiting);
+    expect(pending.beats[0]).not.toHaveProperty("playerInput");
+    expect(stored().worldState).not.toHaveProperty("frameHistory");
+  });
+
+  it("continuePendingTurn continues it as the opening turn: the opening prompt, no player line", async () => {
+    const { pending, rollResult } = await pauseOpeningAndRoll();
+    const { port, seen } = continuingPort("The rope holds, barely.");
+
+    const { frame, beats } = await continuePendingTurn(stored(), pending, rollResult, {
+      turnPort: port,
+      pauseForDecisions: false,
+    });
+
+    const messages = seen.request!.messages;
+    expect(messages.at(-1)).toEqual({ role: "user", content: CONTINUATION_PROMPT });
+    expect(messages.at(-3)).toEqual({ role: "user", content: OPENING_TURN_PROMPT });
+    expect(messages).not.toContainEqual({ role: "user", content: "The opening scene" });
+
+    expect(frame).toMatchObject({ turn: 1, narration: "The rope holds, barely." });
+    expect(beats.map((b) => b.beatKind)).toEqual(["stakes", "outcome", "narration"]);
+    for (const beat of beats) {
+      expect(beat).not.toHaveProperty("playerInput");
+      expect(beat).not.toHaveProperty("playerCharacterId");
+    }
+    const committed = (stored().worldState.frameHistory as GameFrame[]).at(-1);
+    expect(committed?.id).toBe(frame.id);
+    expect(committed).not.toHaveProperty("playerInput");
+    expect(committed).not.toHaveProperty("playerCharacterId");
+    expect(stored().worldState).not.toHaveProperty("pendingTurn");
+  });
+
+  it("resumePendingTurn narrates its DECIDE pause on the opening prompt and commits no player line", async () => {
+    const { pending, rollResult } = await pauseOpeningAndRoll();
+    await continuePendingTurn(stored(), pending, rollResult, {
+      turnPort: continuingPort("unused").port,
+    });
+    const decide = PendingTurnSchema.parse(stored().worldState.pendingTurn);
+    expect(decide.phase).toBe("decide");
+    for (const beat of decide.beats) expect(beat).not.toHaveProperty("playerInput");
+
+    const seen: { request?: HostGMNarrateRequest } = {};
+    const narratePort: HostGMTurnPort = {
+      transport: "native",
+      run: async () => {
+        throw new Error("resume must not run RESOLVE");
+      },
+      narrate: async (request) => {
+        seen.request = request;
+        return { narration: "You let it ride.", finishReason: "stop" };
+      },
+    };
+    const { frame, beats } = await resumePendingTurn(stored(), decide, [], {
+      turnPort: narratePort,
+    });
+
+    const messages = seen.request!.messages;
+    expect(messages.at(-2)).toEqual({ role: "user", content: OPENING_TURN_PROMPT });
+    expect(messages).not.toContainEqual({ role: "user", content: "The opening scene" });
+    expect(frame).toMatchObject({ turn: 1, narration: "You let it ride." });
+    expect(beats.map((b) => b.beatKind)).toEqual(["stakes", "outcome", "narration"]);
+    for (const beat of beats) {
+      expect(beat).not.toHaveProperty("playerInput");
+      expect(beat).not.toHaveProperty("playerCharacterId");
+    }
+    const world = stored().worldState;
+    expect(world).not.toHaveProperty("pendingTurn");
+    expect(world.frameTurn).toBe(1);
+    const committed = (world.frameHistory as GameFrame[]).at(-1);
+    expect(committed?.id).toBe(frame.id);
+    expect(committed).not.toHaveProperty("playerInput");
+    expect(committed).not.toHaveProperty("playerCharacterId");
   });
 });

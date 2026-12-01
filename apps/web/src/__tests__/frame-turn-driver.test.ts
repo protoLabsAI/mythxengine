@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_INPUTS,
-  OPENING_PROMPT,
+  OPENING_TURN_LABEL,
   QUEUE_FULL_MAX_ATTEMPTS,
   QUEUE_FULL_RETRY_BASE_MS,
   QUEUE_FULL_RETRY_MAX_MS,
@@ -206,7 +206,7 @@ describe("turn plan", () => {
   });
 
   it("a fresh session opens with the client's opening prompt, counted as a turn", () => {
-    expect(planTurnTexts(true, ["a", "b"], 4)).toEqual([OPENING_PROMPT, "a", "b", "a"]);
+    expect(planTurnTexts(true, ["a", "b"], 4)).toEqual([OPENING_TURN_LABEL, "a", "b", "a"]);
     expect(planTurnTexts(false, ["a", "b"], 3)).toEqual(["a", "b", "a"]);
   });
 
