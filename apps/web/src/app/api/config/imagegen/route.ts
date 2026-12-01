@@ -3,6 +3,10 @@
  * Gen. POST validates the tab's slice and persists it to disk, where every
  * image path reads it per generation (see server/imagegen-config.ts).
  * Invalid input is a 400 and changes nothing.
+ *
+ * Saving a pixelgen URL also starts (without awaiting) the background bake of
+ * missing location scene art for the bundled worlds, so setting a provider
+ * after first run fills their art in. Only one bake runs at a time.
  */
 
 import { NextResponse } from "next/server";
@@ -12,6 +16,7 @@ import {
   readImageGenSettings,
   saveImageGenSettings,
 } from "@/server/imagegen-config";
+import { startBundledSceneBake } from "@/lib/bundled-scene-bake";
 
 export async function POST(req: Request) {
   const parsed = ImageGenSettingsSchema.safeParse(await req.json().catch(() => null));
@@ -22,6 +27,16 @@ export async function POST(req: Request) {
     );
   }
   await saveImageGenSettings(parsed.data);
+  if (parsed.data.pixelgenUrl.trim()) {
+    try {
+      void startBundledSceneBake();
+    } catch (err) {
+      console.error(
+        "[config/imagegen] could not start the scene-art bake:",
+        err instanceof Error ? err.message : err
+      );
+    }
+  }
   return NextResponse.json({ ok: true });
 }
 

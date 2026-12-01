@@ -20,43 +20,20 @@
 import { readFile } from "fs/promises";
 import { existsSync } from "fs";
 import { join } from "path";
-import { z } from "zod";
 import { WorldContentPackSchema } from "@mythxengine/worlds";
 
+import { readBundledManifest } from "./bundled-manifest";
+import { startBundledSceneBake } from "./bundled-scene-bake";
 import { getWorldPackManager } from "./sqlite-tool-context";
 
-const ManifestPackSchema = z.object({
-  id: z.string(),
-  slug: z.string(),
-  name: z.string(),
-  packFile: z.string(),
-});
-
-const ManifestSchema = z.object({
-  version: z.string().optional(),
-  packs: z.array(ManifestPackSchema),
-});
-
-type ManifestPack = z.infer<typeof ManifestPackSchema>;
-
+/**
+ * Import missing bundled packs, then start (without awaiting) the background
+ * bake of missing location scene art for the installed bundled worlds.
+ */
 export async function importBundledPacks(): Promise<void> {
-  const dir = process.env.BUNDLED_PACKS_DIR;
-  if (!dir) return; // dev mode — no bundled packs to import
-
-  const manifestPath = join(dir, "manifest.json");
-  if (!existsSync(manifestPath)) return;
-
-  let packs: ManifestPack[];
-  try {
-    const raw = await readFile(manifestPath, "utf-8");
-    packs = ManifestSchema.parse(JSON.parse(raw)).packs;
-  } catch (err) {
-    console.error(
-      `[bundled-packs] failed to read or validate ${manifestPath}:`,
-      err instanceof Error ? err.message : err
-    );
-    return;
-  }
+  const manifest = await readBundledManifest();
+  if (!manifest) return;
+  const { dir, packs } = manifest;
 
   const manager = getWorldPackManager();
   let existingIds: Set<string>;
@@ -104,6 +81,17 @@ export async function importBundledPacks(): Promise<void> {
 
   if (imported.length > 0) {
     console.info(`[bundled-packs] imported ${imported.length} pack(s): ${imported.join(", ")}`);
+  }
+
+  // Bundled worlds ship without art; make their location scenes here, in the
+  // background. Startup never waits on it and it never throws.
+  try {
+    void startBundledSceneBake();
+  } catch (err) {
+    console.error(
+      "[bundled-packs] could not start the scene-art bake:",
+      err instanceof Error ? err.message : err
+    );
   }
 }
 
