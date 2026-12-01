@@ -15,7 +15,8 @@ import { SCENE_ART_GENERATION_TIMEOUT_MS } from "@/lib/frame-art";
  *   executor stores the frame → `start()` generates detached → POST
  *   returns → the outcome is stored onto the frame → `FRAME_IMAGE_READY`
  *   or `FRAME_IMAGE_UNAVAILABLE` on the session chat channel → the page
- *   swaps the art in, or collapses the viewport.
+ *   swaps the art in, or resolves the slot to `none` (the scene band
+ *   keeps its space and shows the placeholder).
  *
  * Properties worth stating, because each is easy to get wrong:
  *

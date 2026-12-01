@@ -122,7 +122,8 @@ export interface FrameImageReadyPayload {
  * generation, or one that produced no image. The other terminal outcome
  * to `FrameImageReadyPayload`: the stored frame already reads
  * `status: "none"`, and the page patches its copy to match so the
- * viewport collapses instead of pulsing CONJURING forever. Addressed by
+ * scene band keeps its space and shows the placeholder instead of
+ * pulsing CONJURING for art that will never land. Addressed by
  * `frameId` for the same reason.
  */
 export interface FrameImageUnavailablePayload {
