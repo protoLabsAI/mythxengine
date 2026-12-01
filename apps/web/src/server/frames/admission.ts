@@ -12,6 +12,7 @@ export class FrameRequestError extends Error {
       | "FRAME_DECISION_STALE"
       | "FRAME_DECISION_MISMATCH"
       | "FRAME_DECISION_REFUSED"
+      | "FRAME_ALREADY_OPENED"
       | "SESSION_NOT_FOUND"
   ) {
     super(message);
@@ -60,6 +61,25 @@ export function assertFrameTurn(session: SessionState | null, expectedTurn: numb
       "A decision is waiting on the current turn. Answer it before acting.",
       409,
       "FRAME_DECISION_PENDING"
+    );
+  }
+}
+
+/**
+ * The opening turn is valid only on a session that has not opened: turn 0
+ * with no narration. Call after assertFrameTurn, under the mutation lock.
+ */
+export function assertOpeningTurn(session: SessionState): void {
+  const world = session.worldState as
+    | { frameTurn?: number; lastFrame?: { narration?: unknown } }
+    | null
+    | undefined;
+  const narration = world?.lastFrame?.narration;
+  if ((world?.frameTurn ?? 0) !== 0 || (typeof narration === "string" && narration !== "")) {
+    throw new FrameRequestError(
+      "The session has already opened. Reload before acting.",
+      409,
+      "FRAME_ALREADY_OPENED"
     );
   }
 }

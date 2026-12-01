@@ -69,9 +69,10 @@ import { GameFrameSchema, type FrameAwaiting, type GameFrame } from "@mythxengin
 // ─── Constants ───────────────────────────────────────────────────────
 
 /**
- * The opening prompt the frame page auto-sends when a fresh session
- * projects turn 0 with no narration — keep in sync with
- * apps/web/src/app/(frontend)/frame/[sessionId]/page.tsx.
+ * The label the run records for the opening turn. A fresh session (turn 0,
+ * no narration) opens the way the frame page does: the POST sends
+ * `{ opening: true }` and the server owns the prompt the GM reads — keep
+ * this in sync with OPENING_TURN_PROMPT in apps/web/src/server/frames/executor.ts.
  */
 export const OPENING_PROMPT =
   "Begin the session. Frame the opening scene: where the party is, what is happening around them, and end on a concrete hook they can act on.";
@@ -262,7 +263,8 @@ export function cycleInputs(inputs: readonly string[], count: number): string[] 
 
 /**
  * The texts for all N turns. A fresh session (turn 0, no narration)
- * opens with the client's fixed opening prompt, counted as turn 1.
+ * opens with the opening turn (OPENING_PROMPT, sent as `{ opening: true }`),
+ * counted as turn 1.
  */
 export function planTurnTexts(
   opening: boolean,
@@ -1133,7 +1135,9 @@ async function playTurn(
   turn: number,
   text: string,
   initialExpectedTurn: number,
-  live: LiveTurnTimer
+  live: LiveTurnTimer,
+  /** The server-driven opening turn: the POST sends `opening: true`, not `text`. */
+  openingTurn = false
 ): Promise<PlayedTurn> {
   const failed = (record: BaseTurnRecord): PlayedTurn => ({ record, awaiting: null });
   const ctx: TurnOutcomeContext = {
@@ -1156,7 +1160,7 @@ async function playTurn(
         headers: jsonHeaders(opts.cookie),
         body: JSON.stringify({
           requestId,
-          text,
+          ...(openingTurn ? { opening: true } : { text }),
           expectedTurn,
           ...(opts.stakesConfirm === undefined ? {} : { stakesConfirm: opts.stakesConfirm }),
           ...(opts.actionId === undefined ? {} : { actionId: opts.actionId }),
@@ -1391,7 +1395,15 @@ export async function runTurns(t: DriverTransport, opts: TurnLoopOptions): Promi
     const decide = opts.decide ?? "alternate";
     let stoppedEarly = false;
     turns: for (let i = 0; i < texts.length; i++) {
-      const played = await playTurn(t, opts, i + 1, texts[i], expectedTurn, live);
+      const played = await playTurn(
+        t,
+        opts,
+        i + 1,
+        texts[i],
+        expectedTurn,
+        live,
+        opening && i === 0
+      );
       const record: TurnRecord = { ...played.record, ...live.finishTurn() };
       records.push(record);
       opts.emitLine?.(formatTurnLine(record, opts.turns));

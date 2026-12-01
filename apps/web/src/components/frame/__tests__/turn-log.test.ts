@@ -446,3 +446,20 @@ describe("toLogBlocks combat cards (#1291 M2.3)", () => {
     expect(combats.map((b) => b.hpChanges)).toEqual([{}, {}]);
   });
 });
+
+describe("the opening turn", () => {
+  // The server-driven opening turn commits without playerInput or
+  // playerCharacterId: the log shows the GM's prose and no player row.
+  it("renders prose with no player row", () => {
+    const blocks = toLogBlocks([
+      frame({ id: "open", turn: 1, beatKind: "narration", narration: "Fog on the wharf." }),
+      frame({ id: "next", turn: 2, playerInput: "Walk to the pier", narration: "Boards creak." }),
+    ]);
+    expect(blocks.map((b) => [b.turn, b.kind])).toEqual([
+      [1, "prose"],
+      [2, "player"],
+      [2, "prose"],
+    ]);
+    expect(blocks[0]).toMatchObject({ kind: "prose", text: "Fog on the wharf." });
+  });
+});

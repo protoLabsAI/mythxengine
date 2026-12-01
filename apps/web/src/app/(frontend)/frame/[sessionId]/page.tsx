@@ -278,8 +278,12 @@ type PendingTurn = {
   text: string;
   draft: string;
   expectedTurn: number;
-  echo: boolean;
-  /** The clicked suggestion's id; absent for free text and synthetic turns. */
+  /**
+   * The server-driven opening turn: it carries no player text (`text` is
+   * empty), so it never shows a player line.
+   */
+  opening: boolean;
+  /** The clicked suggestion's id; absent for free text and the opening turn. */
   actionId?: string;
 };
 
@@ -297,6 +301,8 @@ type RecoveryNotice = {
   kind: "in_progress" | "committed" | "failed" | "unknown";
   message: string;
   retryText?: string;
+  /** The failed turn was the opening turn: retry re-sends `{ opening: true }`. */
+  retryOpening?: boolean;
   /** The suggestion the failed turn was played from, re-sent on retry. */
   retryActionId?: string;
 };
@@ -306,6 +312,9 @@ type SessionRecoveryHold = {
   operationType: "turn" | "push";
   effectsMayHaveCommitted: boolean;
 };
+
+/** submitTurn's intent for the server-driven opening turn (no player text). */
+const OPENING_TURN = { opening: true } as const;
 
 const pendingKey = (sessionId: string) => `mythxengine:frame-pending:${sessionId}`;
 const draftKey = (sessionId: string) => `mythxengine:frame-draft:${sessionId}`;
@@ -322,7 +331,7 @@ function readPendingTurn(sessionId: string): PendingTurn | null {
       typeof (value as PendingTurn).text !== "string" ||
       typeof (value as PendingTurn).draft !== "string" ||
       typeof (value as PendingTurn).expectedTurn !== "number" ||
-      typeof (value as PendingTurn).echo !== "boolean" ||
+      typeof (value as PendingTurn).opening !== "boolean" ||
       ((value as PendingTurn).actionId !== undefined &&
         typeof (value as PendingTurn).actionId !== "string")
     )
@@ -865,7 +874,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           busyRef.current = true;
           setBusy(true);
           setQueuePosition(status.queuePosition ?? null);
-          setPendingPlayerLine(pending.echo ? pending.text : null);
+          setPendingPlayerLine(pending.opening ? null : pending.text);
           setRecovery({
             kind: "in_progress",
             message:
@@ -933,7 +942,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         setRecovery({
           kind: "failed",
           message: "TURN DID NOT COMMIT — YOUR ACTION IS READY TO RETRY",
-          retryText: pending.text,
+          ...(pending.opening ? { retryOpening: true } : { retryText: pending.text }),
           retryActionId: pending.actionId,
         });
       } catch {
@@ -1085,7 +1094,11 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   }, [connectionState, inspectPending, inspectSessionRecovery, refreshAuthoritative]);
 
   const submitTurn = React.useCallback(
-    async (text: string, opts?: { echo?: boolean; draft?: string; actionId?: string }) => {
+    async (intent: string | typeof OPENING_TURN, opts?: { draft?: string; actionId?: string }) => {
+      // The opening turn is server-driven: it sends `{ opening: true }`, no
+      // text, and shows no player line.
+      const opening = typeof intent !== "string";
+      const text = opening ? "" : intent;
       const lifetime = lifetimeRef.current;
       if (
         !frame ||
@@ -1105,7 +1118,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         text,
         draft: opts?.draft ?? text,
         expectedTurn: frame.turn,
-        echo: opts?.echo !== false,
+        opening,
         ...(opts?.actionId ? { actionId: opts.actionId } : {}),
       };
       requestRef.current = request;
@@ -1115,16 +1128,16 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       setBusy(true);
       setFocusDraft(false);
       setError(null);
-      // Echo what the player actually typed/chose; synthetic prompts
-      // (the auto-run opening turn) pass echo: false.
-      setPendingPlayerLine(opts?.echo === false ? null : text);
+      // Echo what the player actually typed/chose; the opening turn has no
+      // player line.
+      setPendingPlayerLine(opening ? null : text);
       try {
         const r = await fetch(`/api/sessions/${sessionId}/frame/turn`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             requestId,
-            text,
+            ...(opening ? { opening: true } : { text }),
             expectedTurn: frame?.turn ?? 0,
             stakesConfirm: STAKES_CONFIRM,
             ...(pending.actionId ? { actionId: pending.actionId } : {}),
@@ -1151,11 +1164,16 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           await inspectSessionRecovery();
           return false;
         }
-        if (r.status === 409 && responseCode(body) === "FRAME_DECISION_PENDING") {
+        if (
+          r.status === 409 &&
+          (responseCode(body) === "FRAME_DECISION_PENDING" ||
+            responseCode(body) === "FRAME_ALREADY_OPENED")
+        ) {
           // A turn paused at DECIDE (this tab missed it — another tab, or a
           // dropped response) owns the next turn. Nothing ran; re-read the
           // live frame so the decision panel takes the input's place. The
-          // draft stays for after the decision.
+          // draft stays for after the decision. Likewise an opening turn
+          // another tab already played: re-read the opened session.
           busyRef.current = false;
           setBusy(false);
           setPendingPlayerLine(null);
@@ -1247,10 +1265,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       return;
     if (frame.turn === 0 && frame.narration === "") {
       introStartedRef.current = true;
-      void submitTurn(
-        "Begin the session. Frame the opening scene: where the party is, what is happening around them, and end on a concrete hook they can act on.",
-        { echo: false, draft: "" }
-      );
+      void submitTurn(OPENING_TURN, { draft: "" });
     }
   }, [frame, recovery, recoveryChecked, submitTurn]);
 
@@ -1529,13 +1544,25 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
 
   const retryRecoveredTurn = React.useCallback(async () => {
     const text = recovery?.retryText;
-    if (!text) return;
+    const opening = recovery?.retryOpening === true;
+    if (!text && !opening) return;
     const actionId = recovery?.retryActionId;
     const prior = pendingTurnRef.current;
     if (prior) persistPendingTurn(null);
     setRecovery(null);
-    await submitTurn(text, { draft: prior?.draft ?? draft, actionId });
-  }, [draft, persistPendingTurn, recovery?.retryActionId, recovery?.retryText, submitTurn]);
+    if (opening) {
+      await submitTurn(OPENING_TURN, { draft: "" });
+      return;
+    }
+    await submitTurn(text ?? "", { draft: prior?.draft ?? draft, actionId });
+  }, [
+    draft,
+    persistPendingTurn,
+    recovery?.retryActionId,
+    recovery?.retryOpening,
+    recovery?.retryText,
+    submitTurn,
+  ]);
 
   const dismissRecovery = React.useCallback(() => {
     persistPendingTurn(null);
@@ -1661,7 +1688,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
                   REFRESH CURRENT STATE
                 </button>
               )}
-              {recovery.retryText && recovery.kind === "failed" && (
+              {(recovery.retryText || recovery.retryOpening) && recovery.kind === "failed" && (
                 <button
                   type="button"
                   className="underline"

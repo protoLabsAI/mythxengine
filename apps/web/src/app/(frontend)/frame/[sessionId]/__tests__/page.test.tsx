@@ -585,7 +585,7 @@ it("recovers a per-tab pending turn after reload without replaying it", async ()
     text: "Open the sealed door",
     draft: "Open the sealed door",
     expectedTurn: 2,
-    echo: true,
+    opening: false,
   };
   window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
   // A different tab's storage must not be consulted.
@@ -631,7 +631,7 @@ it("blocks mutation and offers no replay when a turn outcome is unknown", async 
     text: "Take the idol",
     draft: "Take the idol",
     expectedTurn: 2,
-    echo: true,
+    opening: false,
   };
   window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
   let recoveryPosts = 0;
@@ -702,7 +702,7 @@ it("unblocks another tab after a reviewed turn reconciles and authoritative refr
     text: "Open the vault",
     draft: "Open the vault",
     expectedTurn: 2,
-    echo: true,
+    opening: false,
   };
   window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
   const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
@@ -739,7 +739,7 @@ it("keeps another tab blocked when reconciled status cannot refresh authoritativ
     text: "Cross the bridge",
     draft: "Cross the bridge",
     expectedTurn: 2,
-    echo: true,
+    opening: false,
   };
   window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
   const status = deferred<Response>();
@@ -930,7 +930,7 @@ it("keeps only one status inspection active for concurrent recovery signals", as
     text: "Listen at the door",
     draft: "Listen at the door",
     expectedTurn: 2,
-    echo: true,
+    opening: false,
   };
   window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
   const first = deferred<Response>();
@@ -986,7 +986,7 @@ it("retries a confirmed uncommitted turn only after the player asks", async () =
     text: "Search the desk",
     draft: "Search the desk",
     expectedTurn: 2,
-    echo: true,
+    opening: false,
     actionId: "search",
   };
   window.sessionStorage.setItem("mythxengine:frame-pending:session-a", JSON.stringify(pending));
@@ -2216,4 +2216,35 @@ it("bumps submitSignal on every submit so the log re-pins to the bottom", async 
   await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
   expect(surface.submitSignal).toBe(2);
   await expectLatestTurn(4);
+});
+
+it("auto-runs the opening turn as { opening: true }, with no text and no player line", async () => {
+  const submit = vi.fn((_body: Record<string, unknown>) =>
+    response({ frame: frame(1, { narration: "Fog on the wharf." }) })
+  );
+  mockServer(frame(0, { narration: "" }), submit);
+  render(<FramePlayPage />);
+
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  const body = submit.mock.calls[0][0];
+  expect(body).toMatchObject({ opening: true, expectedTurn: 0 });
+  expect(body).not.toHaveProperty("text");
+  expect(surface.pendingPlayerLine ?? null).toBeNull();
+});
+
+it("re-reads the live frame, with no retry offer, when another tab already opened the session", async () => {
+  const submit = vi.fn((_body: Record<string, unknown>) =>
+    response({ error: "The session has already opened.", code: "FRAME_ALREADY_OPENED" }, 409)
+  );
+  const fetcher = mockServer(frame(0, { narration: "" }), submit);
+  render(<FramePlayPage />);
+
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  await waitFor(() =>
+    expect(
+      fetcher.mock.calls.filter(([url]) => String(url).endsWith("/frame")).length
+    ).toBeGreaterThan(1)
+  );
+  expect(screen.queryByRole("button", { name: "RETRY ACTION" })).toBeNull();
+  expect(window.sessionStorage.getItem("mythxengine:frame-pending:session-a")).toBeNull();
 });

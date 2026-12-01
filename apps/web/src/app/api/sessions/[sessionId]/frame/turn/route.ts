@@ -2,8 +2,11 @@
  * POST /api/sessions/:sessionId/frame/turn
  *
  * Runs one GM turn (player intent in, next GameFrame out) — the
- * interactive half of the frame loop. Body: { requestId, text, expectedTurn,
- * stakesConfirm?, actionId? }. `stakesConfirm` is the player's stakes-confirm
+ * interactive half of the frame loop. Body: { requestId, text | opening,
+ * expectedTurn, stakesConfirm?, actionId? } — exactly one of `text` (the
+ * player's intent) or `opening: true` (the server-driven opening turn, 409
+ * FRAME_ALREADY_OPENED unless the session is at turn 0 with no narration;
+ * it takes no `actionId`). `stakesConfirm` is the player's stakes-confirm
  * policy (default "desperate"); `actionId` names the suggested action the
  * player clicked, if any. The input counts as staked — and never pauses at
  * STAKES — only when that id names an action in the stored last frame whose
@@ -30,12 +33,17 @@ import {
   type ProviderFailure,
 } from "@mythxengine/agents/provider-failures";
 import { isCredentialResolutionError } from "@/server/llm/credential-error";
-import { runFrameTurn } from "@/server/frames/executor";
+import { runFrameTurn, type FrameTurnInput } from "@/server/frames/executor";
 import { FrameTurnResultSchema, type FrameTurnResult } from "@/server/frames/turn-result";
 import { scheduleFrameMemory } from "@/server/frames/schedule-memory";
 import { getFrameTurnRequestManager, getSessionManager } from "@/lib/sqlite-tool-context";
 import { requireSession } from "@/lib/session-auth";
-import { assertFrameTurn, FrameRequestError, withFrameMutation } from "@/server/frames/admission";
+import {
+  assertFrameTurn,
+  assertOpeningTurn,
+  FrameRequestError,
+  withFrameMutation,
+} from "@/server/frames/admission";
 import {
   createLedgerToolExecutor,
   operationHash,
@@ -53,12 +61,21 @@ const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 const BodySchema = z
   .object({
     requestId: z.string().uuid(),
-    text: z.string().trim().min(1, "text is required"),
+    text: z.string().trim().min(1, "text is required").optional(),
+    opening: z.literal(true).optional(),
     expectedTurn: z.number().int().nonnegative(),
     stakesConfirm: z.enum(["always", "desperate", "off"]).default("desperate"),
     actionId: z.string().min(1).optional(),
   })
-  .strict();
+  .strict()
+  .refine((body) => (body.text === undefined) !== (body.opening === undefined), {
+    message: "exactly one of text or opening is required",
+    path: ["text"],
+  })
+  .refine((body) => body.opening === undefined || body.actionId === undefined, {
+    message: "the opening turn takes no actionId",
+    path: ["actionId"],
+  });
 
 // GameFrameSchema carries a refinement, so `.pick` is unavailable; build
 // the one-field view from its shape instead.
@@ -186,12 +203,14 @@ export async function POST(
   }
 
   const ledger = getFrameTurnRequestManager();
-  const { requestId, text, expectedTurn, stakesConfirm, actionId } = parsed.data;
+  const { requestId, text, opening, expectedTurn, stakesConfirm, actionId } = parsed.data;
+  const turnInput: FrameTurnInput = text !== undefined ? { text } : { opening: true };
   // The policy and the clicked action are part of the operation: the same
   // requestId with either changed is a different turn, refused as a conflict.
   const inputHash = operationHash({
     sessionId,
-    text,
+    text: text ?? null,
+    opening: opening ?? false,
     expectedTurn,
     stakesConfirm,
     actionId: actionId ?? null,
@@ -310,28 +329,26 @@ export async function POST(
             result = await withFrameMutation(sessionId, async () => {
               const session = await getSessionManager().get(sessionId);
               assertFrameTurn(session, expectedTurn);
+              // assertFrameTurn has refused a missing session.
+              if (turnInput.opening && session) assertOpeningTurn(session);
               // Resolved against the frame the turn runs on, read under the
               // mutation lock: the last frame the player could have clicked.
               const staked = isStakedAction(session, actionId);
               sessionStartBefore = sessionStartCompletedAt(session);
               executionBegan = true;
-              return runFrameTurn(
-                sessionId,
-                { text },
-                {
-                  signal: turnSignal,
-                  requestId,
-                  executeTool: createLedgerToolExecutor(ledger, requestId, ownerToken),
-                  writeFence: { sessionId, operationId: requestId, ownerToken },
-                  // Pause at DECIDE: a push/resist offer ends the turn on a
-                  // decision beat that POST /frame/turn/decision resumes.
-                  pauseForDecisions: true,
-                  // Pause at STAKES (#577 S4): an unstaked roll the policy
-                  // matches waits for "Roll or Rethink?"; a staked chip never.
-                  stakesConfirm,
-                  staked,
-                }
-              );
+              return runFrameTurn(sessionId, turnInput, {
+                signal: turnSignal,
+                requestId,
+                executeTool: createLedgerToolExecutor(ledger, requestId, ownerToken),
+                writeFence: { sessionId, operationId: requestId, ownerToken },
+                // Pause at DECIDE: a push/resist offer ends the turn on a
+                // decision beat that POST /frame/turn/decision resumes.
+                pauseForDecisions: true,
+                // Pause at STAKES (#577 S4): an unstaked roll the policy
+                // matches waits for "Roll or Rethink?"; a staked chip never.
+                stakesConfirm,
+                staked,
+              });
             });
           } catch (error) {
             if (
