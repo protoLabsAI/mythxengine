@@ -89,19 +89,23 @@ vi.mock("../../gm-turn/prompt-inputs", () => ({
   // A sentinel so the test can see which system half the facts ride in.
   formatTurnFacts: () => "## CURRENT TURN FACTS (fixture)",
 }));
-vi.mock("../scene-art", () => ({ requestSceneArt: vi.fn(), prefetchSceneArt: vi.fn() }));
 vi.mock("../../eventBus", async (original) => ({
   ...(await original<typeof import("../../eventBus")>()),
   getEventBus: () => ({ publish: fixture.publish }),
 }));
 
-const { getSessionManager, getWorldPackManager, createSqliteToolContext } =
+const { getSessionManager, getWorldPackManager, getWorldMediaManager, createSqliteToolContext } =
   await import("../../../lib/sqlite-tool-context");
 const { runFrameTurn, resumePendingTurn } = await import("../executor");
-const { requestSceneArt, prefetchSceneArt } = await import("../scene-art");
 const { projectGameFrame } = await import("../project");
-const { endCombatTool, startSituationClockTool, revealClockTool, generateSceneImageTool } =
-  await import("@mythxengine/tools");
+const {
+  endCombatTool,
+  startSituationClockTool,
+  revealClockTool,
+  generateSceneImageTool,
+  generatePortraitTool,
+  generateItemArtTool,
+} = await import("@mythxengine/tools");
 const { isFrameBeatCommittedPayload, isFrameStakesBeatPayload } = await import("../stream-events");
 const { silentModel } = await import("./helpers/bookkeep-model");
 
@@ -835,26 +839,6 @@ describe("runFrameTurn with the real SDK, tools, and persisted projection", () =
       stepCount: 12,
       toolsUsed: ["load_skill", ...Array(10).fill("roll_dice"), "start_combat"],
     });
-  });
-
-  it("starts scene art only once the frame it resolves is stored", async () => {
-    // With no usable image provider the outcome lands in milliseconds. A
-    // generation started before the frame was written could settle first,
-    // find nothing to resolve, and leave the stored frame pending forever.
-    let storedAtStart: unknown;
-    vi.mocked(requestSceneArt).mockImplementationOnce(async (_ctx, frame) => {
-      frame.image = { url: null, status: "pending" };
-      return {
-        start: () => {
-          storedAtStart = stored().worldState.lastFrame;
-        },
-      };
-    });
-    scriptedModel([{}, { text: "The fog lifts off the quay." }]);
-
-    const { frame } = await runFrameTurn(sessionId, { text: "Look around" });
-
-    expect(storedAtStart).toMatchObject({ id: frame.id, image: { status: "pending" } });
   });
 
   it("still narrates a RESOLVE that hits the step cap, and records the actual cap", async () => {
@@ -2215,10 +2199,12 @@ describe("STAKES: an unstaked roll pauses before the dice (#577 S4)", () => {
   });
 });
 
-describe("scene art starts before the turn commits (KJ playtest 2026-11-29)", () => {
+describe("a location's scene art comes only from the world (KJ direction)", () => {
+  const worldPackId = () => `art-${sessionId}`;
+
   async function placeParty(locationId: string): Promise<void> {
     const session = (await getSessionManager().get(sessionId))!;
-    session.worldPackId = `art-${sessionId}`;
+    session.worldPackId = worldPackId();
     session.currentLocationId = locationId;
     // The lifecycle hook already ran: the session has its location.
     session.worldState = {
@@ -2228,137 +2214,136 @@ describe("scene art starts before the turn commits (KJ playtest 2026-11-29)", ()
     await getSessionManager().save(session);
   }
 
-  const prefetchedLocations = () =>
-    vi.mocked(prefetchSceneArt).mock.calls.map(([, opts]) => opts.locationId);
-
-  it("prefetches the current location before RESOLVE returns, and the new one after set_party_location", async () => {
-    await placeParty("loc-wharf");
-    let beforeResolve: Array<string | null> = [];
-    let afterMove: Array<string | null> = [];
-    const turnPort: HostGMTurnPort = {
+  /** A turn that moves the party (when `to` is given) and narrates. */
+  function movingPort(to?: string): HostGMTurnPort {
+    return {
       transport: "native",
       async run(request) {
-        beforeResolve = prefetchedLocations();
-        const tool = request.tools.find((candidate) => candidate.name === "set_party_location");
-        if (!tool) throw new Error("set_party_location is not registered");
-        await request.executeTool?.({
-          toolCallId: "move-1",
-          tool,
-          input: { sessionId, locationId: "loc-market" },
-          execute: async () => ({
-            previousLocationId: "loc-wharf",
-            currentLocationId: "loc-market",
-            locationName: "Market",
-          }),
-        });
-        afterMove = prefetchedLocations();
-        return {
-          steps: [],
-          narration: "The market crowds in.",
-          finishReason: "stop",
-          outcome: "ok",
-          toolsUsed: ["set_party_location"],
-        };
-      },
-    };
-
-    await runFrameTurn(sessionId, { text: "Head to the market" }, { turnPort });
-
-    expect(beforeResolve).toEqual(["loc-wharf"]);
-    expect(afterMove).toEqual(["loc-wharf", "loc-market"]);
-    expect(vi.mocked(prefetchSceneArt).mock.calls[0][1]).toEqual({
-      sessionId,
-      worldPackId: `art-${sessionId}`,
-      locationId: "loc-wharf",
-    });
-  });
-
-  it("calls the real image generator before RESOLVE returns, and again for the new location after set_party_location", async () => {
-    // The module mock above stubs prefetchSceneArt; this test runs the real
-    // one so the assertion lands on the generator itself.
-    const actual = await vi.importActual<typeof import("../scene-art")>("../scene-art");
-    vi.mocked(prefetchSceneArt).mockImplementation(actual.prefetchSceneArt);
-    const generator = vi
-      .spyOn(generateSceneImageTool, "handler")
-      .mockImplementation(async ({ locationId }) => ({
-        requestId: `art-${locationId}`,
-        prompt: "(fixture)",
-        message: "Scene image generated.",
-        imageUrl: `/media/${locationId}.png`,
-      }));
-    const generatedLocations = () =>
-      generator.mock.calls.map(([input]) => (input as { locationId: string }).locationId);
-    try {
-      await placeParty("loc-wharf");
-      let beforeResolve: string[] = [];
-      let afterMove: string[] = [];
-      const turnPort: HostGMTurnPort = {
-        transport: "native",
-        async run(request) {
-          beforeResolve = generatedLocations();
+        if (to) {
           const tool = request.tools.find((candidate) => candidate.name === "set_party_location");
           if (!tool) throw new Error("set_party_location is not registered");
           await request.executeTool?.({
             toolCallId: "move-1",
             tool,
-            input: { sessionId, locationId: "loc-market" },
-            execute: async () => ({
-              previousLocationId: "loc-wharf",
-              currentLocationId: "loc-market",
-              locationName: "Market",
-            }),
-          });
-          afterMove = generatedLocations();
-          return {
-            steps: [],
-            narration: "The market crowds in.",
-            finishReason: "stop",
-            outcome: "ok",
-            toolsUsed: ["set_party_location"],
-          };
-        },
-      };
-
-      await runFrameTurn(sessionId, { text: "Head to the market" }, { turnPort });
-
-      expect(beforeResolve).toEqual(["loc-wharf"]);
-      expect(afterMove).toEqual(["loc-wharf", "loc-market"]);
-      expect(generator.mock.calls[0][0]).toEqual({ sessionId, locationId: "loc-wharf" });
-    } finally {
-      generator.mockRestore();
-      vi.mocked(prefetchSceneArt).mockReset();
-    }
-  });
-
-  it("does not prefetch after a set_party_location that failed", async () => {
-    await placeParty("loc-wharf");
-    const turnPort: HostGMTurnPort = {
-      transport: "native",
-      async run(request) {
-        const tool = request.tools.find((candidate) => candidate.name === "set_party_location");
-        if (!tool) throw new Error("set_party_location is not registered");
-        await request
-          .executeTool?.({
-            toolCallId: "move-1",
-            tool,
-            input: { sessionId, locationId: "nowhere" },
+            input: { sessionId, locationId: to },
             execute: async () => {
-              throw new Error("Location 'nowhere' not found");
+              const session = (await getSessionManager().get(sessionId))!;
+              const previousLocationId = session.currentLocationId ?? null;
+              session.currentLocationId = to;
+              await getSessionManager().save(session);
+              return { previousLocationId, currentLocationId: to, locationName: to };
             },
-          })
-          .catch(() => undefined);
+          });
+        }
         return {
           steps: [],
-          narration: "The road goes nowhere.",
+          narration: "The scene settles around you.",
           finishReason: "stop",
           outcome: "ok",
-          toolsUsed: [],
+          toolsUsed: to ? ["set_party_location"] : [],
         };
       },
     };
+  }
 
-    await runFrameTurn(sessionId, { text: "Go nowhere" }, { turnPort });
+  /** Every image generator a turn could reach, spied so none runs. */
+  function spyGenerators() {
+    const spies = [
+      vi.spyOn(generateSceneImageTool, "handler"),
+      vi.spyOn(generatePortraitTool, "handler"),
+      vi.spyOn(generateItemArtTool, "handler"),
+    ];
+    for (const spy of spies) {
+      spy.mockRejectedValue(new Error("the turn must not generate art"));
+    }
+    return {
+      calls: () => spies.reduce((total, spy) => total + spy.mock.calls.length, 0),
+      restore: () => spies.forEach((spy) => spy.mockRestore()),
+    };
+  }
 
-    expect(prefetchedLocations()).toEqual(["loc-wharf"]);
+  /** Lets anything a turn might have detached run. */
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  it("commits a location with no world art as none, and generates nothing", async () => {
+    const generators = spyGenerators();
+    try {
+      await placeParty("loc-wharf");
+
+      const { frame, beats } = await runFrameTurn(
+        sessionId,
+        { text: "Look around" },
+        { turnPort: movingPort() }
+      );
+      await settle();
+
+      expect(frame.image).toEqual({ url: null, status: "none" });
+      expect(beats.map((beat) => beat.image.status)).not.toContain("pending");
+      expect(stored().worldState.lastFrame).toMatchObject({
+        id: frame.id,
+        image: { url: null, status: "none" },
+      });
+      expect(generators.calls()).toBe(0);
+    } finally {
+      generators.restore();
+    }
+  });
+
+  it("commits nothing pending and generates nothing after set_party_location moves to an art-less location", async () => {
+    const generators = spyGenerators();
+    try {
+      await placeParty("loc-wharf");
+
+      const { frame } = await runFrameTurn(
+        sessionId,
+        { text: "Head to the market" },
+        { turnPort: movingPort("loc-market") }
+      );
+      await settle();
+
+      expect(frame.image).toEqual({ url: null, status: "none" });
+      expect(generators.calls()).toBe(0);
+    } finally {
+      generators.restore();
+    }
+  });
+
+  it("commits a location with world-media art as that art, ready", async () => {
+    const generators = spyGenerators();
+    try {
+      await placeParty("loc-market");
+      await getWorldMediaManager().save(
+        worldPackId(),
+        {
+          id: "market-scene",
+          filename: "market-scene.png",
+          mimeType: "image/png",
+          entityType: "location",
+          entityId: "loc-market",
+          role: "scene",
+          createdAt: "2026-11-30T00:00:00.000Z",
+        },
+        Buffer.from("fixture")
+      );
+
+      const { frame } = await runFrameTurn(
+        sessionId,
+        { text: "Look around" },
+        { turnPort: movingPort() }
+      );
+      await settle();
+
+      const url = `/api/media/world/${worldPackId()}/market-scene.png`;
+      expect(frame.image).toMatchObject({ url, status: "ready" });
+      expect(stored().worldState.lastFrame).toMatchObject({
+        id: frame.id,
+        image: { url, status: "ready" },
+      });
+      expect(generators.calls()).toBe(0);
+    } finally {
+      generators.restore();
+    }
   });
 });

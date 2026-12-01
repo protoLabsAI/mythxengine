@@ -61,7 +61,7 @@ vi.mock("../../gm-turn/prompt-inputs", () => ({
   buildGMTurnPromptInputs: async () => ({}),
   formatTurnFacts: () => "",
 }));
-vi.mock("../scene-art", () => ({ requestSceneArt: vi.fn(), prefetchSceneArt: vi.fn() }));
+vi.mock("../scene-art", () => ({ pictureArtAvailable: vi.fn(), requestPicture: vi.fn() }));
 vi.mock("../../eventBus", async (original) => ({
   ...(await original<typeof import("../../eventBus")>()),
   getEventBus: () => ({ publish: fixture.publish }),

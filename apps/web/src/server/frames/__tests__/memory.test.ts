@@ -71,7 +71,7 @@ vi.mock("@mythxengine/agents", () => ({
   withSessionSpan: (_name: string, _sessionId: string, _attrs: unknown, run: () => unknown) =>
     run(),
 }));
-vi.mock("../scene-art", () => ({ requestSceneArt: vi.fn(), prefetchSceneArt: vi.fn() }));
+vi.mock("../scene-art", () => ({ pictureArtAvailable: vi.fn(), requestPicture: vi.fn() }));
 vi.mock("../../eventBus", async (original) => ({
   ...(await original<typeof import("../../eventBus")>()),
   getEventBus: () => ({ publish: fixture.publish }),

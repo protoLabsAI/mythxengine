@@ -16,16 +16,15 @@
  *   curated actions come later via a structured emit.
  * - take_rest resolves a rest mechanically, so its band carries the
  *   outcome summary as the camp event rather than pre-choice options.
+ * - The frame's scene art is the world's: the projection resolves the
+ *   location's art from pack images and world media (`ready`) or ships
+ *   `none`. The turn never generates a location's scene; the only art it
+ *   generates is an intermediary `show_picture` beat (./scene-art.ts).
  */
 
 import { randomUUID } from "crypto";
 import { allSharedTools, showPictureTool } from "@mythxengine/tools";
-import type {
-  BrowseShopOutput,
-  SetPartyLocationOutput,
-  ShowPictureKind,
-  ShowPictureOutput,
-} from "@mythxengine/tools";
+import type { BrowseShopOutput, ShowPictureKind, ShowPictureOutput } from "@mythxengine/tools";
 import type { SessionWriteFence } from "@mythxengine/storage";
 import { buildSystemPromptParts } from "@mythxengine/agents/system-prompt";
 import {
@@ -91,13 +90,7 @@ import { awaitingFor, decisionKindOf } from "./decide";
 import { buildStakesAwaiting, rollActorOf, stakesGateOf, type StakesConfirmPolicy } from "./stakes";
 import { FRAME_REPLAY_WINDOW } from "./memory";
 import { projectGameFrame } from "./project";
-import {
-  pictureArtAvailable,
-  prefetchSceneArt,
-  requestPicture,
-  requestSceneArt,
-  type PictureRequest,
-} from "./scene-art";
+import { pictureArtAvailable, requestPicture, type PictureRequest } from "./scene-art";
 import type { FrameTurnResult, StoredTurnBeats } from "./turn-result";
 import {
   FrameStreamEventTypes,
@@ -1380,15 +1373,6 @@ async function executeFrameTurn(
   const publishRemainingBeats = (committed: FrameResolution[]): void => {
     while (beatIndex < committed.length) publishBeat(committed[beatIndex]);
   };
-  // Scene art starts at the turn's start and as soon as the party moves,
-  // not at commit: the frame then often ships with its art `ready`. Detached
-  // and fire-and-forget — RESOLVE and narration never wait on it. Like the
-  // commit's request, it settles outside this turn's write fence.
-  const prefetchArt = (locationId: string | null | undefined): void =>
-    prefetchSceneArt(
-      { ...unfencedCtx, sessionId },
-      { sessionId, worldPackId: worldPackId ?? null, locationId: locationId ?? null }
-    );
   // ── Picture (#1291) ──────────────────────────────────────────────────
   // The turn's first accepted `show_picture` starts its art now, detached,
   // and becomes the image beat at commit; its outcome is stored onto the
@@ -1430,10 +1414,6 @@ async function executeFrameTurn(
       // step, exactly one is accepted.
       const result = toolName === SHOW_PICTURE ? takePicture(executed) : executed;
       liveSlots[slot] = { toolName, output: result };
-      if (toolName === "set_party_location") {
-        const moved = (result as Partial<SetPartyLocationOutput> | null)?.currentLocationId;
-        prefetchArt(typeof moved === "string" ? moved : null);
-      }
       return result;
     } catch (err) {
       liveSlots[slot] = null;
@@ -1497,7 +1477,6 @@ async function executeFrameTurn(
     // child spans parent to it instead of starting new root traces.
     // A continuation already answered its stakes: nothing is held again.
     const stakesPolicy = continuation ? undefined : options.stakesConfirm;
-    prefetchArt((session as { currentLocationId?: string }).currentLocationId);
     const turnResult = await turnSpan.runInContext(() =>
       turnPort.run({
         system: { stable: stableSystem, perTurn: perTurnSystem },
@@ -1817,32 +1796,12 @@ async function executeFrameTurn(
     // Each successful frame also appends to frameHistory (capped at
     // FRAME_HISTORY_CAP, oldest dropped) so the page can tab back
     // through prior turns. lastFrame stays the fast-path read.
-    const fresh = await ctx.sessions.get(sessionId);
-
-    // Still no art for this location: flip the slot to `pending` so the
-    // frame is stored that way, and generate detached once it is. The
-    // POST returns now; FRAME_IMAGE_READY or FRAME_IMAGE_UNAVAILABLE
-    // settles the viewport when the outcome lands. With layout A the image
-    // is the hero slot, so an unfilled one is a real gap rather than a
-    // nicety.
     //
-    // Keyed off the FRESH session, not the one loaded before the model
-    // ran: outside combat the prompt tells the GM to call
-    // `set_party_location` when the party moves, and the projection above
-    // already read post-move state.
-    // Using the stale id would generate and cache art for the location
-    // the party just left, then hang it on this frame.
-    // Scene art settles after the turn lease is released. Its own CAS update
-    // must therefore use the ordinary context rather than this turn's fence.
-    const sceneArt = await requestSceneArt({ ...unfencedCtx, sessionId }, frame, {
-      sessionId,
-      worldPackId: worldPackId ?? null,
-      locationId:
-        (fresh as { currentLocationId?: string } | null)?.currentLocationId ??
-        (session as { currentLocationId?: string }).currentLocationId ??
-        null,
-    });
-
+    // The frame's scene slot is the world's art for the location, as the
+    // projection resolved it from post-move state: `ready` from pack images
+    // or world media, otherwise `none`. The turn never generates a
+    // location's scene — that art belongs to the world.
+    //
     // The frame is appended under compare-and-set. Minutes can pass
     // between reading the session and getting here — the model call and
     // every tool it made sit in between — so the snapshot this turn
@@ -1850,8 +1809,7 @@ async function executeFrameTurn(
     // written. mutate() re-reads and re-appends if anything landed
     // meanwhile, which keeps a concurrent writer's beat in the history
     // instead of overwriting it.
-    // Built after requestSceneArt so every beat carries the slot it settled
-    // on (`pending` included — scene art resolves the turn's beats with it).
+    // Every beat carries the frame's scene slot.
     frame.beatKind = "narration";
     const { beats } = FrameTurnBeatsSchema.parse({
       turn,
@@ -1888,12 +1846,10 @@ async function executeFrameTurn(
     publishRemainingBeats(resolutions);
     const msToFrame = performance.now() - turnStartedAt;
 
-    // Only now that the frame is stored. The outcome is written onto the
-    // stored copy, and with no usable provider it arrives in milliseconds
-    // — started any earlier, it could land before the frame existed and
-    // leave it stored `pending` with nothing left to settle it.
-    sceneArt?.start();
-    // Likewise the picture: its beat is stored now.
+    // Only now that its beat is stored: the picture's outcome is written onto
+    // the stored copy, and with no usable provider it arrives in milliseconds
+    // — settled any earlier, it could land before the beat existed and leave
+    // it stored `pending` with nothing left to settle it.
     settlePicture(beats);
 
     publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
@@ -2010,7 +1966,6 @@ export async function resumePendingTurn(
   }
   const narratePort = turnPort.narrate.bind(turnPort);
 
-  const unfencedCtx = createSqliteToolContext();
   const ctx = {
     ...createSqliteToolContext({ writeFence: options.writeFence }),
     sessionId,
@@ -2138,19 +2093,9 @@ export async function resumePendingTurn(
       frame.image = { url: openingImageUrl, status: "ready" };
     }
 
-    const fresh = await ctx.sessions.get(sessionId);
-    const sceneArt = await requestSceneArt({ ...unfencedCtx, sessionId }, frame, {
-      sessionId,
-      worldPackId: worldPackId ?? null,
-      locationId:
-        (fresh as { currentLocationId?: string } | null)?.currentLocationId ??
-        (session as { currentLocationId?: string }).currentLocationId ??
-        null,
-    });
-
     frame.beatKind = "narration";
     // The decision is answered: the committed beats wait on nothing, and
-    // share the narration beat's scene slot so scene art settles them all.
+    // share the narration beat's scene slot.
     const outcomes = paused.beats.map(
       ({ awaiting: _answered, ...beat }): GameFrame => ({
         ...beat,
@@ -2191,7 +2136,6 @@ export async function resumePendingTurn(
       };
     });
 
-    sceneArt?.start();
     publishStreamEvent<FrameTurnFinishedPayload>(FrameStreamEventTypes.TURN_FINISHED, {
       requestId,
       turnToken,

@@ -98,16 +98,16 @@ export interface FrameTurnFinishedPayload {
 }
 
 /**
- * Scene art finished generating for a frame that already shipped with
- * `image.status: "pending"`.
+ * Art finished generating for a beat that already shipped `pending` — the
+ * picture of a `show_picture` image beat (a location's scene art is the
+ * world's, and never generates during a turn).
  *
  * This is the half that makes "narration never waits on art" true rather
  * than aspirational: the turn returns immediately, generation runs
- * detached, and the viewport swaps the image in when it lands. Addressed
- * by `frameId` — NOT by turn number — because the player may have taken
- * more turns by the time art arrives, and a late image must patch the
- * frame it belongs to (wherever it sits in the chat log) instead of the
- * live one.
+ * detached, and the page swaps the image in when it lands. Addressed by
+ * id — NOT by turn number — because the player may have taken more turns
+ * by the time art arrives, and a late image must patch the beat it belongs
+ * to (wherever it sits in the chat log) instead of the live one.
  */
 export interface FrameImageReadyPayload {
   /** GameFrame.id the art belongs to. */
@@ -117,14 +117,12 @@ export interface FrameImageReadyPayload {
 }
 
 /**
- * Scene art is not coming for a frame that shipped `image.status:
- * "pending"` — no usable image provider, a failed or timed-out
- * generation, or one that produced no image. The other terminal outcome
- * to `FrameImageReadyPayload`: the stored frame already reads
- * `status: "none"`, and the page patches its copy to match so the
- * scene band keeps its space and shows the placeholder instead of
- * pulsing CONJURING for art that will never land. Addressed by
- * `frameId` for the same reason.
+ * Art is not coming for a beat that shipped `pending` — no usable image
+ * provider, a failed or timed-out generation, or one that produced no
+ * image. The other terminal outcome to `FrameImageReadyPayload`: the
+ * stored beat already reads `status: "none"`, and the page patches its
+ * copy to match instead of pulsing CONJURING for art that will never
+ * land. Addressed by id for the same reason.
  */
 export interface FrameImageUnavailablePayload {
   /** GameFrame.id whose slot resolved to `none`. */
