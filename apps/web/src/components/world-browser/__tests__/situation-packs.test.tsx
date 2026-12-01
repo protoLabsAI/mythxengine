@@ -20,7 +20,9 @@ const situations = readdirSync(packsDir)
       .parse(JSON.parse(readFileSync(resolve(packsDir, file), "utf8")));
     return Object.values(pack.situations).map((entity) => ({ file, entity }));
   });
-const kingsFade = situations.find(({ entity }) => entity.id === "situation:the-kings-fade")!.entity;
+const lightsCameBack = situations.find(
+  ({ entity }) => entity.id === "situation:the-lights-came-back"
+)!.entity;
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -62,14 +64,14 @@ describe("bundled situation rendering", () => {
   );
 
   it("links a lead to its target situation and discovery source, not the lead object", () => {
-    const lead = kingsFade.outgoingLeads[0];
+    const lead = lightsCameBack.outgoingLeads[0];
     const onNavigate = vi.fn();
     const lookup: ManifestLookup["lookup"] = (id) => {
       if (id === lead.targetSituationId) return { type: "situations", id };
       if (id === lead.discovery.sourceId) return { type: "npcs", id };
       return null;
     };
-    render(<SituationPage entity={kingsFade} lookup={lookup} onNavigate={onNavigate} />);
+    render(<SituationPage entity={lightsCameBack} lookup={lookup} onNavigate={onNavigate} />);
     fireEvent.click(screen.getAllByRole("button", { name: lead.targetSituationId })[0]);
     expect(onNavigate).toHaveBeenLastCalledWith({ type: "situations", id: lead.targetSituationId });
     fireEvent.click(screen.getAllByRole("button", { name: lead.discovery.sourceId! })[0]);
@@ -78,7 +80,7 @@ describe("bundled situation rendering", () => {
 
   it("shows canonical direct discovery and incoming lead fields", () => {
     const entity = WorldSituationSchema.parse({
-      ...kingsFade,
+      ...lightsCameBack,
       entryPoints: {
         incomingLeadIds: ["lead:royal-summons"],
         minimumLeadsTarget: 3,

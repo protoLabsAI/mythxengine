@@ -42,9 +42,8 @@ order:
 
 ## Bundled worlds
 
-Four starter world packs (Port Miriam, Aethelgard, Threshold Deep,
-Treehouse Anthology) ship in the package and are imported into your
-database on first startup — existing packs are never overwritten.
+One demo world pack (Cold Salvage) ships in the package for now and is
+imported into your database on first startup — existing packs are never overwritten.
 Explore them with `list_world_packs` / `load_world_summary`.
 
 ## License

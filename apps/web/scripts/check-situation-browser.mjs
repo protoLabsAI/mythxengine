@@ -61,7 +61,7 @@ try {
         await main.getByText(lead.information, { exact: true }).waitFor();
       }
       assert.equal(await main.getByText("Render error", { exact: true }).count(), 0);
-      if (entity.id === "situation:the-kings-fade") {
+      if (entity.id === "situation:the-lights-came-back") {
         const targetId = entity.outgoingLeads[0].targetSituationId;
         await main.getByRole("button", { name: targetId, exact: true }).first().click();
         await main

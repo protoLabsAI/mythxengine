@@ -158,10 +158,23 @@ describe("import_world_pack", () => {
     const session = { worldPackId: sourceId } as Parameters<typeof getRulesForSession>[0];
     const partial = async () =>
       (await getRulesForSession(session)).rules.mechanics.outcomeThresholds.partial;
-    expect(await partial()).toBe(-4);
-
     const pack = await packs.get(sourceId);
-    const withRules = { ...pack!, rules: { mechanics: { outcomeThresholds: { partial: -2 } } } };
+    // The bundled demo world declares its own threshold; the replacement
+    // below must differ from it for the assertion to mean anything.
+    expect(await partial()).toBe(pack!.rules?.mechanics?.outcomeThresholds?.partial);
+    expect(await partial()).not.toBe(-2);
+
+    const rules = pack!.rules;
+    const withRules = {
+      ...pack!,
+      rules: {
+        ...rules,
+        mechanics: {
+          ...rules?.mechanics,
+          outcomeThresholds: { ...rules?.mechanics?.outcomeThresholds, partial: -2 },
+        },
+      },
+    };
     await run(importPack, { pack: withRules, overwrite: true });
 
     expect(await partial()).toBe(-2);

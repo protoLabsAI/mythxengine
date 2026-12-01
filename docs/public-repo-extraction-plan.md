@@ -80,7 +80,7 @@ A brief `git log` sweep found **real, live secrets in history**:
 
 ### 1.5 Bundled packs
 
-4 packs in `packages/mcp-server/bundled-packs/packs/`: aethelgard 3.0M, port-miriam 2.8M, threshold-deep 3.0M, treehouse-anthology 3.8M — **13 MB raw**, ~2–4 MB gzipped. Per distribution plan §4: 1–2 packs in the npm tarball, all 4 in the `.mcpb` and in the public repo (they ARE the demo). Pack JSON contains world content only — no credentials (spot-checked).
+1 pack in `packages/mcp-server/bundled-packs/packs/`: cold-salvage (~54 KB). The bundle was slimmed to this single demo world (2026-11); more worlds return to the bundle when they are ready. Pack JSON contains world content only — no credentials (spot-checked).
 
 ---
 
@@ -126,9 +126,9 @@ mythx-mcp/
 
 "A demo of mythxengine" =
 
-1. **4 bundled starter worlds** (Port Miriam, Aethelgard, Meridian Anchorage, Yellow Hollow) — auto-imported on first run by `state/bundled-packs.ts`. This is real content, not lorem ipsum: four complete settings with NPCs, factions, situations, arcs.
+1. **1 bundled demo world** (Cold Salvage) — auto-imported on first run by `state/bundled-packs.ts`. This is real content, not lorem ipsum: a complete setting with NPCs, factions, situations, arcs.
 2. **The `rpg` Claude Code plugin** — skills (play, combat-mode, world-building-mode, session-management, augment-world, generate-books, …) + agents (ai-player, deep-roleplay, content-generator, …) + lifecycle hooks. One `/plugin install rpg@mythx-plugins` delivers the full play loop.
-3. **README walkthrough**: install (the three commands from distribution plan §2.5) → "create a character in Port Miriam" → first `roll_test` with position/effect → a combat round → a clock ticking. Capture as a terminal GIF (vhs/asciinema). This is the highest-leverage marketing artifact in the repo.
+3. **README walkthrough**: install (the three commands from distribution plan §2.5) → "create a character in Cold Salvage" → first `roll_test` with position/effect → a combat round → a clock ticking. Capture as a terminal GIF (vhs/asciinema). This is the highest-leverage marketing artifact in the repo.
 4. **Funnel hooks in the README**: "Want the full experience — UI, scene imagery, generated books, persistence niceties? → MythxEngine desktop, $29 lifetime." The free tier is the engine; the paid tier is the experience.
 5. **Optional/later:** hosted Storybook for `@mythxengine/glyphkit` (already public on npm) — nice brand polish, zero coupling to this extraction; do not block on it.
 
