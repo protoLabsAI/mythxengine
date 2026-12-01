@@ -51,7 +51,12 @@ import { CombatBand } from "./bands/CombatBand";
 import { ParserInput, type ParserSubmit } from "./ParserInput";
 import { SceneHud } from "./SceneHud";
 import type { BeatDecisionChoice } from "./BeatReel";
-import { TurnLog, type TurnLogCardState, type TurnLogDecisionState } from "./TurnLog";
+import {
+  TurnLog,
+  type TurnLogCardState,
+  type TurnLogDecisionState,
+  type TurnLogFailure,
+} from "./TurnLog";
 import { localPlayerCharacterId, toLogBlocks, type TurnLogBlock } from "./turn-log";
 
 export interface FrameSurfaceProps {
@@ -91,6 +96,11 @@ export interface FrameSurfaceProps {
   busyLabel?: string;
   /** An outcome decision blocks controls without implying a running GM turn. */
   controlsDisabled?: boolean;
+  /**
+   * The last turn failed: the log ends on the "The GM lost the thread. Try
+   * again" line. Hidden while `busy` (the thinking indicator holds the spot).
+   */
+  turnFailure?: TurnLogFailure;
   /**
    * Live narration streamed from the in-flight turn. Visible prose renders
    * as the log's last row, under the pending player line.
@@ -336,6 +346,7 @@ export function FrameSurface({
   busy = false,
   busyLabel,
   controlsDisabled = false,
+  turnFailure,
   streamingText,
   pendingPlayerLine,
   instantNarration = false,
@@ -510,6 +521,7 @@ export function FrameSurface({
         blocks={logBlocks}
         streamingText={streaming ? streamingText : undefined}
         thinking={busy && !proseArriving ? { label: busyLabel } : undefined}
+        failure={busy ? undefined : turnFailure}
         liveKeys={liveKeys}
         submitSignal={submitSignal}
         onDecide={showDecision ? undefined : onDecide}

@@ -25,6 +25,7 @@ export {
   TURN_LOG_RENDERERS,
   type TurnLogCardState,
   type TurnLogDecisionState,
+  type TurnLogFailure,
   type TurnLogProps,
   type TurnLogRegistry,
   type TurnLogRowProps,

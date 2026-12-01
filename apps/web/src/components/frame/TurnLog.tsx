@@ -95,6 +95,12 @@ export interface TurnLogProps {
    */
   thinking?: { label?: string };
   /**
+   * The last turn failed: the log's last row is one plain line, "The GM
+   * lost the thread. [Try again]", where the thinking indicator sits. It is
+   * the player's way forward from every failed turn. Ignored while `thinking`.
+   */
+  failure?: TurnLogFailure;
+  /**
    * Keys of the blocks that arrived live (this session, while watched). Only
    * these play effects — prose reveal, die tumble. Everything else is history
    * and renders settled.
@@ -123,6 +129,12 @@ export interface TurnLogProps {
    */
   party?: readonly CharacterSnapshot[];
   className?: string;
+}
+
+/** The failed-turn line's retry: `retrying` disables it while the retry runs. */
+export interface TurnLogFailure {
+  onRetry: () => void;
+  retrying?: boolean;
 }
 
 /** What the newest turn's scene card answers with (FrameSurface's band callbacks). */
@@ -622,6 +634,25 @@ function StreamingRow({ text }: { text: string }) {
   );
 }
 
+/** The failed turn's line: plain prose, one link-style retry. */
+function FailureRow({ failure }: { failure: TurnLogFailure }) {
+  return (
+    <li data-log-kind="failure" className="flex flex-col gap-2">
+      <p className={LOG_PROSE}>
+        The GM lost the thread.{" "}
+        <button
+          type="button"
+          className="text-[var(--accent)] underline disabled:text-[var(--foreground-muted)]"
+          disabled={failure.retrying}
+          onClick={failure.onRetry}
+        >
+          Try again
+        </button>
+      </p>
+    </li>
+  );
+}
+
 const EMPTY_PARTY: readonly CharacterSnapshot[] = [];
 
 interface TurnGroupData {
@@ -644,6 +675,7 @@ export function TurnLog({
   blocks,
   streamingText,
   thinking,
+  failure,
   liveKeys,
   submitSignal,
   onDecide,
@@ -665,10 +697,11 @@ export function TurnLog({
     [onDecide, decision, settled]
   );
   const streaming = (streamingText ?? "").trim().length > 0;
-  // The stream (and the thinking row) belongs to the latest turn; with no
-  // turn yet it opens one.
+  const failed = !thinking && failure !== undefined;
+  // The stream (and the thinking or failure row) belongs to the latest turn;
+  // with no turn yet it opens one.
   const rendered =
-    groups.length > 0 || (!streaming && !thinking) ? groups : [{ turn: 0, blocks: [] }];
+    groups.length > 0 || (!streaming && !thinking && !failed) ? groups : [{ turn: 0, blocks: [] }];
   const newestTurn = rendered.at(-1)?.turn;
   const cardContext = React.useMemo<CardContextValue>(
     () => ({ state: cards, newestTurn }),
@@ -712,6 +745,7 @@ export function TurnLog({
                           <ThinkingIndicator label={thinking.label} />
                         </li>
                       )}
+                      {!past && failed && failure && <FailureRow failure={failure} />}
                     </ol>
                   </section>
                 );

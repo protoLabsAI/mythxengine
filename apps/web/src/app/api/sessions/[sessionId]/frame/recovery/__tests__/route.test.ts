@@ -134,6 +134,30 @@ describe("frame session recovery", () => {
     }
   );
 
+  describe("an opening-turn review with no frame (frameId null)", () => {
+    const opening = { ...review, frameId: null, turn: 0 };
+
+    it("clears the hold when the session has no committed frame", async () => {
+      const response = await POST(request(opening), params);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ recoveryRequired: false, resolved: true });
+      expect(mocks.resolve).toHaveBeenCalledWith({ sessionId: "s1", ...opening });
+    });
+
+    it("answers 409 when the session already has frames", async () => {
+      mocks.resolve.mockResolvedValueOnce("frame_changed");
+      const response = await POST(request(opening), params);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: "FRAME_CHANGED" });
+    });
+
+    it("rejects a frameless review past turn 0 without touching the hold", async () => {
+      const response = await POST(request({ ...opening, turn: 3 }), params);
+      expect(response.status).toBe(400);
+      expect(mocks.resolve).not.toHaveBeenCalled();
+    });
+  });
+
   it("returns not found when the session disappeared", async () => {
     mocks.resolve.mockResolvedValueOnce("session_not_found");
     const response = await POST(request(review), params);

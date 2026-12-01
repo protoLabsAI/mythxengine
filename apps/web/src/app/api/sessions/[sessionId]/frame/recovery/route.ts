@@ -13,15 +13,32 @@ import { getFrameTurnRequestManager } from "@/lib/sqlite-tool-context";
 import { requireSession } from "@/lib/session-auth";
 
 const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
-const ResolveSchema = z
-  .object({
-    recoveryId: z.string().min(1),
-    frameId: z.string().min(1),
-    turn: z.number().int().nonnegative(),
-    reviewToken: z.string().min(1),
-    reviewed: z.literal(true),
-  })
-  .strict();
+const ReviewBase = {
+  recoveryId: z.string().min(1),
+  reviewToken: z.string().min(1),
+  reviewed: z.literal(true),
+};
+/**
+ * A review names the frame the player saw. A failed opening turn left no
+ * frame to name: it reviews with `frameId: null` at turn 0, accepted only
+ * while the session still has no committed frame (otherwise 409).
+ */
+const ResolveSchema = z.union([
+  z
+    .object({
+      ...ReviewBase,
+      frameId: z.string().min(1),
+      turn: z.number().int().nonnegative(),
+    })
+    .strict(),
+  z
+    .object({
+      ...ReviewBase,
+      frameId: z.null(),
+      turn: z.literal(0),
+    })
+    .strict(),
+]);
 
 export async function GET(
   request: Request,

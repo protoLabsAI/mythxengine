@@ -139,6 +139,28 @@ describe("TurnLog", () => {
     expect(container.querySelector('[data-log-kind="streaming"]')).not.toBeNull();
   });
 
+  it("a failed turn ends the log on one plain Try again line, in an empty log too", () => {
+    const onRetry = vi.fn();
+    const { container, rerender } = render(<TurnLog blocks={BLOCKS} failure={{ onRetry }} />);
+    const rows = Array.from(groups(container).at(-1)!.querySelectorAll("ol > li"));
+    expect(rows.at(-1)?.getAttribute("data-log-kind")).toBe("failure");
+    expect(rows.at(-1)).toHaveTextContent("The GM lost the thread. Try again");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    rerender(<TurnLog blocks={BLOCKS} failure={{ onRetry, retrying: true }} />);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeDisabled();
+
+    // The opening turn failed: no blocks yet, the line still shows.
+    rerender(<TurnLog blocks={[]} failure={{ onRetry }} />);
+    expect(container.querySelector('[data-log-kind="failure"]')).not.toBeNull();
+
+    // While the GM is thinking, the indicator holds the spot.
+    rerender(<TurnLog blocks={BLOCKS} thinking={{}} failure={{ onRetry }} />);
+    expect(container.querySelector('[data-log-kind="failure"]')).toBeNull();
+    expect(container.querySelector('[data-log-kind="thinking"]')).not.toBeNull();
+  });
+
   it("a streaming delta does not re-render a settled row", () => {
     const prose = TURN_LOG_RENDERERS.prose;
     const spy = vi.spyOn(TURN_LOG_RENDERERS, "prose").mockImplementation((p) => prose(p));
