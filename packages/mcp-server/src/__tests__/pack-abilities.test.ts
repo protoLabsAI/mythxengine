@@ -16,6 +16,9 @@ import { resolveRules } from "@mythxengine/types";
 
 const PACKS_DIR = join(__dirname, "..", "..", "bundled-packs", "packs");
 
+/** The demo world, which carries its own 0..100 ability set. */
+const COLD_SALVAGE = "cold-salvage.world.json";
+
 function loadPack(file: string): Record<string, unknown> {
   return JSON.parse(readFileSync(join(PACKS_DIR, file), "utf8")) as Record<string, unknown>;
 }
@@ -89,41 +92,39 @@ describe("world pack ability checks", () => {
   });
 
   it("rejects a score outside its ability's range", () => {
-    const pack = loadPack("port-miriam.world.json") as unknown as Pack;
-    const [id, archetype] = Object.entries(pack.archetypes)[0];
-    archetype.starting.abilities.STR = 99;
+    // Cold Salvage's abilities run 0..100, so the range comes from the world.
+    const pack = loadPack(COLD_SALVAGE) as unknown as Pack;
+    pack.archetypes["archetype:hauler"].starting.abilities.STR = 101;
     expect(issuePaths(pack)).toContain(
-      `archetypes.${id}.starting.abilities.STR: STR 99 is outside -5..5`
+      "archetypes.archetype:hauler.starting.abilities.STR: STR 101 is outside 0..100"
     );
   });
 
   it("requires every record to cover an ability the world adds", () => {
-    const pack = loadPack("port-miriam.world.json") as unknown as Pack;
-    pack.rules = {
-      abilities: {
-        add: [
-          {
-            id: "SAN",
-            name: "Sanity",
-            description: "",
-            minValue: 0,
-            maxValue: 100,
-            defaultValue: 30,
-            category: "save",
-          },
-        ],
-      },
-    };
-    const [id] = Object.keys(pack.archetypes);
-    expect(issuePaths(pack)).toContain(`archetypes.${id}.starting.abilities: Missing SAN score`);
+    const pack = loadPack(COLD_SALVAGE) as unknown as Pack;
+    const rules = pack.rules as { abilities: { replace: object[] } };
+    rules.abilities.replace.push({
+      id: "RAD",
+      name: "Radiation",
+      description: "",
+      minValue: 0,
+      maxValue: 100,
+      defaultValue: 0,
+      category: "save",
+    });
+    const issues = issuePaths(pack);
+    expect(issues).toContain("archetypes.archetype:hauler.starting.abilities: Missing RAD score");
+    expect(issues).toContain("monsters.monster:hull-crawler.abilities: Missing RAD score");
 
-    for (const scores of abilityRecords(pack)) scores.SAN = 40;
+    for (const scores of abilityRecords(pack)) scores.RAD = 10;
     expect(issuePaths(pack)).toEqual([]);
   });
 
   it("rejects references to abilities a replaced set doesn't have", () => {
-    const pack = loadPack("port-miriam.world.json") as unknown as Pack;
+    const pack = loadPack(COLD_SALVAGE) as unknown as Pack;
+    const rules = pack.rules as Record<string, unknown>;
     pack.rules = {
+      ...rules,
       abilities: {
         replace: [
           {
@@ -137,18 +138,19 @@ describe("world pack ability checks", () => {
         ],
       },
     };
-    const issues = issuePaths(pack);
-    const [monsterId, monster] = Object.entries(pack.monsters)[0];
-    expect(issues).toContain(
-      `monsters.${monsterId}.attacks.0.ability: Unknown ability "${monster.attacks[0].ability}". This world's abilities are: GRIT.`
+    // The hull-crawler's Rasp attacks with CMB, which GRIT-only rules lack.
+    expect(issuePaths(pack)).toContain(
+      'monsters.monster:hull-crawler.attacks.0.ability: Unknown ability "CMB". This world\'s abilities are: GRIT.'
     );
   });
 
   it("surfaces rules that refer to abilities the world lacks", () => {
-    const pack = loadPack("port-miriam.world.json") as unknown as Pack;
-    pack.rules = { mechanics: { defense: { base: 10, ability: "SPD" } } };
+    const pack = loadPack(COLD_SALVAGE) as unknown as Pack;
+    const rules = pack.rules as { mechanics: Record<string, unknown> };
+    // AGI is an engine-default ability, but not one of Cold Salvage's.
+    rules.mechanics.defense = { base: 10, ability: "AGI" };
     expect(issuePaths(pack)).toContain(
-      "rules: mechanics.defense.ability refers to unknown ability SPD"
+      "rules: mechanics.defense.ability refers to unknown ability AGI"
     );
   });
 });
