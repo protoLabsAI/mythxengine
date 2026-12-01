@@ -135,7 +135,10 @@ function withActorRefreshed(beat: GameFrame, session: SessionState, actorId: str
  * wherever the stored one has settled and `turn`'s still waits — a settled
  * picture is never reverted to `pending`.
  */
-export function withSettledPictures(turn: PendingTurn, stored: readonly GameFrame[]): PendingTurn {
+export function withSettledPictures<T extends PendingTurn>(
+  turn: T,
+  stored: readonly GameFrame[]
+): T {
   const settled = new Map(
     stored.flatMap((b) =>
       b.picture && b.picture.image.status !== "pending" ? [[b.id, b.picture] as const] : []
@@ -220,6 +223,8 @@ async function rollHeldCall(
   // Rolled before, but the continuation never committed: continue over the
   // recorded result rather than rolling (and spending the RNG) again.
   let rollResult = pending.answer?.choice === "roll" ? pending.answer.toolResult : undefined;
+  // The stored beats the pause holds, for the pictures settled into them.
+  let settledBeats: readonly GameFrame[] | undefined;
   if (!rollResult) {
     const tool: DispatchableSharedTool =
       pending.held.toolName === "attack" ? attackTool : rollTestTool;
@@ -252,7 +257,10 @@ async function rollHeldCall(
       answer: { choice: "roll", toolResult: rollResult },
     };
     // Record the roll before the continuation runs, in a revision-checked
-    // write under the decision's fence, as a push records its answer.
+    // write under the decision's fence, as a push records its answer. The
+    // turn's picture (#1291) can settle into the stored pendingTurn while the
+    // pause waited or the roll ran: keep what settled rather than writing
+    // back the `pending` this request read, and continue over the same.
     await ctx.sessions.mutate(sessionId, (current) => {
       const stored = current.worldState?.pendingTurn;
       if (
@@ -267,18 +275,26 @@ async function rollHeldCall(
           "FRAME_DECISION_STALE"
         );
       }
-      current.worldState = { ...(current.worldState ?? {}), pendingTurn: record };
+      current.worldState = {
+        ...(current.worldState ?? {}),
+        pendingTurn: withSettledPictures(record, stored.beats),
+      };
+      settledBeats = stored.beats;
     });
   }
 
   // Continue from the state the roll left.
   const fresh = await ctx.sessions.get(sessionId);
   if (!fresh) throw new Error(`Session disappeared during decision: ${sessionId}`);
+  // On the reuse path no mutate ran: take what settled from the stored
+  // pending turn as this read finds it.
+  if (!settledBeats) settledBeats = fresh.worldState?.pendingTurn?.beats;
   const answered: PendingTurnStakes = {
     ...pending,
     answer: { choice: "roll", toolResult: rollResult },
   };
-  return continuePendingTurn(fresh, answered, rollResult, {
+  const continued = settledBeats ? withSettledPictures(answered, settledBeats) : answered;
+  return continuePendingTurn(fresh, continued, rollResult, {
     turnPort: options.turnPort,
     signal: options.signal,
     writeFence: options.writeFence,
