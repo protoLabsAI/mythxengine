@@ -161,6 +161,32 @@ describe("TurnLog", () => {
     expect(container.querySelector('[data-log-kind="thinking"]')).not.toBeNull();
   });
 
+  it("the failure line names a specific failure, and links home when no retry can fix it", () => {
+    const onRetry = vi.fn();
+    const { container, rerender } = render(
+      <TurnLog
+        blocks={BLOCKS}
+        failure={{ onRetry, message: "The game couldn't be loaded just now." }}
+      />
+    );
+    const line = () => container.querySelector('[data-log-kind="failure"]');
+    expect(line()).toHaveTextContent("The game couldn't be loaded just now. Try again");
+    expect(line()).not.toHaveTextContent("The GM lost the thread.");
+
+    rerender(
+      <TurnLog
+        blocks={BLOCKS}
+        failure={{ onRetry, message: "This game is no longer available.", homeHref: "/" }}
+      />
+    );
+    expect(line()).toHaveTextContent("This game is no longer available. Back to the title screen");
+    expect(screen.getByRole("link", { name: "Back to the title screen" })).toHaveAttribute(
+      "href",
+      "/"
+    );
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("a streaming delta does not re-render a settled row", () => {
     const prose = TURN_LOG_RENDERERS.prose;
     const spy = vi.spyOn(TURN_LOG_RENDERERS, "prose").mockImplementation((p) => prose(p));

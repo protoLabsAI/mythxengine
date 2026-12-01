@@ -73,22 +73,33 @@ displayed frame is a provably later snapshot. A reconnect or another tab's
 finished events all carry the durable request ID; prose from a different tab is
 never attached to the local pending action.
 
-Failed/cancelled requests with no possible effects expose a deliberate retry.
-Unknown requests block frame mutations and offer status/reconciliation only;
-the prior action is never submitted automatically. Provider failures are logged
-server-side and projected as fixed safe categories and copy.
+Every failed, cancelled, or unknown request ends the chat log on one plain
+line, "The GM lost the thread. Try again" — there is no recovery banner.
+Unknown requests block frame mutations until the player clicks Try again; the
+prior action is never submitted automatically. Try again re-reads the current
+state, settles the request's outcome, clears any session hold (below), then
+re-sends the failed turn with its draft restored — or `{ opening: true }` for
+the opening turn — but only while the re-read state is still at the request's
+`expectedTurn`; a moved turn means it may have committed, so nothing is
+re-sent. When the re-read itself fails, the same line names why in plain
+words; a game that is gone or another player's (401/404) links home instead of
+offering Try again. Provider failures are logged server-side and projected as
+fixed safe categories and copy.
 
 `GET /api/sessions/:sessionId/frame/recovery` safely exposes whether the session
 has a hold, its opaque operation ID, operation type, and whether effects may
-have committed. It omits stored error text and ownership data. Clearing a hold
-is a separate human action after the current frame is visible. `GET /frame`
+have committed. It omits stored error text and ownership data. A hold is
+cleared only by the player's Try again, after the current frame has been
+re-read; it is one click that clears the hold, then re-sends. `GET /frame`
 brackets projection with the session revision and returns an opaque review
 token only for a stable snapshot. The client posts that token with the reviewed
 frame ID/turn and recovery ID. One SQLite transaction verifies the session
 revision, hold, and persisted frame, terminalizes a held turn as reconciled,
-then deletes only that hold. A held opening turn with no persisted `lastFrame`
-is matched by persisted turn zero, because its projected `frame-0` ID is
-intentionally ephemeral. Another tab observes the terminal reconciled request,
+then deletes only that hold. A failed opening turn has no committed frame to
+name, so its review posts `frameId: null` with `turn: 0` (its projected
+`frame-0` ID is intentionally ephemeral). That shape is accepted only while the
+session has no committed frame — no `lastFrame`, an empty `frameHistory`, and
+frame turn zero — otherwise it answers 409 `FRAME_CHANGED`. Another tab observes the terminal reconciled request,
 refreshes authoritative state, and stops polling without replay. Reconnect and
 status polling inspect recovery but never clear it.
 

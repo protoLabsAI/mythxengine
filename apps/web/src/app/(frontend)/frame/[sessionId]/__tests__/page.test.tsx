@@ -743,7 +743,8 @@ it("Try again never re-sends a turn once the current state has moved past its ex
         )
       );
     }
-    if (url.endsWith("/history")) return Promise.resolve(response({ frames: [frame(2), frame(3)] }));
+    if (url.endsWith("/history"))
+      return Promise.resolve(response({ frames: [frame(2), frame(3)] }));
     if (url.endsWith("/frame/turn") && init.method === "POST") {
       turnPosts.push(JSON.parse(String(init.body)) as Record<string, unknown>);
       return Promise.resolve(response({ frame: frame(4) }));
@@ -1272,6 +1273,104 @@ it("a later failed turn shows the same line; Try again clears the hold and re-se
   expect(await screen.findByText("The lock gives.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
+
+/** A turn that fails outright (nothing committed); GET /frame answers `read.status`. */
+function failedTurnThenFrameReads(read: { status: number }) {
+  const log = { turnPosts: [] as Record<string, unknown>[], frameReads: 0 };
+  const fetcher = vi.fn((url: string, init: RequestInit = {}) => {
+    if (url.endsWith("/frame/recovery"))
+      return Promise.resolve(response({ recoveryRequired: false }));
+    if (url.endsWith("/frame/history")) return Promise.resolve(response({ frames: [frame(2)] }));
+    if (url.endsWith("/frame/turn") && init.method === "POST") {
+      log.turnPosts.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      if (log.turnPosts.length === 1) return Promise.resolve(response({ error: "boom" }, 500));
+      return Promise.resolve(response({ frame: frame(3, { narration: "The lock gives." }) }));
+    }
+    if (url.includes("/frame/turn/")) {
+      return Promise.resolve(
+        response({
+          requestId: url.split("/").at(-1),
+          status: "failed",
+          outcome: "failed",
+          expectedTurn: 2,
+          effectsMayHaveCommitted: false,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        })
+      );
+    }
+    if (url.endsWith("/token")) return Promise.resolve(response({ error: "Forbidden" }, 403));
+    log.frameReads++;
+    if (read.status !== 200) {
+      return Promise.resolve(response({ error: "raw details" }, read.status));
+    }
+    return Promise.resolve(response({ frame: frame(2) }));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return log;
+}
+
+async function failTurn(text: string) {
+  const input = await screen.findByRole("textbox");
+  await waitFor(() => expect(input).toBeEnabled());
+  fireEvent.change(input, { target: { value: text } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  return screen.findByRole("button", { name: "Try again" });
+}
+
+it("names a failed re-read in the Try again line, keeps the line when it fails again, and re-sends once it reads", async () => {
+  const read = { status: 200 };
+  const log = failedTurnThenFrameReads(read);
+  render(<FramePlayPage />);
+  const retry = await failTurn("Pick the lock");
+
+  read.status = 500;
+  fireEvent.click(retry);
+  const line = await screen.findByText(/The game couldn't be loaded just now\./);
+  expect(line.closest('[data-log-kind="failure"]')).toHaveTextContent(
+    "The game couldn't be loaded just now. Try again"
+  );
+  await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled());
+  expect(log.turnPosts).toHaveLength(1);
+  expect(screen.getByRole("textbox")).toHaveValue("Pick the lock");
+  expect(screen.queryByText(/RECOVERY|REQUIRES\sREVIEW/)).toBeNull();
+
+  // It fails again: the line stays, still naming the failure.
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(log.frameReads).toBeGreaterThanOrEqual(3));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled());
+  expect(screen.getByText(/The game couldn't be loaded just now\./)).toBeInTheDocument();
+  expect(log.turnPosts).toHaveLength(1);
+
+  read.status = 200;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await expectLatestTurn(3);
+  expect(log.turnPosts).toHaveLength(2);
+  expect(log.turnPosts[1]).toMatchObject({ text: "Pick the lock", expectedTurn: 2 });
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+it.each([
+  [404, "This game is no longer available."],
+  [401, "This game belongs to another player, or it no longer exists."],
+])(
+  "a re-read answering %i names it in plain words and links home instead of Try again",
+  async (status, message) => {
+    const read = { status: 200 };
+    const log = failedTurnThenFrameReads(read);
+    render(<FramePlayPage />);
+    const retry = await failTurn("Pick the lock");
+
+    read.status = status;
+    fireEvent.click(retry);
+    const home = await screen.findByRole("link", { name: "Back to the title screen" });
+    expect(home).toHaveAttribute("href", "/");
+    expect(home.closest('[data-log-kind="failure"]')).toHaveTextContent(
+      `${message} Back to the title screen`
+    );
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(log.turnPosts).toHaveLength(1);
+  }
+);
 
 it("surfaces disconnect, reconnects intentionally, and orders reconciliation history before live", async () => {
   bus.connectionState = "disconnected";

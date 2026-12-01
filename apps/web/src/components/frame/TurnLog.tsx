@@ -131,10 +131,18 @@ export interface TurnLogProps {
   className?: string;
 }
 
-/** The failed-turn line's retry: `retrying` disables it while the retry runs. */
+/**
+ * The failed-turn line. `message` replaces the default "The GM lost the
+ * thread." with what went wrong, in plain player wording; `homeHref` marks a
+ * failure no retry can fix (the game is gone or another player's), so the
+ * line links home instead of offering Try again. `retrying` disables the
+ * retry while it runs.
+ */
 export interface TurnLogFailure {
   onRetry: () => void;
   retrying?: boolean;
+  message?: string;
+  homeHref?: string;
 }
 
 /** What the newest turn's scene card answers with (FrameSurface's band callbacks). */
@@ -634,20 +642,26 @@ function StreamingRow({ text }: { text: string }) {
   );
 }
 
-/** The failed turn's line: plain prose, one link-style retry. */
+/** The failed turn's line: plain prose, one link-style retry (or a link home). */
 function FailureRow({ failure }: { failure: TurnLogFailure }) {
   return (
     <li data-log-kind="failure" className="flex flex-col gap-2">
       <p className={LOG_PROSE}>
-        The GM lost the thread.{" "}
-        <button
-          type="button"
-          className="text-[var(--accent)] underline disabled:text-[var(--foreground-muted)]"
-          disabled={failure.retrying}
-          onClick={failure.onRetry}
-        >
-          Try again
-        </button>
+        {failure.message ?? "The GM lost the thread."}{" "}
+        {failure.homeHref !== undefined ? (
+          <a href={failure.homeHref} className="text-[var(--accent)] underline">
+            Back to the title screen
+          </a>
+        ) : (
+          <button
+            type="button"
+            className="text-[var(--accent)] underline disabled:text-[var(--foreground-muted)]"
+            disabled={failure.retrying}
+            onClick={failure.onRetry}
+          >
+            Try again
+          </button>
+        )}
       </p>
     </li>
   );

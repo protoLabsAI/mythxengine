@@ -112,6 +112,21 @@ describe("frame session recovery", () => {
     expect(mocks.resolve).not.toHaveBeenCalled();
   });
 
+  it("answers 400 to a malformed JSON body without touching the hold", async () => {
+    const response = await POST(
+      new Request("http://localhost/api/sessions/s1/frame/recovery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie: sessionCookie },
+        body: '{"recoveryId": "opaque-operation", ',
+      }),
+      params
+    );
+    expect(response.status).toBe(400);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(await response.json()).toEqual({ error: "Invalid recovery review" });
+    expect(mocks.resolve).not.toHaveBeenCalled();
+  });
+
   it("rejects a stale hold id without clearing it", async () => {
     mocks.resolve.mockResolvedValueOnce("recovery_changed");
     const response = await POST(request({ ...review, recoveryId: "old-operation" }), params);

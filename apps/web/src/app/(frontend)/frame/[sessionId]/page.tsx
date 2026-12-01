@@ -415,6 +415,33 @@ function responseMessage(status: number, body: unknown): string {
   return "THE TURN COULD NOT BE COMPLETED";
 }
 
+/** A failed read of the current state, carrying the HTTP status (0: no response). */
+class FrameReadError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
+}
+
+/** A re-read of the current state failed: what the Try again line says. */
+type RefreshFailure = { message: string; home: boolean };
+
+/**
+ * The failed re-read in plain player wording. A game that is gone or another
+ * player's (401, 404) cannot be retried: the line links home instead.
+ */
+function refreshFailure(cause: unknown): RefreshFailure {
+  const status = cause instanceof FrameReadError ? cause.status : 0;
+  if (status === 401)
+    return { message: "This game belongs to another player, or it no longer exists.", home: true };
+  if (status === 404) return { message: "This game is no longer available.", home: true };
+  if (status === 503)
+    return { message: "The GM can't be reached right now — check Settings.", home: false };
+  return { message: "The game couldn't be loaded just now.", home: false };
+}
+
 /** Why the identity claim (POST /token) failed, when it wasn't an ownership refusal. */
 function claimFailureMessage(status: number): string {
   // The token route answers 404 for a missing session and for one still in
@@ -446,7 +473,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
   const [historyError, setHistoryError] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [queuePosition, setQueuePosition] = React.useState<number | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  // A failed re-read of the current state: the Try again line names it.
+  const [error, setError] = React.useState<RefreshFailure | null>(null);
   const [targetEnemyId, setTargetEnemyId] = React.useState<string | null>(null);
   const [choiceId, setChoiceId] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState("");
@@ -653,7 +681,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
         if (claimStatus >= 200 && claimStatus < 300) return read();
         // Refused for ownership: the original 401 names the foreign run.
         if (claimStatus === 401 || claimStatus === 403) return response;
-        throw new Error(claimFailureMessage(claimStatus));
+        throw new FrameReadError(claimFailureMessage(claimStatus), claimStatus);
       };
 
       type LiveRead = { frame: GameFrame; reviewToken: string; beats?: GameFrame[] };
@@ -665,7 +693,8 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
           })
         );
         const body = (await response.json().catch(() => null)) as unknown;
-        if (!response.ok) throw new Error(responseMessage(response.status, body));
+        if (!response.ok)
+          throw new FrameReadError(responseMessage(response.status, body), response.status);
         const candidate =
           body && typeof body === "object"
             ? (body as { frame?: unknown; reviewToken?: unknown; pending?: unknown })
@@ -771,7 +800,7 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
             ? frameResult.reason.message
             : "THE SAVED FRAME COULD NOT BE READ";
         if (reason === "initial") setLoadError(message);
-        else setError(message);
+        else setError(refreshFailure(frameResult.reason));
         setLoading(false);
         return false;
       }
@@ -1599,9 +1628,19 @@ function FramePlayView({ sessionId }: { sessionId: string }) {
       recovery?.kind === "unknown" ||
       error !== null);
   const onTryAgain = React.useCallback(() => void tryAgain(), [tryAgain]);
+  // A failed re-read names what went wrong; a game that is gone or another
+  // player's links home, since no retry can fix it.
   const turnFailure = React.useMemo(
-    () => (turnFailed ? { onRetry: onTryAgain, retrying } : undefined),
-    [onTryAgain, retrying, turnFailed]
+    () =>
+      turnFailed
+        ? {
+            onRetry: onTryAgain,
+            retrying,
+            ...(error ? { message: error.message } : {}),
+            ...(error?.home ? { homeHref: "/" } : {}),
+          }
+        : undefined,
+    [error, onTryAgain, retrying, turnFailed]
   );
   // A new turn in flight types its prose over the previous frame, as a
   // single beat; the previous turn's reel would stack it under old beats.
