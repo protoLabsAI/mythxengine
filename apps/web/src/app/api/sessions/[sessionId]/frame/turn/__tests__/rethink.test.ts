@@ -64,8 +64,8 @@ vi.mock("@/server/gm-turn/prompt-inputs", () => ({
   formatTurnFacts: () => "",
 }));
 vi.mock("@/server/frames/scene-art", () => ({
-  requestSceneArt: vi.fn(),
-  prefetchSceneArt: vi.fn(),
+  pictureArtAvailable: vi.fn(),
+  requestPicture: vi.fn(),
 }));
 vi.mock("@/server/frames/schedule-memory", () => ({ scheduleFrameMemory: vi.fn() }));
 vi.mock("@/server/eventBus", async (original) => ({

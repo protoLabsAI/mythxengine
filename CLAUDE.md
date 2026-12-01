@@ -106,23 +106,25 @@ Pipeline:
    `frameHistory` as conversation memory, streams narration deltas live
    over the event bus (`stream-events.ts`, append-only), and returns the
    complete next frame.
-4. **Scene art** — the image slot resolves from the compiled pack, then
-   from the world-media manifest (art generated after compile lands only
-   there). With neither, the frame ships `status: "pending"` and
-   `requestSceneArt` (`apps/web/src/server/frames/scene-art.ts`) generates
-   detached once the frame is stored. Every pending slot resolves — in the
-   stored frame and on the session chat channel, **by frame id**:
+4. **Scene art** — a location's scene art belongs to its world: it is
+   made at world creation (or by backfill), and `set_party_location` only
+   accepts locations in the world pack. The frame's image slot resolves
+   from the compiled pack, then from the world-media manifest, as `ready`;
+   with neither it ships `none` and the scene band shows its still
+   placeholder. The turn never generates a location's scene. The only art
+   generated on the fly is the intermediary picture of an actual event —
+   the `show_picture` image beat (`requestPicture` in
+   `apps/web/src/server/frames/scene-art.ts`), which commits `pending` and
+   resolves on the session chat channel **by beat id**:
    `FRAME_IMAGE_READY` swaps the art in; `FRAME_IMAGE_UNAVAILABLE`
    (unreachable or disabled provider, failed or timed-out generation, no
-   image) settles the slot to `none` and the scene band shows its still placeholder. After two consecutive
-   failures in a session, its frames ship `none` outright for five minutes instead of
-   pulsing for art that won't come. A reload never serves `pending`,
-   because a restart can cut a generation off: `/frame` and
-   `/frame/history` read it back as `none`, and art that lands later
-   still swaps in by id. Push responses also sanitize stored pending; the page
-   settles missed outcomes after 60 seconds, beyond the server's 45-second bound.
-   Narration never waits on art, and a failed
-   generation is never an error.
+   image) settles it to `none`. After two consecutive failures in a session,
+   `show_picture` is refused for five minutes. A reload never serves
+   `pending`: `/frame` and `/frame/history` read it back as `none`, and art
+   that lands later still swaps in by id. Push responses also sanitize stored
+   `pending`; the page settles missed outcomes after 60 seconds, beyond the
+   server's 45-second bound. Narration never waits on art, and
+   a failed generation is never an error.
 5. **Page** — `/frame/[sessionId]` renders `FrameSurface`
    (`apps/web/src/components/frame/`, #1291 "scene over chat" — a scene
    band at 40% height with the minimal SceneHud on the art — it always
