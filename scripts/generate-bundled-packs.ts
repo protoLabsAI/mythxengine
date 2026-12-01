@@ -4,7 +4,7 @@
  *
  * Usage:
  *   pnpm tsx scripts/generate-bundled-packs.ts --all
- *   pnpm tsx scripts/generate-bundled-packs.ts --slug port-miriam
+ *   pnpm tsx scripts/generate-bundled-packs.ts --slug cold-salvage
  *
  * Reads the manifest at packages/mcp-server/bundled-packs/manifest.json,
  * loads each seed's prompt body from seeds/<slug>.seed.md, runs the

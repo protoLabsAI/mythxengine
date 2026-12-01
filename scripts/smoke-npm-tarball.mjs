@@ -15,7 +15,7 @@
  *      a monorepo (a decoy turbo.json is planted next to node_modules).
  *   5. The bin speaks MCP over stdio: initialize → tools/list →
  *      tools/call load_skill → tools/call list_world_packs.
- *   6. Assertions: >= 100 tools listed, the 4 bundled packs imported on
+ *   6. Assertions: >= 100 tools listed, the bundled demo pack imported on
  *      first run, load_skill returns markdown.
  *
  * Usage (from the repo root):
@@ -32,12 +32,8 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PKG_DIR = join(REPO_ROOT, "packages", "mcp-server");
 const MIN_NODE = [22, 13];
 
-const EXPECTED_BUNDLED_PACK_IDS = [
-  "world:bundled-port-miriam",
-  "world:bundled-aethelgard",
-  "world:bundled-threshold-deep",
-  "world:bundled-treehouse-anthology",
-];
+// The bundle is one demo world for now (Cold Salvage).
+const EXPECTED_BUNDLED_PACK_IDS = ["world:bundled-cold-salvage"];
 
 function fail(msg) {
   console.error(`\nFAIL: ${msg}`);

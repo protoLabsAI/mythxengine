@@ -309,9 +309,9 @@ describe("when gate", () => {
   });
 
   it("skips a denied roll and reads the retry's outcome", () => {
-    expect(
-      firstRollOutcome([tool("roll_test", { status: "denied" }), roll("failure")])
-    ).toBe("failure");
+    expect(firstRollOutcome([tool("roll_test", { status: "denied" }), roll("failure")])).toBe(
+      "failure"
+    );
   });
 });
 
@@ -369,14 +369,19 @@ describe("cases", () => {
         name: "roll_test",
       });
     }
-    // A desperate typed action under "desperate" holds the roll.
+    // Cold Salvage has no position and effect: a typed desperate action
+    // under "desperate" rolls without holding at stakes.
     expect(
       has(
         (c) =>
           c.stakesConfirm === "desperate" &&
           c.actionId === undefined &&
-          c.checks.some((k) => k.kind === "paused" && k.phase === "stakes" && k.expected)
+          c.checks.some((k) => k.kind === "paused" && k.phase === "stakes" && !k.expected)
       )
+    ).toBe(true);
+    // ...and doesn't spend stress: a failed roll never pauses to decide.
+    expect(
+      has((c) => c.checks.some((k) => k.kind === "paused" && k.phase === "decide" && !k.expected))
     ).toBe(true);
     // A staked suggestion never pauses.
     expect(
