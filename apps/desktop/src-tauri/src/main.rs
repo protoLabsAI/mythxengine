@@ -20,6 +20,19 @@ fn skills_dir(server_root: &std::path::Path) -> std::path::PathBuf {
     server_root.join("apps").join("web").join("skills")
 }
 
+/// Where the desktop build stages the image prompt templates (tsup copies
+/// them to packages/tools/dist/templates; the build scripts stage that dir).
+/// Same build-path bake as skills_dir: the imagegen prompt loader resolves
+/// them from `import.meta.url`, so the launcher hands this directory over
+/// via MYTHX_IMAGEGEN_TEMPLATES_DIR (#1350).
+fn imagegen_templates_dir(server_root: &std::path::Path) -> std::path::PathBuf {
+    server_root
+        .join("packages")
+        .join("tools")
+        .join("dist")
+        .join("templates")
+}
+
 struct SidecarState {
     child: Option<owned_server::OwnedServer>,
 }
@@ -220,6 +233,7 @@ fn main() {
             let bundled_packs_dir = server_root.join("bundled-packs");
             let llm_config_path = server_root.join("llm-config.json");
             let skills_path = skills_dir(&server_root);
+            let templates_path = imagegen_templates_dir(&server_root);
             let mut sidecar = handle
                 .shell()
                 .sidecar("bun")
@@ -243,6 +257,10 @@ fn main() {
                 .env("PORT", SERVER_PORT.to_string())
                 .env("HOSTNAME", "127.0.0.1")
                 .env("MYTHX_SKILLS_DIR", skills_path.to_string_lossy().as_ref())
+                .env(
+                    "MYTHX_IMAGEGEN_TEMPLATES_DIR",
+                    templates_path.to_string_lossy().as_ref(),
+                )
                 .env("MYTHX_NATIVE_MODE", "desktop");
             let authority = native_control::LaunchAuthority::new()?;
             // Keep Tauri's absolute bundled executable resolution, but retain a
@@ -359,5 +377,14 @@ mod tests {
         let server_root = Path::new("/tmp/any/server");
         let entry = server_root.join("apps").join("web").join("server-ws.js");
         assert_eq!(skills_dir(server_root).parent(), entry.parent());
+    }
+
+    #[test]
+    fn imagegen_templates_dir_is_derived_from_the_extracted_server_root() {
+        let server_root = Path::new("/Users/someone/Library/Caches/app/server");
+        assert_eq!(
+            imagegen_templates_dir(server_root),
+            Path::new("/Users/someone/Library/Caches/app/server/packages/tools/dist/templates")
+        );
     }
 }
