@@ -39,7 +39,8 @@
  *
  * Scene art: a frame whose art is still generating ships `pending`
  * (the CONJURING pulse). FRAME_IMAGE_READY swaps the art in and
- * FRAME_IMAGE_UNAVAILABLE collapses the viewport, patched by frame id
+ * FRAME_IMAGE_UNAVAILABLE resolves the slot to `none` (the scene band
+ * keeps its space and shows the placeholder), patched by frame id
  * wherever the frame is held.
  */
 
@@ -166,7 +167,8 @@ function artOutcomeOf(event: BusEvent): { frameId: string; image: GameFrame["ima
     event.type === FrameStreamEventTypes.IMAGE_UNAVAILABLE &&
     isFrameImageUnavailablePayload(event.payload)
   ) {
-    // Terminal: no art is coming. The viewport collapses rather than
+    // Terminal: no art is coming. The slot resolves to `none` and the
+    // scene band keeps its space and shows the placeholder, rather than
     // pulsing CONJURING for art that will never land.
     return { frameId: event.payload.frameId, image: { url: null, status: "none" } };
   }
