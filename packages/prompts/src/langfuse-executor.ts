@@ -7,8 +7,8 @@
  * - compileTemplate: Simple variable injection
  */
 
-import { resolve, dirname } from "node:path";
-import { readFileSync } from "node:fs";
+import { resolve, dirname, relative, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { Langfuse } from "langfuse";
@@ -149,8 +149,28 @@ export function compileTemplate(
 /**
  * Load a local markdown file
  */
-function loadLocalPrompt(promptName: string): string {
+/**
+ * Where a prompt's markdown lives. FILE_MAP paths resolve from
+ * `import.meta.url`, which a bundler (webpack's Next standalone server in the
+ * desktop app) bakes in as the BUILD machine's path, so they only work while
+ * the build tree exists. Packaged hosts set `MYTHX_PROMPTS_DIR` to the staged
+ * `raw/` directory and each path is rebased onto it (the desktop launcher
+ * passes `<server_root>/packages/prompts/dist/raw`). Read per load, like
+ * MYTHX_SKILLS_DIR and MYTHX_IMAGEGEN_TEMPLATES_DIR.
+ */
+export function resolvePromptPath(promptName: string): string | undefined {
   const filePath = FILE_MAP[promptName];
+  if (!filePath) return undefined;
+  const override = process.env.MYTHX_PROMPTS_DIR;
+  if (!override) return filePath;
+  if (!existsSync(override)) {
+    console.warn(`[prompts] MYTHX_PROMPTS_DIR is set but no directory at ${override}`);
+  }
+  return join(override, relative(resolve(__dirname, "./raw"), filePath));
+}
+
+function loadLocalPrompt(promptName: string): string {
+  const filePath = resolvePromptPath(promptName);
   if (!filePath) {
     throw new Error(`No local fallback for prompt: ${promptName}`);
   }

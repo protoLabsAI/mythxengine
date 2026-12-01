@@ -33,6 +33,18 @@ fn imagegen_templates_dir(server_root: &std::path::Path) -> std::path::PathBuf {
         .join("templates")
 }
 
+/// Where the desktop build stages the GM prompt markdown (tsup copies
+/// packages/prompts/src/raw to dist/raw; the build scripts stage that dir).
+/// Same build-path bake as skills_dir: without MYTHX_PROMPTS_DIR every frame
+/// turn fails with ENOENT on raw/frame/gm.md once the build tree is gone.
+fn prompts_dir(server_root: &std::path::Path) -> std::path::PathBuf {
+    server_root
+        .join("packages")
+        .join("prompts")
+        .join("dist")
+        .join("raw")
+}
+
 struct SidecarState {
     child: Option<owned_server::OwnedServer>,
 }
@@ -234,6 +246,7 @@ fn main() {
             let llm_config_path = server_root.join("llm-config.json");
             let skills_path = skills_dir(&server_root);
             let templates_path = imagegen_templates_dir(&server_root);
+            let prompts_path = prompts_dir(&server_root);
             let mut sidecar = handle
                 .shell()
                 .sidecar("bun")
@@ -261,6 +274,7 @@ fn main() {
                     "MYTHX_IMAGEGEN_TEMPLATES_DIR",
                     templates_path.to_string_lossy().as_ref(),
                 )
+                .env("MYTHX_PROMPTS_DIR", prompts_path.to_string_lossy().as_ref())
                 .env("MYTHX_NATIVE_MODE", "desktop");
             let authority = native_control::LaunchAuthority::new()?;
             // Keep Tauri's absolute bundled executable resolution, but retain a
@@ -385,6 +399,15 @@ mod tests {
         assert_eq!(
             imagegen_templates_dir(server_root),
             Path::new("/Users/someone/Library/Caches/app/server/packages/tools/dist/templates")
+        );
+    }
+
+    #[test]
+    fn prompts_dir_is_derived_from_the_extracted_server_root() {
+        let server_root = Path::new("/Users/someone/Library/Caches/app/server");
+        assert_eq!(
+            prompts_dir(server_root),
+            Path::new("/Users/someone/Library/Caches/app/server/packages/prompts/dist/raw")
         );
     }
 }

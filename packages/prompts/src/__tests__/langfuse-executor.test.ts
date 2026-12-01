@@ -91,7 +91,8 @@ describe("compileTemplate", () => {
     });
 
     it("keeps exactly one of a run of sibling blocks (non-greedy)", () => {
-      const template = "{{#if A}}\nalpha\n{{/if}}\n{{#if B}}\nbeta\n{{/if}}\n{{#if C}}\ngamma\n{{/if}}";
+      const template =
+        "{{#if A}}\nalpha\n{{/if}}\n{{#if B}}\nbeta\n{{/if}}\n{{#if C}}\ngamma\n{{/if}}";
       const result = compileTemplate(template, { A: false, B: true, C: false });
       expect(result).toContain("beta");
       expect(result).not.toContain("alpha");
@@ -253,5 +254,36 @@ describe("executeTrackedPrompt flush handling", () => {
     expect(result).toBe("model output");
     expect(client.flushAsync).toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("flush failed"));
+  });
+});
+
+describe("MYTHX_PROMPTS_DIR", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("rebases every prompt path onto the override (packaged desktop server)", async () => {
+    const { resolvePromptPath } = await import("../langfuse-executor.js");
+    vi.stubEnv("MYTHX_PROMPTS_DIR", "/staged/server/packages/prompts/dist/raw");
+    expect(resolvePromptPath(PromptName.FrameGm)).toBe(
+      "/staged/server/packages/prompts/dist/raw/frame/gm.md"
+    );
+  });
+
+  it("loads prompts from the override when the build tree is gone", async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = mkdtempSync(join(tmpdir(), "mythx-prompts-"));
+    mkdirSync(join(dir, "frame"));
+    writeFileSync(join(dir, "frame", "gm.md"), "# staged frame gm");
+    vi.stubEnv("MYTHX_PROMPTS_DIR", dir);
+    expect(await getRawPrompt(PromptName.FrameGm)).toBe("# staged frame gm");
+  });
+
+  it("uses the module-relative path when unset", async () => {
+    const { resolvePromptPath } = await import("../langfuse-executor.js");
+    vi.stubEnv("MYTHX_PROMPTS_DIR", "");
+    expect(resolvePromptPath(PromptName.FrameGm)).toMatch(/raw\/frame\/gm\.md$/);
   });
 });
