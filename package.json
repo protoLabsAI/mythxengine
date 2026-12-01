@@ -19,6 +19,7 @@
     "format": "prettier --write \"**/*.{ts,tsx,mts,js,mjs,cjs,json,md,css}\" --ignore-path .prettierignore",
     "format:check": "prettier --check \"**/*.{ts,tsx,mts,js,mjs,cjs,json,md,css}\" --ignore-path .prettierignore",
     "bundle:gen": "tsx scripts/generate-bundled-packs.ts",
+    "worlds:backfill-scenes": "tsx scripts/backfill-world-scenes.ts",
     "engine:stress": "tsx scripts/engine-stress.ts",
     "frame:drive": "tsx scripts/frame-turn-driver.ts",
     "frame:latency": "tsx scripts/frame-latency-report.ts",
