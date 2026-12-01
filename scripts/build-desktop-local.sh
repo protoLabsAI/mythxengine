@@ -72,6 +72,12 @@ fi
 mkdir -p "$NESTED/skills"
 cp packages/prompts/src/skills/*.md "$NESTED/skills/"
 
+# Image prompt templates. The imagegen loader is bundled too, so main.rs
+# points MYTHX_IMAGEGEN_TEMPLATES_DIR here; without them every scene,
+# portrait and item image fails with ENOENT once the build tree is gone.
+mkdir -p "$STAGE/packages/tools/dist/templates"
+cp packages/tools/src/imagegen/templates/*.md "$STAGE/packages/tools/dist/templates/"
+
 cat > "$STAGE/llm-config.json" <<'JSON'
 {
   "tiers": {
