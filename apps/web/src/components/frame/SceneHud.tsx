@@ -25,9 +25,8 @@
  * motion render their end state at once. Narration never waits on them.
  *
  * The overlay is absolutely positioned: render it inside the scene band's
- * `relative` container. With no art configured there is no band to draw on,
- * so `variant="row"` lays the same plates out as one ~40px row instead
- * (location + time inline, the party strip taking the middle, clocks last).
+ * `relative` container. The band always holds its space, so the plates
+ * draw over the art or, with no art, over the band's still placeholder.
  */
 
 import React from "react";
@@ -83,26 +82,19 @@ export function stripMembers(party: CharacterSnapshot[]): {
 function LocationPlate({
   location,
   time,
-  inline = false,
 }: {
   location: GameFrame["location"];
   time: GameFrame["time"];
-  /** One line (the plate row) instead of two stacked (on the art). */
-  inline?: boolean;
 }) {
   if (!location && !time) return null;
   return (
     <div
       data-hud="location"
-      className={`${PLATE} flex min-w-0 ${
-        inline ? "max-w-[40%] items-center gap-2 px-2" : "max-w-[55%] flex-col gap-1 px-2 py-1"
-      }`}
+      className={`${PLATE} flex min-w-0 max-w-[55%] flex-col gap-1 px-2 py-1`}
     >
       {location ? <span className="truncate uppercase">{location}</span> : null}
       {time ? (
-        <span className={`${inline ? "shrink-0" : "truncate"} text-[var(--foreground-secondary)]`}>
-          {time.formatted}
-        </span>
+        <span className="truncate text-[var(--foreground-secondary)]">{time.formatted}</span>
       ) : null}
     </div>
   );
@@ -180,29 +172,19 @@ function ClocksPlate({
   ticked,
   animate,
   played,
-  inline = false,
 }: {
   clocks: ClockSnapshot[];
   revealed: ReadonlySet<string>;
   ticked: ReadonlySet<string>;
   animate: boolean;
   played: Set<string>;
-  /**
-   * The plate row: clocks side by side, scrolling sideways past the row's
-   * width — stacked, two would overflow its ~40px height and clip.
-   */
-  inline?: boolean;
 }) {
   if (clocks.length === 0) return null;
   return (
     // overflow-hidden: a reveal slides in from past the plate's right edge.
     <div
       data-hud="clocks"
-      className={`${PLATE} ml-auto flex gap-1 p-1 ${
-        inline
-          ? "min-w-0 flex-row items-center overflow-x-auto overflow-y-hidden"
-          : "flex-col items-end overflow-hidden"
-      }`}
+      className={`${PLATE} ml-auto flex flex-col items-end gap-1 overflow-hidden p-1`}
     >
       {clocks.map((c) => {
         const mode: RevealMode | null = revealed.has(c.id)
@@ -269,16 +251,15 @@ function StripMember({ m }: { m: CharacterSnapshot }) {
   );
 }
 
-function PartyStrip({ party, inline = false }: { party: CharacterSnapshot[]; inline?: boolean }) {
+function PartyStrip({ party }: { party: CharacterSnapshot[] }) {
   if (party.length === 0) return null;
   const { shown, hidden } = stripMembers(party);
   return (
     <div
       data-hud="party"
-      // Sized to its members, never stretched: in the row it sits beside the
-      // location plate (the clocks plate keeps ml-auto), and over the art
-      // self-start stops the column's stretch from spanning the band.
-      className={`${PLATE} flex min-w-0 max-w-full items-center gap-3 px-2 py-1 ${inline ? "" : "self-start"}`}
+      // Sized to its members, never stretched: self-start stops the column's
+      // stretch from spanning the band.
+      className={`${PLATE} flex min-w-0 max-w-full items-center gap-3 self-start px-2 py-1`}
     >
       {shown.map((m) => (
         <StripMember key={m.id} m={m} />
@@ -314,11 +295,6 @@ export interface SceneHudProps {
    * Pass false to show the clocks settled at once.
    */
   animateReveal?: boolean;
-  /**
-   * `overlay` (default) draws over the scene art; `row` is the slim plate
-   * row that stands in for the band when no art is configured.
-   */
-  variant?: "overlay" | "row";
   className?: string;
 }
 
@@ -330,7 +306,6 @@ export function SceneHud({
   revealedClockIds = [],
   tickedClockIds = [],
   animateReveal = false,
-  variant = "overlay",
   className,
 }: SceneHudProps) {
   const reduceMotion = useReducedMotion();
@@ -341,30 +316,6 @@ export function SceneHud({
   // Survives frame changes within this HUD, so a re-render of the live
   // frame does not replay a set piece the player already watched.
   const played = React.useRef(new Set<string>()).current;
-  const clocksPlate = (
-    <ClocksPlate
-      clocks={shownClocks}
-      revealed={revealed}
-      ticked={ticked}
-      animate={animate}
-      played={played}
-      inline={variant === "row"}
-    />
-  );
-
-  if (variant === "row") {
-    return (
-      <div
-        data-testid="scene-hud"
-        data-band="plates"
-        className={`flex h-10 shrink-0 items-stretch gap-2 ${className ?? ""}`}
-      >
-        <LocationPlate location={location} time={time} inline />
-        <PartyStrip party={party} inline />
-        {clocksPlate}
-      </div>
-    );
-  }
 
   return (
     <div
@@ -373,7 +324,13 @@ export function SceneHud({
     >
       <div className="flex items-start justify-between gap-2">
         <LocationPlate location={location} time={time} />
-        {clocksPlate}
+        <ClocksPlate
+          clocks={shownClocks}
+          revealed={revealed}
+          ticked={ticked}
+          animate={animate}
+          played={played}
+        />
       </div>
       <PartyStrip party={party} />
     </div>

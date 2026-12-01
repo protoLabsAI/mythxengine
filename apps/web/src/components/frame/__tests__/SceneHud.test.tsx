@@ -152,18 +152,6 @@ describe("SceneHud plates", () => {
     expect(strip.className).toContain("self-start");
   });
 
-  it("keeps a solo member bounded in the plate row too", () => {
-    render(
-      <SceneHud variant="row" location="Docks" time={TIME} clocks={[RITUAL]} party={partyOf(1)} />
-    );
-    const solo = hud().querySelector<HTMLElement>("[data-member]") as HTMLElement;
-    expect(solo.className).toContain("w-48");
-    expect(solo.className).not.toContain("flex-1");
-    expect(plate("party")?.className).not.toContain("flex-1");
-    // The clocks plate still pushes itself to the row's right edge.
-    expect(plate("clocks")?.className).toContain("ml-auto");
-  });
-
   it("gives every member of a full strip the same bounded width", () => {
     render(<SceneHud location="Docks" time={TIME} clocks={[]} party={partyOf(4)} />);
     for (const el of hud().querySelectorAll<HTMLElement>("[data-member]")) {
@@ -354,44 +342,29 @@ describe("stripMembers", () => {
   });
 });
 
-describe("SceneHud plate row (no art configured)", () => {
-  it("lays the same plates out as one ~40px row, in flow rather than over art", () => {
-    render(
-      <SceneHud variant="row" location="Docks" time={TIME} clocks={[RITUAL]} party={partyOf(2)} />
-    );
-    const row = hud();
-    expect(row.dataset.band).toBe("plates");
-    expect(row.className).toContain("h-10");
-    expect(row.className).not.toContain("absolute");
+describe("SceneHud overlay layout", () => {
+  it("draws over the art: absolutely positioned, with no plate-row band", () => {
+    render(<SceneHud location="Docks" time={TIME} clocks={[RITUAL]} party={partyOf(2)} />);
+    expect(hud().className).toContain("absolute");
+    expect(hud().className).not.toContain("h-10");
+    expect(hud().dataset.band).toBeUndefined();
     expect(
-      Array.from(row.querySelectorAll("[data-hud]")).map((e) => e.getAttribute("data-hud"))
-    ).toEqual(["location", "party", "clocks"]);
-    // Location and time share one line.
-    expect(plate("location")?.className).not.toContain("flex-col");
+      Array.from(hud().querySelectorAll("[data-hud]")).map((e) => e.getAttribute("data-hud"))
+    ).toEqual(["location", "clocks", "party"]);
+    // Location and time stack on two lines.
+    expect(plate("location")?.className).toContain("flex-col");
     expect(within(plate("location") as HTMLElement).getByText("Day 3, 22:30")).toBeInTheDocument();
+    // The clocks plate pushes itself to the right edge.
+    expect(plate("clocks")?.className).toContain("ml-auto");
     expect(members()).toEqual(["m1", "m2"]);
   });
 
-  it("lays two or more clocks side by side in the row, scrolling sideways instead of clipping", () => {
+  it("stacks every running clock in the plate", () => {
     const clocks = ["a", "b", "c"].map((id) => ({ ...RITUAL, id, name: `Clock ${id}` }));
-    render(<SceneHud variant="row" location="Docks" clocks={clocks} party={partyOf(2)} />);
+    render(<SceneHud location="Docks" clocks={clocks} party={partyOf(2)} />);
     const plateEl = plate("clocks") as HTMLElement;
-    // Stacked, a second clock would overflow the row's 40px and be cut off.
-    expect(plateEl.className).toContain("flex-row");
-    expect(plateEl.className).not.toContain("flex-col");
-    expect(plateEl.className).toContain("overflow-x-auto");
-    expect(plateEl.className).toContain("min-w-0");
+    expect(plateEl.className).toContain("flex-col");
+    expect(plateEl.className).not.toContain("flex-row");
     for (const id of ["a", "b", "c"]) expect(clock(id)).toBeInTheDocument();
-  });
-
-  it("keeps the overlay's clocks stacked", () => {
-    render(<SceneHud location="Docks" clocks={[RITUAL, { ...RITUAL, id: "c2" }]} party={[]} />);
-    expect(plate("clocks")?.className).toContain("flex-col");
-  });
-
-  it("is the overlay by default", () => {
-    render(<SceneHud location="Docks" time={TIME} clocks={[]} party={partyOf(1)} />);
-    expect(hud().className).toContain("absolute");
-    expect(hud().dataset.band).toBeUndefined();
   });
 });
