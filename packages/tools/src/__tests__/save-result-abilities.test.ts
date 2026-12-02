@@ -71,7 +71,15 @@ function setup(seedRules?: unknown) {
     getRules: vi.fn(async () => getDefaultRulesContext()),
     eventBus,
   };
-  return { ctx };
+  return { ctx, session };
+}
+
+/** The monster as saved to the session's generated content. */
+function savedMonster(session: SessionState, id: string): Record<string, unknown> | undefined {
+  const monsters = (session.generation?.generatedContent?.monsters ?? []) as unknown as Array<
+    Record<string, unknown>
+  >;
+  return monsters.find((m) => m.id === id);
 }
 
 describe("save_generation_result ability checks", () => {
@@ -102,11 +110,51 @@ describe("save_generation_result ability checks", () => {
   });
 
   it("accepts the same monster in its own world", async () => {
-    const { ctx } = setup(coldSalvage().rules);
+    const { ctx, session } = setup(coldSalvage().rules);
     const output = await saveGenerationResultTool.handler(
       { sessionId: "gen", stepId: "step-1", result: { monsters: [aMonster()] } },
       ctx
     );
     expect(output.generatedIds).toHaveLength(1);
+    // In-range scores on the world's own 0..100 scale are kept as generated.
+    expect(savedMonster(session, "monster:hull-crawler")?.abilities).toEqual({
+      STR: 15,
+      SPD: 45,
+      INT: 5,
+      CMB: 25,
+      SAN: 0,
+      FEAR: 0,
+      BODY: 30,
+    });
+  });
+
+  it("clamps scores to the world's own ability ranges", async () => {
+    const { ctx, session } = setup(coldSalvage().rules);
+    const monster = aMonster();
+    monster.abilities = { ...(monster.abilities as object), STR: 140, SPD: -20 };
+    await saveGenerationResultTool.handler(
+      { sessionId: "gen", stepId: "step-1", result: { monsters: [monster] } },
+      ctx
+    );
+    const abilities = savedMonster(session, "monster:hull-crawler")?.abilities;
+    expect(abilities).toMatchObject({ STR: 100, SPD: 0, BODY: 30 });
+  });
+
+  it("clamps to the base ability ranges when the world sets none", async () => {
+    const { ctx, session } = setup();
+    const monster = aMonster();
+    monster.abilities = { STR: 5, AGI: 9, WIT: -9, CON: 0 };
+    // Its attacks roll Cold Salvage's CMB; drop them for the base set.
+    monster.attacks = [];
+    await saveGenerationResultTool.handler(
+      { sessionId: "gen", stepId: "step-1", result: { monsters: [monster] } },
+      ctx
+    );
+    expect(savedMonster(session, "monster:hull-crawler")?.abilities).toEqual({
+      STR: 5,
+      AGI: 5,
+      WIT: -5,
+      CON: 0,
+    });
   });
 });

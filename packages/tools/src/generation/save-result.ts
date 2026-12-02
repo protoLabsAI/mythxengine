@@ -6,7 +6,7 @@
  */
 
 import { z } from "zod";
-import { defineSharedTool, resolveAbilities } from "@mythxengine/types";
+import { defineSharedTool, resolveAbilities, type AbilityDefinition } from "@mythxengine/types";
 import {
   WorldSeedSchema,
   WorldArchetypeSchema,
@@ -76,48 +76,68 @@ export interface SaveGenerationResultOutput {
 }
 
 /**
- * Clamp ability values to valid range [-3, 3]
+ * The world's resolved ability definitions, from its seed's rules (the
+ * engine's base set when the seed sets none). The clamp and the
+ * world-fit check both read this, so they agree on every range.
  */
-function clampAbilities(abilities: Record<string, number>): Record<string, number> {
-  const clamped: Record<string, number> = {};
+function resolveWorldAbilities(worldSeed: unknown): AbilityDefinition[] {
+  const seedRules =
+    worldSeed && typeof worldSeed === "object"
+      ? (worldSeed as { rules?: unknown }).rules
+      : undefined;
+  const rules = WorldRulesConfigSchema.optional().parse(seedRules);
+  return resolveAbilities(rules?.abilities);
+}
+
+/**
+ * Clamp each ability score to its definition's minValue..maxValue.
+ * Unknown ability ids and non-number values pass through untouched, so
+ * the world-fit check rejects them with its own message.
+ */
+function clampAbilities(
+  abilities: Record<string, unknown>,
+  definitions: ReadonlyMap<string, AbilityDefinition>
+): Record<string, unknown> {
+  const clamped: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(abilities)) {
-    if (typeof value === "number") {
-      clamped[key] = Math.max(-3, Math.min(3, value));
-    } else {
-      clamped[key] = 0;
-    }
+    const definition = definitions.get(key);
+    clamped[key] =
+      definition && typeof value === "number"
+        ? Math.max(definition.minValue, Math.min(definition.maxValue, value))
+        : value;
   }
   return clamped;
+}
+
+function isAbilityRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /**
  * Recursively clamp ability values in content arrays/objects
  */
-function clampAbilitiesInContent(content: unknown): unknown {
+function clampAbilitiesInContent(
+  content: unknown,
+  definitions: ReadonlyMap<string, AbilityDefinition>
+): unknown {
   if (Array.isArray(content)) {
-    return content.map((item) => clampAbilitiesInContent(item));
+    return content.map((item) => clampAbilitiesInContent(item, definitions));
   }
   if (content && typeof content === "object") {
     const obj = content as Record<string, unknown>;
     const result: Record<string, unknown> = {};
 
     for (const [key, value] of Object.entries(obj)) {
-      if (key === "abilities" && value && typeof value === "object") {
-        result[key] = clampAbilities(value as Record<string, number>);
-      } else if (
-        key === "starting" &&
-        value &&
-        typeof value === "object" &&
-        (value as Record<string, unknown>).abilities
-      ) {
+      if (key === "abilities" && isAbilityRecord(value)) {
+        result[key] = clampAbilities(value, definitions);
+      } else if (key === "starting" && isAbilityRecord(value) && isAbilityRecord(value.abilities)) {
         // Handle archetype starting.abilities
-        const starting = value as Record<string, unknown>;
         result[key] = {
-          ...starting,
-          abilities: clampAbilities(starting.abilities as Record<string, number>),
+          ...value,
+          abilities: clampAbilities(value.abilities, definitions),
         };
       } else {
-        result[key] = clampAbilitiesInContent(value);
+        result[key] = clampAbilitiesInContent(value, definitions);
       }
     }
     return result;
@@ -126,23 +146,23 @@ function clampAbilitiesInContent(content: unknown): unknown {
 }
 
 /**
- * Parse a result, handling both objects and JSON strings
+ * Parse a result, handling both objects and JSON strings, and clamp its
+ * ability scores to the world's ranges.
  */
-function normalizeResult(result: unknown): unknown {
+function normalizeResult(result: unknown, definitions: AbilityDefinition[]): unknown {
+  const byId = new Map(definitions.map((definition) => [definition.id, definition]));
   // If result is a string but not XML, try to parse it as JSON
   if (typeof result === "string" && !isXML(result)) {
     try {
       const parsed = JSON.parse(result);
-      // Clamp any ability values to valid range
-      return clampAbilitiesInContent(parsed);
+      return clampAbilitiesInContent(parsed, byId);
     } catch {
       // If parsing fails, return as-is for schema validation to catch
       return result;
     }
   }
-  // Clamp abilities in object results too
   if (result && typeof result === "object") {
-    return clampAbilitiesInContent(result);
+    return clampAbilitiesInContent(result, byId);
   }
   return result;
 }
@@ -165,15 +185,13 @@ const ABILITY_STEP_KINDS: Record<string, AbilityBearingKind> = {
  * no unknown ability ids, and ability records that cover the whole set
  * within range. Throws with every problem listed, which fails the step.
  */
-function assertFitsWorldAbilities(stepType: string, parsed: unknown, worldSeed: unknown): void {
+function assertFitsWorldAbilities(
+  stepType: string,
+  parsed: unknown,
+  definitions: AbilityDefinition[]
+): void {
   const kind = ABILITY_STEP_KINDS[stepType];
   if (!kind) return;
-  const seedRules =
-    worldSeed && typeof worldSeed === "object"
-      ? (worldSeed as { rules?: unknown }).rules
-      : undefined;
-  const rules = WorldRulesConfigSchema.optional().parse(seedRules);
-  const definitions = resolveAbilities(rules?.abilities);
   const entities = Array.isArray(parsed) ? parsed : [parsed];
   const problems = entities.flatMap((entity: { id?: string }) =>
     // The step's schema parsed `entity` as this kind's entity.
@@ -194,6 +212,7 @@ function assertFitsWorldAbilities(stepType: string, parsed: unknown, worldSeed: 
 function parseResultByType(
   result: unknown,
   stepType: string,
+  definitions: AbilityDefinition[],
   campaignSeed?: string
 ): {
   parsed: unknown;
@@ -203,7 +222,7 @@ function parseResultByType(
   const isXmlInput = typeof result === "string" && isXML(result);
 
   // Normalize JSON strings to objects
-  const normalizedResult = isXmlInput ? result : normalizeResult(result);
+  const normalizedResult = isXmlInput ? result : normalizeResult(result, definitions);
 
   switch (stepType) {
     case "seed": {
@@ -442,8 +461,9 @@ export const saveGenerationResultTool = defineSharedTool({
       }
 
       // Parse the result based on step type and format
-      const { parsed, ids } = parseResultByType(input.result, step.type, campaignSeed);
-      assertFitsWorldAbilities(step.type, parsed, session.generation.worldSeed);
+      const definitions = resolveWorldAbilities(session.generation.worldSeed);
+      const { parsed, ids } = parseResultByType(input.result, step.type, definitions, campaignSeed);
+      assertFitsWorldAbilities(step.type, parsed, definitions);
 
       // Ensure generatedContent arrays are initialized (may be missing from loaded sessions)
       if (!session.generation.generatedContent) {
