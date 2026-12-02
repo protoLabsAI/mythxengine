@@ -722,6 +722,35 @@ describe("TurnLog scene cards (#1291 M2.2)", () => {
     expect(onRestOption).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["dialogue", 0, "The tide was against me."],
+    ["shop", 1, "Rope"],
+    ["rest", 2, "Short rest"],
+  ] as const)(
+    "without cards callbacks, the newest %s card is read-only (#1409)",
+    (kind, index, label) => {
+      const { container } = render(
+        <TurnLog blocks={toLogBlocks(SCENES.slice(index, index + 1))} />
+      );
+      const card = container.querySelector<HTMLElement>(`[data-log-card="${kind}"]`)!;
+      expect(card).toHaveAttribute("data-interactive", "false");
+      const buttons = within(card).getAllByRole("button");
+      expect(buttons.length).toBeGreaterThan(0);
+      for (const button of buttons) expect(button).toBeDisabled();
+      expect(screen.getByText(label).closest("button")).toBeDisabled();
+    }
+  );
+
+  it("with cards callbacks, the newest card reports itself interactive", () => {
+    const { container } = render(
+      <TurnLog blocks={toLogBlocks(SCENES.slice(2, 3))} cards={{ onRestOption: vi.fn() }} />
+    );
+    expect(container.querySelector('[data-log-card="rest"]')).toHaveAttribute(
+      "data-interactive",
+      "true"
+    );
+  });
+
   it("a pending player line makes the last card history: read-only", () => {
     const onRestOption = vi.fn();
     render(

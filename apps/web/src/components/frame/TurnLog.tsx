@@ -525,10 +525,14 @@ interface CardContextValue {
 
 const CardContext = React.createContext<CardContextValue>({ newestTurn: undefined });
 
-/** The card's selection, callbacks and lock — read-only unless the block is in the newest turn. */
+/**
+ * The card's selection, callbacks and lock — read-only unless the block is in
+ * the newest turn AND the log was given `cards` callbacks to answer with (a
+ * card with nothing to call is never enabled, #1409).
+ */
 function useCard(turn: number) {
   const { state, newestTurn } = React.useContext(CardContext);
-  const interactive = turn === newestTurn;
+  const interactive = turn === newestTurn && state !== undefined;
   return {
     interactive,
     state: interactive ? state : undefined,
