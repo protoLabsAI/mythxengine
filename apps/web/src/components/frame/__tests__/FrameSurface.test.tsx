@@ -517,6 +517,65 @@ describe("FrameSurface — the turn log", () => {
     expect(container.querySelector("[data-revealing]")).toBeNull();
   });
 
+  describe("a log that mounted empty (#1409)", () => {
+    // A frame with no narration, input or roll draws no log blocks.
+    const empty = turn(0, "");
+    const dice = () => screen.queryAllByRole("img", { hidden: true, name: "d20 rolled 4" });
+    const sectionFor = (c: HTMLElement, n: number) =>
+      c.querySelector(`section[data-turn="${n}"]`) as HTMLElement;
+
+    it("mounts with no blocks", () => {
+      const { container } = render(<FrameSurface frame={empty} frames={[empty]} />);
+      expect(container.querySelectorAll("section[data-turn]")).toHaveLength(0);
+    });
+
+    it("settles a multi-turn backfill except its newest turn", () => {
+      const t1 = turn(1, "The tide goes out.");
+      const t2 = turn(2, "The fog rolls in.");
+      const t3 = turn(3, "A bell rings twice.");
+      const { container, rerender } = render(<FrameSurface frame={empty} frames={[empty]} />);
+      rerender(
+        <FrameSurface
+          frame={t3}
+          frames={[outcomeBeat(1), t1, outcomeBeat(2), t2, outcomeBeat(3), t3]}
+        />
+      );
+      for (const n of [1, 2]) {
+        const section = sectionFor(container, n);
+        expect(section.querySelector("[data-revealing]")).toBeNull();
+        expect(section.querySelector('[data-tumbling="true"]')).toBeNull();
+      }
+      const newest = sectionFor(container, 3);
+      expect(newest.querySelector("[data-revealing]")).not.toBeNull();
+      expect(dice().map((d) => d.getAttribute("data-tumbling"))).toEqual([
+        "false",
+        "false",
+        "true",
+      ]);
+    });
+
+    it("plays the opening turn when it arrives alone", () => {
+      const t1 = turn(1, "The tide goes out.");
+      const { container, rerender } = render(<FrameSurface frame={empty} frames={[empty]} />);
+      rerender(<FrameSurface frame={t1} frames={[outcomeBeat(1), t1]} />);
+      expect(container.querySelector("[data-revealing]")).not.toBeNull();
+      expect(dice().map((d) => d.getAttribute("data-tumbling"))).toEqual(["true"]);
+    });
+
+    it("settles an older turn that lands after a newer one is shown", () => {
+      const t2 = turn(2, "The fog rolls in.");
+      const t3 = turn(3, "A bell rings twice.");
+      const { container, rerender } = render(<FrameSurface frame={empty} frames={[empty]} />);
+      rerender(<FrameSurface frame={t3} frames={[outcomeBeat(3), t3]} instantNarration />);
+      rerender(<FrameSurface frame={t3} frames={[outcomeBeat(2), t2, outcomeBeat(3), t3]} />);
+      const older = sectionFor(container, 2);
+      expect(older.querySelector("[data-revealing]")).toBeNull();
+      expect(older.querySelector('[data-tumbling="true"]')).toBeNull();
+      // Turn 3 went live when it landed and stays live.
+      expect(sectionFor(container, 3).querySelector('[data-tumbling="true"]')).not.toBeNull();
+    });
+  });
+
   it("calls onSubmit through the parser", async () => {
     const onSubmit = vi.fn();
     render(<FrameSurface frame={baseFrame} onSubmit={onSubmit} />);

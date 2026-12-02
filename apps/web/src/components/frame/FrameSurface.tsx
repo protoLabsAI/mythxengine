@@ -289,8 +289,10 @@ const STREAMED_PREFIX = 32;
  * ones TurnLog plays effects on (prose reveal, die tumble).
  *
  * - Whatever is present on the first render is history, and so is anything
- *   that lands later for an OLDER turn than the newest one shown (a history
- *   backfill after a reconnect is not news).
+ *   that lands later for an OLDER turn than the newest one shown — before
+ *   this render or in it (a history backfill after a reconnect is not news,
+ *   even when the log mounted empty: a batch spanning several turns plays
+ *   effects only on its newest turn).
  * - Prose the player already read lands settled: with `instantNarration`,
  *   or when it opens with text the stream just showed — the streamed row
  *   hands over to the committed block without typing it out again.
@@ -314,16 +316,17 @@ function useLiveKeys(
   }
   const history = historyRef.current;
   const live = liveRef.current;
-  const newestBefore = newestTurnRef.current;
+  let newest = newestTurnRef.current;
+  for (const block of blocks) newest = Math.max(newest, block.turn);
+  newestTurnRef.current = newest;
   for (const block of blocks) {
-    newestTurnRef.current = Math.max(newestTurnRef.current, block.turn);
     if (history.has(block.key) || live.has(block.key)) continue;
     const read =
       block.kind === "prose" &&
       (instantProse ||
         (block.text.trim().length > 0 &&
           streamedRef.current.includes(block.text.trim().slice(0, STREAMED_PREFIX))));
-    if (read || block.turn < newestBefore) history.add(block.key);
+    if (read || block.turn < newest) history.add(block.key);
     else live.add(block.key);
   }
   return live;
