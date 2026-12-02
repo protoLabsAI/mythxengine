@@ -58,6 +58,9 @@ export type FrameTurnClaimResult =
   | { kind: "acquired"; request: FrameTurnRequestRecord }
   | { kind: "queued"; request: FrameTurnRequestRecord; position: number };
 
+/** Thrown inside {@link FrameTurnRequestManager.heartbeat} to roll back a partial lease extension. */
+class HeartbeatMissed extends Error {}
+
 export class FrameTurnLedgerError extends Error {
   constructor(
     message: string,
@@ -588,9 +591,19 @@ export class FrameTurnRequestManager {
            WHERE operation_id = ? AND owner_token = ? AND status = 'active'`
         )
         .run(stamp, requestId, ownerToken);
-      return Number(result.changes) === 1 && Number(lock.changes) === 1;
+      // Throwing rolls the transaction back, so a miss on either row leaves
+      // both untouched (#1410).
+      if (Number(result.changes) !== 1 || Number(lock.changes) !== 1) {
+        throw new HeartbeatMissed();
+      }
+      return true;
     });
-    return run();
+    try {
+      return run();
+    } catch (error) {
+      if (error instanceof HeartbeatMissed) return false;
+      throw error;
+    }
   }
 
   /** Yield a claim that has not begun execution (for a local push race). */

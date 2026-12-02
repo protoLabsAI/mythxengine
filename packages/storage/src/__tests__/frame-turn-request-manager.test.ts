@@ -214,6 +214,39 @@ describe("FrameTurnRequestManager", () => {
     expect(before).toMatchObject({ status: "queued" });
   });
 
+  const lockRow = (requestId: string) =>
+    db.prepare(`SELECT * FROM frame_session_locks WHERE operation_id = ?`).get(requestId);
+
+  it("changes nothing when the claimed request's session lock is gone", async () => {
+    await register("r1");
+    expect((await ledger.tryClaim("r1", "host")).kind).toBe("acquired");
+    db.prepare(`DELETE FROM frame_session_locks WHERE operation_id = ?`).run("r1");
+    const before = requestRow("r1");
+    now += 500;
+
+    expect(await ledger.heartbeat("r1", "host")).toBe(false);
+
+    expect(requestRow("r1")).toEqual(before);
+    expect(before).toMatchObject({ status: "active" });
+  });
+
+  it("changes nothing when the claimed request's session lock is quarantined", async () => {
+    await register("r1");
+    expect((await ledger.tryClaim("r1", "host")).kind).toBe("acquired");
+    db.prepare(
+      `UPDATE frame_session_locks SET status = 'recovery_required' WHERE operation_id = ?`
+    ).run("r1");
+    const beforeRequest = requestRow("r1");
+    const beforeLock = lockRow("r1");
+    now += 500;
+
+    expect(await ledger.heartbeat("r1", "host")).toBe(false);
+
+    expect(requestRow("r1")).toEqual(beforeRequest);
+    expect(lockRow("r1")).toEqual(beforeLock);
+    expect(beforeLock).toMatchObject({ status: "recovery_required" });
+  });
+
   it("heartbeats push leases and quarantines an abandoned push", async () => {
     expect(
       await ledger.tryAcquireSessionLock({
